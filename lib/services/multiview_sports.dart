@@ -31,15 +31,108 @@ class MultiviewSports {
   /// Whole-word sports terms in a group or channel name ("NHL | Events",
   /// "USA | SPORTS", "ESPN 2", "TSN 1", "DAZN 1"…). Words only: "f1" must
   /// not match "HDF1".
-  static final _sportsWords = RegExp(
-      r'\b(sports?|deportes?|esportes?|espn\w*|tsn\d*|sportsnet|dazn|bein|'
-      r'eurosport|supersport|nfl|nba|nhl|mlb|mls|ncaa|ufc|wwe|pfl|bkfc|ppv|f1|'
-      r'formula 1|nascar|indycar|motogp|golf|tennis|boxing|hockey|soccer|'
-      r'football|futbol|basketball|baseball|cricket|rugby|racing|redzone)\b',
-      caseSensitive: false);
+  static const _sportsWordSet = {
+    'SPORT',
+    'SPORTS',
+    'DEPORTE',
+    'DEPORTES',
+    'ESPORTE',
+    'ESPORTES',
+    'SPORTSNET',
+    'DAZN',
+    'BEIN',
+    'EUROSPORT',
+    'SUPERSPORT',
+    'NFL',
+    'NBA',
+    'NHL',
+    'MLB',
+    'MLS',
+    'NCAA',
+    'UFC',
+    'WWE',
+    'PFL',
+    'BKFC',
+    'PPV',
+    'F1',
+    'NASCAR',
+    'INDYCAR',
+    'MOTOGP',
+    'GOLF',
+    'TENNIS',
+    'BOXING',
+    'HOCKEY',
+    'SOCCER',
+    'FOOTBALL',
+    'FUTBOL',
+    'BASKETBALL',
+    'BASEBALL',
+    'CRICKET',
+    'RUGBY',
+    'RACING',
+    'REDZONE',
+  };
 
-  static bool isSports(Channel c) =>
-      _sportsWords.hasMatch(c.group) || _sportsWords.hasMatch(c.name);
+  static bool _isWordChar(int c) =>
+      (c >= 0x41 && c <= 0x5A) ||
+      (c >= 0x61 && c <= 0x7A) ||
+      (c >= 0x30 && c <= 0x39) ||
+      c == 0x5F;
+
+  static bool _hasSportsWord(String text) {
+    final len = text.length;
+    var i = 0;
+    while (i < len) {
+      while (i < len && !_isWordChar(text.codeUnitAt(i))) {
+        i++;
+      }
+      if (i >= len) break;
+      final start = i;
+      while (i < len && _isWordChar(text.codeUnitAt(i))) {
+        i++;
+      }
+      final wLen = i - start;
+      if (wLen < 2) continue;
+      final word = text.substring(start, i).toUpperCase();
+      if (_sportsWordSet.contains(word)) return true;
+      if (wLen >= 4 && word.codeUnitAt(0) == 0x45 && word.startsWith('ESPN')) {
+        return true;
+      }
+      if (wLen >= 3 && word.codeUnitAt(0) == 0x54 && word.startsWith('TSN')) {
+        var digits = true;
+        for (var j = 3; j < wLen; j++) {
+          final c = word.codeUnitAt(j);
+          if (c < 0x30 || c > 0x39) {
+            digits = false;
+            break;
+          }
+        }
+        if (digits) return true;
+      }
+      if (wLen == 7 &&
+          word == 'FORMULA' &&
+          i + 1 < len &&
+          text.codeUnitAt(i) == 0x20 &&
+          text.codeUnitAt(i + 1) == 0x31 &&
+          (i + 2 >= len || !_isWordChar(text.codeUnitAt(i + 2)))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static final _groupIsSports = <String, bool>{};
+
+  static bool isSports(Channel c) {
+    final group = c.group;
+    var hit = _groupIsSports[group];
+    if (hit == null) {
+      hit = _hasSportsWord(group);
+      if (_groupIsSports.length >= 4096) _groupIsSports.clear();
+      _groupIsSports[group] = hit;
+    }
+    return hit || _hasSportsWord(c.name);
+  }
 
   /// Live games with at least one matched channel, earliest start first.
   /// Games with no channel in the viewer's playlists are left out.
@@ -203,9 +296,8 @@ class MultiviewSports {
         : playlist.ensureShownLiveChannelsLoaded());
     await matcher.prepare(playlist.sportsChannels(),
         hidden: playlist.sportsHiddenChannels());
-    final matches = await matcher.matchDay(
-        games, SportsChannelPicks.load(storage),
-        guide: guide);
+    final matches = await matcher
+        .matchDay(games, SportsChannelPicks.load(storage), guide: guide);
     return [
       for (final g in games)
         if (matches[SportsChannelPicks.eventKey(g)] case final m?

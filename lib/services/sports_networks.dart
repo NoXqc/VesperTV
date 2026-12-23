@@ -195,18 +195,157 @@ const kSportsNetworks = <SportsNetwork>[
   SportsNetwork('willow', 'Willow', SportsNetworkKind.sports, r'\bWILLOW\b'),
 ];
 
+/// Word -> candidate networks (in [kSportsNetworks] priority order) for O(1)
+/// rejection of non-sports channels. Every [kSportsNetworks] pattern starts on
+/// `\b` with one of these words or [_prefixTriggers]; a channel whose words hit
+/// none of them skips all ~48 regexes completely.
+final Map<String, List<SportsNetwork>> _byWord = () {
+  final byId = {for (final n in kSportsNetworks) n.id: n};
+  final map = <String, List<SportsNetwork>>{};
+  void bind(String id, List<String> words) {
+    final net = byId[id];
+    if (net == null) return;
+    for (final w in words) {
+      final list = map[w] ??= [];
+      if (!list.contains(net)) list.add(net);
+    }
+  }
+
+  bind('nhl_network', ['NHL', 'NHLNETWORK']);
+  bind('nba_tv', ['NBA', 'NBATV']);
+  bind('nfl_network', ['NFL', 'NFLNETWORK', 'NFLREDZONE', 'NFLRED']);
+  bind('mlb_network', ['MLB', 'MLBNETWORK', 'MLBSTRIKE', 'MLBSTRIKEZONE']);
+  bind('mls', ['MLS', 'MLSSEASON', 'MLSNETWORK']);
+  bind('golf', ['GOLF', 'GOLFCHANNEL', 'GOLFTV']);
+  bind('tennis_plus', ['TENNIS', 'TENNISPLUS']);
+  bind('tennis', ['TENNIS', 'TENNISCHANNEL']);
+  bind('big_ten', ['BIG', 'BIGTEN', 'BTN']);
+  bind('sec_network', ['SEC', 'SECNETWORK']);
+  bind('acc_network', ['ACC', 'ACCNETWORK']);
+  bind('fanduel', ['FANDUEL', 'BALLY', 'FDSN']);
+  bind('nbc_regional', ['NBC', 'NBCSPORTS']);
+  bind('sportsnet_us', ['SPORTSNET', 'SPECTRUM', 'SNY']);
+  bind('msg', ['MSG']);
+  bind('nesn', ['NESN']);
+  bind('yes', ['YES', 'YESNETWORK']);
+  bind('marquee', ['MARQUEE']);
+  bind('monumental', ['MONUMENTAL']);
+  bind('altitude', ['ALTITUDE']);
+  bind('root', ['ROOT', 'ROOTSPORTS']);
+  bind('chsn', ['CHICAGO', 'CHSN']);
+  bind('space_city', ['SPACE']);
+  bind('sportsnet', [
+    'SPORTSNET',
+    'SN',
+    'SNONE',
+    'SN1',
+    'SN360',
+    'SNWORLD',
+    'SNEAST',
+    'SNWEST',
+    'SNONTARIO',
+    'SNPACIFIC',
+  ]);
+  bind('tva_sports', ['TVA', 'TVASPORT', 'TVASPORTS']);
+  bind('fox_sports', ['FOX', 'FOXSPORT', 'FOXSPORTS', 'FS', 'FS1', 'FS2']);
+  bind('cbs_sports', ['CBS', 'CBSSPORTS', 'CBSSN']);
+  bind('nbc_sports', ['NBC', 'NBCSPORTS']);
+  bind('tnt_sports', ['TNT', 'TNTSPORT', 'TNTSPORTS', 'BT', 'BTSPORT']);
+  bind('sky_sports', ['SKY', 'SKYSPORT', 'SKYSPORTS']);
+  bind('bein', ['BEIN']);
+  bind('dazn', ['DAZN']);
+  bind('eurosport', ['EUROSPORT']);
+  bind('supersport', ['SUPER', 'SUPERSPORT']);
+  bind('nova_sports', ['NOVA', 'NOVASPORT', 'NOVASPORTS']);
+  bind('cosmote', ['COSMOTE', 'COSMOTESPORT']);
+  bind('digi_sport', ['DIGI', 'DIGISPORT']);
+  bind('prima_sport', ['PRIMA', 'PRIMASPORT']);
+  bind('arena_sport', ['ARENA', 'ARENASPORT']);
+  bind('sport_klub', ['SPORT', 'SPORTKLUB']);
+  bind('canal_sport', ['CANAL']);
+  bind('willow', ['WILLOW']);
+  return map;
+}();
+
+final Map<String, List<SportsNetwork>> _byPrefix = () {
+  final byId = {for (final n in kSportsNetworks) n.id: n};
+  return <String, List<SportsNetwork>>{
+    'ESPN': [byId['espn_plus']!, byId['espn']!],
+    'TSN': [byId['tsn_plus']!, byId['tsn']!],
+    'RDS': [byId['rds']!],
+    'VIAPLAY': [byId['viaplay']!],
+    'NBCSPORTS': [byId['nbc_regional']!, byId['nbc_sports']!],
+    'TENNISPLUS': [byId['tennis_plus']!],
+  };
+}();
+
+final Map<String, int> _networkOrder = {
+  for (var i = 0; i < kSportsNetworks.length; i++) kSportsNetworks[i].id: i,
+};
+
+bool _isWordChar(int c) =>
+    (c >= 0x41 && c <= 0x5A) ||
+    (c >= 0x61 && c <= 0x7A) ||
+    (c >= 0x30 && c <= 0x39) ||
+    c == 0x5F;
+
 /// The network [channel] belongs to, or null. Worked out once per channel
 /// object: ~45 patterns over a whole catalogue on every rebuild froze a
 /// Fire Stick.
 SportsNetwork? sportsNetworkOf(Channel channel) {
   final cached = _networkOf[channel];
   if (cached != null) return cached is SportsNetwork ? cached : null;
-  final name = channel.sourceName.toUpperCase();
+  final raw = channel.sourceName;
+  final len = raw.length;
+  List<SportsNetwork>? candidates;
+  var i = 0;
+  while (i < len) {
+    while (i < len && !_isWordChar(raw.codeUnitAt(i))) {
+      i++;
+    }
+    if (i >= len) break;
+    final start = i;
+    while (i < len && _isWordChar(raw.codeUnitAt(i))) {
+      i++;
+    }
+    final word = raw.substring(start, i).toUpperCase();
+    final exact = _byWord[word];
+    if (exact != null) {
+      candidates ??= [];
+      candidates.addAll(exact);
+    }
+    if (word.length >= 3) {
+      final first = word.codeUnitAt(0);
+      if (first == 0x45 && word.startsWith('ESPN')) {
+        (candidates ??= []).addAll(_byPrefix['ESPN']!);
+      } else if (first == 0x54) {
+        if (word.startsWith('TSN')) {
+          (candidates ??= []).addAll(_byPrefix['TSN']!);
+        } else if (word.startsWith('TENNISPLUS')) {
+          (candidates ??= []).addAll(_byPrefix['TENNISPLUS']!);
+        }
+      } else if (first == 0x52 && word.startsWith('RDS')) {
+        (candidates ??= []).addAll(_byPrefix['RDS']!);
+      } else if (first == 0x56 && word.startsWith('VIAPLAY')) {
+        (candidates ??= []).addAll(_byPrefix['VIAPLAY']!);
+      } else if (first == 0x4E && word.startsWith('NBCSPORTS')) {
+        (candidates ??= []).addAll(_byPrefix['NBCSPORTS']!);
+      }
+    }
+  }
+  if (candidates == null) {
+    _networkOf[channel] = _none;
+    return null;
+  }
+  final name = raw.toUpperCase();
   SportsNetwork? found;
-  for (final n in kSportsNetworks) {
+  var best = kSportsNetworks.length;
+  for (final n in candidates) {
+    final rank = _networkOrder[n.id]!;
+    if (rank >= best) continue;
     if (n.regex.hasMatch(name)) {
       found = n;
-      break;
+      best = rank;
     }
   }
   _networkOf[channel] = found ?? _none;
@@ -232,6 +371,7 @@ int compareNetworkChannels(Channel a, Channel b) {
 
 final _orderKeys = Expando<(int, String, int)>('sportsOrder');
 final _qualityWords = RegExp(r'\b(FHD|UHD|HD|SD|4K|1080P?|2160P?|HEVC)\b');
+final _orderSpaces = RegExp(r'\s+');
 final _firstNumber = RegExp(r'(\d+)');
 final _fhd = RegExp(r'\b(FHD|1080)');
 final _hd = RegExp(r'\bHD\b');
@@ -240,10 +380,8 @@ final _sd = RegExp(r'\bSD\b');
 
 (int, String, int) _orderKey(Channel c) => _orderKeys[c] ??= () {
       final n = c.sourceName.toUpperCase();
-      final base = n
-          .replaceAll(_qualityWords, '')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
+      final base =
+          n.replaceAll(_qualityWords, '').replaceAll(_orderSpaces, ' ').trim();
       final number =
           int.tryParse(_firstNumber.firstMatch(base)?.group(1) ?? '') ?? 0;
       final quality = _fhd.hasMatch(n)

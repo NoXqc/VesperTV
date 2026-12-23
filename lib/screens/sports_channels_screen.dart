@@ -58,8 +58,19 @@ class _SportsChannelPickerState extends State<SportsChannelPicker> {
   String _query = '';
   String? _group;
   late final _store = SportsChannelLists(context.read<StorageService>());
+  late SportsChannelLibrary _library =
+      SportsChannelLibrary(widget.channels, store: _store);
   late Map<String, List<String>> _filters = {...widget.initialRules};
   late bool _updated = widget.initialRules.isNotEmpty;
+
+  @override
+  void didUpdateWidget(covariant SportsChannelPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.channels, widget.channels)) {
+      _library = SportsChannelLibrary(widget.channels, store: _store);
+    }
+  }
+
   Future<void> _filter(SportsChannelLibrary library) async {
     final picked = await showSportsChannelFilters(context, library, _filters);
     if (picked != null && mounted) setState(() => _filters = picked);
@@ -114,7 +125,7 @@ class _SportsChannelPickerState extends State<SportsChannelPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final library = SportsChannelLibrary(widget.channels, store: _store);
+    final library = _library;
     final results = library
         .search(query: _query, group: _group)
         .where((c) => library.accepts(c, _filters))
@@ -335,19 +346,16 @@ class _SportsChannelTilesState extends State<SportsChannelTiles> {
 Future<Map<String, List<String>>?> showSportsChannelFilters(
     BuildContext context,
     SportsChannelLibrary library,
-    Map<String, List<String>> initial) {
+    Map<String, List<String>> initial,
+    {List<Channel>? subset}) async {
   final selected = {
     for (final e in initial.entries) e.key: [...e.value]
   };
-  final counts = <String, Map<String, int>>{};
-  for (final c in library.channels) {
-    for (final e in library.tagsFor(c).entries) {
-      final facet = counts[e.key] ??= {};
-      for (final value in e.value.isEmpty ? ['Unknown'] : e.value) {
-        facet[value] = (facet[value] ?? 0) + 1;
-      }
-    }
-  }
+  final counts = await library.facetCountsAsync(
+    subset: subset,
+    cancelled: () => !context.mounted,
+  );
+  if (counts == null || !context.mounted) return null;
   return showGlassMenu<Map<String, List<String>>>(
       context: context,
       builder: (dialog) => StatefulBuilder(
@@ -487,6 +495,10 @@ class SportsChannelsScreen extends StatefulWidget {
   final VoidCallback onGames;
   final Future<void> Function(Channel?) onPreview;
   final Future<void> Function(Channel) onFullScreen;
+
+  @visibleForTesting
+  static void debugClearCache() => _SportsChannelsScreenState._cache = null;
+
   @override
   State<SportsChannelsScreen> createState() => _SportsChannelsScreenState();
 }
@@ -504,7 +516,37 @@ class _CardRow {
   int get channelCount => cards.fold(0, (n, g) => n + g.channels.length);
 }
 
+class _NetworksSnapshot {
+  const _NetworksSnapshot({
+    required this.rawChannels,
+    required this.viewerId,
+    required this.lang,
+    required this.storeSignature,
+    required this.filtersSignature,
+    required this.library,
+    required this.sportsChannels,
+    required this.rows,
+    required this.total,
+  });
+  final List<Channel> rawChannels;
+  final String viewerId;
+  final String lang;
+  final int storeSignature;
+  final int filtersSignature;
+  final SportsChannelLibrary library;
+  final List<Channel> sportsChannels;
+  final List<_CardRow> rows;
+  final int total;
+}
+
 class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
+  /// Playlists at or below this size build synchronously in < 2 ms; larger
+  /// playlists (e.g. 25k+ IPTV channels) slice work asynchronously across
+  /// frames so opening Networks never blocks the UI thread or triggers an ANR.
+  static const int _syncLimit = 500;
+  static _NetworksSnapshot? _cache;
+
+  late final StorageService _storage;
   late SportsChannelLists _store;
   Channel? _preview;
   Map<String, List<String>> _viewFilters = {};
@@ -530,23 +572,125 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
   static const double _cardStride = _NetworkCard.width + 12;
   final List<FocusNode> _chipNodes = [for (var i = 0; i < 3; i++) FocusNode()];
 
-  /// Rows are rebuilt only when the playlists, filters or lists change
-  /// ([_dirty]), not on every focus move — grouping the whole catalogue on
-  /// each rebuild froze a Fire Stick.
-  bool _dirty = true;
   SportsChannelLibrary? _library;
+  List<Channel> _sportsChannels = const [];
+  List<Channel>? _lastRawChannels;
+  bool _loading = false;
+  int _buildSeq = 0;
   late final PlaylistManager _playlist;
 
-  void _markDirty() {
-    if (mounted) setState(() => _dirty = true);
+  static bool _sameChannelList(List<Channel> a, List<Channel> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  static int _filtersSignature(Map<String, List<String>> filters) {
+    if (filters.isEmpty) return 0;
+    final keys = filters.keys.toList()..sort();
+    var h = keys.length;
+    for (final k in keys) {
+      final vals = filters[k]!;
+      if (vals.isEmpty) continue;
+      h = Object.hash(h, k, Object.hashAll(vals));
+    }
+    return h;
+  }
+
+  static int _storeSignature(SportsChannelLists store) {
+    final favs = store.favoriteNetworks.toList()..sort();
+    var h = Object.hash(
+      Object.hashAll(favs),
+      store.lists.length,
+      store.tags.length,
+    );
+    for (final l in store.lists) {
+      h = Object.hash(
+        h,
+        l.id,
+        l.name,
+        Object.hashAll(l.channels),
+        Object.hashAll(l.excluded),
+        _filtersSignature(l.filters),
+      );
+    }
+    final tagIds = store.tags.keys.toList()..sort();
+    for (final id in tagIds) {
+      h = Object.hash(h, id, _filtersSignature(store.tags[id]!));
+    }
+    return h;
+  }
+
+  void _onPlaylistChanged() {
+    if (!mounted) return;
+    final raw = _playlist.sportsChannels();
+    if (_lastRawChannels != null && _sameChannelList(_lastRawChannels!, raw)) {
+      return;
+    }
+    _scheduleBuild(raw: raw);
+  }
+
+  void _scheduleBuild({List<Channel>? raw, bool initial = false}) {
+    final channels = raw ?? _playlist.sportsChannels();
+    final viewerId = _storage.getActiveViewerId();
+    final lang = L10n.code;
+    final storeSig = _storeSignature(_store);
+    final filterSig = _filtersSignature(_viewFilters);
+    _lastRawChannels = channels;
+    final cached = _cache;
+    if (cached != null &&
+        cached.viewerId == viewerId &&
+        cached.lang == lang &&
+        cached.storeSignature == storeSig &&
+        cached.filtersSignature == filterSig &&
+        _sameChannelList(cached.rawChannels, channels)) {
+      _buildSeq++;
+      _applySnapshot(cached);
+      if (!initial && mounted) setState(() {});
+      return;
+    }
+    if (channels.length <= _syncLimit) {
+      _buildSeq++;
+      final snap = _buildSync(channels, viewerId, lang, storeSig, filterSig);
+      _cache = snap;
+      _applySnapshot(snap);
+      if (!initial && mounted) setState(() {});
+      return;
+    }
+    final seq = ++_buildSeq;
+    _loading = true;
+    if (!initial && mounted) setState(() {});
+    unawaited(_buildAsync(
+      seq,
+      channels,
+      viewerId,
+      lang,
+      storeSig,
+      filterSig,
+      focusFirst: initial,
+    ));
+  }
+
+  void _applySnapshot(_NetworksSnapshot snap) {
+    _library = snap.library;
+    _sportsChannels = snap.sportsChannels;
+    _rows = snap.rows;
+    _total = snap.total;
+    _loading = false;
   }
 
   @override
   void initState() {
     super.initState();
-    _store = SportsChannelLists(context.read<StorageService>());
-    _playlist = context.read<PlaylistManager>()..addListener(_markDirty);
+    _storage = context.read<StorageService>();
+    _store = SportsChannelLists(_storage);
+    _playlist = context.read<PlaylistManager>()
+      ..addListener(_onPlaylistChanged);
     _preview = widget.initialPreview;
+    _scheduleBuild(initial: true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_rows.isNotEmpty && _rows.first.cards.isNotEmpty) {
@@ -559,8 +703,9 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
 
   @override
   void dispose() {
+    _buildSeq++;
     _focusTick.dispose();
-    _playlist.removeListener(_markDirty);
+    _playlist.removeListener(_onPlaylistChanged);
     for (final c in _rowScrolls.values) {
       c.dispose();
     }
@@ -638,7 +783,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
       ..addAll(matched.difference(chosen));
     if (rules.isNotEmpty) list.channels.removeWhere(matched.contains);
     await _store.save();
-    if (mounted) setState(() => _dirty = true);
+    if (mounted) _scheduleBuild();
   }
 
   Future<void> _manage(SportsChannelList list) async {
@@ -699,7 +844,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
       _store.lists.remove(list);
     }
     await _store.save();
-    if (mounted) setState(() => _dirty = true);
+    if (mounted) _scheduleBuild();
   }
 
   Future<String?> _name(String initial) async {
@@ -811,13 +956,13 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
       if (!action.channels.contains(main.id)) action.channels.add(main.id);
       action.excluded.remove(main.id);
       await _store.save();
-      if (mounted) setState(() => _dirty = true);
+      if (mounted) _scheduleBuild();
     } else if (action == 'favorite') {
       if (!_store.favoriteNetworks.remove(g.id)) {
         _store.favoriteNetworks.add(g.id);
       }
       await _store.save();
-      if (mounted) setState(() => _dirty = true);
+      if (mounted) _scheduleBuild();
     } else if (action == 'manage') {
       await _manage(row.list!);
     } else if (action == 'create') {
@@ -825,34 +970,29 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     }
   }
 
-  List<_CardRow> _buildRows(SportsChannelLibrary library) {
-    // Sports channels only (cached per channel), before any filter work.
-    final filtered = library.channels
-        .where((c) =>
-            SportsChannelLibrary.category(c).isNotEmpty &&
-            library.accepts(c, _viewFilters))
-        .toList();
-    final networkRows = {
-      for (final row in const [
-        'League networks',
-        'Sports networks',
-        'Regional channels',
-        'Other sports channels',
-      ])
-        row: SportsChannelLibrary.groups(filtered, row: row),
-    };
+  _NetworksSnapshot _composeSnapshot({
+    required List<Channel> raw,
+    required String viewerId,
+    required String lang,
+    required int storeSig,
+    required int filterSig,
+    required SportsChannelLibrary library,
+    required List<Channel> sportsChannels,
+    required Map<String, List<SportsNetworkGroup>> networkRows,
+    required List<(SportsChannelList, List<Channel>)> listMembers,
+  }) {
     final favorites = [
       for (final cards in networkRows.values)
         ...cards.where((g) => _store.favoriteNetworks.contains(g.id)),
     ];
-    return [
+    final rows = [
       _CardRow('favorites', tr('Favourite networks'), favorites),
-      for (final list in _store.lists)
+      for (final (list, members) in listMembers)
         _CardRow(
             'list:${list.id}',
             list.name,
             [
-              for (final c in library.members(list))
+              for (final c in members)
                 if (library.accepts(c, _viewFilters))
                   SportsNetworkGroup('ch:${c.id}', c.name, null)
                     ..channels.add(c),
@@ -860,6 +1000,122 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
             list: list),
       for (final e in networkRows.entries) _CardRow(e.key, tr(e.key), e.value),
     ].where((r) => r.cards.isNotEmpty || r.list != null).toList();
+    final seen = <String>{};
+    for (final cards in networkRows.values) {
+      for (final g in cards) {
+        for (final c in g.channels) {
+          seen.add(c.id);
+        }
+      }
+    }
+    return _NetworksSnapshot(
+      rawChannels: raw,
+      viewerId: viewerId,
+      lang: lang,
+      storeSignature: storeSig,
+      filtersSignature: filterSig,
+      library: library,
+      sportsChannels: sportsChannels,
+      rows: rows,
+      total: seen.length,
+    );
+  }
+
+  _NetworksSnapshot _buildSync(
+    List<Channel> raw,
+    String viewerId,
+    String lang,
+    int storeSig,
+    int filterSig,
+  ) {
+    final library = SportsChannelLibrary(raw, store: _store);
+    final sports = <Channel>[];
+    final filtered = <Channel>[];
+    final hasFilters = _viewFilters.values.any((v) => v.isNotEmpty);
+    for (final c in library.channels) {
+      if (SportsChannelLibrary.category(c).isEmpty) continue;
+      sports.add(c);
+      if (!hasFilters || library.accepts(c, _viewFilters)) filtered.add(c);
+    }
+    final networkRows = SportsChannelLibrary.allGroups(filtered);
+    final listMembers = [
+      for (final list in _store.lists) (list, library.members(list)),
+    ];
+    return _composeSnapshot(
+      raw: raw,
+      viewerId: viewerId,
+      lang: lang,
+      storeSig: storeSig,
+      filterSig: filterSig,
+      library: library,
+      sportsChannels: sports,
+      networkRows: networkRows,
+      listMembers: listMembers,
+    );
+  }
+
+  Future<void> _buildAsync(
+    int seq,
+    List<Channel> raw,
+    String viewerId,
+    String lang,
+    int storeSig,
+    int filterSig, {
+    required bool focusFirst,
+  }) async {
+    bool cancelled() => !mounted || _buildSeq != seq;
+    // Let the first frame paint the Networks shell + spinner before slicing
+    // through tens of thousands of channels.
+    await Future<void>.delayed(Duration.zero);
+    if (cancelled()) return;
+    final library = await SportsChannelLibrary.createAsync(
+      raw,
+      store: _store,
+      cancelled: cancelled,
+    );
+    if (library == null || cancelled()) return;
+    final grouped = await library.buildNetworkGroupsAsync(
+      _viewFilters,
+      cancelled: cancelled,
+    );
+    if (grouped == null || cancelled()) return;
+    final listMembers = <(SportsChannelList, List<Channel>)>[];
+    for (final list in _store.lists) {
+      final members = await library.membersAsync(list, cancelled: cancelled);
+      if (members == null || cancelled()) return;
+      listMembers.add((list, members));
+    }
+    final snap = _composeSnapshot(
+      raw: raw,
+      viewerId: viewerId,
+      lang: lang,
+      storeSig: storeSig,
+      filterSig: filterSig,
+      library: library,
+      sportsChannels: grouped.sports,
+      networkRows: grouped.rows,
+      listMembers: listMembers,
+    );
+    if (!mounted || _buildSeq != seq) return;
+    _cache = snap;
+    final moveFocus = focusFirst &&
+        _rows.isEmpty &&
+        snap.rows.isNotEmpty &&
+        snap.rows.first.cards.isNotEmpty &&
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        !_chipNodes[1].hasFocus &&
+        !_chipNodes[2].hasFocus;
+    setState(() => _applySnapshot(snap));
+    if (moveFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            (ModalRoute.of(context)?.isCurrent ?? true) &&
+            _rows.isNotEmpty &&
+            _rows.first.cards.isNotEmpty) {
+          _focusCard(0, 0);
+        }
+      });
+    }
   }
 
   // ------------------------------------------------------------ remote
@@ -957,18 +1213,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_dirty || _library == null) {
-      _library =
-          SportsChannelLibrary(_playlist.sportsChannels(), store: _store);
-      _rows = _buildRows(_library!);
-      _total = {
-        for (final r in _rows)
-          if (r.list == null)
-            for (final g in r.cards) ...g.channels.map((c) => c.id)
-      }.length;
-      _dirty = false;
-    }
-    final library = _library!;
+    final library = _library;
     final total = _total;
     final activeFilters = _viewFilters.values.where((v) => v.isNotEmpty).length;
     // Back: to Games, never out of Sports Trak (the preview carries over,
@@ -1017,9 +1262,10 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white)),
                         const SizedBox(width: 10),
-                        Text(tr('{n} channels', {'n': total}),
-                            style: const TextStyle(
-                                fontSize: 14, color: Colors.white54)),
+                        if (!_loading || _rows.isNotEmpty)
+                          Text(tr('{n} channels', {'n': total}),
+                              style: const TextStyle(
+                                  fontSize: 14, color: Colors.white54)),
                         const Spacer(),
                         SportsChip(
                             focusNode: _chipNodes[0],
@@ -1040,13 +1286,13 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
                             selected: activeFilters > 0,
                             onFocus: () {},
                             onTap: () async {
+                              if (library == null) return;
                               final filters = await showSportsChannelFilters(
-                                  context, library, _viewFilters);
+                                  context, library, _viewFilters,
+                                  subset: _sportsChannels);
                               if (filters != null && mounted) {
-                                setState(() {
-                                  _viewFilters = filters;
-                                  _dirty = true;
-                                });
+                                _viewFilters = filters;
+                                _scheduleBuild();
                               }
                             }),
                         const SizedBox(width: 8),
@@ -1077,33 +1323,44 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
                       ),
                       const SizedBox(height: 12),
                       Expanded(
-                        child: _rows.every((r) => r.cards.isEmpty)
-                            ? Center(
-                                child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                    Text(
-                                        activeFilters > 0
-                                            ? tr(
-                                                'No channel matches these filters.')
-                                            : tr(
-                                                'No sports channels found in your playlists.'),
-                                        style: const TextStyle(
-                                            color: Colors.white70)),
-                                    const SizedBox(height: 12),
-                                    TextButton(
-                                        onPressed: () => _edit(),
-                                        child: Text(tr('Browse all channels'))),
-                                  ]))
-                            : SingleChildScrollView(
-                                padding: const EdgeInsets.only(bottom: 32),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    for (final r in _rows) _buildRow(r),
-                                  ],
+                        child: _loading && _rows.isEmpty
+                            ? const Center(
+                                child: SizedBox(
+                                  width: 28,
+                                  height: 28,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2.5),
                                 ),
-                              ),
+                              )
+                            : _rows.every((r) => r.cards.isEmpty)
+                                ? Center(
+                                    child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                        Text(
+                                            activeFilters > 0
+                                                ? tr(
+                                                    'No channel matches these filters.')
+                                                : tr(
+                                                    'No sports channels found in your playlists.'),
+                                            style: const TextStyle(
+                                                color: Colors.white70)),
+                                        const SizedBox(height: 12),
+                                        TextButton(
+                                            onPressed: () => _edit(),
+                                            child: Text(
+                                                tr('Browse all channels'))),
+                                      ]))
+                                : SingleChildScrollView(
+                                    padding: const EdgeInsets.only(bottom: 32),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        for (final r in _rows) _buildRow(r),
+                                      ],
+                                    ),
+                                  ),
                       ),
                     ],
                   ),

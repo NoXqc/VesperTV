@@ -211,33 +211,88 @@ class SportsChannelLibrary {
           for (final c in visible)
             if (c.isLive) c.id: c,
         }.values.toList();
+  SportsChannelLibrary._(this.channels, {this.store});
+
+  /// Time-sliced constructor for huge playlists (25k+ live channels) so even
+  /// deduplication yields every [_sliceBudgetMs] ms.
+  static Future<SportsChannelLibrary?> createAsync(
+    List<Channel> visible, {
+    SportsChannelLists? store,
+    bool Function()? cancelled,
+  }) async {
+    final byId = <String, Channel>{};
+    final sw = Stopwatch()..start();
+    for (var i = 0; i < visible.length; i++) {
+      if ((i & 255) == 255 && sw.elapsedMilliseconds >= _sliceBudgetMs) {
+        await Future<void>.delayed(Duration.zero);
+        if (cancelled?.call() ?? false) return null;
+        sw.reset();
+      }
+      final c = visible[i];
+      if (c.isLive) byId[c.id] = c;
+    }
+    return SportsChannelLibrary._(byId.values.toList(), store: store)
+      .._byId = byId;
+  }
+
   final List<Channel> channels;
   final SportsChannelLists? store;
+  Map<String, Channel>? _byId;
+
+  static const networkRowOrder = [
+    'League networks',
+    'Sports networks',
+    'Regional channels',
+    'Other sports channels',
+  ];
+
   static final _baseTags = Expando<Map<String, List<String>>>();
-  Map<String, List<String>> tagsFor(Channel c) => {
-        ...(_baseTags[c] ??= _infer(c)),
-        ...?store?.tags[c.id],
-      };
+  static final _countryRe = RegExp(
+      r'^\s*(US|USA|CA|CAFR|UK|GB|GR|FR|IT|ES|DE|BR|PT|AU|NZ|IE|RO|RS|HR|BG)\s*[:|\-]');
+  static final _sportPatterns = <(String, RegExp)>[
+    ('hockey', RegExp(r'\b(HOCKEY|NHL|AHL)\b')),
+    ('basketball', RegExp(r'\b(BASKETBALL|NBA|WNBA)\b')),
+    ('football', RegExp(r'\b(NFL|CFL|AMERICAN FOOTBALL)\b')),
+    ('soccer', RegExp(r'\b(SOCCER|FUTBOL|UEFA|PREMIER LEAGUE)\b')),
+    ('baseball', RegExp(r'\b(BASEBALL|MLB)\b')),
+    ('tennis', RegExp(r'\b(TENNIS|ATP|WTA)\b')),
+    ('golf', RegExp(r'\b(GOLF|PGA)\b')),
+    ('racing', RegExp(r'\b(FORMULA|NASCAR|RACING|MOTOGP|MOTO GP)\b')),
+  ];
+  static final _leagueTokensRe = RegExp(
+      r'\b(NFL|NBA|WNBA|NHL|MLB|MLS|CFL|AHL|ECHL|QMJHL|LHJMQ|ATP|WTA|PGA|F1|MOTOGP)\b');
+  static final Map<String, List<String>> _leagueIdsByShort = () {
+    final map = <String, List<String>>{};
+    for (final l in [...kSportsLeagues, ...kSportsLeagueBank]) {
+      (map[l.shortName.toUpperCase()] ??= []).add(l.id);
+    }
+    return map;
+  }();
+  static final _leadingTagRe = RegExp(r'^[^:|]{1,6}[:|]\s*');
+  static final _qualityWordsCi = RegExp(
+      r'\b(FHD|UHD|HD|SD|4K|HEVC|1080P?|2160P?)\b',
+      caseSensitive: false);
+  static final _whitespaceRe = RegExp(r'\s+');
+
+  /// Time budget per synchronous chunk when classifying large playlists on the
+  /// UI isolate: keeps frames and remote input responsive (prevents 5 s ANRs).
+  static const _sliceBudgetMs = 8;
+
+  Map<String, List<String>> tagsFor(Channel c) {
+    final base = _baseTags[c] ??= _infer(c);
+    final custom = store?.tags[c.id];
+    if (custom == null || custom.isEmpty) return base;
+    return {...base, ...custom};
+  }
+
   Map<String, List<String>> _infer(Channel c) {
     final name = c.sourceName.toUpperCase();
     final text = '$name ${c.group.toUpperCase()}';
-    final country = RegExp(
-            r'^\s*(US|USA|CA|CAFR|UK|GB|GR|FR|IT|ES|DE|BR|PT|AU|NZ|IE|RO|RS|HR|BG)\s*[:|\-]')
-        .firstMatch(name)
-        ?.group(1);
+    final country = _countryRe.firstMatch(name)?.group(1);
     final network = sportsNetworkOf(c);
     final sports = <String>[];
-    for (final e in {
-      'hockey': r'\b(HOCKEY|NHL|AHL)\b',
-      'basketball': r'\b(BASKETBALL|NBA|WNBA)\b',
-      'football': r'\b(NFL|CFL|AMERICAN FOOTBALL)\b',
-      'soccer': r'\b(SOCCER|FUTBOL|UEFA|PREMIER LEAGUE)\b',
-      'baseball': r'\b(BASEBALL|MLB)\b',
-      'tennis': r'\b(TENNIS|ATP|WTA)\b',
-      'golf': r'\b(GOLF|PGA)\b',
-      'racing': r'\b(FORMULA|NASCAR|RACING|MOTOGP|MOTO GP)\b'
-    }.entries) {
-      if (RegExp(e.value).hasMatch(text)) sports.add(e.key);
+    for (final (sport, re) in _sportPatterns) {
+      if (re.hasMatch(text)) sports.add(sport);
     }
     // A network counts for the sports it carries: every sport for TSN,
     // ESPN, Sportsnet… (the hockey filter missed them all — owner,
@@ -245,6 +300,15 @@ class SportsChannelLibrary {
     if (network != null) {
       for (final sport in network.sports ?? kChannelSports) {
         if (!sports.contains(sport)) sports.add(sport);
+      }
+    }
+    final leagues = <String>[];
+    for (final token in _leagueTokensRe.allMatches(text)) {
+      final raw = token.group(1);
+      final key = raw == 'LHJMQ' ? 'QMJHL' : raw;
+      if (key != null) {
+        final ids = _leagueIdsByShort[key];
+        if (ids != null) leagues.addAll(ids);
       }
     }
     return {
@@ -261,15 +325,7 @@ class SportsChannelLibrary {
       ],
       'Network': [network?.name ?? 'Unknown'],
       'Sport': sports.isEmpty ? ['Unknown'] : sports,
-      'League': [
-        for (final token in (RegExp(
-                r'\b(NFL|NBA|WNBA|NHL|MLB|MLS|CFL|AHL|ECHL|QMJHL|LHJMQ|ATP|WTA|PGA|F1|MOTOGP)\b')
-            .allMatches(text)))
-          for (final l in [...kSportsLeagues, ...kSportsLeagueBank])
-            if (l.shortName.toUpperCase() ==
-                (token.group(1) == 'LHJMQ' ? 'QMJHL' : token.group(1)))
-              l.id
-      ],
+      'League': leagues,
     };
   }
 
@@ -282,7 +338,7 @@ class SportsChannelLibrary {
         (e.key == 'Query'
             ? e.value.any((v) => v
                 .toLowerCase()
-                .split(RegExp(r'\s+'))
+                .split(_whitespaceRe)
                 .every(c.name.toLowerCase().contains))
             : e.value.isEmpty ||
                 e.value.any((v) => (tags[e.key]?.isNotEmpty ?? false)
@@ -303,6 +359,64 @@ class SportsChannelLibrary {
       };
   static final _category = Expando<String>('sportsCategory');
 
+  /// Single-pass bucketing into all four [networkRowOrder] rows.
+  static Map<String, List<SportsNetworkGroup>> allGroups(
+      Iterable<Channel> channels) {
+    final buckets = {
+      for (final row in networkRowOrder) row: <String, SportsNetworkGroup>{},
+    };
+    for (final c in channels) {
+      final cat = category(c);
+      final byId = buckets[cat];
+      if (byId == null) continue;
+      _addToBucket(byId, c);
+    }
+    return {
+      for (final e in buckets.entries) e.key: _finishBucket(e.value),
+    };
+  }
+
+  /// Time-sliced version of [allGroups] that yields to the event loop every
+  /// [_sliceBudgetMs] ms so 25k+ playlists never block input or trigger an ANR.
+  /// Also returns the sports channels matched (for Filters without rescanning
+  /// non-sports channels). Returns null when [cancelled] fires mid-work.
+  Future<({Map<String, List<SportsNetworkGroup>> rows, List<Channel> sports})?>
+      buildNetworkGroupsAsync(
+    Map<String, List<String>> filters, {
+    bool Function()? cancelled,
+  }) async {
+    final buckets = {
+      for (final row in networkRowOrder) row: <String, SportsNetworkGroup>{},
+    };
+    final sports = <Channel>[];
+    final hasFilters = filters.values.any((v) => v.isNotEmpty);
+    final sw = Stopwatch()..start();
+    for (var i = 0; i < channels.length; i++) {
+      if ((i & 63) == 63 && sw.elapsedMilliseconds >= _sliceBudgetMs) {
+        await Future<void>.delayed(Duration.zero);
+        if (cancelled?.call() ?? false) return null;
+        sw.reset();
+      }
+      final c = channels[i];
+      final cat = category(c);
+      if (cat.isEmpty) continue;
+      sports.add(c);
+      if (hasFilters && !accepts(c, filters)) continue;
+      final byId = buckets[cat];
+      if (byId != null) _addToBucket(byId, c);
+    }
+    final out = <String, List<SportsNetworkGroup>>{};
+    for (final e in buckets.entries) {
+      if (sw.elapsedMilliseconds >= _sliceBudgetMs) {
+        await Future<void>.delayed(Duration.zero);
+        if (cancelled?.call() ?? false) return null;
+        sw.reset();
+      }
+      out[e.key] = _finishBucket(e.value);
+    }
+    return (rows: out, sports: sports);
+  }
+
   /// [channels] as network cards for [row] (a [category] name): every TSN
   /// feed and copy in one "TSN" card, ordered by [compareNetworkChannels].
   /// A sports channel of no known network gets a card of its own (its
@@ -312,17 +426,31 @@ class SportsChannelLibrary {
     final byId = <String, SportsNetworkGroup>{};
     for (final c in channels) {
       if (category(c) != row) continue;
-      final network = sportsNetworkOf(c);
-      final copy = channelCopyKey(c.sourceName);
-      final id = network?.id ?? 'own:${copy.isEmpty ? c.id : copy}';
-      (byId[id] ??= SportsNetworkGroup(
-              id, network?.name ?? _displayName(c.name), network))
-          .channels
-          .add(c);
+      _addToBucket(byId, c);
     }
+    return _finishBucket(byId);
+  }
+
+  static void _addToBucket(Map<String, SportsNetworkGroup> byId, Channel c) {
+    final network = sportsNetworkOf(c);
+    final String id;
+    if (network != null) {
+      id = network.id;
+    } else {
+      final copy = channelCopyKey(c.sourceName);
+      id = 'own:${copy.isEmpty ? c.id : copy}';
+    }
+    (byId[id] ??= SportsNetworkGroup(
+            id, network?.name ?? _displayName(c.name), network))
+        .channels
+        .add(c);
+  }
+
+  static List<SportsNetworkGroup> _finishBucket(
+      Map<String, SportsNetworkGroup> byId) {
     final out = byId.values.toList();
     for (final g in out) {
-      g.channels.sort(compareNetworkChannels);
+      if (g.channels.length > 1) g.channels.sort(compareNetworkChannels);
     }
     out.sort((a, b) {
       final known = (b.network != null ? 1 : 0) - (a.network != null ? 1 : 0);
@@ -336,20 +464,17 @@ class SportsChannelLibrary {
   /// "US| ESPN NEWS FHD" -> "ESPN NEWS": the region tag and quality words
   /// off, for a card of no known network.
   static String _displayName(String name) {
-    final noTag = name.replaceFirst(RegExp(r'^[^:|]{1,6}[:|]\s*'), '');
+    final noTag = name.replaceFirst(_leadingTagRe, '');
     final clean = noTag
-        .replaceAll(
-            RegExp(r'\b(FHD|UHD|HD|SD|4K|HEVC|1080P?|2160P?)\b',
-                caseSensitive: false),
-            '')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(_qualityWordsCi, '')
+        .replaceAll(_whitespaceRe, ' ')
         .trim();
     return clean.isEmpty ? name : clean;
   }
 
   List<Channel> search({String query = '', String? group, Set<String>? ids}) {
     final words =
-        query.toLowerCase().split(RegExp(r'\s+')).where((e) => e.isNotEmpty);
+        query.toLowerCase().split(_whitespaceRe).where((e) => e.isNotEmpty);
     return channels
         .where((c) =>
             (group == null || '${c.playlistId}::${c.group}' == group) &&
@@ -359,7 +484,7 @@ class SportsChannelLibrary {
   }
 
   List<Channel> members(SportsChannelList list) {
-    final byId = {for (final c in channels) c.id: c};
+    final byId = _byId ??= {for (final c in channels) c.id: c};
     final ids = {
       ...list.channels,
       if (list.filters.isNotEmpty)
@@ -369,6 +494,58 @@ class SportsChannelLibrary {
       for (final id in ids)
         if (byId[id] case final c?) c
     ];
+  }
+
+  /// Time-sliced version of [members] for lists with rule filters on huge
+  /// playlists. Returns null when [cancelled] fires.
+  Future<List<Channel>?> membersAsync(
+    SportsChannelList list, {
+    bool Function()? cancelled,
+  }) async {
+    if (list.filters.isEmpty) return members(list);
+    final byId = _byId ??= {for (final c in channels) c.id: c};
+    final ids = {...list.channels};
+    final sw = Stopwatch()..start();
+    for (var i = 0; i < channels.length; i++) {
+      if ((i & 63) == 63 && sw.elapsedMilliseconds >= _sliceBudgetMs) {
+        await Future<void>.delayed(Duration.zero);
+        if (cancelled?.call() ?? false) return null;
+        sw.reset();
+      }
+      final c = channels[i];
+      if (accepts(c, list.filters)) ids.add(c.id);
+    }
+    ids.removeAll(list.excluded);
+    return [
+      for (final id in ids)
+        if (byId[id] case final c?) c
+    ];
+  }
+
+  /// Time-sliced facet counting for Filters so opening Filters never freezes
+  /// the UI thread on big playlists.
+  Future<Map<String, Map<String, int>>?> facetCountsAsync({
+    List<Channel>? subset,
+    bool Function()? cancelled,
+  }) async {
+    final source = subset ?? channels;
+    final counts = <String, Map<String, int>>{};
+    final sw = Stopwatch()..start();
+    for (var i = 0; i < source.length; i++) {
+      if ((i & 63) == 63 && sw.elapsedMilliseconds >= _sliceBudgetMs) {
+        await Future<void>.delayed(Duration.zero);
+        if (cancelled?.call() ?? false) return null;
+        sw.reset();
+      }
+      final c = source[i];
+      for (final e in tagsFor(c).entries) {
+        final facet = counts[e.key] ??= {};
+        for (final value in e.value.isEmpty ? const ['Unknown'] : e.value) {
+          facet[value] = (facet[value] ?? 0) + 1;
+        }
+      }
+    }
+    return counts;
   }
 
   List<Channel> versions(Channel channel) {
