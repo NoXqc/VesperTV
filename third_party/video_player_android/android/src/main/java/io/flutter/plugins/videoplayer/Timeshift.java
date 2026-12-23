@@ -310,13 +310,17 @@ final class Timeshift {
   private void restartWriter(@NonNull String why) throws IOException {
     DataSource old;
     DataSpec spec;
+    Thread oldWriter;
     synchronized (lock) {
       old = writerSource;
       writerSource = null;
       writerGen++;
+      oldWriter = writer;
       writer = null;
       spec = liveSpec;
     }
+    // A stuck writer may be reopening the stream itself: one request at a time.
+    stopWriter(oldWriter);
     if (old != null) closeQuietly(old);
     if (spec == null) throw new IOException("timeshift: no stream to reopen");
     Log.i(TAG, "reopening the stream (" + why + ")");
@@ -811,6 +815,7 @@ final class Timeshift {
   private void release(boolean leaving) {
     DataSource source;
     File d;
+    Thread oldWriter;
     synchronized (lock) {
       if (released) return;
       released = true;
@@ -819,6 +824,7 @@ final class Timeshift {
       writerGen++;
       source = writerSource;
       writerSource = null;
+      oldWriter = writer;
       writer = null;
       d = dir;
       dir = null;
@@ -826,6 +832,7 @@ final class Timeshift {
       closeWriteChannel();
       lock.notifyAll();
     }
+    stopWriter(oldWriter);
     // Closing a connection may touch the network: not on the caller's (main) thread.
     final DataSource close = source;
     final File drop = d;
@@ -887,6 +894,20 @@ final class Timeshift {
     synchronized (lock) {
       return readerPos;
     }
+  }
+
+  /**
+   * A writer this copy no longer uses (released, or replaced by [restartWriter]) stops at once.
+   * Reopening a dropped connection it went on asking the provider for the old channel for up to
+   * ~10 s (LiveReconnectDataSource's tries and waits) after the viewer had moved on: on a
+   * one-connection account every request that got through cut the new channel, whose own reopen
+   * then outlived the next zap (GitHub #68: Preview on highlight + Live pause, the streams froze
+   * while flicking through channels). The interrupt ends those waits. Called after the
+   * generation changed under the lock, so that writer never appends again (its FileChannel
+   * writes, which an interrupt would close, only happen after that check).
+   */
+  private static void stopWriter(@Nullable Thread w) {
+    if (w != null && w != Thread.currentThread()) w.interrupt();
   }
 
   private static void closeQuietly(@Nullable DataSource s) {

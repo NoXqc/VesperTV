@@ -392,6 +392,81 @@ public class TimeshiftTest {
     loader.join(2_000);
   }
 
+  /**
+   * A reopen the provider keeps refusing, tried again and again as LiveReconnectDataSource does
+   * (a wait, then a request). [asked] counts the requests.
+   */
+  static final class RefusedReopen implements DataSource {
+    private final AtomicInteger asked;
+
+    RefusedReopen(AtomicInteger asked) {
+      this.asked = asked;
+    }
+
+    @Override
+    public void addTransferListener(@NonNull TransferListener transferListener) {}
+
+    @Override
+    public long open(@NonNull DataSpec spec) throws IOException {
+      for (int i = 0; i < 40; i++) {
+        try {
+          Thread.sleep(100);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new java.io.InterruptedIOException();
+        }
+        asked.incrementAndGet();
+      }
+      throw new IOException("refused");
+    }
+
+    @Override
+    public int read(@NonNull byte[] buffer, int offset, int length) throws IOException {
+      throw new IOException("not open");
+    }
+
+    @Nullable
+    @Override
+    public Uri getUri() {
+      return LIVE;
+    }
+
+    @NonNull
+    @Override
+    public Map<String, List<String>> getResponseHeaders() {
+      return Collections.emptyMap();
+    }
+
+    @Override
+    public void close() {}
+  }
+
+  @Test
+  public void channelChange_whileTheWriterReopens_theOldChannelIsNoLongerAsked() throws Exception {
+    // GitHub #68 (Preview on highlight + Live pause): the provider cut the copy's connection, the
+    // writer reopened it with LiveReconnectDataSource's tries (~10 s of waits and requests), and
+    // a channel change didn't stop it: it kept asking for the channel the viewer had left, which
+    // on a one-connection account cut the new one. The streams froze while flicking.
+    AtomicInteger asked = new AtomicInteger();
+    Timeshift t = new Timeshift(cache, () -> new RefusedReopen(asked), null);
+    t.usableOverride = 10L << 30;
+    timeshift = t;
+    endAfter = 3_000; // the provider closes the first connection after ~560 KB
+    TimeshiftDataSource ds = new TimeshiftDataSource(network(), t);
+    ds.open(spec(0));
+    readFully(ds, 1000);
+    assertEquals(null, t.arm(30));
+    readFully(ds, 10_000); // takes over; the writer reads to the server's close, then reopens
+    long until = System.currentTimeMillis() + 5_000;
+    while (asked.get() < 2 && System.currentTimeMillis() < until) Thread.sleep(10);
+    assertTrue("the writer reopens: " + asked.get(), asked.get() >= 2);
+    t.release(); // the viewer moved on to another channel
+    Thread.sleep(150);
+    int after = asked.get();
+    Thread.sleep(800);
+    assertEquals("no more requests for the channel left", after, asked.get());
+  }
+
   @Test
   public void takesOverTheOpenConnection_bytesCarryOnWithoutAGap() throws Exception {
     Timeshift t = newTimeshift(10L << 30);
