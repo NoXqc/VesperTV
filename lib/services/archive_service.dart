@@ -1769,11 +1769,24 @@ class ArchiveService extends ChangeNotifier {
   static String _logHash(String value) =>
       sha256.convert(utf8.encode(value)).toString().substring(0, 10);
 
-  String? _historyTrace;
+  final _historyTrace = <ArchiveType, String>{};
+  final _historyTracedFrom = <ArchiveType, Record>{};
 
   /// Why each Recently watched entry shows or not (Send log), once per change.
   void _traceHistory(ArchiveType type, List<Map<String, dynamic>> entries,
       Map<String, ArchiveSource> byUrl) {
+    // Everything the line is made from: unchanged = nothing to work out (a
+    // SHA-256 per title on every build of the tab).
+    final from = (
+      _historyRaw,
+      _sources,
+      byUrl.length,
+      _genre[type],
+      _storage.archiveIdentityRevision,
+      _storage.viewerGeneration,
+    );
+    if (_historyTracedFrom[type] == from) return;
+    _historyTracedFrom[type] = from;
     final parts = <String>[];
     final seen = <String>{};
     for (final e in entries) {
@@ -1795,8 +1808,8 @@ class ArchiveService extends ChangeNotifier {
       if (why != null) parts.add('$id=$why');
     }
     final line = 'ArchiveHistory: ${type.wire} ${parts.join(' ')}';
-    if (line == _historyTrace) return;
-    _historyTrace = line;
+    if (line == _historyTrace[type]) return;
+    _historyTrace[type] = line;
     debugPrint(line);
   }
 
