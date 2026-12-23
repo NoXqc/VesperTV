@@ -15784,12 +15784,13 @@ class _SelectableRowState extends State<_SelectableRow> {
                 if (f) widget.onHighlight?.call();
               },
               child: _StyledRowBox(
-                  liveStyleId: widget.liveStyleId,
+                  // Filament's open row is a plain cream block.
+                  liveStyleId: block ? null : widget.liveStyleId,
                   // Quiet: live styles keep their rest frame.
                   animate: _focused && !quiet,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    gradient: widget.tint == null || _focused
+                    gradient: widget.tint == null || _focused || block
                         ? null
                         : groupColorFade(widget.tint!),
                   ),
@@ -16438,12 +16439,14 @@ class _GroupRowState extends State<_GroupRow> {
                   // over the row's own decoration, and the tree keeps one
                   // shape whatever the colour.
                   child: _StyledRowBox(
-                    liveStyleId: widget.moving ? null : widget.liveStyleId,
+                    liveStyleId:
+                        widget.moving || block ? null : widget.liveStyleId,
                     // Quiet: live styles keep their rest frame.
                     animate: _focused && !quiet,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(8),
-                      gradient: tint == null ? null : groupColorFade(tint),
+                      gradient:
+                          tint == null || block ? null : groupColorFade(tint),
                     ),
                     child: Padding(
                       padding: EdgeInsets.symmetric(
@@ -20313,7 +20316,11 @@ class _TimeRuler extends StatelessWidget {
       for (var t = firstTick;
           t.isBefore(windowEnd);
           t = t.add(const Duration(minutes: 30)))
-        t,
+        // Filament's tag of the time now would cover its label.
+        if (!filament ||
+            t.difference(now) > const Duration(minutes: 7) ||
+            now.difference(t) > const Duration(minutes: 7))
+          t,
     ];
     return Stack(
       children: [

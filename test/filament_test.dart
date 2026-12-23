@@ -15,6 +15,7 @@ import 'package:nox_iptv/l10n/pl.dart';
 import 'package:nox_iptv/l10n/pt.dart';
 import 'package:nox_iptv/l10n/uk.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
+import 'package:nox_iptv/services/startup_jobs.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/deep_blue.dart';
@@ -285,7 +286,7 @@ void main() {
       a.requestFocus();
       await tester.pump();
       await tester.pump(); // the press's own frame
-      expect(await framesIn(tester, const Duration(milliseconds: 2400)), 0,
+      expect(await framesIn(tester, const Duration(milliseconds: 1900)), 0,
           reason: 'before the rest');
       expect(await framesIn(tester, const Duration(milliseconds: 3800)),
           greaterThan(30));
@@ -295,6 +296,23 @@ void main() {
           await framesIn(tester, const Duration(seconds: 6)), greaterThan(30));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('just launched: waits 10 seconds, not the whole launch',
+        (tester) async {
+      StartupJobs.reset();
+      addTearDown(StartupJobs.reset);
+      StartupJobs.begin();
+      await tester.pumpWidget(page());
+      a.requestFocus();
+      await tester.pump();
+      await tester.pump();
+      expect(await framesIn(tester, const Duration(seconds: 9)), 0);
+      expect(
+          await framesIn(tester, const Duration(seconds: 6)), greaterThan(30));
+      expect(StartupJobs.launching, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      StartupJobs.reset();
     });
 
     testWidgets('a channel playing: half the frames', (tester) async {
@@ -329,7 +347,7 @@ void main() {
         (i.isEven ? b : a).requestFocus();
         await tester.pump();
         await tester.pump();
-        expect(await framesIn(tester, const Duration(milliseconds: 2000)), 0,
+        expect(await framesIn(tester, const Duration(milliseconds: 1700)), 0,
             reason: 'press $i');
       }
       await tester.pumpWidget(const SizedBox());

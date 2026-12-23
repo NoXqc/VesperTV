@@ -136,8 +136,8 @@ class FilamentRun extends ChangeNotifier {
 ///
 /// Nothing moves while the remote does (a spark to each press was 11 full
 /// frames a press on a TV box; one now), none over full-screen video, under
-/// another page, over Multiview, with animations off or while the launch
-/// still loads ([StartupJobs.launching]). Between runs only a Timer waits.
+/// another page, over Multiview, with animations off or in the first
+/// [afterStart] of a launch. Between runs only a Timer waits.
 class FilamentStage extends StatefulWidget {
   const FilamentStage({
     super.key,
@@ -173,8 +173,13 @@ class FilamentStage extends StatefulWidget {
 
   /// How long the remote rests first. 450 ms lit it between the presses of
   /// anyone reading along (owner, 1401: "it's filamenting all the time").
-  static const rest = Duration(milliseconds: 2500);
+  static const rest = Duration(seconds: 2);
   static const gap = Duration(seconds: 30);
+
+  /// The first moments of a launch are the box's busiest. Not the whole
+  /// launch (`StartupJobs.settled`, 3 min and more): that long without its
+  /// light the look seemed broken (owner, 1402: "still no effects").
+  static const afterStart = Duration(seconds: 10);
 
   /// The spark's pace, logical pixels a second: slow enough to follow, as
   /// the mock-up's.
@@ -200,6 +205,9 @@ class _FilamentStageState extends State<FilamentStage>
   final _run = FilamentRun();
   late final Ticker _ticker = createTicker(_tick);
   Timer? _next, _steps;
+
+  /// Runs during [FilamentStage.afterStart]; only a launch heeds it.
+  Timer? _early;
   FocusNode? _last;
   _Way? _way;
 
@@ -207,6 +215,12 @@ class _FilamentStageState extends State<FilamentStage>
   void initState() {
     super.initState();
     FocusManager.instance.addListener(_onFocus);
+    _early = Timer(FilamentStage.afterStart, () {
+      _early = null;
+      if (widget.on && StartupJobs.launching && !_run.on) {
+        _arm(FilamentStage.rest);
+      }
+    });
     if (widget.on) _arm(FilamentStage.rest);
   }
 
@@ -229,6 +243,7 @@ class _FilamentStageState extends State<FilamentStage>
     FocusManager.instance.removeListener(_onFocus);
     _next?.cancel();
     _steps?.cancel();
+    _early?.cancel();
     _ticker.dispose();
     _run.dispose();
     super.dispose();
@@ -279,10 +294,11 @@ class _FilamentStageState extends State<FilamentStage>
     _next?.cancel();
     _next = Timer(wait, () {
       if (!mounted || !widget.on) return;
+      // [_early] asks again when it's over.
+      if (_early != null && StartupJobs.launching) return;
       final shown = TickerMode.valuesOf(context).enabled &&
           (ModalRoute.of(context)?.isCurrent ?? true) &&
           GlassBlur.live &&
-          !StartupJobs.launching &&
           !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
       if (shown && !_run.on) {
         if (_find() case final way?) _light(way);
