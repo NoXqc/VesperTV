@@ -13,6 +13,7 @@ import '../../services/desktop_stream_setup.dart' show kDesktopStreamUserAgent;
 import '../../services/playback_service.dart';
 import '../../services/player_user_agent.dart';
 import '../../services/playlist_user_agent.dart';
+import '../../services/playlist_wireguard.dart';
 import '../../services/recording_service.dart';
 import '../../services/speed_test.dart';
 import '../../utils/desktop_platform.dart';
@@ -23,15 +24,17 @@ import '../../widgets/mode_button.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_dialog_option.dart';
 
-/// Settings > Help > Speed test ([SpeedTest]): the internet, then the
-/// provider on one of the viewer's live channels (the one played last, or
+/// Settings > Help > Speed test ([SpeedTest]): the internet, the channel's
+/// playlist's WireGuard tunnel when it has one, then the provider on one of the viewer's live channels (the one played last, or
 /// another from the history).
 class SpeedTestScreen extends StatefulWidget {
-  const SpeedTestScreen({super.key, this.debugResults});
+  const SpeedTestScreen({super.key, this.debugResults, this.debugTunnel});
 
   /// Tests: open on these results, as after a finished test.
   @visibleForTesting
   final ({InternetResult internet, ProviderResult provider})? debugResults;
+  @visibleForTesting
+  final ({String name, TunnelResult result})? debugTunnel;
 
   /// The live channels the test can use: the history's, newest first.
   static List<Channel> channelsToTest(Iterable<Channel> history) {
@@ -51,7 +54,7 @@ class SpeedTestScreen extends StatefulWidget {
   State<SpeedTestScreen> createState() => _SpeedTestScreenState();
 }
 
-enum _Phase { idle, internet, provider, done }
+enum _Phase { idle, internet, tunnel, provider, done }
 
 class _SpeedTestScreenState extends State<SpeedTestScreen> {
   final _startNode = FocusNode();
@@ -68,10 +71,19 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
 
   /// Minutes Cloudflare asked to wait (429), when it refused the test.
   int? _waitMinutes;
+  ({String name, TunnelResult result})? _tunnel;
   ProviderResult? _provider;
   bool _recordingSkip = false;
 
-  bool get _running => _phase == _Phase.internet || _phase == _Phase.provider;
+  bool get _running => _phase != _Phase.idle && _phase != _Phase.done;
+
+  /// [_channel]'s playlist's tunnel, if it has one.
+  WireGuardTunnel? get _channelTunnel {
+    final channel = _channel;
+    return channel == null || !PlaylistWireGuard.supported
+        ? null
+        : PlaylistWireGuard.instance.tunnelFor(channel.playlistId);
+  }
 
   @override
   void initState() {
@@ -83,6 +95,7 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
     if (shown != null) {
       _internet = shown.internet;
       _provider = shown.provider;
+      _tunnel = widget.debugTunnel;
       _phase = _Phase.done;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -131,6 +144,7 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
       _internet = null;
       _internetFailed = false;
       _waitMinutes = null;
+      _tunnel = null;
       _provider = null;
       _recordingSkip = false;
     });
@@ -150,6 +164,17 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
       }
     });
     final channel = _channel;
+    // Owner, 2026-12-22: 893 on the internet side, and nothing said how fast
+    // the playlist's own tunnel was.
+    if (_channelTunnel case final tunnel?) {
+      setState(() {
+        _phase = _Phase.tunnel;
+        _progress = null;
+      });
+      final result = await test.tunnel(tunnel, onProgress: progress);
+      if (!mounted || test.cancelled) return _finish(test);
+      setState(() => _tunnel = (name: tunnel.name, result: result));
+    }
     if (channel != null) {
       final recording = RecordingService.instance.items
           .any((r) => r.state == RecState.recording);
@@ -208,10 +233,14 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
 
   double get _overall {
     final p = _progress;
-    final hasProvider = _channel != null;
-    final internetShare = hasProvider ? 0.5 : 1.0;
+    final parts =
+        1 + (_channelTunnel == null ? 0 : 1) + (_channel == null ? 0 : 1);
+    final internetShare = 1 / parts;
+    if (_phase == _Phase.tunnel) {
+      return internetShare * (1 + (p?.fraction ?? 0));
+    }
     if (_phase == _Phase.provider) {
-      return internetShare + (1 - internetShare) * (p?.fraction ?? 0);
+      return 1 - internetShare * (1 - (p?.fraction ?? 0));
     }
     if (p == null) return 0;
     final f =
@@ -303,7 +332,9 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
               Text(
                 _phase == _Phase.provider
                     ? tr('Testing {name}...', {'name': _channel?.name ?? ''})
-                    : tr('Testing the internet...'),
+                    : _phase == _Phase.tunnel
+                        ? tr('Testing your tunnel...')
+                        : tr('Testing the internet...'),
                 style: text.bodyMedium,
               ),
               const SizedBox(height: 8),
@@ -349,6 +380,10 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
                               : const SizedBox.shrink(),
                           hasProvider ? _providerCard(context) : null,
                         ),
+                        if (_tunnel case final t?) ...[
+                          const SizedBox(height: 10),
+                          _tunnelCard(context, t.name, t.result),
+                        ],
                         if (summary != null) ...[
                           const SizedBox(height: 12),
                           Text(summary,
@@ -417,6 +452,47 @@ class _SpeedTestScreenState extends State<SpeedTestScreen> {
       const SizedBox(height: 4),
       Text(tier, style: text.bodyMedium),
     ]);
+  }
+
+  /// One line high: a TV's floating panel has the two cards above already.
+  Widget _tunnelCard(BuildContext context, String name, TunnelResult r) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final one = r.oneMbps;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${tr('Through your tunnel')} · $name',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleSmall),
+              const SizedBox(height: 2),
+              if (r.reason case final reason?)
+                Text(wireGuardReason(reason),
+                    style: text.bodySmall?.copyWith(color: scheme.error))
+              else if (one != null)
+                Text(
+                    tr('One connection, like a movie: {n} Mbit/s',
+                        {'n': _mbps(one)}),
+                    style: text.bodySmall),
+            ],
+          ),
+        ),
+        if (r.reason == null) ...[
+          const SizedBox(width: 12),
+          Text(tr('{n} Mbit/s', {'n': _mbps(r.mbps)}),
+              style: text.headlineSmall),
+        ],
+      ]),
+    );
   }
 
   Widget _providerCard(BuildContext context) {

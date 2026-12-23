@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 
 import '../models/channel.dart';
 import 'app_log.dart';
+import 'playlist_wireguard.dart';
 
 /// Settings > Help > Speed test (owner, 2026-11-30: "a speed test in the app
 /// so a user can see how much internet the app is getting"). Two parts, the
@@ -35,6 +36,12 @@ import 'app_log.dart';
 ///    seconds of picture than seconds of waiting = it keeps up; fewer = it
 ///    buffers whatever the internet test said.
 ///
+/// Between them, when the channel's playlist has a WireGuard tunnel
+/// (Android): **the tunnel** ([tunnel], owner, 2026-12-22), Cloudflare's
+/// download again, through the tunnel's relay port. The internet part never
+/// goes through it, and a live channel comes in at its own pace, so neither
+/// says how fast the tunnel is.
+///
 /// Plain `dart:io` [HttpClient] for everything else (the pings, the
 /// provider): the same code on Android, Apple TV, iPhone and computers. The
 /// screen stops whatever plays first (one-connection accounts).
@@ -45,11 +52,15 @@ class SpeedTest {
     this.providerTime = const Duration(seconds: 10),
     this.connections = 4,
     this.downloadCap = 300 * 1000 * 1000,
+    this.tunnelTime = const Duration(seconds: 6),
   });
 
   final String internetBase;
   final Duration downloadTime;
   final Duration providerTime;
+
+  /// Each of [tunnel]'s two downloads.
+  final Duration tunnelTime;
   final int connections;
   final int downloadCap;
 
@@ -132,6 +143,58 @@ class SpeedTest {
     return result;
   }
 
+  /// How fast [t] carries a download: Cloudflare's over one connection (as a
+  /// movie comes in), then over [connections] (all it can do). Plain HTTP,
+  /// as most providers' streams are, so the TLS isn't what is measured. The
+  /// server refuses the tunnel's address on its own (a VPN server's is
+  /// shared): never the internet part's [refused].
+  Future<TunnelResult> tunnel(WireGuardTunnel t,
+      {void Function(SpeedProgress)? onProgress}) async {
+    final wg = PlaylistWireGuard.instance;
+    onProgress?.call(const SpeedProgress(SpeedStage.tunnel));
+    final health = await wg.health(t);
+    if (!health.up) {
+      AppLog.add('SpeedTest: tunnel down');
+      return TunnelResult.failed(health.reason ?? '');
+    }
+    if (_cancelled) return const TunnelResult.failed('');
+    final target = Uri.parse(internetBase);
+    int? refusedWith;
+    Future<double?> run(int flows, double from) async {
+      final port = await wg.relayPort(
+          t, target.host, target.isScheme('https') ? 80 : target.port);
+      final got = await _download(
+        (p) => onProgress?.call(SpeedProgress(SpeedStage.tunnel,
+            mbps: p.mbps, fraction: from + p.fraction / 2)),
+        base: 'http://127.0.0.1:$port',
+        host: target.host,
+        flows: flows,
+        time: tunnelTime,
+        onRefused: (status, _) => refusedWith = status,
+      );
+      return got?.mbps;
+    }
+
+    double? one, all;
+    try {
+      one = await run(1, 0);
+      if (!_cancelled && refusedWith == null) all = await run(connections, 0.5);
+    } catch (e) {
+      AppLog.add('SpeedTest: tunnel failed (${e.runtimeType})');
+    }
+    final best = math.max(one ?? 0.0, all ?? 0.0);
+    AppLog.add('SpeedTest: tunnel ${best.toStringAsFixed(1)} Mbit/s '
+        '(1 connection ${one?.toStringAsFixed(1) ?? '-'}, '
+        '$connections connections ${all?.toStringAsFixed(1) ?? '-'}, $_path'
+        '${refusedWith == null ? '' : ', HTTP $refusedWith'})');
+    if (best <= 0) {
+      return TunnelResult.failed(refusedWith != null
+          ? TunnelResult.refusedReason
+          : TunnelResult.unreachedReason);
+    }
+    return TunnelResult(mbps: best, oneMbps: one);
+  }
+
   Future<int?> _ping(void Function(SpeedProgress)? onProgress) async {
     final client = _client();
     final times = <double>[];
@@ -208,12 +271,20 @@ class SpeedTest {
   String? _path;
 
   Future<({double mbps, int bytes, double seconds})?> _download(
-      void Function(SpeedProgress)? onProgress) async {
-    final url = '$internetBase/__down?bytes=$_chunkBytes';
+      void Function(SpeedProgress)? onProgress,
+      {String? base,
+      String? host,
+      int? flows,
+      Duration? time,
+      void Function(int status, String? retryAfter)? onRefused}) async {
+    final downloadTime = time ?? this.downloadTime;
+    final connections = flows ?? this.connections;
+    final noteRefused = onRefused ?? _noteRefused;
+    final url = '${base ?? internetBase}/__down?bytes=$_chunkBytes';
     final sw = Stopwatch()..start();
     _ByteSource? source;
-    if (_android) source = await _NativeBytes.start(url, connections);
-    source ??= await _IsolateBytes.start(url, connections, this);
+    if (_android) source = await _NativeBytes.start(url, connections, host);
+    source ??= await _IsolateBytes.start(url, connections, this, host);
     if (source == null) return null;
     _source = source;
     _path = source.name;
@@ -229,7 +300,7 @@ class SpeedTest {
     var warmMs = 0;
 
     final ticker = Timer.periodic(const Duration(milliseconds: 250), (_) {
-      source!.tick(_noteRefused);
+      source!.tick(noteRefused);
       final ms = sw.elapsedMilliseconds;
       final total = source.total;
       // When that count was read (the native one comes a poll late).
@@ -252,7 +323,7 @@ class SpeedTest {
     await allDone.future;
     ticker.cancel();
     var ms = sw.elapsedMilliseconds;
-    final got = await source.finish(_noteRefused);
+    final got = await source.finish(noteRefused);
     ms = source.countedAt ?? ms;
     _source = null;
     if (got <= 0 || _cancelled) return null;
@@ -267,7 +338,8 @@ class SpeedTest {
 
   /// One download connection on its own isolate: sends the bytes it read
   /// every 100 ms, -1 when it ends; any message on its port stops it.
-  static Future<void> _downloadWorker(({String url, SendPort port}) job) async {
+  static Future<void> _downloadWorker(
+      ({String url, SendPort port, String? host}) job) async {
     final control = ReceivePort();
     job.port.send(control.sendPort);
     final client = HttpClient()
@@ -290,6 +362,9 @@ class SpeedTest {
     while (!stop) {
       try {
         final req = await client.getUrl(uri);
+        if (job.host case final host?) {
+          req.headers.set(HttpHeaders.hostHeader, host);
+        }
         final res = await req.close();
         if (res.statusCode != 200) {
           await res.drain<void>();
@@ -611,7 +686,7 @@ class SpeedTest {
   }
 }
 
-enum SpeedStage { ping, download, provider }
+enum SpeedStage { ping, download, tunnel, provider }
 
 /// What a running test says while it runs.
 class SpeedProgress {
@@ -632,6 +707,28 @@ class InternetResult {
   final int bytes;
 
   InternetTier get tier => InternetTier.of(mbps);
+}
+
+/// [SpeedTest.tunnel]'s answer.
+class TunnelResult {
+  const TunnelResult({required this.mbps, this.oneMbps}) : reason = null;
+  const TunnelResult.failed(String this.reason)
+      : mbps = 0,
+        oneMbps = null;
+
+  /// The most it carried.
+  final double mbps;
+
+  /// Over one connection, as a movie comes in.
+  final double? oneMbps;
+
+  /// Why there is no speed (English, shown through `wireGuardReason`).
+  final String? reason;
+
+  static const refusedReason =
+      "The speed test turned the tunnel's address away: many people share it. Try again later.";
+  static const unreachedReason =
+      "The tunnel is up, but the speed test didn't answer through it.";
 }
 
 /// What a download speed is enough for (one stream at a time).
@@ -977,7 +1074,7 @@ class _IsolateBytes extends _ByteSource {
   int get total => _total;
 
   static Future<_IsolateBytes?> start(
-      String url, int connections, SpeedTest owner) async {
+      String url, int connections, SpeedTest owner, String? host) async {
     final s = _IsolateBytes._(owner);
     s._inbox.listen((m) {
       if (m is SendPort) {
@@ -996,8 +1093,8 @@ class _IsolateBytes extends _ByteSource {
     });
     try {
       for (var i = 0; i < connections && !owner._cancelled; i++) {
-        final isolate = await Isolate.spawn(
-            SpeedTest._downloadWorker, (url: url, port: s._inbox.sendPort),
+        final isolate = await Isolate.spawn(SpeedTest._downloadWorker,
+            (url: url, port: s._inbox.sendPort, host: host),
             debugName: 'speed-test-$i');
         s._mine.add(isolate);
         owner._isolates.add(isolate);
@@ -1069,10 +1166,14 @@ class _NativeBytes extends _ByteSource {
 
   /// Null when the channel isn't there (an older build, a platform without
   /// it) or refused: the isolates take over.
-  static Future<_NativeBytes?> start(String url, int connections) async {
+  static Future<_NativeBytes?> start(
+      String url, int connections, String? host) async {
     try {
-      await _ch.invokeMethod<Object?>(
-          'start', {'url': url, 'connections': connections});
+      await _ch.invokeMethod<Object?>('start', {
+        'url': url,
+        'connections': connections,
+        if (host != null) 'host': host,
+      });
       return _NativeBytes();
     } on MissingPluginException {
       return null;

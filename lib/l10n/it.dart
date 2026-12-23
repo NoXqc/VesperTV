@@ -4611,6 +4611,16 @@ const Map<String, String> kIt = {
       "Guarda un canale in diretta una volta per provare anche il tuo provider.",
   "Testing the internet...":
       "Test della connessione...",
+  "Testing your tunnel...":
+      "Test del tuo tunnel...",
+  "Through your tunnel":
+      "Attraverso il tuo tunnel",
+  "One connection, like a movie: {n} Mbit/s":
+      "Una connessione, come un film: {n} Mbit/s",
+  "The speed test turned the tunnel's address away: many people share it. Try again later.":
+      "Il test di velocità ha rifiutato l'indirizzo del tunnel: lo condividono in molti. Riprova più tardi.",
+  "The tunnel is up, but the speed test didn't answer through it.":
+      "Il tunnel è attivo, ma il test di velocità non ha risposto attraverso di esso.",
   "Testing {name}...":
       "Test di {name}...",
   "Internet":

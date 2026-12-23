@@ -34,8 +34,11 @@ void main() {
   });
 
   test('tomorrow: says so', () {
+    // Noon the day before, in whatever time zone this runs (30 hours before
+    // was two days before on GitHub's UTC machines).
+    final day = start.toLocal();
     final said = eventNotStartedMessage(slot, '[HTTP 404 Not Found]',
-        now: start.subtract(const Duration(hours: 30)));
+        now: DateTime(day.year, day.month, day.day - 1, 12));
     expect(said, contains('tomorrow'));
   });
 

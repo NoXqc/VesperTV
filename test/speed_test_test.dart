@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
+import 'package:nox_iptv/services/playlist_wireguard.dart';
 import 'package:nox_iptv/services/speed_test.dart';
 
 /// MPEG-TS packets on PID 0x100 with a PCR every [pcrEvery] packets, at
@@ -377,6 +379,89 @@ void main() {
       expect(calls, contains('native stop'));
       expect(
           calls.where((c) => c.startsWith('http /__down?bytes=25')), isEmpty);
+    });
+
+    test('a tunnel: one connection, then all, through its relay port',
+        () async {
+      final wg = PlaylistWireGuard.instance;
+      PlaylistWireGuard.debugSupported = true;
+      final forwarded = <String>[];
+      final engine = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      engine.listen((req) async {
+        final q = req.uri.queryParameters;
+        if (req.uri.path == '/forward') {
+          forwarded.add('${q['host']}:${q['port']}');
+        }
+        req.response.write(jsonEncode(switch (req.uri.path) {
+          '/status' => {
+              'handshake': DateTime.now().millisecondsSinceEpoch ~/ 1000
+            },
+          _ => {'port': 45678},
+        }));
+        await req.response.close();
+      });
+      wg.debugStart = (id, config) async => (engine.port, 'secret');
+      wg.debugLookup = (host) async => '203.0.113.7';
+      addTearDown(() async {
+        wg.debugReset();
+        PlaylistWireGuard.debugSupported = null;
+        await engine.close(force: true);
+      });
+      final starts = <Object?>[];
+      var clock = Stopwatch();
+      fakeNative((call, polls) {
+        if (call.method == 'start') {
+          starts.add(call.arguments);
+          clock = Stopwatch()..start();
+          return true;
+        }
+        // 10 MB/s a connection.
+        final flows = ((starts.last as Map)['connections'] as int);
+        return {
+          'bytes': clock.elapsedMilliseconds * 10000 * flows,
+          'finished': false,
+          'refusals': <Object>[],
+        };
+      });
+      const tunnel = WireGuardTunnel(id: 't', name: 'Ashburn', text: '''
+[Interface]
+PrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+Address = 10.0.0.2/32
+[Peer]
+PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+AllowedIPs = 0.0.0.0/0
+Endpoint = vpn.example.com:51820
+''');
+      SpeedTest make() => SpeedTest(
+          tunnelTime: const Duration(milliseconds: 1600), connections: 3);
+      final r = await make().tunnel(tunnel);
+      expect(r.reason, isNull);
+      expect(r.oneMbps, closeTo(80, 14));
+      expect(r.mbps, closeTo(240, 40));
+      // Plain HTTP to Cloudflare's name, never its https port.
+      expect(forwarded, ['speed.cloudflare.com:80']);
+      expect(starts, [
+        for (final flows in [1, 3])
+          {
+            'url': 'http://127.0.0.1:45678/__down?bytes=25000000',
+            'connections': flows,
+            'host': 'speed.cloudflare.com',
+          }
+      ]);
+
+      // Turned away: said so, and the internet part's own refusal untouched.
+      fakeNative((call, polls) => call.method == 'start'
+          ? true
+          : {
+              'bytes': 0,
+              'finished': true,
+              'refusals': [
+                [429, '60']
+              ]
+            });
+      final t = make();
+      expect((await t.tunnel(tunnel)).reason, TunnelResult.refusedReason);
+      expect(t.refused, isNull);
     });
 
     test('no channel (older build): the isolates read', () async {

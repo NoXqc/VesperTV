@@ -4611,6 +4611,16 @@ const Map<String, String> kPt = {
       "Veja um canal em direto uma vez para testar também o seu fornecedor.",
   "Testing the internet...":
       "A testar a internet...",
+  "Testing your tunnel...":
+      "A testar o seu túnel...",
+  "Through your tunnel":
+      "Através do seu túnel",
+  "One connection, like a movie: {n} Mbit/s":
+      "Uma ligação, como um filme: {n} Mbit/s",
+  "The speed test turned the tunnel's address away: many people share it. Try again later.":
+      "O teste de velocidade recusou o endereço do túnel: muitas pessoas partilham-no. Tente mais tarde.",
+  "The tunnel is up, but the speed test didn't answer through it.":
+      "O túnel está ativo, mas o teste de velocidade não respondeu através dele.",
   "Testing {name}...":
       "A testar {name}...",
   "Internet":

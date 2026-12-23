@@ -3057,3 +3057,7 @@ Owner, from mock-ups, then a demo app on their TV: "Colours looks great", "Also 
 - In capitals names are a size smaller (they wrapped); the description shows whole lines only.
 - The bar is as tall as the pill (56): a shorter one left the guide's last row half cut.
 - Tests: test/filament_test.dart, test/filament_group_numbers_test.dart, test/settings_folds_test.dart (Theme). On the owner's Homatics (1401-1403: "Very nice"); not on Apple or a computer yet.
+
+## Speed test: how fast the tunnel is (2026-12-22, `claude/speed-tunnel`)
+
+Owner, with a playlist on a WireGuard tunnel: 893 Mbit/s on the Internet side, nothing about the tunnel ("I want to test this"). When the channel's playlist has a tunnel (Android), a third step between the two: Cloudflare's download over plain HTTP to the tunnel's relay port (`SpeedTest.tunnel`, `relayPort`, `Host: speed.cloudflare.com`), 6 s on one connection (a movie), 6 s on four (the most it carries); the card under the two shows both, the Send log line `SpeedTest: tunnel ...` too. One far below four = the engine's ~2 MB in flight per connection; both alike = the device's own limit (ChaCha20 has no ARMv7 assembly in Go) or the VPN server's. A VPN address Cloudflare turns away (429 / 403) says so and leaves the internet part alone. Tests: speed_test_test, speed_test_screen_test.

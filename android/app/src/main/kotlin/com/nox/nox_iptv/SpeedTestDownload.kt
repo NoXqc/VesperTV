@@ -25,7 +25,12 @@ import java.util.concurrent.atomic.AtomicLong
  * thread and is reported with its Retry-After (as the Dart worker's `[status, Retry-After]`);
  * any other failure is retried twice after 300 ms, then the thread ends.
  */
-class SpeedTestDownload(private val url: String, private val connections: Int) {
+class SpeedTestDownload(
+    private val url: String,
+    private val connections: Int,
+    /** Sent as Host: [url] is a WireGuard tunnel's relay port on this device. */
+    private val host: String? = null,
+) {
     val bytes = AtomicLong()
     private val ended = AtomicInteger()
     private val stopped = AtomicBoolean(false)
@@ -82,6 +87,7 @@ class SpeedTestDownload(private val url: String, private val connections: Int) {
                         // autoUncompress = false.
                         setRequestProperty("Accept-Encoding", "identity")
                         useCaches = false
+                        if (host != null) setRequestProperty("Host", host)
                     }
                     live += conn
                     if (stopped.get()) break
@@ -130,7 +136,7 @@ class SpeedTestDownload(private val url: String, private val connections: Int) {
     companion object {
         private var current: SpeedTestDownload? = null
 
-        /** Channel `vespertv/speedtest`: start {url, connections} / poll / stop (both answer the poll map). */
+        /** Channel `vespertv/speedtest`: start {url, connections, host?} / poll / stop (both answer the poll map). */
         fun handle(call: MethodCall, result: MethodChannel.Result) {
             when (call.method) {
                 "start" -> {
@@ -142,7 +148,8 @@ class SpeedTestDownload(private val url: String, private val connections: Int) {
                     }
                     synchronized(this) {
                         current?.stop()
-                        current = SpeedTestDownload(url, n).also { it.start() }
+                        current = SpeedTestDownload(url, n, call.argument<String>("host"))
+                            .also { it.start() }
                     }
                     result.success(true)
                 }

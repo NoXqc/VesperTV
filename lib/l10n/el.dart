@@ -4572,6 +4572,16 @@ const Map<String, String> kEl = {
       "Παίξτε μία φορά ένα ζωντανό κανάλι για να ελεγχθεί και ο πάροχός σας.",
   "Testing the internet...":
       "Έλεγχος του ίντερνετ...",
+  "Testing your tunnel...":
+      "Δοκιμή του τούνελ σου...",
+  "Through your tunnel":
+      "Μέσα από το τούνελ σου",
+  "One connection, like a movie: {n} Mbit/s":
+      "Μία σύνδεση, όπως μια ταινία: {n} Mbit/s",
+  "The speed test turned the tunnel's address away: many people share it. Try again later.":
+      "Η δοκιμή ταχύτητας απέρριψε τη διεύθυνση του τούνελ: τη μοιράζονται πολλοί. Δοκίμασε ξανά αργότερα.",
+  "The tunnel is up, but the speed test didn't answer through it.":
+      "Το τούνελ λειτουργεί, αλλά η δοκιμή ταχύτητας δεν απάντησε μέσα από αυτό.",
   "Testing {name}...":
       "Έλεγχος του {name}...",
   "Internet":

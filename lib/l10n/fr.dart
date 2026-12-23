@@ -4622,6 +4622,16 @@ const Map<String, String> kFr = {
       "Regardez une chaîne en direct une fois pour tester aussi votre fournisseur.",
   "Testing the internet...":
       "Test de l'internet...",
+  "Testing your tunnel...":
+      "Test de ton tunnel...",
+  "Through your tunnel":
+      "Par ton tunnel",
+  "One connection, like a movie: {n} Mbit/s":
+      "Une seule connexion, comme un film : {n} Mbit/s",
+  "The speed test turned the tunnel's address away: many people share it. Try again later.":
+      "Le test de vitesse a refusé l'adresse du tunnel : beaucoup de gens la partagent. Réessaie plus tard.",
+  "The tunnel is up, but the speed test didn't answer through it.":
+      "Le tunnel fonctionne, mais le test de vitesse n'a pas répondu en passant par lui.",
   "Testing {name}...":
       "Test de {name}...",
   "Internet":

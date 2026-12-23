@@ -4503,6 +4503,16 @@ const Map<String, String> kDe = {
       "Spiele einmal einen Live-Sender ab, um auch deinen Anbieter zu testen.",
   "Testing the internet...":
       "Internet wird getestet...",
+  "Testing your tunnel...":
+      "Dein Tunnel wird getestet...",
+  "Through your tunnel":
+      "Durch deinen Tunnel",
+  "One connection, like a movie: {n} Mbit/s":
+      "Eine Verbindung, wie bei einem Film: {n} Mbit/s",
+  "The speed test turned the tunnel's address away: many people share it. Try again later.":
+      "Der Speedtest hat die Adresse des Tunnels abgewiesen: Viele teilen sie sich. Versuch es später noch einmal.",
+  "The tunnel is up, but the speed test didn't answer through it.":
+      "Der Tunnel steht, aber der Speedtest hat darüber nicht geantwortet.",
   "Testing {name}...":
       "{name} wird getestet...",
   "Internet":

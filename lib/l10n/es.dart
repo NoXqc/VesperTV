@@ -4597,6 +4597,16 @@ const Map<String, String> kEs = {
       "Reproduce un canal en directo una vez para probar también tu proveedor.",
   "Testing the internet...":
       "Probando el internet...",
+  "Testing your tunnel...":
+      "Probando tu túnel...",
+  "Through your tunnel":
+      "A través de tu túnel",
+  "One connection, like a movie: {n} Mbit/s":
+      "Una conexión, como una película: {n} Mbit/s",
+  "The speed test turned the tunnel's address away: many people share it. Try again later.":
+      "La prueba de velocidad rechazó la dirección del túnel: la comparten muchas personas. Inténtalo más tarde.",
+  "The tunnel is up, but the speed test didn't answer through it.":
+      "El túnel funciona, pero la prueba de velocidad no respondió a través de él.",
   "Testing {name}...":
       "Probando {name}...",
   "Internet":

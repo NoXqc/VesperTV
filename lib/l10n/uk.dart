@@ -4428,6 +4428,16 @@ const Map<String, String> kUk = {
       "Увімкніть один раз канал наживо, щоб перевірити й провайдера.",
   "Testing the internet...":
       "Перевірка інтернету...",
+  "Testing your tunnel...":
+      "Перевірка вашого тунелю...",
+  "Through your tunnel":
+      "Через ваш тунель",
+  "One connection, like a movie: {n} Mbit/s":
+      "Одне з'єднання, як для фільму: {n} Мбіт/с",
+  "The speed test turned the tunnel's address away: many people share it. Try again later.":
+      "Тест швидкості відхилив адресу тунелю: нею користується багато людей. Спробуйте пізніше.",
+  "The tunnel is up, but the speed test didn't answer through it.":
+      "Тунель працює, але тест швидкості не відповів через нього.",
   "Testing {name}...":
       "Перевірка: {name}...",
   "Internet":

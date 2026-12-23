@@ -4443,6 +4443,16 @@ const Map<String, String> kPl = {
       "Odtwórz raz kanał na żywo, aby przetestować też swojego dostawcę.",
   "Testing the internet...":
       "Testowanie internetu...",
+  "Testing your tunnel...":
+      "Testowanie tunelu...",
+  "Through your tunnel":
+      "Przez twój tunel",
+  "One connection, like a movie: {n} Mbit/s":
+      "Jedno połączenie, jak przy filmie: {n} Mbit/s",
+  "The speed test turned the tunnel's address away: many people share it. Try again later.":
+      "Test szybkości odrzucił adres tunelu: korzysta z niego wiele osób. Spróbuj później.",
+  "The tunnel is up, but the speed test didn't answer through it.":
+      "Tunel działa, ale test szybkości nie odpowiedział przez niego.",
   "Testing {name}...":
       "Testowanie: {name}...",
   "Internet":

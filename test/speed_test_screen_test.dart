@@ -84,6 +84,9 @@ void main() {
               needMbps: 16.2,
               pace: 1.4,
               steadyPace: 1.0),
+        ), debugTunnel: (
+          name: 'ASHBURN-VA',
+          result: TunnelResult(mbps: 142, oneMbps: 88.4)
         )))));
     await tester.pumpAndSettle();
     final internet = tester.getRect(find.text('Internet'));
@@ -95,6 +98,11 @@ void main() {
     expect(find.textContaining('See how fast'), findsNothing);
     final intro = tester.getTopLeft(find.text('Test again'));
     final summary = tester.getBottomLeft(find.textContaining('All good'));
+    // The tunnel's line, under both.
+    expect(find.text('Through your tunnel · ASHBURN-VA'), findsOneWidget);
+    expect(find.text('142 Mbit/s'), findsOneWidget);
+    expect(
+        find.text('One connection, like a movie: 88.4 Mbit/s'), findsOneWidget);
     // The floating panel's list is ~390 high on a 960x540 TV (the photo).
     expect(summary.dy - intro.dy, lessThan(390 - 32));
     // Down from the buttons reaches the results (a short screen scrolls).
