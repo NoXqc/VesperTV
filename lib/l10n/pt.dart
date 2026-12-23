@@ -7185,6 +7185,21 @@ const Map<String, String> kPt = {
       "Não é possível anular.",
   "Erase":
       "Apagar",
+  // Settings > Appearance > Look > Filament (2026-12-22).
+  "Filament":
+      "Filamento",
+  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
+      "Linhas finas e letras grandes em vez de caixas, sobre preto, vermelho muito escuro ou verde muito escuro. Quando o comando descansa, uma faísca percorre as linhas até onde está. Para TVs e computadores. Desliga Tema gelo, Preto OLED e Azul profundo. Apenas para este perfil.",
+  "Filament off":
+      "Desligado",
+  "Oxblood (very dark red)":
+      "Sangue de boi (vermelho muito escuro)",
+  "Forest (very dark green)":
+      "Floresta (verde muito escuro)",
+  "Borderless":
+      "Sem linhas",
+  "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
+      "Filamento sem as suas linhas entre filas, programas e colunas. A luz continua a passar por onde estavam. Apenas para este perfil.",
   // Settings > Appearance > Look > Deep blue (2026-12-18).
   "Deep blue":
       "Azul profundo",

@@ -7147,6 +7147,21 @@ const Map<String, String> kEl = {
       "Δεν μπορεί να αναιρεθεί.",
   "Erase":
       "Διαγραφή",
+  // Settings > Appearance > Look > Filament (2026-12-22).
+  "Filament":
+      "Νήμα φωτός",
+  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
+      "Λεπτές γραμμές και μεγάλα γράμματα αντί για πλαίσια, σε μαύρο, πολύ σκούρο κόκκινο ή πολύ σκούρο πράσινο. Όταν το τηλεχειριστήριο μένει ακίνητο, μια σπίθα τρέχει στις γραμμές ως εκεί που βρίσκεστε. Για τηλεοράσεις και υπολογιστές. Απενεργοποιεί το Θέμα παγωμένου γυαλιού, το Μαύρο OLED και το Βαθύ μπλε. Μόνο για αυτό το προφίλ.",
+  "Filament off":
+      "Ανενεργό",
+  "Oxblood (very dark red)":
+      "Μπορντό (πολύ σκούρο κόκκινο)",
+  "Forest (very dark green)":
+      "Δάσος (πολύ σκούρο πράσινο)",
+  "Borderless":
+      "Χωρίς γραμμές",
+  "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
+      "Το Νήμα φωτός χωρίς τις γραμμές ανάμεσα σε σειρές, προγράμματα και στήλες. Το φως τρέχει ακόμα εκεί που ήταν. Μόνο για αυτό το προφίλ.",
   // Settings > Appearance > Look > Deep blue (2026-12-18).
   "Deep blue":
       "Βαθύ μπλε",

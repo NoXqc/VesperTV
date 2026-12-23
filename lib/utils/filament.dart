@@ -1,0 +1,161 @@
+// Copyright (C) 2026 VesperTV contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
+/// Settings > Appearance > Look > Filament (owner, 2026-12-22, from
+/// mock-ups and a demo on their own TV: "Colours looks great"). A poster
+/// instead of panels: thin lines, big condensed type, no boxes, on black,
+/// very dark red or very dark green. The lines carry light: once the
+/// remote rests a spark leaves the clock and runs along them to what it is
+/// on, then the programme's start time is drawn in light
+/// (widgets/filament_light.dart). **Borderless** hides the lines; the
+/// spark still runs where they were.
+///
+/// The TV home in columns (TVs, computers, a phone held sideways) wears the
+/// whole look; Home and the Settings pages get its ground. Never with Frost,
+/// OLED black or Deep blue (`AppPreferences.filamentOn`).
+///
+/// Cost, measured on the owner's Homatics (dev-notes/features.md): the page
+/// draws cheaper than the boxes it replaces. Keep it so: the ground and
+/// every glow are painted once into images, no live blur, and nothing moves
+/// while the remote does.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/cyberpunk_palette.dart';
+import '../services/app_preferences.dart';
+
+/// Filament's ground: the light part, the middle, the edges, and the
+/// colour its light has by itself.
+enum FilamentGround {
+  black('black', Color(0xFF0B0B0A), Color(0xFF0B0B0A), Color(0xFF0B0B0A),
+      Color(0xFFFFA938)),
+  // Both darker than Deep blue all over (about 40 % and 50 % of its light
+  // at the brightest spot).
+  oxblood('oxblood', Color(0xFF3A0A10), Color(0xFF1E0508), Color(0xFF0B0203),
+      Color(0xFFFFA938)),
+  forest('forest', Color(0xFF09241A), Color(0xFF04130D), Color(0xFF020604),
+      Color(0xFFE9C46A));
+
+  const FilamentGround(this.id, this.glow, this.middle, this.edge, this.light);
+
+  /// What is saved.
+  final String id;
+  final Color glow, middle, edge, light;
+
+  static FilamentGround? of(String id) {
+    for (final g in values) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
+}
+
+class Filament extends InheritedWidget {
+  const Filament(
+      {super.key,
+      required this.ground,
+      this.borderless = false,
+      required super.child});
+
+  /// Null = the look is off here.
+  final FilamentGround? ground;
+
+  /// No lines between rows, programmes and columns.
+  final bool borderless;
+
+  /// The look above [context], or null when it's off.
+  static Filament? of(BuildContext context) {
+    final f = context.dependOnInheritedWidgetOfExactType<Filament>();
+    return f?.ground == null ? null : f;
+  }
+
+  static bool isOn(BuildContext context) => of(context) != null;
+
+  /// The ground above [context], or without a scope the viewer's setting
+  /// (Settings pages are routes of their own). As `DeepBlue.effective`.
+  static FilamentGround? effective(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<Filament>();
+    if (scope != null) return scope.ground;
+    return context.watch<AppPreferences?>()?.filamentOn;
+  }
+
+  /// Warm white: the text, the selected block, the time line.
+  static const cream = Color(0xFFF2EEE3);
+  static Color dim(double alpha) => cream.withValues(alpha: alpha);
+
+  /// The stronger lines (under the tabs, around the hours) and the quiet
+  /// ones between rows and programmes.
+  static final Color rule = dim(0.38);
+  static final Color hairline = dim(0.20);
+
+  /// A line's side, or none when [borderless].
+  BorderSide side(Color color, {double width = 0.75}) =>
+      borderless ? BorderSide.none : BorderSide(color: color, width: width);
+
+  /// The light's colour: the ground's own with the gold theme colours
+  /// (Platinum, Dark / Gold), else the viewer's theme colour.
+  static Color lightOf(FilamentGround ground, CyberpunkPalette palette) =>
+      palette.isMinimal || palette.id == 'dark_gold'
+          ? ground.light
+          : palette.primary;
+
+  /// [base] with the light as its accent.
+  static ColorScheme scheme(
+          FilamentGround ground, CyberpunkPalette palette, ColorScheme base) =>
+      _schemes[(ground, palette, base)] ??= () {
+        final light = lightOf(ground, palette);
+        return base.copyWith(
+            primary: light,
+            onPrimary: ground.edge,
+            primaryContainer: light,
+            onPrimaryContainer: light,
+            tertiary: light);
+      }();
+  static final _schemes =
+      <(FilamentGround, CyberpunkPalette, ColorScheme), ColorScheme>{};
+
+  // ---- type
+
+  /// The big condensed titles, numbers and clock.
+  static TextStyle poster(double size, {Color color = cream}) => TextStyle(
+      fontFamily: 'Anton', fontSize: size, height: 1.12, color: color);
+
+  /// Rows, tabs and programmes. [weight] 400-800.
+  static TextStyle text(double size,
+          {double weight = 500, Color color = cream, double spacing = 0}) =>
+      TextStyle(
+          fontFamily: 'Archivo',
+          fontSize: size,
+          color: color,
+          letterSpacing: spacing,
+          fontWeight: weight >= 650 ? FontWeight.w700 : FontWeight.w500,
+          fontVariations: [FontVariation('wght', weight)]);
+
+  /// Times, channel lines and small marks.
+  static TextStyle mono(double size, {Color color = cream}) => TextStyle(
+      fontFamily: 'VesperMono',
+      fontSize: size,
+      letterSpacing: size * 0.09,
+      color: color);
+
+  /// A programme's title as a poster: the big part and the line under it.
+  /// "Hockey LNH : Flyers c. Bruins" splits at the colon when what comes
+  /// before it is short; else the title is the big part.
+  static (String, String?) split(String title) {
+    final at = title.indexOf(':');
+    if (at < 2 || at > 24) return (title.trim(), null);
+    final head = title.substring(0, at).trim();
+    final rest = title.substring(at + 1).trim();
+    // "20:15 news", "Mission: x" with nothing after it.
+    if (rest.length < 3 || RegExp(r'\d$').hasMatch(head)) {
+      return (title.trim(), null);
+    }
+    return (head, rest);
+  }
+
+  @override
+  bool updateShouldNotify(Filament old) =>
+      ground != old.ground || borderless != old.borderless;
+}

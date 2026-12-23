@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../utils/eclipse_glow.dart';
+import '../utils/filament.dart';
+import '../utils/focus_look.dart';
 import '../utils/frost_look.dart';
 import 'frost_glass.dart';
 import 'hold_to_activate.dart';
@@ -347,30 +349,36 @@ class _TvTopPillState extends State<TvTopPill> {
         skipTraversal: true,
         onKeyEvent: _onKey,
         child: _withSub(PhonePillShell(
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(
-              child: SingleChildScrollView(
-                controller: _scroll,
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final item in widget.items)
-                      _anchored(
-                          item,
-                          _TvPillSlot(
-                            key: ValueKey('top-pill-${item.id}'),
-                            item: item,
-                            node: _nodeOf(item),
-                            width: widget.slotWidth,
-                          )),
-                  ],
+          bar: true,
+          child: Row(
+              // Filament: a bar across the screen, the clock at its end.
+              mainAxisSize:
+                  Filament.isOn(context) ? MainAxisSize.max : MainAxisSize.min,
+              children: [
+                Flexible(
+                  fit: Filament.isOn(context) ? FlexFit.tight : FlexFit.loose,
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final item in widget.items)
+                          _anchored(
+                              item,
+                              _TvPillSlot(
+                                key: ValueKey('top-pill-${item.id}'),
+                                item: item,
+                                node: _nodeOf(item),
+                                width: widget.slotWidth,
+                              )),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            if (widget.trailing case final trailing?) trailing,
-          ]),
+                if (widget.trailing case final trailing?) trailing,
+              ]),
         )),
       ),
     );
@@ -518,19 +526,32 @@ class _TvPillSlotState extends State<_TvPillSlot> {
     final lit = _focused || item.selected;
     // Frost theme: the slot's baked glass tile, white when focused.
     final frost = FrostScope.of(context);
+    // Filament: words only, the open tab a cream block.
+    final filament = FocusLook.of(context) ? null : Filament.of(context);
+    final block = filament != null && item.selected && !_focused;
+    final plain = widget.small || filament != null;
     final labelText = Text(
-      item.label,
+      filament != null ? item.label.toUpperCase() : item.label,
       maxLines: 1,
       softWrap: false,
-      style: TextStyle(
-        color: _focused
-            ? (frost ? Frost.onFocus : accent)
-            : item.selected
-                ? Colors.white
-                : Colors.white70,
-        fontSize: widget.small ? _TvTopPillState._subFontSize : 11,
-        fontWeight: lit ? FontWeight.w700 : FontWeight.w500,
-      ),
+      style: filament != null
+          ? Filament.text(widget.small ? _TvTopPillState._subFontSize : 11.5,
+              weight: block ? 800 : 700,
+              spacing: 0.5,
+              color: block
+                  ? filament.ground!.edge
+                  : _focused
+                      ? const Color(0xFFFFF7EA)
+                      : Filament.cream)
+          : TextStyle(
+              color: _focused
+                  ? (frost ? Frost.onFocus : accent)
+                  : item.selected
+                      ? Colors.white
+                      : Colors.white70,
+              fontSize: widget.small ? _TvTopPillState._subFontSize : 11,
+              fontWeight: lit ? FontWeight.w700 : FontWeight.w500,
+            ),
     );
     // The label is bold when lit: given the bold width either way (measured,
     // one Text), a sub-pill slot doesn't widen (its neighbours shifting)
@@ -538,10 +559,12 @@ class _TvPillSlotState extends State<_TvPillSlot> {
     // focus moves.
     final boldPainter = TextPainter(
       text: TextSpan(
-          text: item.label,
-          style: DefaultTextStyle.of(context)
-              .style
-              .merge(labelText.style!.copyWith(fontWeight: FontWeight.w700))),
+          text: labelText.data,
+          style: DefaultTextStyle.of(context).style.merge(filament != null
+              // The open tab's weight, the widest: nothing moves.
+              ? Filament.text(labelText.style!.fontSize!,
+                  weight: 800, spacing: 0.5)
+              : labelText.style!.copyWith(fontWeight: FontWeight.w700))),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
@@ -572,7 +595,7 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                 frost,
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 120),
-                  width: widget.small ? null : widget.width,
+                  width: plain ? null : widget.width,
                   margin: frost
                       ? EdgeInsets.zero
                       : const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
@@ -580,7 +603,7 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                   // the difference back, so a slot is the same size either way
                   // and the pill never changes height as the remote moves
                   // along it.
-                  padding: widget.small
+                  padding: plain
                       ? EdgeInsets.symmetric(
                           horizontal: _focused ? 14 : 15,
                           vertical: _focused ? 6 : 7)
@@ -594,28 +617,42 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                                   ? accent
                                   : Colors.transparent,
                               width: _focused ? 2 : 1))
-                      : EclipseGlow.over(
-                          context,
-                          focused: _focused,
-                          BoxDecoration(
-                            // The tab in use: a lighter bubble of the pill's glass,
-                            // not a grey one (owner's Apple TV photo, 2026-11-30).
-                            color: _focused
-                                ? accent.withValues(alpha: 0.22)
-                                : item.selected
-                                    ? Colors.white.withValues(alpha: 0.10)
-                                    : Colors.transparent,
-                            borderRadius: BorderRadius.circular(26),
-                            border: Border.all(
-                              color: _focused || item.onMoveStep != null
-                                  ? accent
-                                  : item.selected
-                                      ? Colors.white.withValues(alpha: 0.18)
-                                      : Colors.transparent,
-                              width: _focused ? 2 : 1,
-                            ),
-                          )),
-                  child: widget.small
+                      : block
+                          ? BoxDecoration(
+                              color: Filament.cream,
+                              // As wide as at rest elsewhere: the bar (and
+                              // the page) keeps its height as focus moves.
+                              border: Border.all(color: Colors.transparent))
+                          : filament != null && !_focused
+                              ? BoxDecoration(
+                                  color: item.onMoveStep != null
+                                      ? accent.withValues(alpha: 0.2)
+                                      : null,
+                                  border: Border.all(color: Colors.transparent))
+                              : EclipseGlow.over(
+                                  context,
+                                  focused: _focused,
+                                  BoxDecoration(
+                                    // The tab in use: a lighter bubble of the pill's glass,
+                                    // not a grey one (owner's Apple TV photo, 2026-11-30).
+                                    color: _focused
+                                        ? accent.withValues(alpha: 0.22)
+                                        : item.selected
+                                            ? Colors.white
+                                                .withValues(alpha: 0.10)
+                                            : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(26),
+                                    border: Border.all(
+                                      color: _focused || item.onMoveStep != null
+                                          ? accent
+                                          : item.selected
+                                              ? Colors.white
+                                                  .withValues(alpha: 0.18)
+                                              : Colors.transparent,
+                                      width: _focused ? 2 : 1,
+                                    ),
+                                  )),
+                  child: plain
                       ? steadyLabel
                       : Column(
                           mainAxisSize: MainAxisSize.min,

@@ -45,6 +45,30 @@ class EclipseGlow {
       {bool focused = true, bool artwork = false, double ringWidth = 2.5}) {
     if (!focused || !FocusLook.rimOf(context)) return box;
     final scheme = Theme.of(context).colorScheme;
+    if (FocusLook.lineOf(context)) {
+      // Filament: a square outline in its light, a breath of it inside, the
+      // halo; its spark is FilamentStage's. A poster keeps its corners.
+      final light = scheme.primary;
+      return EclipseDecoration(
+        BoxDecoration(
+            color: artwork ? box.color : light.withValues(alpha: 0.11),
+            image: box.image,
+            border: switch (box.border) {
+              // Its width stays (the text's place), its colour goes.
+              final Border b when b.top.width > 0 =>
+                Border.all(color: Colors.transparent, width: b.top.width),
+              _ => null,
+            },
+            gradient: artwork ? box.gradient : null,
+            borderRadius: artwork ? box.borderRadius : null,
+            shape: box.shape),
+        color: light,
+        ringWidth: artwork ? 2 : 1,
+        near: light,
+        far: light,
+        flat: true,
+      );
+    }
     return EclipseDecoration(
       artwork ? _plain(box) : _dark(box, scheme),
       color: scheme.primary,
@@ -87,14 +111,14 @@ class EclipseGlow {
 
   /// Room for the halo around the box, logical pixels.
   static const margin = 30.0;
-  static final _halos = <(int, int, int), ui.Image>{};
+  static final _halos = <(int, int, int, int, int), ui.Image>{};
 
   @visibleForTesting
   static int get halosKept => _halos.length;
 
   /// The halo of a [w] x [h] box with corners [r]: only outside the box.
-  static ui.Image _halo(int w, int h, int r) {
-    final key = (w, h, r);
+  static ui.Image _halo(int w, int h, int r, Color near, Color far) {
+    final key = (w, h, r, near.toARGB32(), far.toARGB32());
     final kept = _halos.remove(key);
     if (kept != null) return _halos[key] = kept;
     final recorder = ui.PictureRecorder();
@@ -135,14 +159,15 @@ class EclipseGlow {
   /// Draws the halo around [rect]; wide boxes share one image per height,
   /// its middle stretched.
   static void paintHalo(Canvas canvas, Rect rect, double radius,
-      {double strength = 1}) {
+      {double strength = 1, Color? near, Color? far}) {
     if (rect.isEmpty || strength <= 0) return;
     final h = rect.height.round().clamp(1, 1200);
     final r = math.min(radius, rect.shortestSide / 2).round();
     final cap = math.max(r, 24) + 24;
     final sliced = rect.width > 2 * cap + 2;
     final w = sliced ? 2 * cap + 2 : rect.width.round().clamp(1, 1200);
-    final image = _halo(w, h, r);
+    final image =
+        _halo(w, h, r, near ?? EclipseGlow.near, far ?? EclipseGlow.far);
     final paint = strength >= 1
         ? _paint
         : (Paint()
@@ -174,7 +199,10 @@ class EclipseDecoration extends BoxDecoration {
       {required Color color,
       required this.ringWidth,
       this.glint = false,
-      this.strength = 1})
+      this.strength = 1,
+      this.near = EclipseGlow.near,
+      this.far = EclipseGlow.far,
+      this.flat = false})
       : ring = color,
         super(
             color: base.color,
@@ -190,13 +218,22 @@ class EclipseDecoration extends BoxDecoration {
   final double ringWidth;
   final bool glint;
 
+  /// The halo's colours, and a ring without the bright spot (Filament).
+  final Color near, far;
+  final bool flat;
+
   /// The light's share while an animated card fades it in (leaving, it goes
   /// out at once: the next box is already lit).
   final double strength;
 
   EclipseDecoration _at(BoxDecoration other, double t) =>
       EclipseDecoration(BoxDecoration.lerp(other, base, t)!,
-          color: ring, ringWidth: ringWidth, strength: strength * t);
+          color: ring,
+          ringWidth: ringWidth,
+          near: near,
+          far: far,
+          flat: flat,
+          strength: strength * t);
 
   @override
   BoxDecoration? lerpFrom(Decoration? a, double t) => t >= 1
@@ -217,11 +254,14 @@ class EclipseDecoration extends BoxDecoration {
       other.ring == ring &&
       other.ringWidth == ringWidth &&
       other.glint == glint &&
+      other.near == near &&
+      other.far == far &&
+      other.flat == flat &&
       other.strength == strength;
 
   @override
-  int get hashCode =>
-      Object.hash(super.hashCode, base, ring, ringWidth, glint, strength);
+  int get hashCode => Object.hash(
+      super.hashCode, base, ring, ringWidth, glint, near, far, flat, strength);
 }
 
 class _EclipsePainter extends BoxPainter {
@@ -277,8 +317,19 @@ class _EclipsePainter extends BoxPainter {
         ? Rect.fromCircle(center: rect.center, radius: size.shortestSide / 2)
         : rect;
     EclipseGlow.paintHalo(canvas, box, corners.topLeft.x,
-        strength: look.strength);
+        strength: look.flat ? look.strength * 0.62 : look.strength,
+        near: look.near,
+        far: look.far);
     _base.paint(canvas, offset, configuration);
+    if (look.flat) {
+      canvas.drawRRect(
+          corners.toRRect(box).deflate(look.ringWidth / 2),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = look.ringWidth
+            ..color = look.ring.withValues(alpha: look.strength));
+      return;
+    }
     final at = box.left + _spot * box.width;
     final reach = _half * box.width;
     canvas.drawRRect(

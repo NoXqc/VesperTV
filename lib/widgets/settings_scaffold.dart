@@ -2,6 +2,7 @@ import 'baked_backdrop.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../utils/filament.dart';
 import '../utils/oled_black.dart';
 import '../utils/refined_finish.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import '../services/device_memory_service.dart';
 import '../services/home_wallpaper.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/reveal_on_screen.dart';
+import 'filament_light.dart';
 
 /// Every Settings-family screen's background used to be whatever flat,
 /// near-black surface `ThemeData.scaffoldBackgroundColor` happened to
@@ -419,6 +421,10 @@ class _SettingsBackdropState extends State<SettingsBackdrop> {
     if (DeepBlue.effective(context)) {
       return const DeepBlueBackdrop(shootingStars: false);
     }
+    // Filament (utils/filament.dart): its ground.
+    if (Filament.effective(context) case final ground?) {
+      return FilamentBackdrop(ground);
+    }
     return BakedBackdrop(layers: [
       BoxDecoration(
         color: Colors.black,
@@ -459,6 +465,10 @@ class _SettingsGradientBackground extends StatelessWidget {
     // Deep blue (utils/deep_blue.dart): the night sky in place of black.
     if (DeepBlue.effective(context)) {
       return const DeepBlueBackdrop(shootingStars: false);
+    }
+    // Filament (utils/filament.dart): its ground.
+    if (Filament.effective(context) case final ground?) {
+      return FilamentBackdrop(ground);
     }
     // OLED black (the TV home): pure black, no palette light.
     if (!RefinedFinish.of(context) || OledBlack.of(context)) {

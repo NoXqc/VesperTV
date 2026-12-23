@@ -1292,6 +1292,17 @@ class AppConstants {
   /// puts it back.
   static const String keyDeepBlueBefore = 'vesper_deep_blue_before';
 
+  /// Settings > Appearance > Look > Filament (per viewer): '' = off, or a
+  /// `FilamentGround` id: 'black', 'oxblood', 'forest' (utils/filament.dart).
+  static const String keyFilament = 'vesper_filament';
+
+  /// Filament without its lines (per viewer, off).
+  static const String keyFilamentBorderless = 'vesper_filament_borderless';
+
+  /// What Filament turned off (per viewer): 'frost', 'oled' or 'deep_blue';
+  /// Filament off puts it back.
+  static const String keyFilamentBefore = 'vesper_filament_before';
+
   /// Settings > Appearance > Guide text (per viewer): the Timeline guide's
   /// programme titles and channel names. '' = white, 'accent' = the
   /// palette colour, or a `GroupColor` id (`guideTextColorOf`).

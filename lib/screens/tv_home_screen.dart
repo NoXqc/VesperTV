@@ -19,8 +19,11 @@ import '../widgets/group_icon_picker.dart';
 import '../widgets/group_icon_view.dart';
 import '../widgets/group_multi_pick.dart';
 import '../utils/eclipse_glow.dart';
+import '../utils/filament.dart';
 import '../utils/focus_look.dart';
 import '../utils/frost_look.dart';
+import '../widgets/filament_details.dart';
+import '../widgets/filament_light.dart';
 import '../widgets/frost_bake.dart';
 import '../widgets/frost_glass.dart';
 import '../utils/oled_black.dart';
@@ -436,6 +439,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   /// Deep blue on for this build (`AppPreferences.deepBlueOn`).
   bool _deepBlue = false;
+
+  /// Filament (utils/filament.dart): its ground for this build, null = off.
+  /// [_filament] is the whole look, for the TV home in columns; a portrait
+  /// phone only gets the ground.
+  FilamentGround? _filamentGround;
+  FilamentGround? _filament;
+
+  /// The line under the tabs and the one beside the groups: the spark's way.
+  final _filamentRule = GlobalKey();
+  final _filamentDivider = GlobalKey();
   bool _frostWarmed = false;
 
   /// Frost: the backdrop and the panels lying still on it as one picture
@@ -7966,7 +7979,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         child: Padding(
           padding: EdgeInsets.fromLTRB(
               _fullVideo ? 16 : 0, 0, _fullVideo ? 16 : 0, 8),
-          child: _besidePill(Center(
+          child: _besidePill(_filamentBar(Center(
             child: TimedSubtree('tabs',
                 child: TvTopPill(
                   items: _pillItems(),
@@ -7981,11 +7994,29 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     if (has) _onColumnFocus(0);
                   },
                 )),
-          )),
+          ))),
         ),
       ),
     );
   }
+
+  /// Filament: the tabs stand on a line across the screen.
+  Widget _filamentBar(Widget tabs) => DecoratedBox(
+        key: _filamentRule,
+        decoration: _filament == null
+            ? const BoxDecoration()
+            : FilamentLines(
+                bottom: true,
+                color: context.read<AppPreferences>().filamentBorderless
+                    ? null
+                    : Filament.rule),
+        // As tall as the pill it replaces: the guide below keeps its whole
+        // rows (a shorter bar left the last one half cut).
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: _filament == null ? 0 : 56),
+          child: tabs,
+        ),
+      );
 
   /// Computers, full-video guide: Stop. The small preview has it in its
   /// corner; over the whole picture the guide (Expand) would cover it.
@@ -9632,6 +9663,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // Deep blue (utils/deep_blue.dart): the original look on a night sky,
     // never with Frost or OLED black.
     _deepBlue = prefs.deepBlueOn;
+    _filamentGround = prefs.filamentOn;
+    _filament = PhoneLayout.portrait(MediaQuery.sizeOf(context))
+        ? null
+        : _filamentGround;
     // The glass images made now, the first frame, not on a remote press.
     if (_frost && !_frostWarmed) {
       _frostWarmed = true;
@@ -9642,12 +9677,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             on: prefs.oledBlack,
             child: DeepBlue(
               on: _deepBlue,
-              child: FrostScope(
-                on: _frost,
-                child: FrostBakeScope(
-                    bake: _frostBake,
-                    child: PerfDiagnostics.timedSync(
-                        'homeBuild', () => _build(context)))),
+              child: Filament(
+                ground: _filament,
+                borderless: prefs.filamentBorderless,
+                child: FrostScope(
+                  on: _frost,
+                  child: FrostBakeScope(
+                      bake: _frostBake,
+                      child: _filamentStage(
+                          prefs,
+                          PerfDiagnostics.timedSync(
+                              'homeBuild', () => _build(context))))),
+              ),
             )));
     PerfDiagnostics.part('homeMake', sw.elapsedMicroseconds);
     _lastBuilt = built;
@@ -9656,6 +9697,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     return built;
   }
+
+  /// Filament's light over the page ([page] built first: it says whether
+  /// the guide is over full-screen video, where the light never runs).
+  /// Always there, so turning the look on doesn't build the page again.
+  Widget _filamentStage(AppPreferences prefs, Widget page) => FilamentStage(
+        on: _filament != null && !_fullVideo && !_fullArt,
+        light: Filament.lightOf(
+            _filament ?? FilamentGround.black, prefs.palette),
+        ruleKey: _filamentRule,
+        dividerKey: _filamentDivider,
+        child: page,
+      );
 
   /// Apple TV: the remote's place on On Demand's sub-pill when last reported.
   bool _lastOnSubPill = false;
@@ -9715,6 +9768,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _logosOnly = prefs.guideLogosOnly;
     _columnLineColor =
         columnLineColorOf(prefs.columnLines, Theme.of(context).colorScheme);
+    // Filament's own lines, unless the viewer chose a colour for them.
+    if (_filament != null) {
+      if (prefs.filamentBorderless) {
+        _columnLineColor = Colors.transparent;
+      } else if (_columnLineColor == null || _columnLineColor!.a == 0) {
+        _columnLineColor = Filament.hairline;
+      }
+    }
     _guideTextColor =
         guideTextColorOf(prefs.guideTextColor, Theme.of(context).colorScheme);
     // Turning the phone to portrait lands on the content page (what was
@@ -9732,7 +9793,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // its own doc comment) rather than reimplementing the seeding/override
     // here a second time — this screen (top bar, sidebar, live list) is
     // exactly the surface a second copy would silently diverge from.
-    final darkScheme = buildPaletteColorScheme(prefs.palette, Brightness.dark);
+    var darkScheme = buildPaletteColorScheme(prefs.palette, Brightness.dark);
+    if (_filament case final ground?) {
+      darkScheme = Filament.scheme(ground, prefs.palette, darkScheme);
+    }
 
     final isBrowseTab = _isBrowseTab(_tab);
     // Only meaningful on the Live TV/Favorites side (the browse tabs have
@@ -9791,10 +9855,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
     return Theme(
       data: RefinedFinish.apply(
-          ThemeData(colorScheme: darkScheme, useMaterial3: true),
-          prefs.refinedFinish,
+          _filament == null
+              ? ThemeData(colorScheme: darkScheme, useMaterial3: true)
+              : ThemeData(
+                  colorScheme: darkScheme,
+                  useMaterial3: true,
+                  fontFamily: 'Archivo'),
+          prefs.refinedFinish && _filament == null,
           quiet: prefs.quietFocus,
-          rim: prefs.palette.rimLight),
+          rim: prefs.palette.rimLight,
+          line: _filament != null),
       // Back walks out one column at a time — content -> groups -> tabs —
       // and only exits the app from the tabs column (it used to exit
       // straight from anywhere, including deep inside the guide).
@@ -9834,7 +9904,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                               ? (_fullVideo
                                   ? const SizedBox.expand()
                                   : const DeepBlueBackdrop())
-                              : const SettingsGradientBackground())),
+                              : _filamentGround != null
+                                  ? (_fullVideo
+                                      ? const SizedBox.expand()
+                                      : FilamentBackdrop(_filamentGround!))
+                                  : const SettingsGradientBackground())),
               if (_fullVideo)
                 Positioned.fill(
                   child: ColoredBox(
@@ -10186,6 +10260,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                                     !groupsHeld)),
                                           ),
                                           VerticalDivider(
+                                              key: _filamentDivider,
                                               width: _frost || _hidesPassedColumns &&
                                                       _focusDepth > 1 &&
                                                       !groupsHeld
@@ -10236,7 +10311,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   !prefs.guideExpanded &&
                   !_timelineFilterActive)
                 Positioned(
-                  top: 12,
+                  // Filament's tabs reach the right edge: under them.
+                  top: _filament != null &&
+                          _topPill &&
+                          !(prefs.topPillSlides && _focusDepth > 0)
+                      ? 76
+                      : 12,
                   right: 12,
                   child: SafeArea(
                     child: IgnorePointer(
@@ -11716,6 +11796,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             playlist.userGroups.length,
         currentPlaylistId: currentPlaylistId);
 
+    // Filament: the rows are numbered instead of wearing icons.
+    var ordinal = 0;
     return Column(
       children: [
         Expanded(
@@ -11751,6 +11833,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         icon: Icons.star,
                         label: tr('Favourites'),
                         selected: effectiveGroup == _favoritesGroupSentinel,
+                        ordinal: ++ordinal,
                         collapsed: collapsed,
                         fontSize: _groupFontSize,
                         focusNode: _firstGroupRowFocusNode,
@@ -11771,6 +11854,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     _buildLiveSearchGroupRow(
                       active: effectiveGroup == _searchGroupSentinel,
                       collapsed: collapsed,
+                      ordinal: ++ordinal,
                     ),
                     // A group like Favourites (owner, 2026-12-10): the
                     // channels watched last, newest first, in the list or
@@ -11783,6 +11867,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                           icon: Icons.history,
                           label: tr('History'),
                           selected: effectiveGroup == _historyColorKey,
+                          ordinal: ++ordinal,
                           collapsed: collapsed,
                           fontSize: _groupFontSize,
                           tint: GroupColor.of(
@@ -11804,6 +11889,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                           icon: Icons.replay,
                           label: tr('Catch-up'),
                           selected: effectiveGroup == _catchupGroupSentinel,
+                          ordinal: ++ordinal,
                           collapsed: collapsed,
                           fontSize: _groupFontSize,
                           focusNode: _catchupRowFocusNode,
@@ -11827,6 +11913,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                           icon: Icons.fiber_new_outlined,
                           label: tr('Recently added'),
                           selected: effectiveGroup == _recentGroupSentinel,
+                          ordinal: ++ordinal,
                           collapsed: collapsed,
                           fontSize: _groupFontSize,
                           tint: GroupColor.of(playlist.groupColorOf(
@@ -11847,6 +11934,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                       _GroupRow(
                         key: ValueKey(_groupKey(_myGroupsId, title)),
                         icon: Icons.folder_special_outlined,
+                        ordinal: ++ordinal,
                         label: title,
                         count: showCounts
                             ? playlist.liveGroupCountShown(null, title)
@@ -11883,6 +11971,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         key: ValueKey(_groupKey(group.playlistId, group.title)),
                         icon: _groupLockIcon(playlist, group) ??
                             Icons.grid_view_rounded,
+                        ordinal: ++ordinal,
                         label: group.title,
                         detail: mixed
                             ? playlist.playlistNameFor(group.playlistId)
@@ -12887,6 +12976,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Widget _buildLiveSearchGroupRow({
     required bool active,
     required bool collapsed,
+    int? ordinal,
   }) {
     if (!active || collapsed || _compact) {
       final label = _liveSearchQuery.trim();
@@ -12896,6 +12986,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           focusNode: _liveSearchGroupRowNode,
           icon: Icons.search,
           label: label.isEmpty ? tr('Search') : label,
+          ordinal: ordinal,
           selected: active,
           collapsed: collapsed,
           fontSize: _groupFontSize,
@@ -13366,6 +13457,22 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     return list;
   }
 
+  /// The preview box's frame beside the details: rounded, or Filament's
+  /// square one on a thin line (none when it's borderless).
+  BoxDecoration get _previewFrame => _filament != null
+      ? BoxDecoration(
+          color: const Color(0x66000000),
+          border: Border.all(
+              color: context.read<AppPreferences>().filamentBorderless
+                  ? Colors.transparent
+                  : Filament.dim(0.34),
+              width: 1))
+      : BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: Colors.white.withValues(alpha: 0.18), width: 1.5),
+        );
+
   Widget _buildLiveRegion(PlaylistManager playlist, EpgService epg) {
     // Kick off the live channel list's first load the moment this tab is
     // actually shown — see ensureLiveChannelsLoaded's doc comment for why
@@ -13475,13 +13582,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                               flex: 2,
                               child: Container(
                                 clipBehavior: Clip.antiAlias,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.18),
-                                      width: 1.5),
-                                ),
+                                decoration: _previewFrame,
                                 child: _buildTimelinePreviewBox(channel),
                               ),
                             )
@@ -13492,13 +13593,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                               : Container(
                                   width: fixedPreviewWidth,
                                   clipBehavior: Clip.antiAlias,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.18),
-                                        width: 1.5),
-                                  ),
+                                  decoration: _previewFrame,
                                   child: _buildTimelinePreviewBox(channel),
                                 ),
                       Expanded(
@@ -15433,9 +15528,13 @@ class _SelectableRow extends StatefulWidget {
     this.labelBuilder,
     this.tint,
     this.liveStyleId,
+    this.ordinal,
   });
 
   final String label;
+
+  /// Filament: the row's number in its column, in place of its icon.
+  final int? ordinal;
 
   /// Favourites / History / Catch-up / Recently added wear a colour
   /// (hold OK > Colour…) like a group: a fade while the remote is
@@ -15476,9 +15575,9 @@ class _SelectableRow extends StatefulWidget {
 class _SelectableRowState extends State<_SelectableRow> {
   bool _focused = false;
 
-  Widget _label(TextStyle style) =>
+  Widget _label(TextStyle style, {bool upper = false}) =>
       widget.labelBuilder?.call(style) ??
-      WholeWordsText(widget.label,
+      WholeWordsText(upper ? widget.label.toUpperCase() : widget.label,
           maxLines: 2, overflow: TextOverflow.ellipsis, style: style);
 
   @override
@@ -15524,9 +15623,19 @@ class _SelectableRowState extends State<_SelectableRow> {
     final focusedForeground = frost
         ? Frost.onFocus
         : FocusLook.focusedText(context, scheme.primary);
-    final foregroundColor = _focused
-        ? focusedForeground
-        : (isPlaying && !quiet && !frost ? scheme.primary : Colors.white);
+    // Filament: no box; the open one is a cream block, the others stand on
+    // a thin line, numbered.
+    final filament = quiet ? null : Filament.of(context);
+    final block = filament != null && isPlaying;
+    final foregroundColor = block
+        ? filament.ground!.edge
+        : _focused
+            ? focusedForeground
+            : filament != null
+                ? Filament.cream
+                : (isPlaying && !quiet && !frost
+                    ? scheme.primary
+                    : Colors.white);
     // `scheme.tertiary` — a dedicated icon/symbol-glyph accent, separate
     // from the text/border/gradient accent (`scheme.primary`) — see
     // `buildPaletteColorScheme`'s own doc comment for why (Habs: white
@@ -15539,7 +15648,12 @@ class _SelectableRowState extends State<_SelectableRow> {
                 ? scheme.tertiary
                 : Colors.white70;
     final leadingWidget = widget.leading ??
-        Icon(widget.icon, color: iconColor, size: _rowIconSize);
+        (filament != null && widget.ordinal != null
+            ? _FilamentNumber(widget.ordinal!,
+                block ? filament.ground!.edge : scheme.primary)
+            : Icon(widget.icon,
+                color: block ? filament.ground!.edge : iconColor,
+                size: _rowIconSize));
     // Compact UI: one size smaller than the row's own (14 = body text).
     final fontSize = _compactUi ? (widget.fontSize ?? 14) - 1 : widget.fontSize;
 
@@ -15555,7 +15669,9 @@ class _SelectableRowState extends State<_SelectableRow> {
         // below has the full story on why changing a focus widget's
         // ancestor shape between builds corrupts its FocusNode on real
         // hardware; the same rule applies one level up, here.
-        decoration: frost
+        decoration: filament != null && !_focused
+            ? _filamentRow(filament, open: widget.selected)
+            : frost
             ? const BoxDecoration()
             : quiet
             ? (_focused
@@ -15617,7 +15733,9 @@ class _SelectableRowState extends State<_SelectableRow> {
               : null,
           active: RefinedFinish.of(context) && _focused,
           child: Material(
-            color: _focused || frost ? Colors.transparent : unfocusedColor,
+            color: _focused || frost || filament != null
+                ? Colors.transparent
+                : unfocusedColor,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
               // A persistent marker for "this is actually the active tab /
@@ -15641,7 +15759,7 @@ class _SelectableRowState extends State<_SelectableRow> {
                           width: FocusLook.outlineWidth)
                       : FocusLook.ring(context,
                           BorderSide(color: scheme.primary, width: 2.5)))
-                  : widget.selected && !quiet
+                  : widget.selected && !quiet && filament == null
                       ? BorderSide(color: scheme.primary, width: 1.5)
                       : BorderSide.none,
             ),
@@ -15678,7 +15796,7 @@ class _SelectableRowState extends State<_SelectableRow> {
                               clipBehavior: Clip.none,
                               children: [
                                 leadingWidget,
-                                if (isPlaying)
+                                if (isPlaying && !block)
                                   Positioned(
                                     right: -3,
                                     top: -3,
@@ -15699,14 +15817,28 @@ class _SelectableRowState extends State<_SelectableRow> {
                                   children: [
                                     Row(
                                       children: [
-                                        if (isPlaying) ...[
+                                        if (isPlaying && !block) ...[
                                           Icon(Icons.play_arrow,
                                               size: 14, color: scheme.tertiary),
                                           const SizedBox(width: 4),
                                         ],
                                         Expanded(
                                           child: _label(
-                                            TextStyle(
+                                            upper: filament != null,
+                                            filament != null
+                                                // The tabs column is narrow:
+                                                // capitals a size smaller.
+                                                ? Filament.text(
+                                                    (fontSize ?? 14) -
+                                                        (widget.ordinal == null
+                                                            ? 2
+                                                            : 0),
+                                                    weight: _focused || block
+                                                        ? 780
+                                                        : 620,
+                                                    spacing: 0.3,
+                                                    color: foregroundColor)
+                                                : TextStyle(
                                               color: foregroundColor,
                                               fontSize: fontSize,
                                               fontWeight:
@@ -15760,6 +15892,32 @@ class _SelectableRowState extends State<_SelectableRow> {
       ),
     );
   }
+}
+
+/// Filament's row: a cream block when it's the [open] one, else a thin line
+/// under it.
+Decoration _filamentRow(Filament look, {required bool open}) => FilamentLines(
+    fill: open ? Filament.cream : null,
+    bottom: !open,
+    color: look.borderless ? null : Filament.hairline);
+
+/// Filament: a row's number, where the other looks have an icon.
+class _FilamentNumber extends StatelessWidget {
+  const _FilamentNumber(this.number, this.color);
+  final int number;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: _rowIconSize + 2,
+        height: _rowIconSize,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text('$number'.padLeft(2, '0'),
+              maxLines: 1, style: Filament.mono(8.5, color: color)),
+        ),
+      );
 }
 
 /// A row's focus surface: the Frost theme's baked glass tile ([frost] set:
@@ -15900,10 +16058,14 @@ class _GroupRow extends StatefulWidget {
     this.detail,
     this.iconWrap,
     this.iconBuilder,
+    this.ordinal,
   });
 
   final IconData icon;
   final String label;
+
+  /// See [_SelectableRow.ordinal].
+  final int? ordinal;
 
   /// Drawn instead of [icon] (an own Movies / TV Shows group's logo).
   final Widget Function(double size, Color color)? iconBuilder;
@@ -16096,6 +16258,7 @@ class _GroupRowState extends State<_GroupRow> {
     // OLED black: none behind a row the remote isn't on either.
     final backgroundColor =
         (_focused ||
+                Filament.isOn(context) ||
                 widget.selected ||
                 OledBlack.of(context) ||
                 DeepBlue.of(context) ||
@@ -16107,16 +16270,28 @@ class _GroupRowState extends State<_GroupRow> {
     // 2026-11-25: a gradient instead of an outline and coloured name),
     // whenever the remote isn't on it: on it, the usual highlight.
     final tint = _focused || widget.moving ? null : widget.tint;
-    final foregroundColor = highlighted ? focusedForeground : Colors.white;
+    // Filament: see _SelectableRow.
+    final filament = quiet ? null : Filament.of(context);
+    final block =
+        filament != null && widget.selected && !_focused && !widget.moving;
+    final foregroundColor = block
+        ? filament.ground!.edge
+        : highlighted
+            ? focusedForeground
+            : filament != null
+                ? Filament.cream
+                : Colors.white;
     // `scheme.tertiary` — a dedicated icon/symbol-glyph accent, separate
     // from the text/border/gradient accent (`focusedForeground`) — see
     // `buildPaletteColorScheme`'s own doc comment for why (Habs: white
     // contour/text, blue icons).
-    final iconColor = frost && _focused
-        ? Frost.ink(scheme.primary)
-        : highlighted
-            ? (quiet ? Colors.white : scheme.tertiary)
-            : Colors.white70;
+    final iconColor = block
+        ? filament.ground!.edge
+        : frost && _focused
+            ? Frost.ink(scheme.primary)
+            : highlighted
+                ? (quiet ? Colors.white : scheme.tertiary)
+                : Colors.white70;
 
     // Compact UI: one size smaller (see _SelectableRow).
     final fontSize = _compactUi ? (widget.fontSize ?? 14) - 1 : widget.fontSize;
@@ -16125,6 +16300,13 @@ class _GroupRowState extends State<_GroupRow> {
       children: [
         if (widget.iconBuilder != null && !widget.moving)
           widget.iconBuilder!(_rowIconSize, iconColor)
+        else if (filament != null &&
+            widget.ordinal != null &&
+            !widget.moving &&
+            // A lock says something a number doesn't.
+            (widget.icon == Icons.grid_view_rounded ||
+                widget.icon == Icons.folder_special_outlined))
+          _FilamentNumber(widget.ordinal!, block ? iconColor : scheme.primary)
         else
           Icon(widget.moving ? Icons.swap_vert : widget.icon,
               color: iconColor, size: _rowIconSize),
@@ -16167,7 +16349,9 @@ class _GroupRowState extends State<_GroupRow> {
               // comment just below has the full story on why changing a
               // focus widget's ancestor shape between builds corrupts its
               // FocusNode on real hardware.
-              decoration: frost
+              decoration: filament != null && !_focused && !widget.moving
+                  ? _filamentRow(filament, open: widget.selected)
+                  : frost
                   ? const BoxDecoration()
                   : quiet && !widget.moving
                   ? (_focused
@@ -16239,7 +16423,7 @@ class _GroupRowState extends State<_GroupRow> {
                                     context,
                                     BorderSide(
                                         color: scheme.primary, width: 2.5)))
-                            : widget.selected && !quiet
+                            : widget.selected && !quiet && filament == null
                                 ? BorderSide(color: scheme.primary, width: 1.5)
                                 : BorderSide.none,
                   ),
@@ -16269,10 +16453,18 @@ class _GroupRowState extends State<_GroupRow> {
                                     highlighted ? foregroundColor : null,
                                     fontSize,
                                     Text(
-                                      widget.label,
+                                      filament != null
+                                          ? widget.label.toUpperCase()
+                                          : widget.label,
                                       maxLines: widget.detail == null ? 2 : 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
+                                      style: filament != null
+                                          ? Filament.text(fontSize ?? 14,
+                                              weight:
+                                                  _focused || block ? 780 : 620,
+                                              spacing: 0.3,
+                                              color: foregroundColor)
+                                          : TextStyle(
                                         color: foregroundColor,
                                         fontSize: fontSize,
                                         fontWeight: highlighted
@@ -17550,9 +17742,10 @@ class PillBarStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLoading = context.select<PlaylistManager, bool>((p) => p.isLoading);
     if (!showClock && !isLoading) return const SortJobPill();
+    final filament = Filament.isOn(context);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       const SortJobPill(),
-      Container(width: 1, height: 26, color: Colors.white24),
+      if (!filament) Container(width: 1, height: 26, color: Colors.white24),
       const SizedBox(width: 14),
       if (isLoading)
         const SizedBox(
@@ -17563,12 +17756,14 @@ class PillBarStatus extends StatelessWidget {
         ),
       if (isLoading && showClock) const SizedBox(width: 10),
       if (showClock)
-        const _TvClockText(
-            style: TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w600)),
-      const SizedBox(width: 18),
+        _TvClockText(
+            style: filament
+                ? Filament.poster(27)
+                : const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600)),
+      SizedBox(width: filament ? 4 : 18),
     ]);
   }
 }
@@ -17850,6 +18045,22 @@ class _GuideNowPanel extends StatelessWidget {
     }
 
     final now = DateTime.now();
+    if (!compact && Filament.isOn(context)) {
+      final live = program != null && program.isNowPlaying(now);
+      final ms = program?.stop.difference(program.start).inMilliseconds ?? 0;
+      return FilamentDetails(
+        channel: program == null ? null : channel?.name,
+        title: program?.title ?? channel!.name,
+        start: program == null ? null : timeFormat.format(program.start),
+        stop: program == null ? null : timeFormat.format(program.stop),
+        done: live && ms > 0
+            ? now.difference(program.start).inMilliseconds / ms
+            : null,
+        about: program == null
+            ? noGuideDataLabel(epg.guideLoading)
+            : program.description,
+      );
+    }
     return Padding(
       padding: compact
           ? const EdgeInsets.fromLTRB(12, 6, 12, 8)
@@ -19757,7 +19968,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
             ],
           ),
         ),
-        Divider(height: 1, color: _guideLine(context)),
+        Divider(height: 1, color: _guideRule(context)),
         Expanded(
           // Always a Stack (the rows keep their place in the tree): the
           // open details card sits over the gap.
@@ -19956,11 +20167,13 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
                                     left: nowX,
                                     top: 0,
                                     bottom: 0,
-                                    child: const IgnorePointer(
+                                    child: IgnorePointer(
                                       child: SizedBox(
-                                        width: 2,
-                                        child:
-                                            ColoredBox(color: Colors.redAccent),
+                                        width: Filament.isOn(context) ? 1 : 2,
+                                        child: ColoredBox(
+                                            color: Filament.isOn(context)
+                                                ? Filament.cream
+                                                : Colors.redAccent),
                                       ),
                                     ),
                                   ),
@@ -20011,6 +20224,14 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
 /// lines colour, or under the Frost theme a soft one when none is chosen.
 Color? _guideLine(BuildContext context) =>
     _columnLineColor ?? (FrostScope.of(context) ? Frost.line : null);
+
+/// The line under the hours: Filament's stronger one, else [_guideLine].
+Color? _guideRule(BuildContext context) {
+  final filament = Filament.of(context);
+  return filament != null && !filament.borderless
+      ? Filament.rule
+      : _guideLine(context);
+}
 
 /// Frost theme: a light band behind the guide row the remote is on ([row];
 /// null = the remote is elsewhere), following the rows' scroll.
@@ -20065,6 +20286,8 @@ class _TimeRuler extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final timeFormat = TimeFormat.hm;
+    final filament = Filament.isOn(context);
+    final now = DateTime.now();
     final firstTick = DateTime(
             windowStart.year,
             windowStart.month,
@@ -20090,8 +20313,26 @@ class _TimeRuler extends StatelessWidget {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(timeFormat.format(tick),
-                    style:
-                        const TextStyle(color: Colors.white70, fontSize: 12)),
+                    style: filament
+                        ? Filament.mono(9.5)
+                        : const TextStyle(color: Colors.white70, fontSize: 12)),
+              ),
+            ),
+          ),
+        // Filament: the time now, a small tag at the head of its line.
+        if (filament && now.isAfter(windowStart) && now.isBefore(windowEnd))
+          Positioned(
+            left: now.difference(windowStart).inMinutes * pixelsPerMinute,
+            top: 0,
+            bottom: 0,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                color: Filament.cream,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                child: Text(timeFormat.format(now),
+                    style: Filament.mono(8.5,
+                        color: Filament.of(context)!.ground!.edge)),
               ),
             ),
           ),
@@ -20180,7 +20421,9 @@ class _TimelineFilterButtonState extends State<_TimelineFilterButton> {
                 },
                 borderRadius: BorderRadius.circular(6),
                 child: Container(
-                  decoration: RefinedFinish.decorate(
+                  decoration: Filament.isOn(context) && !_focused
+                      ? const BoxDecoration()
+                      : RefinedFinish.decorate(
                       context,
                       BoxDecoration(
                         color: _focused
@@ -20935,6 +21178,7 @@ class _ChannelLabel extends StatelessWidget {
   /// faint fill. Its NOW PLAYING tag is on the programme row
   /// ([_BlockNowPlaying]): in the column it ran over Logos only's logo.
   Widget _content(BuildContext context, bool playing) {
+    final filament = Filament.of(context);
     final tag = playlistTag;
     // The top strip (playlist name, REC, 4K) takes room above the row's
     // content; Logos only makes that room above its logo itself.
@@ -20967,7 +21211,10 @@ class _ChannelLabel extends StatelessWidget {
                   '$n',
                   maxLines: 1,
                   textAlign: TextAlign.right,
-                  style: TextStyle(color: Colors.white60, fontSize: fontSize),
+                  style: filament != null
+                      ? Filament.mono(8.5,
+                          color: Theme.of(context).colorScheme.primary)
+                      : TextStyle(color: Colors.white60, fontSize: fontSize),
                 ),
               ),
             if (number != null) SizedBox(width: _numberGap),
@@ -20997,9 +21244,14 @@ class _ChannelLabel extends StatelessWidget {
                 child: GuideChannelName(
                   channel: channel,
                   twoLines: wrap && !(_compactUi && strip),
-                  style: TextStyle(
-                      color: _guideTextColor ?? Colors.white,
-                      fontSize: fontSize),
+                  style: filament != null
+                      ? Filament.text(fontSize,
+                          weight: 700,
+                          spacing: 0.2,
+                          color: _guideTextColor ?? Filament.cream)
+                      : TextStyle(
+                          color: _guideTextColor ?? Colors.white,
+                          fontSize: fontSize),
                 ),
               ),
             ],
@@ -21013,7 +21265,15 @@ class _ChannelLabel extends StatelessWidget {
     // The playing channel: a faint fill. No bar on its left edge any more
     // (Kal-el23, 2026-12-11: "it would look cleaner"; the NOW PLAYING tag
     // already marks the row). The amber "moving" outline stays outermost.
-    final shown = !playing
+    final shown = filament != null
+        ? DecoratedBox(
+            decoration: FilamentLines(
+                fill: playing ? scheme.primary.withValues(alpha: 0.10) : null,
+                bottom: true,
+                color: filament.borderless ? null : Filament.hairline),
+            child: row,
+          )
+        : !playing
         ? row
         : DecoratedBox(
             decoration: BoxDecoration(
@@ -21317,9 +21577,12 @@ class _TimelineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     // Frost theme: TiviMate's blocks, 2 px apart; with Refined finish the
     // glass bubbles, 6 px apart (else 8).
-    final inset = FrostScope.of(context)
-        ? (RefinedFinish.of(context) ? 3.0 : 1.0)
-        : 4.0;
+    // Filament: no gaps, thin lines between them.
+    final inset = Filament.isOn(context)
+        ? 0.0
+        : FrostScope.of(context)
+            ? (RefinedFinish.of(context) ? 3.0 : 1.0)
+            : 4.0;
     final now = DateTime.now();
     // Deduped by (start, stop) — a provider/merged-EPG duplicate entry
     // (two programmes with identical start/stop for the same channel) used
@@ -21924,8 +22187,11 @@ class _ProgramBlockState extends State<_ProgramBlock> {
     final frost = FrostScope.of(context) && !(quiet && _focused);
     final focusText =
         frost ? Frost.onFocus : FocusLook.focusedText(context, accent);
+    // Filament: no box, a thin line before and under it; the focused one is
+    // drawn by its light (EclipseGlow.over).
+    final filament = quiet ? null : Filament.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 1),
+      padding: EdgeInsets.symmetric(horizontal: filament != null ? 0 : 1),
       // Same HoldToActivate-over-InkWell shape as the plain live list's
       // rows — a held Select here now opens _showChannelOptions, the
       // one thing that plain hold-to-favorite couldn't do for a block
@@ -21981,7 +22247,10 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                     // Compact UI's 40 px row holds one line.
                     maxLines: _compactUi ? 1 : 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: (filament != null
+                            ? Filament.text(12, weight: _focused ? 700 : 520)
+                            : const TextStyle())
+                        .copyWith(
                         // Guide text (Settings > Appearance): the chosen
                         // colour, dimmed like white for placeholders and
                         // past programmes; focus keeps the theme's.
@@ -22019,8 +22288,29 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                   return Padding(
                     padding: EdgeInsets.only(left: inset),
                     child: _withPlaceLine(_frostBlock(frost, Container(
-                      clipBehavior: frost ? Clip.none : Clip.antiAlias,
-                      decoration: frost ? null : RefinedFinish.decorate(
+                      // Filament: nothing sticks out, a clip per block costs.
+                      clipBehavior: frost || filament != null
+                          ? Clip.none
+                          : Clip.antiAlias,
+                      decoration: filament != null && !_focused
+                          ? FilamentLines(
+                              // Over the video: dark enough to read.
+                              fill: widget.translucent
+                                  ? filament.ground!.edge.withValues(
+                                      alpha: widget.isNow
+                                          ? guideNowFillAlpha(context
+                                              .read<AppPreferences>()
+                                              .guideOverlayOpacity)
+                                          : 0.45)
+                                  : null,
+                              // Not where the view begins: the channel
+                              // column's own line is there already.
+                              left: widget.blockLeft > scrollX + 0.5,
+                              bottom: true,
+                              color: filament.borderless
+                                  ? null
+                                  : Filament.hairline)
+                          : frost ? null : RefinedFinish.decorate(
                           context,
                           BoxDecoration(
                             color: _focused

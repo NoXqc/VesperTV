@@ -312,6 +312,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "1099e67c9635be3e",
+    "category": "Live TV",
+    "title": "Thin lines and light instead of boxes",
+    "answer": "For TVs and computers: the TV screen drops its boxes for thin lines and big type, on black, oxblood (a very dark red) or forest (a very dark green). Once you stop pressing, a spark of light runs along the lines to what you are on and the programme's start time lights up; then again every 20 seconds, never over a full-screen video. The light is amber or brass, or your theme colour if you picked another one than gold. Borderless , under it, hides the lines: the spark still runs where they were. Turns Frost theme, OLED black and Deep blue off; turned off, the one you had comes back. Just for this profile.",
+    "controls": "Settings → Appearance → Look → Filament",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "c251932bd4adae38",
     "category": "Live TV",
     "title": "A quieter look: less glow and flash",
@@ -1155,7 +1163,7 @@
     "id": "347ed1c9eaa4da91",
     "category": "Movies & Shows",
     "title": "Read a story aloud",
-    "answer": "On a story, Read it (under Read the full story) reads the headline and its summary aloud with the device's own voice; in the full story, ← / → reach Read it at the top beside the code, and it reads the title, headings, paragraphs and quotes (not the captions). It becomes Stop reading while it speaks and goes back when it's done. In the outlet's language when the device has that voice. It stops when you press Stop, go Back, open another page or a channel, or leave VesperTV: it never talks over a video. Where the device has a text-to-speech voice (Android boxes and phones; not computers).",
+    "answer": "On a story, Read it (under Read the full story) reads the headline and its summary aloud with the device's own voice; in the full story, ← / → reach Read it at the top beside the code, and it reads the title, headings, paragraphs and quotes (not the captions). It becomes Stop reading while it speaks and goes back when it's done. On Android, a speed button sits beside Stop reading (0.75x to 4x; also in Settings > News > Reading speed, saved on this device): changing the speed carries on from where it is reading (3x and 4x depend on the device's voice). On an Android phone, the story goes on when you press Home or turn the screen off, with a notification showing its headline and Stop (on by default; turn it off in Settings > News > Keep reading in the background). A phone call, music or another player stops it, while a short notification sound does not; swiping VesperTV away stops it too. In the outlet's language when the device has that voice. It stops when you press Stop, go Back, open another page or a channel, or (on a TV box) leave VesperTV: it never talks over a video. Where the device has a text-to-speech voice (Android boxes and phones; not computers).",
     "controls": "News > a story > Read it",
     "url": "https://vespertv.app/remote.html#Movies%20%26%20Shows"
   },

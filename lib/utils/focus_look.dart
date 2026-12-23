@@ -24,13 +24,17 @@ import 'package:flutter/material.dart';
 import 'refined_finish.dart' show GlassBlur;
 
 class FocusLook extends ThemeExtension<FocusLook> {
-  const FocusLook({required this.quiet, this.rim = false});
+  const FocusLook({required this.quiet, this.rim = false, this.line = false});
 
   final bool quiet;
 
   /// The theme colour lights what the remote is on from behind (Eclipse,
   /// `EclipseGlow`). Never with [quiet].
   final bool rim;
+
+  /// Filament (utils/filament.dart): a square lit outline with a glow.
+  /// Never with [quiet]; wins over [rim].
+  final bool line;
 
   /// Standard: 'standard', Quiet: 'quiet' (the saved ids).
   static const standardId = 'standard';
@@ -40,9 +44,16 @@ class FocusLook extends ThemeExtension<FocusLook> {
   static bool of(BuildContext context) =>
       Theme.of(context).extension<FocusLook>()?.quiet ?? false;
 
-  /// Whether the theme above [context] has Eclipse's rim light.
-  static bool rimOf(BuildContext context) =>
-      Theme.of(context).extension<FocusLook>()?.rim ?? false;
+  /// Whether what the remote is on is drawn by its own light (Eclipse's rim
+  /// or Filament's outline, both `EclipseGlow.over`).
+  static bool rimOf(BuildContext context) {
+    final look = Theme.of(context).extension<FocusLook>();
+    return look != null && (look.rim || look.line);
+  }
+
+  /// Whether that light is Filament's.
+  static bool lineOf(BuildContext context) =>
+      Theme.of(context).extension<FocusLook>()?.line ?? false;
 
   /// [side], a focused box's ring drawn by a `Material` over its
   /// decoration: none with the rim light, whose decoration draws it lit.
@@ -62,8 +73,8 @@ class FocusLook extends ThemeExtension<FocusLook> {
   static const text = Colors.white;
 
   /// The soft dark shadow under a lifted card (static, never animated).
-  static const shadow = BoxShadow(
-      color: Color(0x99000000), blurRadius: 14, offset: Offset(0, 6));
+  static const shadow =
+      BoxShadow(color: Color(0x99000000), blurRadius: 14, offset: Offset(0, 6));
 
   /// The most a focused card grows in Quiet.
   static const maxZoom = 1.03;
@@ -88,8 +99,11 @@ class FocusLook extends ThemeExtension<FocusLook> {
 
   /// A focused element's text / icon colour: [standard] (the accent), or
   /// white in Quiet.
-  static Color focusedText(BuildContext context, Color standard) =>
-      of(context) ? text : standard;
+  static Color focusedText(BuildContext context, Color standard) => of(context)
+      ? text
+      : lineOf(context)
+          ? const Color(0xFFFFF7EA)
+          : standard;
 
   /// A focused card in Quiet: outline + one soft shadow, [radius] kept.
   static BoxDecoration card(BorderRadiusGeometry radius) => BoxDecoration(
@@ -118,8 +132,10 @@ class FocusLook extends ThemeExtension<FocusLook> {
       _SideBar(base ?? const BoxDecoration(), accent);
 
   @override
-  FocusLook copyWith({bool? quiet, bool? rim}) =>
-      FocusLook(quiet: quiet ?? this.quiet, rim: rim ?? this.rim);
+  FocusLook copyWith({bool? quiet, bool? rim, bool? line}) => FocusLook(
+      quiet: quiet ?? this.quiet,
+      rim: rim ?? this.rim,
+      line: line ?? this.line);
 
   @override
   FocusLook lerp(covariant FocusLook? other, double t) =>
@@ -127,10 +143,13 @@ class FocusLook extends ThemeExtension<FocusLook> {
 
   @override
   bool operator ==(Object other) =>
-      other is FocusLook && other.quiet == quiet && other.rim == rim;
+      other is FocusLook &&
+      other.quiet == quiet &&
+      other.rim == rim &&
+      other.line == line;
 
   @override
-  int get hashCode => Object.hash(quiet, rim);
+  int get hashCode => Object.hash(quiet, rim, line);
 }
 
 /// [FocusLook.selectedBar]: [base], then a [FocusLook.barWidth] bar at the
@@ -173,8 +192,7 @@ class _SideBarPainter extends BoxPainter {
     if (size == null || size.isEmpty) return;
     final inset = size.height / 4;
     final rtl = configuration.textDirection == TextDirection.rtl;
-    final left =
-        rtl ? offset.dx + size.width - FocusLook.barWidth : offset.dx;
+    final left = rtl ? offset.dx + size.width - FocusLook.barWidth : offset.dx;
     canvas.drawRRect(
         RRect.fromLTRBR(left, offset.dy + inset, left + FocusLook.barWidth,
             offset.dy + size.height - inset, const Radius.circular(2)),

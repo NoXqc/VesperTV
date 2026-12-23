@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/filament.dart';
 import '../utils/phone_layout.dart';
 import 'dart:convert';
 
@@ -108,6 +109,77 @@ class AppPreferences extends ChangeNotifier {
   /// loaded. Never with Frost or OLED black ([deepBlueOn]).
   bool deepBlue = false;
 
+  /// Settings > Appearance > Look > Filament: '' or a `FilamentGround` id.
+  /// Per viewer, off until loaded.
+  String filament = '';
+
+  /// Filament without its lines.
+  bool filamentBorderless = false;
+
+  /// Filament's ground as it shows; null = off, or another look is on.
+  FilamentGround? get filamentOn => frostTheme || oledBlack || deepBlue
+      ? null
+      : FilamentGround.of(filament);
+
+  /// Filament on turns Frost, OLED black and Deep blue off and remembers
+  /// which was on; off ('') puts it back. Another ground only changes it.
+  void setFilament(String value) {
+    final was = filament.isNotEmpty;
+    filament = value;
+    _storage.setFilament(value);
+    if (value.isNotEmpty) {
+      final before = frostTheme
+          ? 'frost'
+          : oledBlack
+              ? 'oled'
+              : deepBlue
+                  ? 'deep_blue'
+                  : '';
+      if (!was || before.isNotEmpty) _storage.setFilamentBefore(before);
+      if (frostTheme) {
+        frostTheme = false;
+        _storage.setFrostTheme(false);
+      }
+      if (oledBlack) {
+        oledBlack = false;
+        _storage.setOledBlack(false);
+      }
+      if (deepBlue) {
+        deepBlue = false;
+        _storage.setDeepBlue(false);
+      }
+    } else if (was) {
+      switch (_storage.getFilamentBefore()) {
+        case 'frost':
+          frostTheme = true;
+          _storage.setFrostTheme(true);
+        case 'oled':
+          oledBlack = true;
+          _storage.setOledBlack(true);
+        case 'deep_blue':
+          deepBlue = true;
+          _storage.setDeepBlue(true);
+      }
+      _storage.setFilamentBefore('');
+    }
+    notifyListeners();
+  }
+
+  void setFilamentBorderless(bool value) {
+    filamentBorderless = value;
+    _storage.setFilamentBorderless(value);
+    notifyListeners();
+  }
+
+  /// Another look turned on while Filament is on: Filament goes off
+  /// (nothing to put back).
+  void _filamentOff() {
+    if (filament.isEmpty) return;
+    filament = '';
+    _storage.setFilament('');
+    _storage.setFilamentBefore('');
+  }
+
   /// Deep blue as it shows: on, and neither Frost nor OLED black.
   bool get deepBlueOn => deepBlue && !frostTheme && !oledBlack;
 
@@ -117,6 +189,7 @@ class AppPreferences extends ChangeNotifier {
     deepBlue = value;
     _storage.setDeepBlue(value);
     if (value) {
+      _filamentOff();
       final before = frostTheme
           ? 'frost'
           : oledBlack
@@ -161,6 +234,7 @@ class AppPreferences extends ChangeNotifier {
     frostTheme = value;
     _storage.setFrostTheme(value);
     if (value) _deepBlueOff();
+    if (value) _filamentOff();
     if (value && oledBlack) {
       oledBlack = false;
       _storage.setOledBlack(false);
@@ -942,6 +1016,8 @@ class AppPreferences extends ChangeNotifier {
     oledBlack = _storage.getOledBlack();
     frostTheme = _storage.getFrostTheme();
     deepBlue = _storage.getDeepBlue();
+    filament = _storage.getFilament();
+    filamentBorderless = _storage.getFilamentBorderless();
     guideTextColor = _storage.getGuideTextColor();
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();
@@ -1048,6 +1124,8 @@ class AppPreferences extends ChangeNotifier {
     oledBlack = _storage.getOledBlack();
     frostTheme = _storage.getFrostTheme();
     deepBlue = _storage.getDeepBlue();
+    filament = _storage.getFilament();
+    filamentBorderless = _storage.getFilamentBorderless();
     guideTextColor = _storage.getGuideTextColor();
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();
@@ -1193,6 +1271,7 @@ class AppPreferences extends ChangeNotifier {
     _storage.setOledBlack(value);
     _storage.setOledBeforeFrost(false);
     if (value) _deepBlueOff();
+    if (value) _filamentOff();
     if (value && frostTheme) {
       frostTheme = false;
       _storage.setFrostTheme(false);

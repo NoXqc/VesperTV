@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import '../utils/filament.dart';
 import '../services/app_preferences.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/frost_look.dart';
@@ -9,6 +10,7 @@ import '../utils/oled_black.dart';
 import '../utils/deep_blue.dart';
 import '../utils/refined_finish.dart';
 import 'frost_glass.dart';
+import 'filament_light.dart';
 
 /// Settings > Appearance > Look > Frosted tab bar (owner, 2026-12-03, a
 /// photo of a music app on an iPhone: "I like how this app's home bar is
@@ -157,9 +159,17 @@ class PhonePillSlot extends StatelessWidget {
 /// real frosted one: [frosted].)
 class PhonePillShell extends StatelessWidget {
   const PhonePillShell(
-      {super.key, required this.child, this.frosted = false, this.glass});
+      {super.key,
+      required this.child,
+      this.frosted = false,
+      this.glass,
+      this.bar = false});
 
   final Widget child;
+
+  /// The TV home's tabs: under Filament (utils/filament.dart) no pill at
+  /// all, they stand on its line. The small one under a tab gets a dark box.
+  final bool bar;
 
   /// A page's own glass ([PillGlass], V-Musik's Look settings); null = the
   /// app's look above ([frosted]).
@@ -204,6 +214,16 @@ class PhonePillShell extends StatelessWidget {
           ),
         ),
       );
+    }
+    if (Filament.of(context) case final filament?) {
+      return bar
+          ? child
+          : DecoratedBox(
+              decoration: FilamentLines(
+                  fill: filament.ground!.edge,
+                  all: true,
+                  color: filament.borderless ? null : Filament.rule),
+              child: child);
     }
     // Frost theme (the TV home's top pill): the baked glass panel.
     if (FrostScope.of(context)) {

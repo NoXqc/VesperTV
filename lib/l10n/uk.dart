@@ -7001,6 +7001,21 @@ const Map<String, String> kUk = {
       "Це не можна скасувати.",
   "Erase":
       "Стерти",
+  // Settings > Appearance > Look > Filament (2026-12-22).
+  "Filament":
+      "Нитка розжарення",
+  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
+      "Тонкі лінії та великі літери замість рамок, на чорному, дуже темному червоному або дуже темному зеленому. Коли пульт відпочиває, іскра біжить лініями до вибраного. Для телевізорів і комп’ютерів. Вимикає тему «Іній», «Чорний OLED» і «Глибокий синій». Лише для цього профілю.",
+  "Filament off":
+      "Вимкнено",
+  "Oxblood (very dark red)":
+      "Бордо (дуже темний червоний)",
+  "Forest (very dark green)":
+      "Ліс (дуже темний зелений)",
+  "Borderless":
+      "Без ліній",
+  "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
+      "Нитка розжарення без ліній між рядками, програмами та стовпцями. Світло й далі біжить там, де вони були. Лише для цього профілю.",
   // Settings > Appearance > Look > Deep blue (2026-12-18).
   "Deep blue":
       "Глибокий синій",
