@@ -97,6 +97,33 @@ class ArchiveRow {
       customTitle ?? (catalog.name.isEmpty ? source.name : catalog.name);
 }
 
+/// A value worked out from saved settings, kept until what it came from
+/// changes. [of]'s record is compared by content, never by identity:
+/// `SharedPreferences.reload()` (goal alerts, every 30 s) hands the same
+/// saved text back as new String objects, and Media Hub worked its tiles out
+/// again each time (a ~2 s freeze every 30 s on the Homatics, 2026-12-23).
+/// The record must hold everything the value depends on.
+class _Kept<S extends Record, T> {
+  S? _from;
+  late T _value;
+
+  T of(S from, T Function() make) {
+    if (_from != from) _value = make();
+    // Also when equal: the next compare meets the same objects (no text read).
+    _from = from;
+    return _value;
+  }
+}
+
+/// One of [ArchiveService._namedCatalogs].
+typedef _NamedCatalog = ({
+  ArchiveSource source,
+  ArchiveCatalog catalog,
+  String sourceKey,
+  String id,
+  String name,
+});
+
 /// One stream offered for a title, with the source that offered it.
 class ArchiveStreamOption {
   const ArchiveStreamOption({required this.source, required this.stream});
@@ -2213,8 +2240,10 @@ class ArchiveService extends ChangeNotifier {
   /// Hub sources > Collections). Parsed once per change.
   List<HubCollection> get collections {
     final raw = _storage.getArchiveOptionsJson('collections');
-    if (!identical(raw, _collectionsRaw)) {
-      _collectionsRaw = raw;
+    // By content, see [_Kept].
+    final changed = raw != _collectionsRaw;
+    _collectionsRaw = raw;
+    if (changed) {
       final prefs = _collectionPrefs;
       final list = prefs['list'];
       _collectionsHideRows = prefs['hideRows'] != false;
@@ -2359,44 +2388,69 @@ class ArchiveService extends ChangeNotifier {
     await _saveCollections(list);
   }
 
-  Object? _indexSources = '', _indexPrefs = '';
-  int _indexViewer = -1;
-  Map<String, List<(ArchiveSource, ArchiveCatalog)>> _byCatalogId = const {};
+  final _catalogsByIdKept =
+      _Kept<Record, Map<String, List<(ArchiveSource, ArchiveCatalog)>>>();
 
   /// This profile's enabled add-on catalogs by `type|id`, rebuilt when the
   /// sources or their switches change (tiles ask for it on every build).
-  Map<String, List<(ArchiveSource, ArchiveCatalog)>> get _catalogsById {
-    final raw = _storage.getArchiveSourcesJson();
-    final prefs = _storage.getArchiveSourcePrefsJson();
-    if (!identical(raw, _indexSources) ||
-        !identical(prefs, _indexPrefs) ||
-        _indexViewer != _storage.viewerGeneration) {
-      _indexSources = raw;
-      _indexPrefs = prefs;
-      _indexViewer = _storage.viewerGeneration;
-      final map = <String, List<(ArchiveSource, ArchiveCatalog)>>{};
-      for (final s in enabledSources) {
-        if (s.tracker != null || s.isLiveTv) continue;
-        for (final c in s.catalogs) {
-          if (c.searchOnly) continue;
-          // A media server's library counts when it serves an add-on
-          // catalog (AIOStreams' Jellyfin API), under that catalog's id.
-          final id = s.server == null ? c.id : c.addonCatalogId;
-          if (id == null) continue;
-          map.putIfAbsent('${c.wire}|$id', () => []).add((s, c));
-          // AIOStreams as an add-on renames the catalogs it carries
-          // `{instance}.{id}` (AIOMetadata's inside it): also under the id.
-          if (!kAppStoreBinary && s.server == null && _isAioStreams(s)) {
-            if (_aioInstance.firstMatch(c.id)?[1] case final inner?) {
-              map.putIfAbsent('${c.wire}|$inner', () => []).add((s, c));
+  Map<String, List<(ArchiveSource, ArchiveCatalog)>> get _catalogsById =>
+      _catalogsByIdKept.of((
+        _storage.getArchiveSourcesJson(),
+        _storage.getArchiveSourcePrefsJson(),
+        _storage.viewerGeneration,
+        // What else [enabledSources] looks at: What's New's offer
+        // ([_digitalOn]) and the year in a stream-only source's rows.
+        whatsNewOn,
+        iptvStreams != null && iptvSources,
+        appStoreBuild,
+        DateTime.now().year,
+      ), () {
+        final map = <String, List<(ArchiveSource, ArchiveCatalog)>>{};
+        for (final s in enabledSources) {
+          if (s.tracker != null || s.isLiveTv) continue;
+          for (final c in s.catalogs) {
+            if (c.searchOnly) continue;
+            // A media server's library counts when it serves an add-on
+            // catalog (AIOStreams' Jellyfin API), under that catalog's id.
+            final id = s.server == null ? c.id : c.addonCatalogId;
+            if (id == null) continue;
+            map.putIfAbsent('${c.wire}|$id', () => []).add((s, c));
+            // AIOStreams as an add-on renames the catalogs it carries
+            // `{instance}.{id}` (AIOMetadata's inside it): also under the id.
+            if (!kAppStoreBinary && s.server == null && _isAioStreams(s)) {
+              if (_aioInstance.firstMatch(c.id)?[1] case final inner?) {
+                map.putIfAbsent('${c.wire}|$inner', () => []).add((s, c));
+              }
             }
           }
         }
-      }
-      _byCatalogId = map;
+        return map;
+      });
+
+  /// [_catalogsById]'s catalogs in its order, each with its source's key, its
+  /// own (`source|type|id`) and its name between spaces ([_nameKey]):
+  /// [folderExtras] looks through them once per tile.
+  List<_NamedCatalog> get _namedCatalogs {
+    final index = _catalogsById;
+    if (!identical(index, _namedFrom)) {
+      _named = [
+        for (final list in index.values)
+          for (final (s, c) in list)
+            (
+              source: s,
+              catalog: c,
+              sourceKey: s.key,
+              id: '${s.key}|${c.wire}|${c.id}',
+              name: ' ${_nameKey(c.name)} ',
+            ),
+      ];
+      _namedFrom = index;
     }
-    return _byCatalogId;
+    return _named;
   }
+
+  Object? _namedFrom;
+  List<_NamedCatalog> _named = const [];
 
   static bool _isAioStreams(ArchiveSource s) =>
       s.addonId?.startsWith('com.aiostreams.') ?? false;
@@ -2536,8 +2590,9 @@ class ArchiveService extends ChangeNotifier {
   static String _nameKey(String s) => s
       .toLowerCase()
       .replaceAll('+', ' plus')
-      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .replaceAll(_notNameKey, ' ')
       .trim();
+  static final _notNameKey = RegExp(r'[^a-z0-9]+');
 
   /// Other catalogs of the same add-on named after [folder] ("Netflix Top
   /// 10", "Latest on Netflix"): a tile's page lists them after its own, so
@@ -2549,14 +2604,14 @@ class ArchiveService extends ChangeNotifier {
     if (own.isEmpty || want.length < 3) return const [];
     final addons = {for (final (s, _) in own) s.key};
     final have = {for (final (s, c) in own) '${s.key}|${c.wire}|${c.id}'};
-    final word = RegExp('(^| )${RegExp.escape(want)}( |\$)');
+    // Whole words: both sides are [_nameKey]s between spaces.
+    final word = ' $want ';
     return [
-      for (final list in _catalogsById.values)
-        for (final (s, c) in list)
-          if (addons.contains(s.key) &&
-              !have.contains('${s.key}|${c.wire}|${c.id}') &&
-              word.hasMatch(_nameKey(c.name)))
-            (s, c),
+      for (final n in _namedCatalogs)
+        if (addons.contains(n.sourceKey) &&
+            !have.contains(n.id) &&
+            n.name.contains(word))
+          (n.source, n.catalog),
     ];
   }
 
@@ -2627,8 +2682,8 @@ class ArchiveService extends ChangeNotifier {
     final list = collections;
     final index = _catalogsById;
     final tmdbKey = _storage.getTmdbApiKey();
-    final state =
-        (_collectionsRaw, index, _storage.viewerGeneration, tmdbKey);
+    // [list] and [index] stay the same objects until their settings change.
+    final state = (list, index, _storage.viewerGeneration, tmdbKey);
     if (_tileRowsFor == state) return _tileRows;
     _tileRowsFor = state;
     return _tileRows = [
@@ -2664,13 +2719,12 @@ class ArchiveService extends ChangeNotifier {
   /// Row keys of the catalogs the enabled collections show (plain and
   /// genre-narrowed): the tab leaves them out with [collectionsHideRows].
   Set<String> collectionRowKeys() {
-    final tmdbKey = _storage.getTmdbApiKey();
-    final state =
-        (_collectionsRaw, _catalogsById, _storage.viewerGeneration, tmdbKey);
-    if (_rowKeysFor == state) return _rowKeysCache;
     final list = collections;
-    _rowKeysFor =
-        (_collectionsRaw, _catalogsById, _storage.viewerGeneration, tmdbKey);
+    final tmdbKey = _storage.getTmdbApiKey();
+    final state = (list, _catalogsById, _storage.viewerGeneration, tmdbKey);
+    if (_rowKeysFor == state) return _rowKeysCache;
+    _rowKeysFor = state;
+    collectionKeyRuns++;
     return _rowKeysCache = {
       for (final c in list)
         if (c.enabled)
@@ -2691,6 +2745,10 @@ class ArchiveService extends ChangeNotifier {
 
   (Object?, Object?, int, String?)? _rowKeysFor;
   Set<String> _rowKeysCache = const {};
+
+  /// How often [collectionRowKeys] really worked its answer out.
+  @visibleForTesting
+  int collectionKeyRuns = 0;
 
   /// The folder page's rows: its installed catalogs that have titles.
   List<ArchiveRow> folderRows(HubFolder folder) {
