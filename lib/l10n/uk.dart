@@ -7221,6 +7221,18 @@ const Map<String, String> kUk = {
   "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Які матчі наживо відкриваються у V-Pulse. Ви також можете будь-коли перемикати улюблену лігу, усі ліги або одну лігу, утримуючи Вниз у V-Pulse. Збережено для цього профілю.",
   "Every live game in your Sports Trak leagues": "Усі матчі наживо у ваших лігах Sports Trak",
   "Star a league in Edit leagues first": "Спочатку позначте лігу зірочкою в Редагувати ліги",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Усього знайдено',
+  'Stream breakdown': 'Потоки за якістю',
+  '{n} found': 'Знайдено: {n}',
+  '{done} of {total} sources checked': 'Перевірено джерел: {done} з {total}',
+  // A playlist's WireGuard tunnel for live TV only.
+  "What goes through it":
+      "Що йде через тунель",
+  "Live TV only":
+      "Лише ефір",
+  "Live TV, catch-up, lists and guides go through the tunnel. Movies and TV shows play over your own internet connection: at its full speed, and with its address. If your provider refuses them that way, choose Everything.":
+      "Ефір, архів, списки та телепрограми йдуть через тунель. Фільми та серіали йдуть через ваше власне інтернет-з’єднання: на повній швидкості та з його адресою. Якщо провайдер так їх не віддає, виберіть «Усе».",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -7412,9 +7424,4 @@ const Map<String, String> kUkStreams = {
       "V-Musik — вкладка з музикою. Під'єднайте свій обліковий запис YouTube Music, щоб перенести швидкі добірки, плейлисти, вподобане та бібліотеку, або імпортуйте свої плейлисти зі Spotify. Обидва кроки необов'язкові й залишаються в налаштуваннях V-Musik.",
   "Connect YouTube Music":
       "Під'єднати YouTube Music",
-  // Media Hub's stream list with its sources beside it.
-  'Total found': 'Усього знайдено',
-  'Stream breakdown': 'Потоки за якістю',
-  '{n} found': 'Знайдено: {n}',
-  '{done} of {total} sources checked': 'Перевірено джерел: {done} з {total}',
 };

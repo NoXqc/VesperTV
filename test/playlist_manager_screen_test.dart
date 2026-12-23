@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -381,6 +383,67 @@ void main() {
       expect(find.text('DNS'), findsOneWidget);
       expect(find.text('WireGuard'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a tunnel: everything, or live TV only (with the remote)',
+        (tester) async {
+      final wg = PlaylistWireGuard.instance;
+      PlaylistDns.debugSupported = false;
+      PlaylistWireGuard.debugSupported = true;
+      wg.debugReset();
+      addTearDown(() {
+        PlaylistDns.debugSupported = null;
+        PlaylistWireGuard.debugSupported = null;
+        wg.debugReset();
+      });
+      final key = base64.encode(List.filled(32, 1));
+      final tunnel = await wg.add('''
+[Interface]
+PrivateKey = $key
+Address = 10.0.0.2/32
+
+[Peer]
+PublicKey = $key
+AllowedIPs = 0.0.0.0/0
+Endpoint = vpn.example.net:51820
+''', name: 'My VPN');
+      await _open(tester, const Size(960, 540), xtream: true);
+      await _showTab(tester, 'connection');
+      expect(find.text('What goes through it'), findsNothing);
+      await wg.assign('1', tunnel.id);
+      await tester.pumpAndSettle();
+      expect(find.text('What goes through it'), findsOneWidget);
+      expect(find.text('Everything'), findsOneWidget);
+
+      // Down from the tab reaches it past the tunnel's own box.
+      final scope = find.byKey(const ValueKey('1:wireguard-scope'));
+      bool onScope() {
+        final at = FocusManager.instance.primaryFocus?.context;
+        return at != null &&
+            find
+                .descendant(of: scope, matching: find.byWidget(at.widget))
+                .evaluate()
+                .isNotEmpty;
+      }
+
+      for (var i = 0; i < 4 && !onScope(); i++) {
+        await _key(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(onScope(), isTrue, reason: 'on $_focus');
+      await _key(tester, LogicalKeyboardKey.select);
+      await _key(tester, LogicalKeyboardKey.arrowDown);
+      await _key(tester, LogicalKeyboardKey.select);
+      expect(wg.isLiveOnly('1'), isTrue);
+      expect(wg.isLiveOnly('2'), isFalse);
+      expect(
+          find.textContaining('Movies and TV shows play over your own '
+              'internet connection'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+      // The tunnel taken off: nothing to choose.
+      await wg.assign('1', null);
+      await tester.pumpAndSettle();
+      expect(find.text('What goes through it'), findsNothing);
     });
 
     testWidgets('D-pad: Up to the tab, Left / Right between tabs, Down in',

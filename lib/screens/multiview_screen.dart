@@ -2191,8 +2191,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     // The playlist's WireGuard tunnel (PlaylistWireGuard): running before
     // this screen's player asks it for relays; asked before playing
     // without it.
-    final throughTunnel = await PlaylistWireGuard.instance.prepareToPlay(
-        channel.playlistId, Uri.tryParse(channel.url),
+    final throughTunnel = await PlaylistWireGuard.instance.prepareChannel(
+        channel,
         wanted: () => mounted,
         ask: (tunnel, reason) =>
             showWireGuardDownDialog(context, tunnel, reason));

@@ -2528,6 +2528,9 @@ class StorageService {
       _wireGuard = {
         'tunnels': _jsonOrNull(oldTunnels),
         'playlists': _jsonOrNull(oldPlaylists),
+        if (_prefs.getString(AppConstants.keyWireGuardLiveOnly)
+            case final liveOnly?)
+          'liveOnly': _jsonOrNull(liveOnly),
       };
       if (!migrate) return;
       if (!await _writeWireGuard()) return; // Kept in the prefs: try again.
@@ -2537,6 +2540,7 @@ class StorageService {
     if (migrate && inPrefs) {
       await _prefs.remove(AppConstants.keyWireGuardTunnels);
       await _prefs.remove(AppConstants.keyWireGuardPlaylists);
+      await _prefs.remove(AppConstants.keyWireGuardLiveOnly);
       debugPrint('WireGuard: tunnels moved out of the backed-up settings');
     }
   }
@@ -2645,6 +2649,16 @@ class StorageService {
   Future<void> setWireGuardPlaylists(Map<String, String> playlists) =>
       _setWireGuardValue(
           'playlists', AppConstants.keyWireGuardPlaylists, playlists);
+
+  /// `PlaylistWireGuard`: the playlists whose tunnel carries live TV only.
+  Set<String> getWireGuardLiveOnly() {
+    final json = _wireGuardValue('liveOnly', AppConstants.keyWireGuardLiveOnly);
+    return json is List ? json.whereType<String>().toSet() : const {};
+  }
+
+  Future<void> setWireGuardLiveOnly(Set<String> playlistIds) =>
+      _setWireGuardValue('liveOnly', AppConstants.keyWireGuardLiveOnly,
+          playlistIds.toList());
 
   /// Keyed by `Channel.rawId` (not the composite `id`) — this is already
   /// namespaced per playlist and per viewer via the key suffixes, same as
@@ -3737,6 +3751,7 @@ class StorageService {
     // carried anywhere (not even in a backup file).
     AppConstants.keyWireGuardTunnels,
     AppConstants.keyWireGuardPlaylists,
+    AppConstants.keyWireGuardLiveOnly,
     // The V-Musik server's passwords and signed-in devices: this device's.
     AppConstants.keyMusicServer,
     // Which of this device's own downloads saved channels were checked on:

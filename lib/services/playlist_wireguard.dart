@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
+import '../models/channel.dart';
 import 'playlist_dns.dart';
 import 'storage_service.dart';
 
@@ -285,7 +286,8 @@ class _EngineGone implements Exception {}
 /// playlist's hosts ([PlaylistDns.connect]) and the player's
 /// ([PlaylistDns.streamHeaders] -> StreamTunnel.java) ask the engine for a
 /// relay port per host. While a playlist has a tunnel nothing of it goes
-/// direct, except a channel the viewer chose to play without it.
+/// direct, except a channel the viewer chose to play without it and, with
+/// Live TV only ([setLiveOnly]), its movies and shows ([goesDirect]).
 class PlaylistWireGuard extends ChangeNotifier {
   PlaylistWireGuard._();
   static final instance = PlaylistWireGuard._();
@@ -306,6 +308,9 @@ class PlaylistWireGuard extends ChangeNotifier {
   StorageService? _storage;
   List<WireGuardTunnel> _tunnels = const [];
   Map<String, String> _assigned = const {};
+
+  /// Playlists whose tunnel carries live TV only ([goesDirect]).
+  Set<String> _liveOnly = const {};
   final Map<String, _Engine> _engines = {};
   final Map<String, Future<_Engine>> _starting = {};
 
@@ -338,6 +343,7 @@ class PlaylistWireGuard extends ChangeNotifier {
         if (WireGuardTunnel.fromJson(t) case final tunnel?) tunnel
     ];
     _assigned = storage.getWireGuardPlaylists();
+    _liveOnly = storage.getWireGuardLiveOnly();
     // The engine's log lines (a real Android device only).
     if (!kIsWeb && Platform.isAndroid) {
       _channel.setMethodCallHandler(_fromEngine);
@@ -388,6 +394,48 @@ class PlaylistWireGuard extends ChangeNotifier {
     return id == null ? null : tunnelById(id);
   }
 
+  /// Whether [playlistId]'s tunnel carries live TV only.
+  bool isLiveOnly(String playlistId) => _liveOnly.contains(playlistId);
+
+  /// [playlistId]'s tunnel for everything, or ([only]) for live TV alone:
+  /// a VPN carries ~100 Mbit/s where the line has 700, a region block is on
+  /// the channels (owner, 2026-12-23: "split tunelling between LIVE TV / on
+  /// demand"). This device only, like the tunnel.
+  Future<void> setLiveOnly(String playlistId, bool only) async {
+    if (_liveOnly.contains(playlistId) == only) return;
+    _liveOnly = only
+        ? {..._liveOnly, playlistId}
+        : {
+            for (final id in _liveOnly)
+              if (id != playlistId) id
+          };
+    await _storage?.setWireGuardLiveOnly(_liveOnly);
+    debugPrint("WireGuard: a playlist's movies and shows go "
+        '${only ? 'direct' : 'through its tunnel'}');
+    notifyListeners();
+  }
+
+  /// [channel] plays around its playlist's tunnel: a movie or an episode of
+  /// a playlist on Live TV only. Catch-up is the channel's own past, asked
+  /// from the same servers: it stays in the tunnel.
+  bool goesDirect(Channel channel) =>
+      supported &&
+      !channel.isLive &&
+      !Channel.isCatchupId(channel.rawId) &&
+      _liveOnly.contains(channel.playlistId) &&
+      tunnelFor(channel.playlistId) != null;
+
+  /// Live TV only is a playlist's choice while it has a tunnel: a tunnel
+  /// given later carries everything again.
+  Future<void> _dropLiveOnly() async {
+    if (_liveOnly.every(_assigned.containsKey)) return;
+    _liveOnly = {
+      for (final id in _liveOnly)
+        if (_assigned.containsKey(id)) id
+    };
+    await _storage?.setWireGuardLiveOnly(_liveOnly);
+  }
+
   /// The playlists using [tunnelId].
   List<String> playlistsOf(String tunnelId) => [
         for (final e in _assigned.entries)
@@ -397,6 +445,7 @@ class PlaylistWireGuard extends ChangeNotifier {
   Future<void> _save() async {
     await _storage?.setWireGuardTunnels([for (final t in _tunnels) t.toJson()]);
     await _storage?.setWireGuardPlaylists(_assigned);
+    await _dropLiveOnly();
   }
 
   /// Adds a tunnel from a wg-quick file ([WgQuickError] when it can't be
@@ -703,6 +752,20 @@ class PlaylistWireGuard extends ChangeNotifier {
     return WireGuardHealth.up(age);
   }
 
+  /// [prepareToPlay] for [channel]: a movie or an episode that goes around
+  /// the tunnel ([goesDirect]) neither waits for it nor asks.
+  Future<bool> prepareChannel(Channel channel,
+      {required Future<bool> Function(WireGuardTunnel tunnel, String reason)
+          ask,
+      bool Function()? wanted}) async {
+    if (goesDirect(channel)) {
+      debugPrint('WireGuard: on demand, played around its tunnel');
+      return true;
+    }
+    return prepareToPlay(channel.playlistId, Uri.tryParse(channel.url),
+        ask: ask, wanted: wanted);
+  }
+
   /// Before [playlistId]'s channel plays: true when it goes through its
   /// tunnel, or the viewer chose to play without it ([ask]: the tunnel and
   /// the reason). No tunnel = true.
@@ -852,6 +915,7 @@ class PlaylistWireGuard extends ChangeNotifier {
   void debugReset() {
     _tunnels = const [];
     _assigned = const {};
+    _liveOnly = const {};
     _engines.clear();
     _starting.clear();
     _directOk.clear();

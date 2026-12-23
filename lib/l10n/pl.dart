@@ -7236,6 +7236,18 @@ const Map<String, String> kPl = {
   "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Jakie mecze na żywo otwierają się w V-Pulse. Możesz też w każdej chwili przełączać ulubioną ligę, wszystkie ligi lub jedną ligę, przytrzymując W dół w V-Pulse. Zapisane dla tego profilu.",
   "Every live game in your Sports Trak leagues": "Wszystkie mecze na żywo w twoich ligach Sports Trak",
   "Star a league in Edit leagues first": "Najpierw oznacz ligę gwiazdką w Edytuj ligi",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Znaleziono łącznie',
+  'Stream breakdown': 'Strumienie według jakości',
+  '{n} found': 'Znaleziono: {n}',
+  '{done} of {total} sources checked': 'Sprawdzone źródła: {done} z {total}',
+  // A playlist's WireGuard tunnel for live TV only.
+  "What goes through it":
+      "Co idzie przez tunel",
+  "Live TV only":
+      "Tylko Live TV",
+  "Live TV, catch-up, lists and guides go through the tunnel. Movies and TV shows play over your own internet connection: at its full speed, and with its address. If your provider refuses them that way, choose Everything.":
+      "Live TV, catch-up, listy i przewodniki idą przez tunel. Filmy i seriale idą przez Twoje własne łącze internetowe: z jego pełną prędkością i z jego adresem. Jeśli dostawca je wtedy odrzuca, wybierz Wszystko.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -7427,9 +7439,4 @@ const Map<String, String> kPlStreams = {
       "V-Musik to karta z muzyką. Połącz swoje konto YouTube Music, by przenieść szybkie wybory, playlisty, polubione utwory i bibliotekę, albo zaimportuj swoje playlisty ze Spotify. Obie rzeczy są opcjonalne i zostają w ustawieniach V-Musik.",
   "Connect YouTube Music":
       "Połącz YouTube Music",
-  // Media Hub's stream list with its sources beside it.
-  'Total found': 'Znaleziono łącznie',
-  'Stream breakdown': 'Strumienie według jakości',
-  '{n} found': 'Znaleziono: {n}',
-  '{done} of {total} sources checked': 'Sprawdzone źródła: {done} z {total}',
 };

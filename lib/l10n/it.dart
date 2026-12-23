@@ -7404,6 +7404,18 @@ const Map<String, String> kIt = {
   "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Con quali partite in diretta si apre V-Pulse. Puoi anche passare tra il campionato preferito, tutti i campionati o un singolo campionato in qualsiasi momento tenendo premuto Giù in V-Pulse. Salvato per questo profilo.",
   "Every live game in your Sports Trak leagues": "Tutte le partite in diretta dei tuoi campionati Sports Trak",
   "Star a league in Edit leagues first": "Aggiungi prima una stella a un campionato in Modifica campionati",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Totale trovati',
+  'Stream breakdown': 'Flussi per qualità',
+  '{n} found': '{n} trovati',
+  '{done} of {total} sources checked': '{done} fonti su {total} controllate',
+  // A playlist's WireGuard tunnel for live TV only.
+  "What goes through it":
+      "Cosa passa dal tunnel",
+  "Live TV only":
+      "Solo TV in diretta",
+  "Live TV, catch-up, lists and guides go through the tunnel. Movies and TV shows play over your own internet connection: at its full speed, and with its address. If your provider refuses them that way, choose Everything.":
+      "TV in diretta, replay, liste e guide passano per il tunnel. Film e serie TV passano per la tua connessione Internet: alla sua piena velocità e con il suo indirizzo. Se il tuo fornitore li rifiuta così, scegli Tutto.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -7595,9 +7607,4 @@ const Map<String, String> kItStreams = {
       "V-Musik è la scheda musica. Collega il tuo account YouTube Music per portare qui i tuoi suggerimenti rapidi, playlist, brani che ti piacciono e libreria, oppure importa le tue playlist Spotify. Entrambe sono facoltative e restano nelle impostazioni di V-Musik.",
   "Connect YouTube Music":
       "Collega YouTube Music",
-  // Media Hub's stream list with its sources beside it.
-  'Total found': 'Totale trovati',
-  'Stream breakdown': 'Flussi per qualità',
-  '{n} found': '{n} trovati',
-  '{done} of {total} sources checked': '{done} fonti su {total} controllate',
 };

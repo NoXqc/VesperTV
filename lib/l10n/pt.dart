@@ -7405,6 +7405,18 @@ const Map<String, String> kPt = {
   "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Com que jogos em direto o V-Pulse abre. Também pode alternar entre a sua liga favorita, todas as ligas ou uma única liga a qualquer momento mantendo premido Baixo no V-Pulse. Guardado para este perfil.",
   "Every live game in your Sports Trak leagues": "Todos os jogos em direto das suas ligas do Sports Trak",
   "Star a league in Edit leagues first": "Marque primeiro uma liga com estrela em Editar ligas",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Total encontrado',
+  'Stream breakdown': 'Streams por qualidade',
+  '{n} found': '{n} encontrados',
+  '{done} of {total} sources checked': '{done} de {total} fontes verificadas',
+  // A playlist's WireGuard tunnel for live TV only.
+  "What goes through it":
+      "O que passa pelo túnel",
+  "Live TV only":
+      "Só TV em Direto",
+  "Live TV, catch-up, lists and guides go through the tunnel. Movies and TV shows play over your own internet connection: at its full speed, and with its address. If your provider refuses them that way, choose Everything.":
+      "A TV em Direto, o diferido, as listas e os guias passam pelo túnel. Os filmes e as séries passam pela sua própria ligação à Internet: à velocidade máxima e com o endereço dela. Se o seu fornecedor os recusar assim, escolha Tudo.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -7596,9 +7608,4 @@ const Map<String, String> kPtStreams = {
       "O V-Musik é o separador de música. Ligue a sua conta do YouTube Music para trazer as suas escolhas rápidas, listas, gostos e biblioteca, ou importe as suas listas do Spotify. Ambos são opcionais e ficam nas definições do V-Musik.",
   "Connect YouTube Music":
       "Ligar o YouTube Music",
-  // Media Hub's stream list with its sources beside it.
-  'Total found': 'Total encontrado',
-  'Stream breakdown': 'Streams por qualidade',
-  '{n} found': '{n} encontrados',
-  '{done} of {total} sources checked': '{done} de {total} fontes verificadas',
 };

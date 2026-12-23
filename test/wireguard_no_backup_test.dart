@@ -50,6 +50,8 @@ void main() {
     final saved = jsonDecode(await file().readAsString()) as Map;
     expect(saved['tunnels'], [tunnel]);
     expect(saved['playlists'], assigned);
+    expect(storage.getWireGuardLiveOnly(), isEmpty,
+        reason: 'everything goes through, as before');
   });
 
   test('new tunnels go to the file only and come back next start', () async {
@@ -59,10 +61,12 @@ void main() {
     await Future.wait([
       storage.setWireGuardTunnels([tunnel]),
       storage.setWireGuardPlaylists(assigned),
+      storage.setWireGuardLiveOnly({'p1'}),
     ]);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey(AppConstants.keyWireGuardTunnels), isFalse);
     expect(prefs.containsKey(AppConstants.keyWireGuardPlaylists), isFalse);
+    expect(prefs.containsKey(AppConstants.keyWireGuardLiveOnly), isFalse);
     expect(File('${file().path}.tmp').existsSync(), isFalse);
 
     final next = StorageService();
@@ -70,6 +74,7 @@ void main() {
     await next.loadWireGuard();
     expect(next.getWireGuardTunnels(), [tunnel]);
     expect(next.getWireGuardPlaylists(), assigned);
+    expect(next.getWireGuardLiveOnly(), {'p1'});
   });
 
   test('the closed-app update reads old prefs without moving them', () async {

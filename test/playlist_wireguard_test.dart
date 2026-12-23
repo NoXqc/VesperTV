@@ -192,6 +192,8 @@ PersistentKeepalive = 25
       expect(wg.tunnelFor('p1')?.id, t.id);
       expect(storage.getWireGuardTunnels(), hasLength(1));
       expect(storage.getWireGuardPlaylists(), {'p1': t.id});
+      await wg.setLiveOnly('p1', true);
+      expect(storage.getWireGuardLiveOnly(), {'p1'});
       for (final export in [
         storage.exportForSync(),
         storage.exportForTransfer(),
@@ -308,6 +310,144 @@ PersistentKeepalive = 25
       reachable = true;
       expect((await wg.health(t, host: 'blocked-provider.test', port: 80)).up,
           isTrue);
+    });
+
+    // Owner, 2026-12-23: "build the split tunelling between LIVE TV / on
+    // demand": his line has 700-900 Mbit/s, the tunnel 100-120.
+    group('Live TV only', () {
+      Channel channel(String rawId,
+              {String url = 'http://blocked-provider.test:8080/live/u/p/1.ts',
+              String playlistId = 'p1',
+              bool onDemand = false}) =>
+          Channel(
+              id: '$playlistId::$rawId',
+              rawId: rawId,
+              group: 'G',
+              name: 'One',
+              url: url,
+              playlistId: playlistId,
+              onDemand: onDemand);
+      Channel movie({String playlistId = 'p1'}) => channel('xt_vod_7',
+          url: 'http://blocked-provider.test:8080/movie/u/p/7.mkv',
+          playlistId: playlistId);
+      Channel episode() => channel('xt_ep_9',
+          url: 'http://blocked-provider.test:8080/series/u/p/9.mkv');
+      // An M3U film: only its catalog type says so, never its id.
+      Channel m3uMovie() =>
+          channel('ch_12', url: 'http://films.test/12.mp4', onDemand: true);
+      Channel live() => channel('xt_live_1');
+      Channel catchup() => channel('cu_xt_live_1_1766448000',
+          url: 'http://blocked-provider.test:8080/timeshift/u/p/60/x/1.ts');
+      Future<bool> never(WireGuardTunnel _, String __) async =>
+          fail('nothing to ask');
+
+      test('off by default: movies and shows stay in the tunnel', () async {
+        final t = await wg.add(file());
+        await wg.assign('p1', t.id);
+        expect(wg.isLiveOnly('p1'), isFalse);
+        for (final c in [live(), catchup(), movie(), episode(), m3uMovie()]) {
+          expect(wg.goesDirect(c), isFalse, reason: c.rawId);
+          expect(dns.streamHeaders(c)[PlaylistWireGuard.header], '0 down',
+              reason: c.rawId);
+        }
+      });
+
+      test('live TV and its catch-up in the tunnel, the rest around it',
+          () async {
+        final t = await wg.add(file());
+        await wg.assign('p1', t.id);
+        await wg.setLiveOnly('p1', true);
+        for (final c in [movie(), episode(), m3uMovie()]) {
+          // Played at once: no engine, no wait, no question.
+          expect(await wg.prepareChannel(c, ask: never), isTrue);
+          expect(dns.streamHeaders(c), {PlaylistDns.header: 'auto'},
+              reason: c.rawId);
+        }
+        expect(startedWith, isEmpty, reason: 'a movie needs no tunnel');
+        expect(await wg.prepareChannel(live(), ask: never), isTrue);
+        expect(startedWith, hasLength(1));
+        for (final c in [live(), catchup()]) {
+          expect(dns.streamHeaders(c),
+              {PlaylistWireGuard.header: '${engine.port} secret'},
+              reason: c.rawId);
+        }
+        // Everything again: as it was.
+        await wg.setLiveOnly('p1', false);
+        expect(dns.streamHeaders(movie()),
+            {PlaylistWireGuard.header: '${engine.port} secret'});
+      });
+
+      test('a tunnel that is down: channels ask, movies play', () async {
+        final t = await wg.add(file());
+        await wg.assign('p1', t.id);
+        await wg.setLiveOnly('p1', true);
+        handshake = false;
+        final wait = PlaylistWireGuard.firstAnswerWait;
+        PlaylistWireGuard.firstAnswerWait = const Duration(milliseconds: 300);
+        addTearDown(() => PlaylistWireGuard.firstAnswerWait = wait);
+        var asked = 0;
+        Future<bool> no(WireGuardTunnel _, String __) async {
+          asked++;
+          return false;
+        }
+
+        expect(await wg.prepareChannel(movie(), ask: no), isTrue);
+        expect(asked, 0);
+        expect(await wg.prepareChannel(live(), ask: no), isFalse);
+        expect(asked, 1);
+      });
+
+      test("lists and guides still go through; a films-only server doesn't",
+          () async {
+        final t = await wg.add(file());
+        await wg.assign('p1', t.id);
+        await wg.setLiveOnly('p1', true);
+        dns.notePlaylists([
+          playlist('p1', 'http://blocked-provider.test:8080'),
+        ]);
+        dns.streamHeaders(movie());
+        dns.streamHeaders(m3uMovie());
+        expect(await get('http://blocked-provider.test:8080/player_api.php'),
+            'provider: blocked-provider.test/player_api.php');
+        expect(forwards, ['blocked-provider.test:8080']);
+        // films.test exists nowhere: a lookup error, never the tunnel.
+        await expectLater(get('http://films.test/12.mp4'), throwsA(anything));
+        expect(forwards, ['blocked-provider.test:8080']);
+      });
+
+      test("the playlist's DNS, and only this playlist", () async {
+        final t = await wg.add(file());
+        await wg.assign('p1', t.id);
+        await wg.assign('p2', t.id);
+        await wg.setLiveOnly('p1', true);
+        await dns.setChoice('p1', PlaylistDnsChoice.google);
+        expect(dns.streamHeaders(movie()), {PlaylistDns.header: 'google'});
+        expect(dns.streamHeaders(movie(playlistId: 'p2')),
+            {PlaylistWireGuard.header: '0 down'});
+      });
+
+      test('without a tunnel the choice does nothing and is forgotten',
+          () async {
+        final t = await wg.add(file());
+        await wg.assign('p1', t.id);
+        await wg.setLiveOnly('p1', true);
+        expect(storage.getWireGuardLiveOnly(), {'p1'});
+        // Kept over a restart.
+        wg.debugReset();
+        wg.attach(storage);
+        expect(wg.isLiveOnly('p1'), isTrue);
+        // No tunnel: a plain playlist, and a new tunnel carries everything.
+        await wg.assign('p1', null);
+        expect(dns.streamHeaders(movie()), isEmpty);
+        expect(storage.getWireGuardLiveOnly(), isEmpty);
+        await wg.assign('p1', t.id);
+        expect(wg.isLiveOnly('p1'), isFalse);
+        // The tunnel or the playlist removed: gone too.
+        await wg.setLiveOnly('p1', true);
+        await wg.remove(t.id);
+        expect(storage.getWireGuardLiveOnly(), isEmpty);
+        expect(wg.goesDirect(movie()), isFalse);
+      });
     });
 
     test('removing a tunnel frees its playlists', () async {

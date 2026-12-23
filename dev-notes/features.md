@@ -3071,3 +3071,15 @@ A user's design (Discord, "sources on the right with a breakdown of how many 4K 
 - Arrows are explicit (`_arrow`): Right = the source being shown, Left = the stream the remote left, Up from the first row = preferences, Down from there = back to the side it came from. Only built nodes get focus.
 - `archiveStreamResolution`: the add-on's words, as the tags beside the streams read them, else the file's own name (some AIOStreams layouts write 4K in letters no search reads).
 - Shared Dart (every platform). Tests: archive_stream_picker_wide_test (8). Not run on a device.
+
+## WireGuard: live TV only (split tunnel) (2026-12-23, `claude/hub-speed`)
+
+Owner: "build the split tunelling between LIVE TV / on demand ... My box gets 700-900mpbs but wiredguard or surfshark limit the speed to 100-120". Playlist Manager > a playlist > Connection > WireGuard > **What goes through it**: Everything (default: nothing changes for anyone) / **Live TV only**. Shown once the playlist has a tunnel; not in Add Playlist. Android only, like the tunnels.
+
+- `PlaylistWireGuard.goesDirect(channel)`: a playlist on Live TV only and the channel is a movie / episode (`Channel.isLive`, so M3U films count; never the id alone). Catch-up (`cu_`) stays in the tunnel: same servers, same region block as the channel.
+- Such a title gets no tunnel header (`PlaylistDns.streamHeaders`): the playlist's DNS choice, else `auto` (the system's DNS, then Cloudflare / Google: the tunnel's DNS found the server until then). `prepareChannel` (main.dart `_confirmTunnel`, Multiview) neither starts nor checks the tunnel and never asks "Play without WireGuard?".
+- Its host isn't noted as the playlist's (`_noteStreamHost`): a server only films come from stays out of the tunnel. Login, lists, guides and everything Dart asks the playlist's own server still go through it.
+- The provider sees the viewer's own address for movies and the VPN's for the rest: one that ties an account to one address may refuse; the text under the choice says to go back to Everything.
+- Kept beside the tunnels (`liveOnly` in `no_backup/wireguard.json`; `vesper_wireguard_live_only` elsewhere), never synced / transferred / in backups. Taking the tunnel off forgets it: a tunnel given later carries everything.
+- Media Hub titles, recordings and downloads were outside the tunnel already.
+- Tests: playlist_wireguard_test "Live TV only" (6), wireguard_no_backup_test, playlist_manager_screen_test (with the remote). Not run on a device or against a real provider.

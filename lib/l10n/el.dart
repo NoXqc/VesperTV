@@ -7367,6 +7367,18 @@ const Map<String, String> kEl = {
   "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Με ποιους ζωντανούς αγώνες ανοίγει το V-Pulse. Μπορείς επίσης να αλλάζεις ανάμεσα στο αγαπημένο πρωτάθλημα, όλα τα πρωταθλήματα ή ένα πρωτάθλημα κρατώντας πατημένο το Κάτω στο V-Pulse. Αποθηκεύεται για αυτό το προφίλ.",
   "Every live game in your Sports Trak leagues": "Κάθε ζωντανός αγώνας στα πρωταθλήματα Sports Trak σου",
   "Star a league in Edit leagues first": "Βάλε πρώτα αστέρι σε ένα πρωτάθλημα στην Επεξεργασία πρωταθλημάτων",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Σύνολο',
+  'Stream breakdown': 'Ροές ανά ποιότητα',
+  '{n} found': 'Βρέθηκαν {n}',
+  '{done} of {total} sources checked': 'Ελέγχθηκαν {done} από {total} πηγές',
+  // A playlist's WireGuard tunnel for live TV only.
+  "What goes through it":
+      "Τι περνά από το τούνελ",
+  "Live TV only":
+      "Μόνο ζωντανή TV",
+  "Live TV, catch-up, lists and guides go through the tunnel. Movies and TV shows play over your own internet connection: at its full speed, and with its address. If your provider refuses them that way, choose Everything.":
+      "Η ζωντανή TV, το catch-up, οι λίστες και οι οδηγοί περνούν από το τούνελ. Οι ταινίες και οι σειρές παίζουν από τη δική σας σύνδεση στο διαδίκτυο: με όλη την ταχύτητά της και με τη διεύθυνσή της. Αν ο πάροχός σας τις αρνείται έτσι, επιλέξτε Όλα.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -7558,9 +7570,4 @@ const Map<String, String> kElStreams = {
       "Το V-Musik είναι η καρτέλα μουσικής. Συνδέστε τον λογαριασμό σας στο YouTube Music για να φέρετε τις γρήγορες επιλογές, τις λίστες, τα αγαπημένα και τη βιβλιοθήκη σας, ή εισαγάγετε τις λίστες σας από το Spotify. Και τα δύο είναι προαιρετικά και μένουν στις ρυθμίσεις του V-Musik.",
   "Connect YouTube Music":
       "Σύνδεση YouTube Music",
-  // Media Hub's stream list with its sources beside it.
-  'Total found': 'Σύνολο',
-  'Stream breakdown': 'Ροές ανά ποιότητα',
-  '{n} found': 'Βρέθηκαν {n}',
-  '{done} of {total} sources checked': 'Ελέγχθηκαν {done} από {total} πηγές',
 };

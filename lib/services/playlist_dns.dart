@@ -177,8 +177,20 @@ class PlaylistDns {
     final own = PlaylistUserAgent.instance.channelHeadersWithFormat(channel);
     // The playlist's WireGuard tunnel first (StreamTunnel.java): its DNS
     // is the tunnel's.
-    final tunnel =
-        PlaylistWireGuard.instance.streamHeaderFor(channel.playlistId);
+    final wg = PlaylistWireGuard.instance;
+    if (wg.goesDirect(channel)) {
+      // Live TV only: a movie or an episode around the tunnel. By the
+      // playlist's DNS, else the system's with Cloudflare / Google behind it
+      // (the tunnel found the server's name until now: nobody knows whether
+      // the system does). Its host isn't noted: a server only films come
+      // from stays out of the tunnel ([connect]).
+      final choice = choiceFor(channel.playlistId);
+      return {
+        ...own,
+        header: choice == PlaylistDnsChoice.system ? 'auto' : choice.name,
+      };
+    }
+    final tunnel = wg.streamHeaderFor(channel.playlistId);
     if (tunnel != null) {
       _noteStreamHost(channel);
       return {...own, PlaylistWireGuard.header: tunnel};

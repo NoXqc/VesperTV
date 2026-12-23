@@ -1535,7 +1535,8 @@ class _UserAgentDialogState extends State<_UserAgentDialog> {
 }
 
 /// Settings > Playlist Manager > a playlist > WireGuard (owner, 2026-12-04:
-/// "Wired guard. Per playlist."): Off or one of this device's tunnels.
+/// "Wired guard. Per playlist."): Off or one of this device's tunnels, and
+/// whether it carries everything or live TV only.
 class _PlaylistTunnelChoice extends StatefulWidget {
   const _PlaylistTunnelChoice({required this.playlistId});
 
@@ -1567,6 +1568,7 @@ class _PlaylistTunnelChoiceState extends State<_PlaylistTunnelChoice> {
   @override
   Widget build(BuildContext context) {
     final current = _wg.tunnelFor(widget.playlistId)?.id ?? '';
+    final liveOnly = current.isNotEmpty && _wg.isLiveOnly(widget.playlistId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1588,10 +1590,34 @@ class _PlaylistTunnelChoiceState extends State<_PlaylistTunnelChoice> {
             await _wg.assign(widget.playlistId, value.isEmpty ? null : value);
           },
         ),
+        if (current.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          DropdownButtonFormField<bool>(
+            key: ValueKey('${widget.playlistId}:wireguard-scope'),
+            initialValue: liveOnly,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: tr('What goes through it'),
+              border: const OutlineInputBorder(),
+            ),
+            items: [
+              DropdownMenuItem(value: false, child: Text(tr('Everything'))),
+              DropdownMenuItem(value: true, child: Text(tr('Live TV only'))),
+            ],
+            onChanged: (value) async {
+              if (value == null) return;
+              await _wg.setLiveOnly(widget.playlistId, value);
+            },
+          ),
+        ],
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            tr("This playlist's lists, guides and channels go through the tunnel, on this device only; its DNS is the tunnel's. Applies from the next channel."),
+            liveOnly
+                ? tr(
+                    "Live TV, catch-up, lists and guides go through the tunnel. Movies and TV shows play over your own internet connection: at its full speed, and with its address. If your provider refuses them that way, choose Everything.")
+                : tr(
+                    "This playlist's lists, guides and channels go through the tunnel, on this device only; its DNS is the tunnel's. Applies from the next channel."),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),

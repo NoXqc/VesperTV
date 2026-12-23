@@ -7415,6 +7415,18 @@ const Map<String, String> kFr = {
   "Which live games V-Pulse opens with. You can also switch between your favourite league, all leagues or a single league anytime by holding Down in V-Pulse. Saved for this viewer.": "Quels matchs en direct afficher à l’ouverture de V-Pulse. Vous pouvez aussi basculer entre votre ligue favorite, toutes les ligues ou une seule ligue à tout moment en maintenant Bas dans V-Pulse. Enregistré pour ce profil.",
   "Every live game in your Sports Trak leagues": "Tous les matchs en direct de vos ligues Sports Trak",
   "Star a league in Edit leagues first": "Ajoutez d’abord une étoile à une ligue dans Modifier les ligues",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Total trouvé',
+  'Stream breakdown': 'Flux par qualité',
+  '{n} found': '{n} trouvés',
+  '{done} of {total} sources checked': '{done} sources sur {total} vérifiées',
+  // A playlist's WireGuard tunnel for live TV only.
+  "What goes through it":
+      "Ce qui passe par le tunnel",
+  "Live TV only":
+      "Télé en direct seulement",
+  "Live TV, catch-up, lists and guides go through the tunnel. Movies and TV shows play over your own internet connection: at its full speed, and with its address. If your provider refuses them that way, choose Everything.":
+      "La télé en direct, le rattrapage, les listes et les guides passent par le tunnel. Les films et séries passent par votre propre connexion Internet : à sa pleine vitesse, et avec son adresse. Si votre fournisseur les refuse ainsi, choisissez Tout.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -7606,9 +7618,4 @@ const Map<String, String> kFrStreams = {
       "V-Musik est l'onglet musique. Connectez votre compte YouTube Music pour retrouver vos sélections rapides, playlists, titres aimés et bibliothèque, ou importez vos playlists Spotify. Les deux sont facultatifs et restent dans les réglages de V-Musik.",
   "Connect YouTube Music":
       "Connecter YouTube Music",
-  // Media Hub's stream list with its sources beside it.
-  'Total found': 'Total trouvé',
-  'Stream breakdown': 'Flux par qualité',
-  '{n} found': '{n} trouvés',
-  '{done} of {total} sources checked': '{done} sources sur {total} vérifiées',
 };

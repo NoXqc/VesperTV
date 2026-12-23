@@ -1089,14 +1089,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     if (!Platform.isAndroid) return true;
     // [play]: this play's number (PlaybackService.play counts them before
     // asking): a newer zap meanwhile = no question for this channel.
-    return PlaylistWireGuard.instance
-        .prepareToPlay(channel.playlistId, Uri.tryParse(channel.url),
-            wanted: () => _playbackService.playGeneration == play,
-            ask: (tunnel, reason) async {
-              final context = _navigatorKey.currentContext;
-              if (context == null) return false;
-              return showWireGuardDownDialog(context, tunnel, reason);
-            });
+    return PlaylistWireGuard.instance.prepareChannel(channel,
+        wanted: () => _playbackService.playGeneration == play,
+        ask: (tunnel, reason) async {
+          final context = _navigatorKey.currentContext;
+          if (context == null) return false;
+          return showWireGuardDownDialog(context, tunnel, reason);
+        });
   }
 
   /// A download using this account's last connection lets go first.

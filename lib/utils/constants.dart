@@ -137,6 +137,10 @@ class AppConstants {
   static const String keyWireGuardTunnels = 'vesper_wireguard_tunnels';
   static const String keyWireGuardPlaylists = 'vesper_wireguard_playlists';
 
+  /// The playlists whose tunnel carries live TV only (`PlaylistWireGuard`:
+  /// their movies and shows play directly). This device's, like the tunnels.
+  static const String keyWireGuardLiveOnly = 'vesper_wireguard_live_only';
+
   /// V-Musik settings > V-Musik server on this device (`MusicServer`): the
   /// switch, port, server id, each profile's password and the signed-in
   /// devices' tokens. Never synced, transferred or backed up: another
