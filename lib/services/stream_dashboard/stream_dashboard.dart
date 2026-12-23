@@ -535,8 +535,10 @@ class _Followed {
           _ => null,
         };
     final value = p.controller.value;
-    final counted =
-        _countFps(at, n('rendered'), value.isPlaying && !value.isBuffering);
+    // Resting under Sports Trak (PictureRest): no frame is due, the last
+    // rate stands.
+    final counted = _countFps(at, m['resting'] == true ? null : n('rendered'),
+        value.isPlaying && !value.isBuffering);
     final fps = known('frameRate') ?? known('ptsFps') ?? counted;
     final codec = DataPoolOverlay.videoCodec(
         m['codecs'] as String?, m['mime'] as String?);

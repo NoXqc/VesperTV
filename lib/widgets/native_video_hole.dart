@@ -83,6 +83,12 @@ class NativeVideoSurface {
   /// are left out, so the main surface never takes it back meanwhile.
   static int? _away;
 
+  static int? get away => _away;
+
+  /// Whether a hole shows the picture now (none: a page covers it, or no
+  /// page has one), as of the last frame. `PictureRest` listens.
+  static final ValueNotifier<bool> pictureOnScreen = ValueNotifier(false);
+
   static void floatAway(int playerId) {
     _away = playerId;
     if (_attached == playerId) _attached = null;
@@ -172,6 +178,7 @@ class NativeVideoSurface {
         }
       }
     }
+    pictureOnScreen.value = top != null;
     final box = top?.renderBox;
     if (top == null || box == null || !box.attached || !box.hasSize) {
       // An opaque route turns the retained preview's tickers off. Keep its

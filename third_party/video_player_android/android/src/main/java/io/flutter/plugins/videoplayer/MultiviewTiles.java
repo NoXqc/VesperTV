@@ -218,6 +218,8 @@ final class MultiviewTiles implements MethodChannel.MethodCallHandler {
       result.success(false);
       return;
     }
+    // A Multiview screen is never a hidden picture (RestingVideoRenderer).
+    if (player.pictureRest != null) player.pictureRest.setWanted(false);
     if (tiles.containsKey(id)) {
       result.success(true);
       return;

@@ -42,6 +42,7 @@ import '../models/sports.dart';
 import '../services/app_preferences.dart';
 import '../services/desktop_mini_player.dart';
 import '../services/epg_service.dart';
+import '../services/picture_rest.dart';
 import '../services/playback_service.dart';
 import '../services/guide_key.dart';
 import '../services/profile_gate.dart';
@@ -66,6 +67,7 @@ import '../utils/focus_look.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/roll_down_menu.dart';
 import '../widgets/live_resume_hint.dart';
+import '../widgets/native_video_hole.dart' show NativeVideoSurface;
 import '../widgets/player_controls.dart';
 import '../widgets/rec_cue.dart';
 import '../widgets/sports_matchup_stats.dart';
@@ -603,6 +605,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         if (mounted) TvHomeScreen.parkLiveForPage();
       });
     }
+    // The guide's picture under this page rests, its sound plays on. As the
+    // Sports Mode root: only while no page is open over it.
+    if (NativeVideoSurface.active) {
+      final playback = context.read<PlaybackService>();
+      PictureRest.instance.cover(this,
+          () => widget.home && _covered ? null : playback.restTarget);
+    }
     // After ESPN refused this connection (a VPN), opening Sports Trak tries
     // once more: the viewer may have turned the VPN off since.
     _service.retryIfRefused();
@@ -692,6 +701,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
 
   @override
   void dispose() {
+    PictureRest.instance.uncover(this);
     _vpnLife?.dispose();
     GuideKey.unregisterOpener(this);
     _previewSeq++;

@@ -4,6 +4,7 @@ import 'package:nox_iptv/services/live_freeze_guard.dart';
 void main() {
   late int frames;
   late int height;
+  late bool resting;
   late int buffered;
   late int? bytes;
   late bool playing;
@@ -17,6 +18,7 @@ void main() {
   setUp(() {
     frames = 0;
     height = 1080;
+    resting = false;
     buffered = 15000;
     bytes = null;
     playing = true;
@@ -38,6 +40,7 @@ void main() {
       stats: (_) async => {
         'rendered': frames,
         'height': height,
+        'resting': resting,
         'bufferedMs': buffered,
         if (bytes != null) 'bytes': bytes,
       },
@@ -75,6 +78,40 @@ void main() {
       await poll();
     }
     expect(actions, ['nudge', 'reload']);
+  });
+
+  test('a picture resting under Sports Trak is not stuck, and has time to '
+      'come back', () async {
+    await playFor(3);
+    resting = true;
+    for (var i = 0; i < 60; i++) {
+      await poll();
+    }
+    resting = false;
+    // Back within its extra seconds.
+    for (var i = 0; i < 5; i++) {
+      await poll();
+    }
+    expect(actions, isEmpty);
+    await playFor(3);
+    expect(actions, isEmpty);
+    // Watched as before from there.
+    await poll();
+    await poll();
+    await poll();
+    expect(actions, ['nudge']);
+  });
+
+  test('a picture that never comes back after the rest is still helped',
+      () async {
+    await playFor(3);
+    resting = true;
+    await poll();
+    resting = false;
+    for (var i = 0; i < 7; i++) {
+      await poll();
+    }
+    expect(actions, ['nudge']);
   });
 
   test('Pause/Play that helps: no reload, and a later freeze starts over',

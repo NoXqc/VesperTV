@@ -224,6 +224,10 @@ public final class NativeVideoSurface implements MethodChannel.MethodCallHandler
     return n == null ? 0 : n.intValue();
   }
 
+  boolean isEnabled() {
+    return enabled;
+  }
+
   /** Only a new main player with no existing owner may claim the native output. */
   @Nullable SurfaceHolder holderForPreparation() {
     // Backup retries can prepare a candidate while the current player is still

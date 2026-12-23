@@ -22,6 +22,9 @@ public class VideoPlayerOptions {
 
   // Per-player only: the opt-in native beta's real output before prepare.
   @Nullable public SurfaceHolder nativeSurfaceHolder;
+  // VesperTV patch: the main player with the native video surface on (its picture may rest under
+  // Sports Trak: RestingVideoRenderer), also one prepared before it gets the surface.
+  public boolean pictureCanRest;
 
   public VideoPlayerOptions() {}
 
@@ -32,5 +35,6 @@ public class VideoPlayerOptions {
     this.effectivePassthrough = other.effectivePassthrough;
     this.backBufferDurationMs = other.backBufferDurationMs;
     this.nativeSurfaceHolder = other.nativeSurfaceHolder;
+    this.pictureCanRest = other.pictureCanRest;
   }
 }

@@ -46,6 +46,7 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
     boolean onDemand = "setOnDemandBuffering".equals(call.method);
     boolean liveBuffer = "setLiveBuffer".equals(call.method);
     boolean thin = "setFrameThinning".equals(call.method);
+    boolean rest = "setPictureRest".equals(call.method);
     boolean readAhead = "setReadAhead".equals(call.method);
     boolean timeshift = "setTimeshift".equals(call.method)
         || "timeshiftJump".equals(call.method)
@@ -56,7 +57,7 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
       result.success(null);
       return;
     }
-    if (!finite && !onDemand && !liveBuffer && !thin && !readAhead && !timeshift
+    if (!finite && !onDemand && !liveBuffer && !thin && !rest && !readAhead && !timeshift
         && !"getStats".equals(call.method)) {
       result.notImplemented();
       return;
@@ -75,6 +76,16 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
         t.setStrong(Boolean.TRUE.equals(call.argument("strong")));
       }
       result.success(t != null);
+      return;
+    }
+    if (rest) {
+      // The picture under Sports Trak (RestingVideoRenderer); false for players without it, and
+      // for one whose picture is in the PiP window.
+      PictureRest r = player.pictureRest;
+      boolean on = Boolean.TRUE.equals(call.argument("on"))
+          && !FloatingPlayer.isFloating(player.getExoPlayer());
+      if (r != null) r.setWanted(on);
+      result.success(r != null && on);
       return;
     }
     if (finite) {
@@ -169,6 +180,14 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
     if (thinning != null) {
       m.put("thinning", thinning.isOn());
       m.put("thinned", thinning.thinned());
+    }
+    PictureRest pictureRest = player.pictureRest;
+    if (pictureRest != null) {
+      // No decoder runs: "rendered" stands still on purpose (LiveFreezeGuard).
+      m.put("resting", pictureRest.isResting());
+      m.put("isPlaying", player.getExoPlayer().isPlaying());
+      m.put("restReleaseMs", pictureRest.releaseMs());
+      m.put("decoderStartMs", pictureRest.startMs());
     }
     m.put("speed", (double) player.getExoPlayer().getPlaybackParameters().speed);
     m.put("gradual", player.isLiveGradual());

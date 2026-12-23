@@ -21,6 +21,8 @@ import io.flutter.plugins.videoplayer.AudioPassthrough;
 import io.flutter.plugins.videoplayer.DtsSoftwareDecoders;
 import io.flutter.plugins.videoplayer.ExoPlayerEventListener;
 import io.flutter.plugins.videoplayer.OnDemandLoadControl;
+import io.flutter.plugins.videoplayer.PictureRest;
+import io.flutter.plugins.videoplayer.RestingVideoRenderer;
 import io.flutter.plugins.videoplayer.VideoAsset;
 import io.flutter.plugins.videoplayer.VideoPlayer;
 import io.flutter.plugins.videoplayer.VideoPlayerCallbacks;
@@ -63,6 +65,7 @@ public class PlatformViewVideoPlayer extends VideoPlayer {
     final boolean passthrough = AudioPassthrough.isEnabled();
     options.effectivePassthrough = passthrough;
     final OnDemandLoadControl[] policy = new OnDemandLoadControl[1];
+    final PictureRest[] rest = new PictureRest[1];
     PlatformViewVideoPlayer player = new PlatformViewVideoPlayer(
         events,
         asset.getMediaItem(),
@@ -149,8 +152,28 @@ public class PlatformViewVideoPlayer extends VideoPlayer {
                             .setEventListener(listener).setMaxDroppedFramesToNotify(50)));
                     return;
                   }
+                  if (!options.pictureCanRest || FormulerVideoRenderer.isTargetDevice()) {
+                    super.buildVideoRenderers(rendererContext, extensionMode, selector, fallback,
+                        handler, listener, joiningMs, out);
+                    return;
+                  }
+                  // The stock MediaCodec renderer becomes the one that can rest under Sports
+                  // Trak (RestingVideoRenderer); extension renderers stay as they are.
+                  java.util.ArrayList<androidx.media3.exoplayer.Renderer> stock =
+                      new java.util.ArrayList<>();
                   super.buildVideoRenderers(rendererContext, extensionMode, selector, fallback,
-                      handler, listener, joiningMs, out);
+                      handler, listener, joiningMs, stock);
+                  for (androidx.media3.exoplayer.Renderer r : stock) {
+                    if (r.getClass()
+                        == androidx.media3.exoplayer.video.MediaCodecVideoRenderer.class) {
+                      rest[0] = new PictureRest();
+                      out.add(RestingVideoRenderer.create(
+                          rendererContext, getCodecAdapterFactory(), selector, fallback,
+                          handler, listener, joiningMs, rest[0]));
+                    } else {
+                      out.add(r);
+                    }
+                  }
                 }
 
                 // Subtitle sync: the stock text renderer behind SubtitleDelay.
@@ -214,6 +237,7 @@ public class PlatformViewVideoPlayer extends VideoPlayer {
           return builder.build();
         });
     player.setOnDemandLoadControl(policy[0]);
+    player.pictureRest = rest[0];
     return player;
   }
 

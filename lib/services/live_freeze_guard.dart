@@ -168,13 +168,21 @@ class LiveFreezeGuard {
       return; // player gone between the check and the call
     }
     if (m == null || target()?.key != _key) return;
+    // Under Sports Trak the decoder rests on purpose (PictureRest): no frame
+    // is due, and the first one after it gets [stuckFor] more seconds.
+    if (m['resting'] == true) {
+      _lastFrames = null;
+      _stuck = -stuckFor;
+      _starved = 0;
+      return;
+    }
     final frames = (m['rendered'] as num?)?.toInt();
     if (frames == null) return;
     final last = _lastFrames;
     _lastFrames = frames;
     // First reading, or the counters started over (a reused player).
     if (last == null || frames < last) {
-      _stuck = 0;
+      if (_stuck > 0) _stuck = 0;
       _starved = 0;
       return;
     }

@@ -65,6 +65,7 @@ import 'silo_api.dart';
 import 'usenet_streams.dart';
 import 'connection_check.dart';
 import 'music/music_player.dart';
+import 'picture_rest.dart';
 import 'playback_speed.dart';
 import 'playlist_dns.dart';
 import 'playlist_user_agent.dart';
@@ -855,6 +856,39 @@ class PlaybackService extends ChangeNotifier {
   /// view for this controller.
   static bool drawsNativeSurface(VideoPlayerHdrController c) =>
       _nativeSurfaceControllers[c] ?? false;
+
+  /// A channel's first seconds keep their picture: Match frame rate reads it.
+  static const _restAfterStart = Duration(seconds: 5);
+
+  /// The live picture that may rest while Sports Trak covers it
+  /// ([PictureRest]). Null: nothing playing, a movie, catch-up, an error, a
+  /// reload or a source switch being watched.
+  PictureRestTarget? get restTarget {
+    final c = controller;
+    final ch = currentChannel;
+    if (c == null ||
+        ch == null ||
+        !ch.isLive ||
+        catchup != null ||
+        error != null ||
+        _reloadingCurrentChannel ||
+        _switchWatches > 0 ||
+        !drawsNativeSurface(c) ||
+        !c.value.isInitialized) {
+      return null;
+    }
+    final since = playingSince;
+    return (
+      playerId: SubtitleTracks.playerIdOf(c),
+      key: '${ch.id}|${ch.url}',
+      steady: c.value.isPlaying &&
+          !c.value.isBuffering &&
+          !c.value.size.isEmpty &&
+          reconnectStatus == null &&
+          since != null &&
+          clock().difference(since) >= _restAfterStart,
+    );
+  }
 
   /// Whether the current controller uses the restart-applied native beta.
   /// Consult the controller's original choice, not a newly changed setting.
@@ -2945,6 +2979,7 @@ class PlaybackService extends ChangeNotifier {
     final c = liveHandover;
     final ch = currentChannel;
     if (c == null || ch == null) return null;
+    PictureRest.instance.wake('handed over');
     _nativeZapGeneration++;
     _playGen++;
     _catchupGen++;

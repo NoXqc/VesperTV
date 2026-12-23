@@ -58,6 +58,8 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
   FrameRateProbe frameRateProbe = new FrameRateProbe();
   // VesperTV patch: Multiview's frame saver; texture players only (StatsBridge).
   @Nullable public FrameThinning frameThinning;
+  // VesperTV patch: the hidden picture's rest; native-surface players only (StatsBridge).
+  @Nullable public PictureRest pictureRest;
   private final boolean nativePassthrough;
   private final boolean effectivePassthrough;
 
@@ -274,6 +276,8 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
 
   /** A live zap keeps the same ExoPlayer and output; no detach/release/placeholder. */
   void replaceNativeStream(@NonNull Context context, @NonNull VideoAsset asset) {
+    // Another channel starts with its picture, whatever page asked for the rest.
+    if (pictureRest != null) pictureRest.setWanted(false);
     setOnDemandBuffering(false);
     releaseReadAhead();
     if (exoPlayerEventListener != null) exoPlayerEventListener.resetForNewSource();

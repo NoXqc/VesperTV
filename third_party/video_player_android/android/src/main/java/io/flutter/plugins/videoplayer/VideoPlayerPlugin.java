@@ -176,6 +176,7 @@ public class VideoPlayerPlugin implements FlutterPlugin, ActivityAware, AndroidV
     playerOptions.backBufferDurationMs = options.getBackBufferDurationMs();
     if (nativeVideoSurface != null) {
       playerOptions.nativeSurfaceHolder = nativeVideoSurface.holderForPreparation();
+      playerOptions.pictureCanRest = nativeVideoSurface.isEnabled();
     }
 
     VideoPlayer videoPlayer =
