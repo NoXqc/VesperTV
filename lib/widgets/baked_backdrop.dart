@@ -17,9 +17,12 @@ import 'package:flutter/material.dart';
 /// stack of `DecoratedBox`es. The image is keyed by the layers and the size:
 /// the same backdrop on several pages shares one image.
 class BakedBackdrop extends StatefulWidget {
-  const BakedBackdrop({super.key, required this.layers});
+  const BakedBackdrop({super.key, required this.layers, this.opacity});
 
   final List<Decoration> layers;
+
+  /// Fades the picture by its own alpha (no offscreen layer); null = whole.
+  final Animation<double>? opacity;
 
   /// The image's size relative to the widget's logical size.
   static const double scale = 1 / 8;
@@ -85,6 +88,7 @@ class _BakedBackdropState extends State<BakedBackdrop> {
       }
       return RawImage(
         image: _image,
+        opacity: widget.opacity,
         width: size.width,
         height: size.height,
         fit: BoxFit.fill,

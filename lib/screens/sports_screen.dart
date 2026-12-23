@@ -1,7 +1,6 @@
 import '../services/perf_diagnostics.dart';
 import '../widgets/glass_menu.dart';
 import '../utils/phone_layout.dart';
-import '../widgets/baked_backdrop.dart';
 import '../widgets/gold_tag.dart';
 import '../widgets/hidden_channel_tag.dart';
 import '../utils/refined_finish.dart';
@@ -71,6 +70,7 @@ import '../widgets/player_controls.dart';
 import '../widgets/rec_cue.dart';
 import '../widgets/sports_matchup_stats.dart';
 import '../widgets/settings_scaffold.dart';
+import '../widgets/sports_team_glow.dart';
 import '../widgets/sports_trak_name.dart';
 import '../widgets/sports_widgets.dart';
 import '../widgets/tv_menu_tile.dart';
@@ -2888,12 +2888,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
                       logoUrl: league?.logoUrl, league: league);
                 }),
               ),
-            // Its own layer: the 400 ms fade on a card step repaints only it.
+            // Its own layer: the fade on a card step repaints only it.
             Positioned.fill(
                 child: RepaintBoundary(
                     child: ValueListenableBuilder<int>(
                         valueListenable: _heroTick,
-                        builder: (_, __, ___) => _TeamGlow(game: heroGame())))),
+                        builder: (_, __, ___) =>
+                            SportsTeamGlow(game: heroGame())))),
             Scaffold(
               backgroundColor: Colors.transparent,
               bottomNavigationBar:
@@ -5491,51 +5492,6 @@ class _SportsClockState extends State<_SportsClock> {
   }
 }
 
-class _TeamGlow extends StatelessWidget {
-  const _TeamGlow({required this.game});
-  final SportsGame? game;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = sportsTeamColor(game?.first.color) ?? Colors.transparent;
-    final b = sportsTeamColor(game?.second.color) ?? Colors.transparent;
-    return IgnorePointer(
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 400),
-        // SizedBox.expand: AnimatedSwitcher lays children out loosely, so
-        // a bare DecoratedBox would collapse to zero size.
-        // Baked once into a small image: the two full-screen gradients cost
-        // 20 ms of every frame on the Homatics (BakedBackdrop).
-        child: SizedBox.expand(
-          key: ValueKey('${game?.id}'),
-          child: BakedBackdrop(layers: [
-            BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.topRight,
-                colors: [
-                  a.withValues(alpha: 0.32),
-                  Colors.transparent,
-                  b.withValues(alpha: 0.32),
-                ],
-                stops: const [0, 0.5, 1],
-              ),
-            ),
-            const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.transparent, Colors.black],
-                stops: [0.3, 0.85],
-              ),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
 class _LiveCount extends StatelessWidget {
   const _LiveCount({required this.count});
   final int count;
@@ -7783,7 +7739,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
                   logoUrl: widget.game.league.logoUrl,
                   league: widget.game.league),
             ),
-            Positioned.fill(child: _TeamGlow(game: widget.game)),
+            Positioned.fill(child: SportsTeamGlow(game: widget.game)),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Column(
