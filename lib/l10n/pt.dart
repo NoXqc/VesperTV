@@ -7408,8 +7408,8 @@ const Map<String, String> kPt = {
   // Media Hub's stream list with its sources beside it.
   'Total found': 'Total encontrado',
   'Stream breakdown': 'Streams por qualidade',
-  '{n} found': '{n} encontrados',
-  '{done} of {total} sources checked': '{done} de {total} fontes verificadas',
+  '{n} found': 'Encontrados: {n}',
+  '{done} of {total} sources checked': 'Fontes verificadas: {done} de {total}',
   // A playlist's WireGuard tunnel for live TV only.
   "What goes through it":
       "O que passa pelo túnel",

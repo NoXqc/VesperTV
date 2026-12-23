@@ -3070,7 +3070,7 @@ A user's design (Discord, "sources on the right with a breakdown of how many 4K 
 - The sheet has its full height from the start (88 %), so nothing moves as streams come in.
 - Arrows are explicit (`_arrow`): Right = the source being shown, Left = the stream the remote left, Up from the first row = preferences, Down from there = back to the side it came from. Only built nodes get focus.
 - `archiveStreamResolution`: the add-on's words, as the tags beside the streams read them, else the file's own name (some AIOStreams layouts write 4K in letters no search reads).
-- Shared Dart (every platform). Tests: archive_stream_picker_wide_test (8). Not run on a device.
+- Shared Dart (every platform). Tests: archive_stream_picker_wide_test (8). Checked on the Android TV emulator (1408) with two made-up add-ons, one answering after 5 s: counts, filter, Retry, nothing found, play. Not on a box, Apple or a computer.
 
 ## WireGuard: live TV only (split tunnel) (2026-12-23, `claude/hub-speed`)
 
@@ -3082,4 +3082,4 @@ Owner: "build the split tunelling between LIVE TV / on demand ... My box gets 70
 - The provider sees the viewer's own address for movies and the VPN's for the rest: one that ties an account to one address may refuse; the text under the choice says to go back to Everything.
 - Kept beside the tunnels (`liveOnly` in `no_backup/wireguard.json`; `vesper_wireguard_live_only` elsewhere), never synced / transferred / in backups. Taking the tunnel off forgets it: a tunnel given later carries everything.
 - Media Hub titles, recordings and downloads were outside the tunnel already.
-- Tests: playlist_wireguard_test "Live TV only" (6), wireguard_no_backup_test, playlist_manager_screen_test (with the remote). Not run on a device or against a real provider.
+- Tests: playlist_wireguard_test "Live TV only" (6), wireguard_no_backup_test, playlist_manager_screen_test (with the remote). Checked on the Android TV emulator (1408) with `android/wireguard/testpeer` and a film on another server: Everything = the film is asked about and never reaches its server; Live TV only = it plays at once from its server, the live channel, list and guide through the tunnel. Not on a box or against a real VPN / provider.

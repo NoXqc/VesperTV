@@ -7370,8 +7370,8 @@ const Map<String, String> kEl = {
   // Media Hub's stream list with its sources beside it.
   'Total found': 'Σύνολο',
   'Stream breakdown': 'Ροές ανά ποιότητα',
-  '{n} found': 'Βρέθηκαν {n}',
-  '{done} of {total} sources checked': 'Ελέγχθηκαν {done} από {total} πηγές',
+  '{n} found': 'Βρέθηκαν: {n}',
+  '{done} of {total} sources checked': 'Πηγές που ελέγχθηκαν: {done} από {total}',
   // A playlist's WireGuard tunnel for live TV only.
   "What goes through it":
       "Τι περνά από το τούνελ",

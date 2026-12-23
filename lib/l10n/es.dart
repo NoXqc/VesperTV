@@ -7394,8 +7394,8 @@ const Map<String, String> kEs = {
   // Media Hub's stream list with its sources beside it.
   'Total found': 'Total encontrado',
   'Stream breakdown': 'Streams por calidad',
-  '{n} found': '{n} encontrados',
-  '{done} of {total} sources checked': '{done} de {total} fuentes comprobadas',
+  '{n} found': 'Encontrados: {n}',
+  '{done} of {total} sources checked': 'Fuentes comprobadas: {done} de {total}',
   // A playlist's WireGuard tunnel for live TV only.
   "What goes through it":
       "Qué pasa por el túnel",

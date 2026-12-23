@@ -7418,8 +7418,8 @@ const Map<String, String> kFr = {
   // Media Hub's stream list with its sources beside it.
   'Total found': 'Total trouvé',
   'Stream breakdown': 'Flux par qualité',
-  '{n} found': '{n} trouvés',
-  '{done} of {total} sources checked': '{done} sources sur {total} vérifiées',
+  '{n} found': 'Trouvés : {n}',
+  '{done} of {total} sources checked': 'Sources vérifiées : {done} sur {total}',
   // A playlist's WireGuard tunnel for live TV only.
   "What goes through it":
       "Ce qui passe par le tunnel",

@@ -7407,8 +7407,8 @@ const Map<String, String> kIt = {
   // Media Hub's stream list with its sources beside it.
   'Total found': 'Totale trovati',
   'Stream breakdown': 'Flussi per qualità',
-  '{n} found': '{n} trovati',
-  '{done} of {total} sources checked': '{done} fonti su {total} controllate',
+  '{n} found': 'Trovati: {n}',
+  '{done} of {total} sources checked': 'Fonti controllate: {done} su {total}',
   // A playlist's WireGuard tunnel for live TV only.
   "What goes through it":
       "Cosa passa dal tunnel",
