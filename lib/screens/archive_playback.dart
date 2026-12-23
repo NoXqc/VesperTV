@@ -65,18 +65,44 @@ Future<ArchiveStreamOption?> pickArchiveStream(
         {ArchiveStreamSession? session,
         Future<ArchiveStreamOption?> Function(List<ArchiveStreamOption>)?
             autoSelect,
-        ValueListenable<String?>? notice}) =>
+        ValueListenable<String?>? notice,
+        ArchiveMeta? meta,
+        ArchiveVideo? episode}) =>
     showModalBottomSheet<ArchiveStreamOption>(
         context: context,
         backgroundColor: const Color(0xFF1A1A1A),
         isScrollControlled: true,
-        constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.8, maxWidth: 900),
+        constraints: _streamListSize(MediaQuery.sizeOf(context)),
         builder: (_) => ArchiveStreamPicker(
+            title: meta?.name,
+            details: meta == null ? null : _streamListDetails(meta, episode),
             options: options,
             session: session,
             autoSelect: autoSelect,
             notice: notice));
+
+/// Room for the sources beside the streams on a wide screen
+/// ([ArchiveStreamPicker.wideFrom]); a phone's list as before.
+BoxConstraints _streamListSize(Size screen) {
+  final width = (screen.width * 0.96).clamp(0.0, 1180.0);
+  return width >= ArchiveStreamPicker.wideFrom
+      ? BoxConstraints(maxHeight: screen.height * 0.88, maxWidth: width)
+      : BoxConstraints(maxHeight: screen.height * 0.8, maxWidth: 900);
+}
+
+/// "2018 · Animation, Family", or the episode's "S1 E2 · Its title".
+String _streamListDetails(ArchiveMeta meta, ArchiveVideo? episode) =>
+    (episode != null
+            ? [
+                'S${episode.season} E${episode.episode}',
+                episode.title.trim(),
+              ]
+            : [
+                meta.year?.trim() ?? '',
+                meta.genres.take(3).join(', '),
+              ])
+        .where((part) => part.isNotEmpty)
+        .join(' · ');
 
 /// The option of [options] closest to [previous]: same source and same
 /// stream name, else the same source's first, else the first of all.
@@ -205,7 +231,8 @@ Duration? archiveRuntime(String? text) {
   final h = RegExp(r'(\d+)\s*h').firstMatch(t);
   final m = RegExp(r'(\d+)\s*m(?:in)?').firstMatch(t);
   if (h == null && m == null) return null;
-  final minutes = int.parse(h?.group(1) ?? '0') * 60 + int.parse(m?.group(1) ?? '0');
+  final minutes =
+      int.parse(h?.group(1) ?? '0') * 60 + int.parse(m?.group(1) ?? '0');
   return minutes > 0 ? Duration(minutes: minutes) : null;
 }
 
@@ -269,7 +296,10 @@ Future<void> playArchiveTitle(
   final notice = ValueNotifier<String?>(null);
   var picked = chosen ??
       await pickArchiveStream(context, session.options,
-          session: session, notice: notice, autoSelect: (options) async {
+          session: session,
+          notice: notice,
+          meta: meta,
+          episode: episode, autoSelect: (options) async {
         if (!resumeSource.isCurrent) return null;
         savedChoice = await resumeSource.restore(options);
         if (!resumeSource.isCurrent) return null;
@@ -325,7 +355,8 @@ Future<void> playArchiveTitle(
       session.exclude(picked);
       options = session.options;
       if (options.isEmpty && !session.loading) return;
-      picked = await pickArchiveStream(context, options, session: session);
+      picked = await pickArchiveStream(context, options,
+          session: session, meta: meta, episode: episode);
       if (picked == null || !context.mounted || !resumeSource.isCurrent) {
         return;
       }
@@ -345,7 +376,8 @@ Future<void> playArchiveTitle(
     session.exclude(picked);
     options = session.options;
     if (options.isEmpty && !session.loading) return;
-    picked = await pickArchiveStream(context, options, session: session);
+    picked = await pickArchiveStream(context, options,
+        session: session, meta: meta, episode: episode);
     if (picked == null || !context.mounted || !resumeSource.isCurrent) {
       return;
     }
@@ -410,7 +442,8 @@ Future<void> playArchiveTitle(
                 v.stream.bingeGroup == group)
             .firstOrNull;
         if (o == null && context.mounted) {
-          o = await pickArchiveStream(context, restoredNext.options);
+          o = await pickArchiveStream(context, restoredNext.options,
+              meta: meta, episode: video);
         }
       } else {
         o = storage.getArchiveAutoLargest()
@@ -419,7 +452,8 @@ Future<void> playArchiveTitle(
       }
     }
     if (o == null && context.mounted) {
-      o = await pickArchiveStream(context, restoredNext.options);
+      o = await pickArchiveStream(context, restoredNext.options,
+          meta: meta, episode: video);
     }
     if (o == null || !nextResume.isCurrent) return null;
     await nextResume.remember(o);
@@ -580,7 +614,10 @@ Future<List<DownloadItem>?> archiveDownloadItems(
     if (first == null) {
       final session = service.searchStreams(source, meta, episode: video);
       o = await pickArchiveStream(context, session.options,
-          session: session, autoSelect: (options) async => automatic(options));
+          session: session,
+          meta: meta,
+          episode: video,
+          autoSelect: (options) async => automatic(options));
       if (o == null || !context.mounted) return null;
       first = o;
     } else {

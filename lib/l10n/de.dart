@@ -7489,4 +7489,9 @@ const Map<String, String> kDeStreams = {
       "V-Musik ist der Musik-Tab. Verbinde dein YouTube Music-Konto, um deine Schnellauswahlen, Playlists, Likes und Bibliothek mitzunehmen, oder importiere deine Spotify-Playlists. Beides ist optional und bleibt in den V-Musik-Einstellungen.",
   "Connect YouTube Music":
       "YouTube Music verbinden",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Insgesamt gefunden',
+  'Stream breakdown': 'Streams nach Qualität',
+  '{n} found': '{n} gefunden',
+  '{done} of {total} sources checked': '{done} von {total} Quellen geprüft',
 };

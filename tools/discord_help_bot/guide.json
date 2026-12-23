@@ -1312,6 +1312,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "0033a9eabe5a3234",
+    "category": "Media Hub",
+    "title": "Pick a stream by its source or quality",
+    "answer": "On a TV, a tablet, a computer or a phone held sideways, the stream list has your Sources on its right, each with how many streams it found, and under them a Stream breakdown : how many are 4K, 1080p, 720p or something else. Both count up while your add-ons answer. → goes to the sources, OK on one lists only its streams (All sources lists everything again), ← goes back to the stream you were on. \"…\" means a source is still looking; OK on one that says No streams or Retry asks it again. ↑ from the first row reaches Playback preferences. On a phone held upright the sources are buttons above the list.",
+    "controls": "Media Hub › a title › Play › →",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "9c9a1e5f1428bde2",
     "category": "Media Hub",
     "title": "No stream found? Search again",

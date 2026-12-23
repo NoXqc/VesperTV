@@ -7606,4 +7606,9 @@ const Map<String, String> kFrStreams = {
       "V-Musik est l'onglet musique. Connectez votre compte YouTube Music pour retrouver vos sélections rapides, playlists, titres aimés et bibliothèque, ou importez vos playlists Spotify. Les deux sont facultatifs et restent dans les réglages de V-Musik.",
   "Connect YouTube Music":
       "Connecter YouTube Music",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Total trouvé',
+  'Stream breakdown': 'Flux par qualité',
+  '{n} found': '{n} trouvés',
+  '{done} of {total} sources checked': '{done} sources sur {total} vérifiées',
 };

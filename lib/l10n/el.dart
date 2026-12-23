@@ -7558,4 +7558,9 @@ const Map<String, String> kElStreams = {
       "Το V-Musik είναι η καρτέλα μουσικής. Συνδέστε τον λογαριασμό σας στο YouTube Music για να φέρετε τις γρήγορες επιλογές, τις λίστες, τα αγαπημένα και τη βιβλιοθήκη σας, ή εισαγάγετε τις λίστες σας από το Spotify. Και τα δύο είναι προαιρετικά και μένουν στις ρυθμίσεις του V-Musik.",
   "Connect YouTube Music":
       "Σύνδεση YouTube Music",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Σύνολο',
+  'Stream breakdown': 'Ροές ανά ποιότητα',
+  '{n} found': 'Βρέθηκαν {n}',
+  '{done} of {total} sources checked': 'Ελέγχθηκαν {done} από {total} πηγές',
 };

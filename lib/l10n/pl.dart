@@ -7427,4 +7427,9 @@ const Map<String, String> kPlStreams = {
       "V-Musik to karta z muzyką. Połącz swoje konto YouTube Music, by przenieść szybkie wybory, playlisty, polubione utwory i bibliotekę, albo zaimportuj swoje playlisty ze Spotify. Obie rzeczy są opcjonalne i zostają w ustawieniach V-Musik.",
   "Connect YouTube Music":
       "Połącz YouTube Music",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Znaleziono łącznie',
+  'Stream breakdown': 'Strumienie według jakości',
+  '{n} found': 'Znaleziono: {n}',
+  '{done} of {total} sources checked': 'Sprawdzone źródła: {done} z {total}',
 };

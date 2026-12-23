@@ -60,6 +60,27 @@ List<String> archiveStreamFormats(ArchiveStreamOption option) {
   ];
 }
 
+final _is4k = RegExp(r'\b(4k|2160p|uhd)\b', caseSensitive: false);
+final _is1080 = RegExp(r'\b1080[pi]?\b', caseSensitive: false);
+final _is720 = RegExp(r'\b720p?\b', caseSensitive: false);
+
+/// '4K', '1080p', '720p' or null, for the stream list's breakdown: what the
+/// add-on wrote (as in [archiveStreamFormats], so it agrees with the tags),
+/// else the file's own name (some layouts write the quality in letters no
+/// search reads).
+String? archiveStreamResolution(ArchiveStreamOption option) {
+  String? read(String text) => _is4k.hasMatch(text)
+      ? '4K'
+      : _is1080.hasMatch(text)
+          ? '1080p'
+          : _is720.hasMatch(text)
+              ? '720p'
+              : null;
+  final s = option.stream;
+  return read(archiveStreamLabel('${s.name ?? ''} ${s.title ?? ''}')) ??
+      read((s.fileName ?? '').replaceAll('_', ' '));
+}
+
 String archiveStreamLabel(String text) => text
     .replaceAll(RegExp(r'https?://\S+', caseSensitive: false), '')
     .replaceAll(RegExp(r'\s+'), ' ')

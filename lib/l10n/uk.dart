@@ -7412,4 +7412,9 @@ const Map<String, String> kUkStreams = {
       "V-Musik — вкладка з музикою. Під'єднайте свій обліковий запис YouTube Music, щоб перенести швидкі добірки, плейлисти, вподобане та бібліотеку, або імпортуйте свої плейлисти зі Spotify. Обидва кроки необов'язкові й залишаються в налаштуваннях V-Musik.",
   "Connect YouTube Music":
       "Під'єднати YouTube Music",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Усього знайдено',
+  'Stream breakdown': 'Потоки за якістю',
+  '{n} found': 'Знайдено: {n}',
+  '{done} of {total} sources checked': 'Перевірено джерел: {done} з {total}',
 };

@@ -7595,4 +7595,9 @@ const Map<String, String> kItStreams = {
       "V-Musik è la scheda musica. Collega il tuo account YouTube Music per portare qui i tuoi suggerimenti rapidi, playlist, brani che ti piacciono e libreria, oppure importa le tue playlist Spotify. Entrambe sono facoltative e restano nelle impostazioni di V-Musik.",
   "Connect YouTube Music":
       "Collega YouTube Music",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Totale trovati',
+  'Stream breakdown': 'Flussi per qualità',
+  '{n} found': '{n} trovati',
+  '{done} of {total} sources checked': '{done} fonti su {total} controllate',
 };

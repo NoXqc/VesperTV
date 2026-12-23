@@ -7582,4 +7582,9 @@ const Map<String, String> kEsStreams = {
       "V-Musik es la pestaña de música. Conecta tu cuenta de YouTube Music para traer tus selecciones rápidas, listas, canciones que te gustan y biblioteca, o importa tus listas de Spotify. Ambas cosas son opcionales y se quedan en los ajustes de V-Musik.",
   "Connect YouTube Music":
       "Conectar YouTube Music",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Total encontrado',
+  'Stream breakdown': 'Streams por calidad',
+  '{n} found': '{n} encontrados',
+  '{done} of {total} sources checked': '{done} de {total} fuentes comprobadas',
 };

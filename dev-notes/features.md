@@ -3061,3 +3061,13 @@ Owner, from mock-ups, then a demo app on their TV: "Colours looks great", "Also 
 ## Speed test: how fast the tunnel is (2026-12-22, `claude/speed-tunnel`)
 
 Owner, with a playlist on a WireGuard tunnel: 893 Mbit/s on the Internet side, nothing about the tunnel ("I want to test this"). When the channel's playlist has a tunnel (Android), a third step between the two: Cloudflare's download over plain HTTP to the tunnel's relay port (`SpeedTest.tunnel`, `relayPort`, `Host: speed.cloudflare.com`), 6 s on one connection (a movie), 6 s on four (the most it carries); the card under the two shows both, the Send log line `SpeedTest: tunnel ...` too. One far below four = the engine's ~2 MB in flight per connection; both alike = the device's own limit (ChaCha20 has no ARMv7 assembly in Go) or the VPN server's. A VPN address Cloudflare turns away (429 / 403) says so and leaves the internet part alone. Tests: speed_test_test, speed_test_screen_test.
+
+## Media Hub stream list: sources beside the streams (2026-12-23, `claude/hub-speed`)
+
+A user's design (Discord, "sources on the right with a breakdown of how many 4K and 1080p streams are available as they load"); owner: "I think this user have a great idea". `ArchiveStreamPicker` from 840 px wide (`wideFrom`: TVs, computers, tablets, a phone held sideways): the title with its year and genres (an episode: S1 E2 · its name) over the stream cards, `ArchiveSourcePanel` right of them: sources with their counts ("…" while asked, No streams / Retry = OK asks again), then Total found / 4K / 1080p / 720p (only when there are some) / Other of what is listed. Narrower: the chips as before. The player's own Stream sources drawer is unchanged.
+
+- Same rules as the chips had: automatic choice stops on any key, the first streams take the remote only when it was on nothing / Search again, late streams never move it, the notice line, Search again, Playback preferences.
+- The sheet has its full height from the start (88 %), so nothing moves as streams come in.
+- Arrows are explicit (`_arrow`): Right = the source being shown, Left = the stream the remote left, Up from the first row = preferences, Down from there = back to the side it came from. Only built nodes get focus.
+- `archiveStreamResolution`: the add-on's words, as the tags beside the streams read them, else the file's own name (some AIOStreams layouts write 4K in letters no search reads).
+- Shared Dart (every platform). Tests: archive_stream_picker_wide_test (8). Not run on a device.

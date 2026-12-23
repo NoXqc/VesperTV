@@ -7596,4 +7596,9 @@ const Map<String, String> kPtStreams = {
       "O V-Musik é o separador de música. Ligue a sua conta do YouTube Music para trazer as suas escolhas rápidas, listas, gostos e biblioteca, ou importe as suas listas do Spotify. Ambos são opcionais e ficam nas definições do V-Musik.",
   "Connect YouTube Music":
       "Ligar o YouTube Music",
+  // Media Hub's stream list with its sources beside it.
+  'Total found': 'Total encontrado',
+  'Stream breakdown': 'Streams por qualidade',
+  '{n} found': '{n} encontrados',
+  '{done} of {total} sources checked': '{done} de {total} fontes verificadas',
 };
