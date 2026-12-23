@@ -284,6 +284,10 @@ class SportsPhoneNotifications with WidgetsBindingObserver {
     await scoped.reloadPreferences();
   }
 
+  /// Saves the goal alerts' checkpoint natively (compare and set, shared with
+  /// the closed-app service). The copy in memory stays the old one: its only
+  /// reader, [GoalsAlerts.poll], reads the settings back first. Reading them
+  /// back here too held the remote ~0.4 s more every 30 s during a game.
   static Future<bool> commit(
       StorageService scoped, String? expected, String data) async {
     final saved = await channel.invokeMethod<bool>('checkpoint', {
@@ -291,7 +295,6 @@ class SportsPhoneNotifications with WidgetsBindingObserver {
       'expected': expected,
       'data': data,
     });
-    if (saved == true) await scoped.reloadPreferences();
     return saved == true;
   }
 
