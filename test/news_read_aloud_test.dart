@@ -8,6 +8,7 @@ import 'package:nox_iptv/screens/news/news_reader_screen.dart';
 import 'package:nox_iptv/screens/news/news_settings_category.dart';
 import 'package:nox_iptv/screens/settings/settings_catalog.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
+import 'package:nox_iptv/services/news/news_reader.dart';
 import 'package:nox_iptv/services/news/news_service.dart';
 import 'package:nox_iptv/services/news/news_speech.dart';
 import 'package:nox_iptv/services/news/news_story.dart';
@@ -394,6 +395,65 @@ void main() {
       await tester.pump();
       expect(hasFocus(const ValueKey('news-read-aloud')), isFalse);
       expect(hasFocus(const ValueKey('news-read-speed')), isFalse);
+    });
+
+    // GitHub #58: "the audio immediately stops when I scroll down the
+    // article" (the page's list drops the rows scrolled away).
+    testWidgets('scrolling down the article keeps reading; leaving stops it',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(400, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final paragraph = List.filled(
+              12, 'The council voted on the new bridge late last night.')
+          .join(' ');
+      NewsReader.debugFetch = (url) async => (
+            '<html><body><article>${'<p>$paragraph</p>' * 30}'
+                '</article></body></html>',
+            'text/html'
+          );
+      addTearDown(() => NewsReader.debugFetch = null);
+      final prefs = AppPreferences(storage);
+      await prefs.init();
+      final story = NewsStory(
+          outletId: 'x',
+          title: 'Headline',
+          link: 'https://example.com/a',
+          summary: 'Summary.');
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<StorageService>.value(value: storage),
+          ChangeNotifierProvider<AppPreferences>.value(value: prefs),
+        ],
+        child: MaterialApp(
+          navigatorObservers: [appRouteObserver],
+          home: NewsReaderScreen(story: story, service: NewsService(storage)),
+        ),
+      ));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 600)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('news-read-aloud')));
+      await tester.pump();
+      expect(NewsSpeech.instance.reading.value, isNotNull);
+      final list = find.byKey(const ValueKey('news-reader-scroll'));
+      final scroll = tester.widget<ListView>(list).controller!;
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(list, const Offset(0, -700));
+        await tester.pumpAndSettle();
+      }
+      expect(scroll.offset, greaterThan(3000));
+      expect(NewsSpeech.instance.reading.value, isNotNull);
+      expect(calls.where((c) => c.method == 'stopSpeaking'), isEmpty);
+      // Back at the top: Stop reading is there and works.
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(find.text('Stop reading'), findsOneWidget);
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      // Leaving the article stops it, scrolled down or not.
+      await tester.pumpWidget(const SizedBox());
+      expect(NewsSpeech.instance.reading.value, isNull);
+      expect(calls.last.method, 'stopSpeaking');
     });
 
     test('Settings > News shows Reading speed only when supportsSpeed is true',

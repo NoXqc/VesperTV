@@ -18,7 +18,9 @@ import 'tv_menu_tile.dart';
 /// News "Read it" / "Stop reading" (NewsSpeech): only where the device can
 /// speak. It never takes the first focus. The page it sits on stops the
 /// reading when it closes or when another page (a player, the full story)
-/// opens over it: never talking over a video.
+/// opens over it: never talking over a video. Scrolling down the article is
+/// not leaving it: the row is kept while it reads (GitHub #58, 2026-12-23:
+/// the page's list dropped it, and the reading stopped).
 class NewsReadButton extends StatefulWidget {
   const NewsReadButton({
     super.key,
@@ -50,7 +52,8 @@ class NewsReadButton extends StatefulWidget {
   State<NewsReadButton> createState() => _NewsReadButtonState();
 }
 
-class _NewsReadButtonState extends State<NewsReadButton> with RouteAware {
+class _NewsReadButtonState extends State<NewsReadButton>
+    with RouteAware, AutomaticKeepAliveClientMixin {
   PageRoute<void>? _route;
   FocusNode? _ownReadFocus;
   FocusNode? _ownSpeedFocus;
@@ -105,6 +108,9 @@ class _NewsReadButtonState extends State<NewsReadButton> with RouteAware {
 
   bool get _mine => NewsSpeech.instance.reading.value == widget.storyKey;
 
+  @override
+  bool get wantKeepAlive => _mine;
+
   void _onReadingChanged() {
     final nowMine = _mine;
     if (_wasMine && !nowMine && _speedFocus.hasFocus) {
@@ -115,6 +121,7 @@ class _NewsReadButtonState extends State<NewsReadButton> with RouteAware {
       });
     }
     _wasMine = nowMine;
+    updateKeepAlive();
   }
 
   @override
@@ -165,6 +172,7 @@ class _NewsReadButtonState extends State<NewsReadButton> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     if (!NewsSpeech.available) return const SizedBox.shrink();
     return ValueListenableBuilder<String?>(
       valueListenable: NewsSpeech.instance.reading,
