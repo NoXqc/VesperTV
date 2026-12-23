@@ -119,7 +119,8 @@ Future<SportsTeamAction?> showSportsTeamMenu(BuildContext context,
               // not offered, false / true = off / on).
               if (followed && ownRow != null)
                 TvMenuTile(
-                  icon: ownRow ? Icons.check_box : Icons.check_box_outline_blank,
+                  icon:
+                      ownRow ? Icons.check_box : Icons.check_box_outline_blank,
                   title: tr('Show on its own row'),
                   subtitle: tr(
                       'Its games of the next 7 days in {tab}, every competition',
@@ -296,6 +297,33 @@ class _SportsChipState extends State<SportsChip> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final fg = (_focused || widget.selected) ? scheme.primary : Colors.white;
+    final box = RefinedFinish.decorate(
+        context,
+        BoxDecoration(
+          color: _focused
+              ? null
+              : (widget.selected
+                  ? Colors.transparent
+                  : Colors.white.withValues(alpha: 0.07)),
+          gradient: _focused ? sportsFocusSheen(scheme) : null,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: _focused
+                ? scheme.primary
+                : (widget.selected
+                    ? scheme.primary.withValues(alpha: 0.4)
+                    : Colors.transparent),
+            width: _focused ? 2.5 : 1,
+          ),
+          boxShadow: GlassBlur.shadows(_focused
+              ? [
+                  BoxShadow(
+                      color: scheme.primary.withValues(alpha: 0.35),
+                      blurRadius: 10)
+                ]
+              : const []),
+        ),
+        focused: _focused);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: AnimatedOpacity(
@@ -312,35 +340,12 @@ class _SportsChipState extends State<SportsChip> {
           },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
-            padding: EdgeInsets.symmetric(
-                horizontal: widget.compact ? 14 : 12, vertical: 4),
-            decoration: RefinedFinish.decorate(
-                context,
-                BoxDecoration(
-                  color: _focused
-                      ? null
-                      : (widget.selected
-                          ? Colors.transparent
-                          : Colors.white.withValues(alpha: 0.07)),
-                  gradient: _focused ? sportsFocusSheen(scheme) : null,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: _focused
-                        ? scheme.primary
-                        : (widget.selected
-                            ? scheme.primary.withValues(alpha: 0.4)
-                            : Colors.transparent),
-                    width: _focused ? 2.5 : 1,
-                  ),
-                  boxShadow: GlassBlur.shadows(_focused
-                      ? [
-                          BoxShadow(
-                              color: scheme.primary.withValues(alpha: 0.35),
-                              blurRadius: 10)
-                        ]
-                      : const []),
-                ),
-                focused: _focused),
+            // The same size with the remote on it (FocusLook.inside).
+            padding: FocusLook.inside(
+                box,
+                EdgeInsets.symmetric(
+                    horizontal: widget.compact ? 14 : 12, vertical: 4)),
+            decoration: box,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -457,39 +462,42 @@ class _RedZonePillState extends State<RedZonePill>
               animation: _pulse,
               builder: (context, child) {
                 final t = Curves.easeInOut.transform(_pulse.value);
+                final box = RefinedFinish.decorate(
+                    context,
+                    BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFE8231B), Color(0xFF8E0606)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: _focused
+                            ? scheme.primary
+                            : Colors.white.withValues(alpha: 0.35 + 0.3 * t),
+                        width: _focused ? 2.5 : 1,
+                      ),
+                      boxShadow: GlassBlur.shadows([
+                        BoxShadow(
+                          color: (_focused ? scheme.primary : _red)
+                              .withValues(alpha: 0.35 + 0.35 * t),
+                          blurRadius: 8 + 10 * t,
+                          spreadRadius: 1 * t,
+                          offset: Offset(0, 2 + 2 * t),
+                        ),
+                      ]),
+                    ),
+                    focused: _focused,
+                    keepFill: true);
                 return Transform.translate(
                   offset: Offset(0, -2.5 * t),
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                    decoration: RefinedFinish.decorate(
-                        context,
-                        BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFE8231B), Color(0xFF8E0606)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: _focused
-                                ? scheme.primary
-                                : Colors.white
-                                    .withValues(alpha: 0.35 + 0.3 * t),
-                            width: _focused ? 2.5 : 1,
-                          ),
-                          boxShadow: GlassBlur.shadows([
-                            BoxShadow(
-                              color: (_focused ? scheme.primary : _red)
-                                  .withValues(alpha: 0.35 + 0.35 * t),
-                              blurRadius: 8 + 10 * t,
-                              spreadRadius: 1 * t,
-                              offset: Offset(0, 2 + 2 * t),
-                            ),
-                          ]),
-                        ),
-                        focused: _focused,
-                        keepFill: true),
+                    // The same size with the remote on it.
+                    padding: FocusLook.inside(
+                        box,
+                        const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 4)),
+                    decoration: box,
                     child: child,
                   ),
                 );

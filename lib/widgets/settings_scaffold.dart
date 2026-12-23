@@ -449,14 +449,22 @@ class _SettingsBackdropState extends State<SettingsBackdrop> {
 /// wrapping the whole `Scaffold`, not just this background) can paint the
 /// identical gradient without going through [SettingsScaffold] itself.
 class SettingsGradientBackground extends StatelessWidget {
-  const SettingsGradientBackground({super.key});
+  const SettingsGradientBackground({super.key, this.baked = false});
+
+  /// Refined finish's palette light painted once ([BakedBackdrop]) instead of
+  /// on every frame: for a page that is drawn all the time (Sports Trak). The
+  /// same look; the widget must have a size of its own (`Positioned.fill`).
+  final bool baked;
 
   @override
-  Widget build(BuildContext context) => const _SettingsGradientBackground();
+  Widget build(BuildContext context) =>
+      _SettingsGradientBackground(baked: baked);
 }
 
 class _SettingsGradientBackground extends StatelessWidget {
-  const _SettingsGradientBackground();
+  const _SettingsGradientBackground({this.baked = false});
+
+  final bool baked;
 
   @override
   Widget build(BuildContext context) {
@@ -475,23 +483,25 @@ class _SettingsGradientBackground extends StatelessWidget {
       return const ColoredBox(color: Colors.black);
     }
     final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-        decoration: BoxDecoration(
-            color: Colors.black,
-            gradient: RadialGradient(
-                center: const Alignment(-0.75, -0.8),
-                radius: 1.65,
-                colors: [
-                  Color.alphaBlend(
-                      scheme.primary.withValues(alpha: 0.14), Colors.black),
-                  Color.alphaBlend(
-                      scheme.secondary.withValues(alpha: 0.035), Colors.black),
-                  Colors.black
-                ],
-                stops: const [
-                  0,
-                  0.5,
-                  1
-                ])));
+    final light = BoxDecoration(
+        color: Colors.black,
+        gradient: RadialGradient(
+            center: const Alignment(-0.75, -0.8),
+            radius: 1.65,
+            colors: [
+              Color.alphaBlend(
+                  scheme.primary.withValues(alpha: 0.14), Colors.black),
+              Color.alphaBlend(
+                  scheme.secondary.withValues(alpha: 0.035), Colors.black),
+              Colors.black
+            ],
+            stops: const [
+              0,
+              0.5,
+              1
+            ]));
+    return baked
+        ? BakedBackdrop(layers: [light])
+        : DecoratedBox(decoration: light);
   }
 }

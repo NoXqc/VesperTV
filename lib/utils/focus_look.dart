@@ -60,6 +60,22 @@ class FocusLook extends ThemeExtension<FocusLook> {
   static BorderSide ring(BuildContext context, BorderSide side) =>
       rimOf(context) ? BorderSide.none : side;
 
+  /// [padding] inside [box], whose border is [idle] wide while the remote
+  /// is elsewhere: a thicker border on focus takes its room from the padding,
+  /// not from the page. A Container adds its border to its size, so a chip
+  /// that went from 1 to 2.5 px grew by 3 and pushed everything under and
+  /// beside it (owner, 2026-12-23: "the screen jiggle").
+  static EdgeInsets inside(Decoration box, EdgeInsets padding,
+      {double idle = 1}) {
+    final edge = box.padding.resolve(TextDirection.ltr);
+    double left(double p, double e) => math.max(0, p + idle - e);
+    return EdgeInsets.fromLTRB(
+        left(padding.left, edge.left),
+        left(padding.top, edge.top),
+        left(padding.right, edge.right),
+        left(padding.bottom, edge.bottom));
+  }
+
   /// Off-white at ~60 %: the focused card's / row's outline.
   static const outline = Color(0x99F2F2F2);
 

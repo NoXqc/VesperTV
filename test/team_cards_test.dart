@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/sports.dart';
@@ -272,6 +274,81 @@ void main() {
       final baked = TeamMatchBackground.debugBaked.toList();
       expect(baked.length, lessThanOrEqualTo(TeamMatchBackground.bakedMax));
       expect(baked.where((k) => k.startsWith('glass|')).length, 1);
+    });
+
+    /// Every logo is this small picture.
+    Future<void> withLogos(WidgetTester tester) async {
+      final png = await tester.runAsync(() async {
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder).drawCircle(
+            const Offset(8, 8), 7, Paint()..color = const Color(0xFFFFFFFF));
+        final image = await recorder.endRecording().toImage(16, 16);
+        return image.toByteData(format: ui.ImageByteFormat.png);
+      });
+      TeamCardFace.debugImage = (url) => MemoryImage(png!.buffer.asUint8List());
+      TeamMatchBackground.debugForgetGhosts();
+      addTearDown(() {
+        TeamCardFace.debugImage = null;
+        TeamMatchBackground.debugForgetGhosts();
+      });
+    }
+
+    Future<void> decode(WidgetTester tester) async {
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    SportsTeam logoTeam(String id) => SportsTeam(
+        id: id,
+        name: id,
+        shortName: id,
+        abbreviation: id,
+        color: '98002e',
+        logoUrl: 'https://a.espncdn.com/i/teamlogos/nba/500/$id.png');
+
+    testWidgets('the ghost logos are blurred once, not on every frame',
+        (tester) async {
+      await withLogos(tester);
+      final game = _game(logoTeam('mia'), logoTeam('chi'));
+      final again = _game(logoTeam('chi'), logoTeam('mia'));
+      final focus = await pump(
+          tester,
+          (f) => Row(children: [
+                debugSportsGameCard(game, focusNode: f),
+                debugSportsGameCard(again, focusNode: FocusNode()),
+              ]));
+      await decode(tester);
+      expect(tester.takeException(), isNull);
+      // Four ghosts on two cards, two teams: two pictures.
+      expect(TeamMatchBackground.debugGhostsBaked, 2);
+      expect(find.byType(ImageFiltered), findsNothing,
+          reason: 'a live blur is worked out again on every frame');
+      // The remote comes and goes: a thicker frame, the same pictures.
+      for (final node in [focus, elsewhere, focus]) {
+        node.requestFocus();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      expect(TeamMatchBackground.debugGhostsBaked, 2);
+    });
+
+    testWidgets('the ghost pictures stay capped', (tester) async {
+      await withLogos(tester);
+      await pump(
+          tester,
+          (f) => Wrap(children: [
+                for (var i = 0; i < 40; i++)
+                  debugHomeGameCard(_game(logoTeam('a$i'), logoTeam('b$i')),
+                      subtitle: '', focusNode: FocusNode()),
+              ]));
+      await decode(tester);
+      expect(tester.takeException(), isNull);
+      expect(TeamMatchBackground.debugGhostsBaked, 80);
+      expect(TeamMatchBackground.debugGhostsKept,
+          lessThanOrEqualTo(TeamMatchBackground.ghostsMax));
     });
 
     testWidgets('Home: colour card for a team game, today\'s for a fight',

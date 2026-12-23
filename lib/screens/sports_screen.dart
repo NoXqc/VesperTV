@@ -609,8 +609,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     // Sports Mode root: only while no page is open over it.
     if (NativeVideoSurface.active) {
       final playback = context.read<PlaybackService>();
-      PictureRest.instance.cover(this,
-          () => widget.home && _covered ? null : playback.restTarget);
+      PictureRest.instance.cover(
+          this, () => widget.home && _covered ? null : playback.restTarget);
     }
     // After ESPN refused this connection (a VPN), opening Sports Trak tries
     // once more: the viewer may have turned the VPN off since.
@@ -2888,7 +2888,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         context,
         (context) => Stack(
           children: [
-            const Positioned.fill(child: SettingsGradientBackground()),
+            const Positioned.fill(
+                child: SettingsGradientBackground(baked: true)),
             // The picked league's banner (none on "All").
             if (_leagueFilter != null)
               Positioned.fill(

@@ -186,25 +186,41 @@ class TeamMatchBackground extends StatelessWidget {
   static List<Widget> _ghosts(SportsGame g, double h) {
     final ghost = h * 1.55;
     // Apple TV draws no blur (GlassBlur.cheapShadows): the ghost stays sharp.
-    Widget one(SportsTeam t) => GlassBlur.cheapShadows
-        ? _GhostLogo(team: t)
-        : ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: 1.2, sigmaY: 1.2),
-            child: _GhostLogo(team: t));
+    final sharp = GlassBlur.cheapShadows;
+    // The soft ghost's picture is a little larger: its blur reaches out.
+    final room = sharp ? 0.0 : _SoftGhost.room;
+    Widget one(SportsTeam t) =>
+        sharp ? _GhostLogo(team: t) : _SoftGhost(team: t, side: ghost);
     return [
       Positioned(
-          left: -ghost * 0.42,
-          top: (h - ghost) / 2,
-          width: ghost,
-          height: ghost,
+          left: -ghost * 0.42 - room,
+          top: (h - ghost) / 2 - room,
+          width: ghost + 2 * room,
+          height: ghost + 2 * room,
           child: one(g.first)),
       Positioned(
-          right: -ghost * 0.42,
-          top: (h - ghost) / 2,
-          width: ghost,
-          height: ghost,
+          right: -ghost * 0.42 - room,
+          top: (h - ghost) / 2 - room,
+          width: ghost + 2 * room,
+          height: ghost + 2 * room,
           child: one(g.second)),
     ];
+  }
+
+  /// Tests: the ghost logos blurred so far, and how many are kept.
+  @visibleForTesting
+  static int get debugGhostsBaked => _SoftGhostState._bakes;
+  @visibleForTesting
+  static int get debugGhostsKept => _SoftGhostState._cache.length;
+  static const ghostsMax = _SoftGhostState._max;
+
+  @visibleForTesting
+  static void debugForgetGhosts() {
+    for (final image in _SoftGhostState._cache.values) {
+      image.dispose();
+    }
+    _SoftGhostState._cache.clear();
+    _SoftGhostState._bakes = 0;
   }
 }
 
@@ -218,10 +234,12 @@ class _GhostLogo extends StatelessWidget {
   static final _tint =
       Colors.white.withValues(alpha: TeamMatchBackground.ghostStrength);
 
+  static String? urlOf(SportsTeam team) =>
+      sportsLogoUrl(sportsDarkLogoUrl(team.logoUrl) ?? team.logoUrl, size: px);
+
   @override
   Widget build(BuildContext context) {
-    final url = sportsLogoUrl(sportsDarkLogoUrl(team.logoUrl) ?? team.logoUrl,
-        size: px);
+    final url = urlOf(team);
     if (url == null) return const SizedBox.shrink();
     final debug = TeamCardFace.debugImage;
     if (debug != null) {
@@ -241,6 +259,162 @@ class _GhostLogo extends StatelessWidget {
       errorWidget: (_, __, ___) => const SizedBox.shrink(),
     );
   }
+}
+
+/// [_GhostLogo] with its touch of blur, blurred ONCE per logo and size into
+/// a small picture. As a live `ImageFiltered` the blur was worked out again
+/// for both logos of every card on every frame of the page: half of all of
+/// Sports Trak's drawing (15.5 -> 7.6 ms a frame with four cards on screen,
+/// layers switched off one by one on an emulator without a graphics card,
+/// 2026-12-23), and more on a box already busy with a 4K channel.
+class _SoftGhost extends StatefulWidget {
+  const _SoftGhost({required this.team, required this.side});
+
+  final SportsTeam team;
+
+  /// The logo's side on the card; the widget itself is [room] larger all
+  /// round.
+  final double side;
+
+  static const sigma = 1.2;
+
+  /// What the blur needs outside the logo's own box (3 sigma).
+  static const room = 4.0;
+
+  @override
+  State<_SoftGhost> createState() => _SoftGhostState();
+}
+
+class _SoftGhostState extends State<_SoftGhost>
+    with SingleTickerProviderStateMixin {
+  /// ~180 KB each: the teams of a full day's first rows.
+  static final Map<String, ui.Image> _cache = {};
+  static const _max = 48;
+  static int _bakes = 0;
+
+  /// The picture's longest side: the logo is decoded at [_GhostLogo.px].
+  static const _maxPx = 256.0;
+
+  /// Fades a logo in when it had to be waited for, as before.
+  AnimationController? _fade;
+  ImageStream? _stream;
+  late final ImageStreamListener _listener =
+      ImageStreamListener(_loaded, onError: (_, __) => _drop());
+  ui.Image? _image;
+  String? _key;
+
+  /// Sizes a few pixels apart (a focused card's thicker frame) share one.
+  double get _side => math.max(24, (widget.side / 24).round() * 24.0);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(_SoftGhost old) {
+    super.didUpdateWidget(old);
+    _resolve();
+  }
+
+  @override
+  void dispose() {
+    _drop();
+    _fade?.dispose();
+    _image?.dispose();
+    super.dispose();
+  }
+
+  void _drop() {
+    _stream?.removeListener(_listener);
+    _stream = null;
+  }
+
+  void _resolve() {
+    final url = _GhostLogo.urlOf(widget.team);
+    final key = url == null ? null : '$url|${_side.round()}';
+    if (key == _key) return;
+    _key = key;
+    _drop();
+    _image?.dispose();
+    _image = null;
+    if (url == null || key == null) return;
+    final kept = _cache.remove(key);
+    if (kept != null) {
+      _cache[key] = kept; // newest last
+      _image = kept.clone();
+      return;
+    }
+    final debug = TeamCardFace.debugImage;
+    // The same request as the sharp ghost's CachedNetworkImage.
+    final provider = debug != null
+        ? debug(url)
+        : ResizeImage.resizeIfNeeded(
+            _GhostLogo.px, null, CachedNetworkImageProvider(url));
+    final stream = provider.resolve(createLocalImageConfiguration(context));
+    _stream = stream;
+    stream.addListener(_listener);
+  }
+
+  void _loaded(ImageInfo info, bool synchronous) {
+    final key = _key;
+    if (key == null) {
+      info.dispose();
+      return;
+    }
+    final image = _cache[key] ??= _bake(info.image);
+    info.dispose();
+    while (_cache.length > _max) {
+      _cache.remove(_cache.keys.first)?.dispose();
+    }
+    _image?.dispose();
+    // Our own handle: the cache may drop its one while we still draw.
+    _image = image.clone();
+    _drop();
+    if (synchronous) return; // before this build
+    (_fade ??= AnimationController(
+            vsync: this, duration: const Duration(milliseconds: 500)))
+        .forward(from: 0);
+    setState(() {});
+  }
+
+  ui.Image _bake(ui.Image logo) {
+    _bakes++;
+    final side = _side;
+    final whole = side + 2 * _SoftGhost.room;
+    final scale = math.min(1.0, _maxPx / whole);
+    final px = (whole * scale).ceil();
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..scale(px / whole)
+      ..saveLayer(
+          Rect.fromLTWH(0, 0, whole, whole),
+          Paint()
+            ..imageFilter = ui.ImageFilter.blur(
+                sigmaX: _SoftGhost.sigma,
+                sigmaY: _SoftGhost.sigma,
+                tileMode: TileMode.decal));
+    paintImage(
+        canvas: canvas,
+        rect: Rect.fromLTWH(_SoftGhost.room, _SoftGhost.room, side, side),
+        image: logo,
+        fit: BoxFit.contain,
+        colorFilter: ColorFilter.mode(_GhostLogo._tint, BlendMode.modulate),
+        filterQuality: FilterQuality.low);
+    canvas.restore();
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(px, px);
+    picture.dispose();
+    return image;
+  }
+
+  @override
+  Widget build(BuildContext context) => RawImage(
+      image: _image,
+      opacity: _fade,
+      fit: BoxFit.fill,
+      filterQuality: FilterQuality.low);
 }
 
 /// One baked layer: the colours ([colors] given; smooth, so a quarter of the
