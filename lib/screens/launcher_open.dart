@@ -45,11 +45,8 @@ Future<void> openLauncherCard(NavigatorState nav, LauncherCard card) async {
     return;
   }
   if (card.hubTitle case final title?) {
-    final source = context
-        .read<ArchiveService>()
-        .enabledSources
-        .where((s) => s.manifestUrl == title.sourceUrl)
-        .firstOrNull;
+    final source =
+        context.read<ArchiveService>().titleSource(title.sourceUrl);
     if (source == null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content:
@@ -67,11 +64,8 @@ Future<void> openLauncherCard(NavigatorState nav, LauncherCard card) async {
   }
   if (card.followed case final show?) {
     if (show.isMediaHub) {
-      final source = context
-          .read<ArchiveService>()
-          .enabledSources
-          .where((s) => s.manifestUrl == show.sourceUrl)
-          .firstOrNull;
+      final source =
+          context.read<ArchiveService>().titleSource(show.sourceUrl);
       final meta = show.meta == null ? null : ArchiveMeta.fromJson(show.meta!);
       if (source == null || meta == null) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(

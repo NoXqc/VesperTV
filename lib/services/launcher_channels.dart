@@ -909,9 +909,7 @@ class LauncherChannels {
     for (final i in WatchList.instance.load(storage)) {
       if ((i.channel?.isLive ?? false) || i.isDone) continue;
       if (i.hub case final h?) {
-        final source = hub.enabledSources
-            .where((s) => s.manifestUrl == h.sourceUrl)
-            .firstOrNull;
+        final source = hub.titleSource(h.sourceUrl);
         if (source == null || source.underOther) continue;
       }
       final art = i.hub != null
@@ -960,9 +958,7 @@ class LauncherChannels {
         continue;
       }
       if (show.isMediaHub) {
-        final source = hub.enabledSources
-            .where((s) => s.manifestUrl == show.sourceUrl)
-            .firstOrNull;
+        final source = hub.titleSource(show.sourceUrl);
         if (source == null || source.underOther || show.meta == null) continue;
       } else if (show.playlistId == null || show.seriesId == null) {
         continue;

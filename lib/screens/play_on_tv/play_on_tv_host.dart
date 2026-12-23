@@ -145,7 +145,7 @@ class PlayOnTvHost {
     final ref = message.item.hub!;
     final meta = ArchiveMeta.fromJson(Map<String, dynamic>.from(ref.meta));
     if (meta == null) return _missing(message.item, from);
-    ArchiveSource? source = archive.enabledSources
+    ArchiveSource? source = archive.titleSources.values
         .where((s) => PlayOnTvHubRef.sourceHash(s.manifestUrl) == ref.source)
         .firstOrNull;
     var title = source == null ? null : HubTitle(source.manifestUrl, meta);

@@ -733,6 +733,23 @@ class ArchiveService extends ChangeNotifier {
     return list;
   }
 
+  /// The sources a saved title (history, Favourites, watch list, a followed
+  /// show) can belong to, by link: the enabled ones, and the collections' own
+  /// one ([HubDirectCatalogs.source], a Strand tile's titles) while there is
+  /// something to play them. That one is in no list of sources: everything
+  /// played from such a tile was saved and never shown (owner, 2026-12-23).
+  Map<String, ArchiveSource> get titleSources {
+    final enabled = enabledSources;
+    return {
+      for (final s in enabled) s.manifestUrl: s,
+      if (enabled.isNotEmpty)
+        HubDirectCatalogs.sourceManifestUrl: HubDirectCatalogs.source,
+    };
+  }
+
+  /// The source of a title saved under [url]; null = gone or switched off.
+  ArchiveSource? titleSource(String? url) => titleSources[url];
+
   /// The What's New titles of [type] for the spotlight slideshow (Media Hub
   /// Movies / TV Shows, Home), most watched first; empty when the row isn't
   /// offered ([_digitalOn]) or the calendar can't be read (then the cached
@@ -1759,7 +1776,7 @@ class ArchiveService extends ChangeNotifier {
     await _storage.setArchiveHistoryJson(jsonEncode(entries));
     debugPrint('ArchiveHistory: record title=${_logHash(meta.id)} '
         'type=${meta.type.wire} src=${_logHash(source.manifestUrl)} '
-        'known=${enabledSources.any((s) => s.manifestUrl == source.manifestUrl)} '
+        'known=${titleSource(source.manifestUrl) != null} '
         'other=${source.underOther} entries=${entries.length}');
     _notify();
   }
@@ -1908,7 +1925,7 @@ class ArchiveService extends ChangeNotifier {
 
   List<ArchiveContinueItem> continueWatching(ArchiveType type,
       {bool upcoming = false, DateTime? now}) {
-    final byUrl = {for (final s in enabledSources) s.manifestUrl: s};
+    final byUrl = titleSources;
     final seen = <String>{};
     final result = <ArchiveContinueItem>[];
     for (final entry in _historyEntries()) {
@@ -1977,7 +1994,7 @@ class ArchiveService extends ChangeNotifier {
   final Set<String> _historyHydrated = {};
   Future<void> refreshHistoryDetails({VoidCallback? onProgress}) async {
     final generation = _storage.viewerGeneration;
-    final byUrl = {for (final s in enabledSources) s.manifestUrl: s};
+    final byUrl = titleSources;
     final pending = _historyEntries()
         .where((e) =>
             e['meta'] is Map &&
@@ -2044,7 +2061,7 @@ class ArchiveService extends ChangeNotifier {
   /// Every played title (movies and shows), newest first, whose source is
   /// still enabled and not under Other — the Home page's Continue watching.
   List<({ArchiveSource source, ArchiveMeta meta})> recentlyWatched() {
-    final byUrl = {for (final s in enabledSources) s.manifestUrl: s};
+    final byUrl = titleSources;
     return [
       for (final e in _historyEntries())
         if (_historySource(byUrl, e['src']) case final source?
@@ -2058,8 +2075,7 @@ class ArchiveService extends ChangeNotifier {
   /// enabled, newest first. Not narrowed by the genre filter.
   ArchiveRow? _historyRow(ArchiveType type) {
     final entries = _historyEntries();
-    _traceHistory(
-        type, entries, {for (final s in enabledSources) s.manifestUrl: s});
+    _traceHistory(type, entries, titleSources);
     return _savedRow(type, entries,
         ArchiveCatalog(type: type, id: 'history', name: 'Recently watched'));
   }
@@ -2074,7 +2090,7 @@ class ArchiveService extends ChangeNotifier {
   ArchiveRow? _savedRow(ArchiveType type, List<Map<String, dynamic>> entries,
       ArchiveCatalog catalog,
       {bool favorites = false}) {
-    final byUrl = {for (final s in enabledSources) s.manifestUrl: s};
+    final byUrl = titleSources;
     final items = <ArchiveMeta>[];
     final sources = <ArchiveSource>[];
     final seen = <String>{};

@@ -196,10 +196,7 @@ String _episodeLabel(ArchiveVideo v) =>
 Map<String, Object?> _describeHubTitle(VesperToolbox box, HubTitle t,
     {bool full = false}) {
   final m = t.meta;
-  final source = box.archive?.enabledSources
-      .where((s) => s.manifestUrl == t.sourceUrl)
-      .firstOrNull
-      ?.name;
+  final source = box.archive?.titleSource(t.sourceUrl)?.name;
   final about = (m.description ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
   return {
     'ref': box.refFor(t),

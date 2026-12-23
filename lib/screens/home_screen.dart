@@ -1238,6 +1238,7 @@ class _HomeScreenState extends State<HomeScreen> {
     for (final s in hub.sources) {
       if (s.manifestUrl == show.sourceUrl) source = s;
     }
+    source ??= hub.titleSource(show.sourceUrl);
     final meta = show.meta == null ? null : ArchiveMeta.fromJson(show.meta!);
     if (source == null || meta == null) {
       ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
@@ -1249,10 +1250,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// A Media Hub title on the watch list, through its source.
   Future<void> _openHubTitle(BuildContext ctx, HubTitle title) async {
-    ArchiveSource? source;
-    for (final s in ctx.read<ArchiveService>().enabledSources) {
-      if (s.manifestUrl == title.sourceUrl) source = s;
-    }
+    final source = ctx.read<ArchiveService>().titleSource(title.sourceUrl);
     if (source == null) {
       ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
           content:
@@ -1264,7 +1262,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       await Navigator.of(ctx).push(MaterialPageRoute(
           builder: (_) =>
-              ArchiveDetailScreen(source: source!, preview: title.meta)));
+              ArchiveDetailScreen(source: source, preview: title.meta)));
     }
   }
 

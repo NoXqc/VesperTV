@@ -23,9 +23,8 @@ class AppVesperHub implements VesperHub {
       (throw VesperToolError('The app is still starting.'));
 
   ArchiveSource _source(HubTitle title) {
-    for (final s in archive.enabledSources) {
-      if (s.manifestUrl == title.sourceUrl) return s;
-    }
+    final source = archive.titleSource(title.sourceUrl);
+    if (source != null) return source;
     throw VesperToolError("This title's Media Hub source is not available.");
   }
 

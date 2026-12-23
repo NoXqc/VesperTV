@@ -158,7 +158,7 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
     // follow it; rebuild when it changes.
     context.select<AppPreferences?, PosterLook?>((p) => p?.posterLook);
     final hub = context.watch<ArchiveService>();
-    final byUrl = {for (final s in hub.enabledSources) s.manifestUrl: s};
+    final byUrl = hub.titleSources;
     final items = [
       for (final i in WatchList.instance.load(storage))
         if (i.hub != null) i

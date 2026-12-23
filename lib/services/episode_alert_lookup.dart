@@ -119,6 +119,7 @@ class EpisodeAlertLookup {
     for (final s in archive.sources) {
       if (s.manifestUrl == url) source = s;
     }
+    source ??= archive.titleSource(url);
     final preview = ArchiveMeta.fromJson(raw);
     if (source == null || preview == null) return null;
     if (playlist == null && !source.enabled) return null;

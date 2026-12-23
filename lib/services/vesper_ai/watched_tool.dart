@@ -90,12 +90,8 @@ TrackerWatched? _trackerLast(TrackerHistory? h, String title,
   return null;
 }
 
-ArchiveSource? _hubSource(VesperToolbox box, HubTitle title) {
-  for (final s in box.archive?.enabledSources ?? const <ArchiveSource>[]) {
-    if (s.manifestUrl == title.sourceUrl) return s;
-  }
-  return null;
-}
+ArchiveSource? _hubSource(VesperToolbox box, HubTitle title) =>
+    box.archive?.titleSource(title.sourceUrl);
 
 /// A playlist show's episodes (get_series_info, or an M3U show's lines),
 /// with Trakt / Simkl marks filled in first, like the show page does.
