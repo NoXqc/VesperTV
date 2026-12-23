@@ -1,3 +1,4 @@
+import '../services/perf_diagnostics.dart';
 import '../widgets/glass_menu.dart';
 import '../utils/phone_layout.dart';
 import '../widgets/baked_backdrop.dart';
@@ -2758,8 +2759,12 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
 
   // ---------------------------------------------------------------- build
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TimedSubtree('sports',
+      child: PerfDiagnostics.timedPart('sportsMake', () => _build(context)));
+
+  Widget _build(BuildContext context) {
     final mode = context.watch<AppPreferences>().sportsMode;
     final channelPage = SportsChannelsScreen(
       // What the Games hero plays carries into Networks' hero.

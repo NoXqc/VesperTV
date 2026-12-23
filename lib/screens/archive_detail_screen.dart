@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../services/perf_diagnostics.dart';
 import '../widgets/archive_discovery_panel.dart';
 import '../widgets/detail_trailer.dart';
 import '../services/app_preferences.dart';
@@ -150,8 +151,12 @@ class _ArchiveDetailScreenState extends State<ArchiveDetailScreen> {
     }
   }
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TimedSubtree('hubPage',
+      child: PerfDiagnostics.timedPart('hubPageMake', () => _build(context)));
+
+  Widget _build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final narrow = size.width < 700;
     final meta = _meta;

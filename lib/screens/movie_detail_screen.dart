@@ -1,3 +1,4 @@
+import '../services/perf_diagnostics.dart';
 import '../widgets/archive_discovery_panel.dart'
     show ArchiveDiscoveryController;
 import '../widgets/detail_trailer.dart';
@@ -455,8 +456,12 @@ class _MoviePageState extends State<_MoviePage> {
           onReturn: _playNode.requestFocus,
           discovery: widget.castDiscovery));
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TimedSubtree('moviePage',
+      child: PerfDiagnostics.timedPart('moviePageMake', () => _build(context)));
+
+  Widget _build(BuildContext context) {
     // The star reads the manager's saved ids, and a toggle here stamps
     // this copy too: the page follows that one flag. Watching the manager
     // rebuilt it (and listed every cached movie) on each catalog warm-up

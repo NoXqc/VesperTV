@@ -632,7 +632,8 @@ class EpgService extends ChangeNotifier {
       }).catchError((Object e) => debugPrint('EpgService: withData: $e')));
       return;
     }
-    _withData = await _db.channelIdsWithData(now.millisecondsSinceEpoch);
+    _withData = await PerfDiagnostics.timed('epg withData',
+        () => _db.channelIdsWithData(now.millisecondsSinceEpoch));
   }
 
   /// (Re)starts auto-refresh every [minutes], refreshing every source
@@ -1698,7 +1699,8 @@ class EpgService extends ChangeNotifier {
         final own = now.subtract(Duration(days: days));
         if (own.isBefore(since)) since = own;
       }
-      final rows = await _db.programmesFor(ids, since.millisecondsSinceEpoch);
+      final rows = await PerfDiagnostics.timed('epg rows n=${ids.length}',
+          () => _db.programmesFor(ids, since.millisecondsSinceEpoch));
       if (epoch != _cacheEpoch) return;
       for (final id in ids) {
         // One query for the batch reaches the oldest catch-up horizon;
@@ -1719,6 +1721,16 @@ class EpgService extends ChangeNotifier {
     } finally {
       _inFlightLoads.removeAll(ids);
     }
+  }
+
+  /// Send log only: how often this told its listeners.
+  int notifyCount = 0;
+
+  @override
+  void notifyListeners() {
+    notifyCount++;
+    PerfDiagnostics.guideNotifies++;
+    super.notifyListeners();
   }
 
   @override

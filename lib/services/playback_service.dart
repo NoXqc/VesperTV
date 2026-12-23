@@ -144,8 +144,13 @@ class PlaybackService extends ChangeNotifier {
   VideoPlayerHdrController? _subDelayController;
   String? _subDelayViewer;
 
+  /// Send log only: how often this told its listeners.
+  int notifyCount = 0;
+
   @override
   void notifyListeners() {
+    notifyCount++;
+    PerfDiagnostics.playbackNotifies++;
     _syncSubtitleDelay();
     super.notifyListeners();
   }
@@ -1038,7 +1043,8 @@ class PlaybackService extends ChangeNotifier {
     await _teardown();
     if (gen != _playGen) return;
     if (NativeVideoSurface.active && !textureVideo) {
-      await NativeVideoSurface.prepareNewPlayer();
+      await PerfDiagnostics.timedCall(
+          'surface for the player', NativeVideoSurface.prepareNewPlayer);
       if (gen != _playGen) return;
     }
     _livePausedAt = null;
@@ -1930,7 +1936,8 @@ class PlaybackService extends ChangeNotifier {
       debugPrint('Timeshift: off (setting)');
       return;
     }
-    final why = await LiveTimeshift.arm(c);
+    final why = await PerfDiagnostics.timedCall(
+        'Live pause on', () => LiveTimeshift.arm(c));
     if (controller != c || currentChannel?.id != channel.id) return;
     if (why != null) {
       debugPrint('Timeshift: off ($why)');
@@ -1949,7 +1956,8 @@ class PlaybackService extends ChangeNotifier {
       _stopTimeshift();
       return;
     }
-    final s = await LiveTimeshift.state(c);
+    final s = await PerfDiagnostics.timedCall(
+        'Live pause state', () => LiveTimeshift.state(c));
     if (_timeshiftPlayer != c) return;
     if (s == null || !s.on) {
       timeshift.value = null;
@@ -3189,7 +3197,9 @@ class PlaybackService extends ChangeNotifier {
     playingSince = null;
     initFuture = null;
     unawaited(WakelockPlus.disable());
-    await old?.dispose();
+    await (old == null
+        ? null
+        : PerfDiagnostics.timedCall('player release', old.dispose));
   }
 
   /// An IPTV episode is left while its show's queue is set: the episode

@@ -23,6 +23,7 @@ import 'slow_calls.dart';
 ///   per-call warning, counted: [DbLockWarnings]);
 /// - `Frames:` every 10 s with 100+ frames, or 5+ of 33 ms or more;
 /// - `SlowDb:` a timed catalog / guide query over 500 ms ([timed]);
+/// - `SlowCall:` a call to Android of 100 ms or more ([timedCall]);
 /// - `CatalogSize:` once, live channels and categories per playlist and
 ///   the catalog rows the database holds.
 ///
@@ -40,6 +41,19 @@ class PerfDiagnostics {
 
   static int notifies = 0;
   static int homeBuilds = 0;
+
+  /// PlaybackService / EpgService / AppPreferences notifies in the window:
+  /// each rebuilds the whole TV home (interface speed audit, 2026-12-23).
+  static int playbackNotifies = 0;
+  static int guideNotifies = 0;
+  static int settingsNotifies = 0;
+
+  /// What rebuilt the TV home in the window: cause -> builds
+  /// (`homeCause=[route 2, playback 1]` on the Frames line).
+  static final Map<String, int> _homeCauses = {};
+
+  static void homeCause(String cause) =>
+      _homeCauses.update(cause, (n) => n + 1, ifAbsent: () => 1);
 
   /// The TV home's parts ([TimedSubtree]): label -> (slowest, total) build
   /// time in microseconds this window. Printed on the Frames line.
@@ -138,6 +152,13 @@ class PerfDiagnostics {
       final n = notifies, builds = homeBuilds, maxBuild = _windowMaxBuildMs;
       final hub = hubBuilds, hubRows = hubRowBuilds;
       hubBuilds = hubRowBuilds = 0;
+      final told = 'notifies(playlists/playback/guide/settings)='
+          '$n/$playbackNotifies/$guideNotifies/$settingsNotifies';
+      playbackNotifies = guideNotifies = settingsNotifies = 0;
+      final causes = [
+        for (final e in _homeCauses.entries) '${e.key} ${e.value}'
+      ].join(', ');
+      _homeCauses.clear();
       final jobs = {..._active, ..._windowJobs};
       _stalls = _maxStallMs = _stallTotalMs = notifies = homeBuilds = 0;
       _windowMaxBuildMs = 0;
@@ -149,6 +170,7 @@ class PerfDiagnostics {
         debugPrint('Frames: n=$_frames slow=$_jankFrames '
             'maxBuild=${maxBuild}ms maxRaster=${_windowMaxRasterMs}ms '
             'avgRaster=${_rasterTotalMs ~/ _frames}ms homeBuilds=$builds'
+            '${causes.isEmpty ? '' : ' homeCause=[$causes]'} $told'
             '${hub + hubRows > 0 ? ' hubBuilds=$hub hubRows=$hubRows' : ''}'
             '${_parts.isEmpty ? '' : ' parts(max/total ms): ${[
                 for (final e in _parts.entries)
@@ -178,12 +200,20 @@ class PerfDiagnostics {
       debugPrint('MainStall: n=$stalls max=${max}ms total=${total}ms '
           'notifies=$n homeBuilds=$builds maxBuild=${maxBuild}ms '
           'jobs=[${jobs.join(', ')}] rss=${ProcessInfo.currentRss >> 20}MB '
+          '$_pictures '
           'dbWait ${waits.join(' ')}'
           // stalls: the Dart callbacks that held the UI thread, or none
           // (then a GC or the engine: work outside Dart callbacks).
           '${stalls == 0 ? '' : slow.isEmpty ? ' slow=[none in Dart callbacks]' : ' slow=[${slow.join(', ')}]'}'
           '${catalogSlow && catalogBusy != null ? ' $catalogBusy' : ''}');
     });
+  }
+
+  /// The decoded pictures kept in memory: a page of big backdrops can push
+  /// the guide's logos out.
+  static String get _pictures {
+    final cache = PaintingBinding.instance.imageCache;
+    return 'pictures=${cache.currentSize}/${cache.currentSizeBytes >> 20}MB';
   }
 
   // --- Launch timeline ------------------------------------------------------
@@ -286,6 +316,18 @@ class PerfDiagnostics {
     } finally {
       final ms = sw.elapsedMilliseconds;
       if (ms >= 500) debugPrint('SlowDb: $label ${ms}ms');
+    }
+  }
+
+  /// Runs [body], a call Android answers on its main thread (the remote waits
+  /// with it), and logs `SlowCall: label N ms` when it took 100 ms or more.
+  static Future<T> timedCall<T>(String label, Future<T> Function() body) async {
+    final sw = Stopwatch()..start();
+    try {
+      return await body();
+    } finally {
+      final ms = sw.elapsedMilliseconds;
+      if (ms >= 100) debugPrint('SlowCall: $label ${ms}ms');
     }
   }
 }

@@ -9645,12 +9645,52 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     setState(() {});
   }
 
+  // What rebuilt this screen, for the Send log (`Frames: ... homeCause=[...]`).
+  int _homeSetStates = 0;
+  bool _homeHiddenBuild = false;
+  (int, int, int, int, bool?)? _homeSeen;
+
+  @override
+  void setState(VoidCallback fn) {
+    _homeSetStates++;
+    super.setState(fn);
+  }
+
+  void _noteHomeCause() {
+    final now = (
+      _homeSetStates,
+      context.read<PlaybackService>().notifyCount,
+      context.read<EpgService>().notifyCount,
+      context.read<AppPreferences>().notifyCount,
+      ModalRoute.of(context)?.isCurrent,
+    );
+    final last = _homeSeen;
+    _homeSeen = now;
+    final causes = [
+      if (last == null) 'first',
+      if (_homeHiddenBuild) 'shown again',
+      if (last != null && !_homeHiddenBuild) ...[
+        if (last.$1 != now.$1) 'screen',
+        if (last.$2 != now.$2) 'playback',
+        if (last.$3 != now.$3) 'guide',
+        if (last.$4 != now.$4) 'settings',
+        if (last.$5 != now.$5) 'page over it',
+      ],
+    ];
+    _homeHiddenBuild = false;
+    PerfDiagnostics.homeCause(causes.isEmpty ? 'other' : causes.join('+'));
+  }
+
   @override
   Widget build(BuildContext context) {
     _listenPlaylist();
     final hidden = !TickerMode.valuesOf(context).enabled;
     final last = _lastBuilt;
-    if (hidden && last != null) return last;
+    if (hidden && last != null) {
+      _homeHiddenBuild = true;
+      return last;
+    }
+    _noteHomeCause();
     final sw = Stopwatch()..start();
     // OLED black (utils/oled_black.dart): pure black page, rows without a
     // box until the remote is on them. Always mounted: the flag only
@@ -10534,7 +10574,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             Positioned.fill(
               child: RepaintBoundary(
                 child: isBrowseTab
-                    ? _buildMainArea(playlist, epg)
+                    // Keyed: never updated into the live list's place.
+                    ? TimedSubtree('browse',
+                        key: const ValueKey('browse'),
+                        child: _timed('browseMake',
+                            () => _buildMainArea(playlist, epg)))
                     : TimedSubtree('live',
                         child: _timed('liveMake',
                             () => _uiText(_buildLiveRegion(playlist, epg)))),
@@ -19856,8 +19900,12 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     return true;
   }
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TimedSubtree('guide',
+      child: PerfDiagnostics.timedPart('guideMake', () => _build(context)));
+
+  Widget _build(BuildContext context) {
     // A phone held sideways always gets the Compact guide's rows.
     final prefs = context.watch<AppPreferences>();
     // Large: its own taller rows even with Compact guide on (the text is

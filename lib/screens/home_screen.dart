@@ -1,3 +1,4 @@
+import '../services/perf_diagnostics.dart';
 import 'music/music_screen.dart' show openMusic;
 import '../widgets/filament_light.dart';
 import '../utils/phone_layout.dart';
@@ -861,6 +862,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _load({bool focusFirst = false}) async {
     final id = ++_loadId;
+    // Send log: when each row was in, and how often the page was built for it.
+    final watch = Stopwatch()..start();
+    final steps = <String>[];
+    void step(String name) => steps.add('$name ${watch.elapsedMilliseconds}');
     _lateGames = null;
     final storage = context.read<StorageService>();
     final playlist = context.read<PlaylistManager>();
@@ -882,6 +887,7 @@ class _HomeScreenState extends State<HomeScreen> {
         HomeRowKind.favourites: _favouritesRow(epg, playlist, prefs),
     };
     _apply(id, quick, focusFirst: focusFirst, done: false);
+    step('quick');
 
     final slow = <HomeRowKind, _HomeRow?>{...quick};
     // Each slow row shows as soon as it's ready (they used to wait for one
@@ -890,6 +896,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // (owner, 2026-11-05: the game cards took seconds to appear).
     void arrived(HomeRowKind kind, _HomeRow? row) {
       slow[kind] = row;
+      step(kind.name);
       _apply(id, slow, focusFirst: focusFirst, done: false);
     }
 
@@ -928,8 +935,10 @@ class _HomeScreenState extends State<HomeScreen> {
       if (visible.contains(HomeRowKind.newShows))
         _newShowsRow(playlist).then((r) => arrived(HomeRowKind.newShows, r)),
       if (visible.contains(HomeRowKind.iptvRows))
-        _loadCategoryRows(playlist).then((_) =>
-            _apply(id, slow, focusFirst: focusFirst, done: false)),
+        _loadCategoryRows(playlist).then((_) {
+          step('iptvRows');
+          _apply(id, slow, focusFirst: focusFirst, done: false);
+        }),
     ].map((f) => f.catchError((Object e, StackTrace st) {
           // The first frames of the stack say which row and which call:
           // "RangeError (length) 0..5440: 40600" (LOG-NDQPJU) had no origin.
@@ -938,6 +947,10 @@ class _HomeScreenState extends State<HomeScreen> {
           return null;
         })));
     _apply(id, slow, focusFirst: focusFirst, done: true);
+    if (id == _loadId) {
+      debugPrint('HomeLoad: ${watch.elapsedMilliseconds}ms '
+          '[${steps.join(', ')}]');
+    }
   }
 
   void _apply(int id, Map<HomeRowKind, _HomeRow?> byKind,
@@ -2513,8 +2526,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // --------------------------------------------------------------- build --
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TimedSubtree('homeTab',
+      child: PerfDiagnostics.timedPart('homeTabMake', () => _build(context)));
+
+  Widget _build(BuildContext context) {
     final prefs = context.watch<AppPreferences>();
     final hideProfiles = prefs.hideProfiles;
     final scheme = Theme.of(context).colorScheme;

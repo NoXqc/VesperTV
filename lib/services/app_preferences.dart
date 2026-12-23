@@ -23,6 +23,7 @@ import 'aether/player_engine.dart';
 import 'apple_tv_display.dart';
 import 'display_match.dart';
 import 'device_defaults.dart';
+import 'perf_diagnostics.dart';
 import 'playback_service.dart';
 import 'storage_service.dart';
 import '../utils/desktop_platform.dart';
@@ -39,6 +40,16 @@ import 'music/music_catalog.dart';
 /// and call a setter; everything persists itself.
 class AppPreferences extends ChangeNotifier {
   AppPreferences(this._storage);
+
+  /// Send log only: how often this told its listeners.
+  int notifyCount = 0;
+
+  @override
+  void notifyListeners() {
+    notifyCount++;
+    PerfDiagnostics.settingsNotifies++;
+    super.notifyListeners();
+  }
 
   /// For Settings rows that save straight to storage.
   StorageService get storage => _storage;

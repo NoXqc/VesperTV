@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../services/perf_diagnostics.dart';
 import '../utils/poster_look.dart';
 import 'dart:async';
 
@@ -401,8 +402,12 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     }
   }
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TimedSubtree('hubFolder',
+      child: PerfDiagnostics.timedPart('hubFolderMake', () => _build(context)));
+
+  Widget _build(BuildContext context) {
     final service = context.watch<ArchiveService>();
     final folder = widget.folder;
     // Poster look (size, corners, spacing, titles): PosterCard's sizes

@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../services/catchup_session.dart';
 import '../services/epg_service.dart';
+import '../services/perf_diagnostics.dart';
 import '../services/playlist_manager.dart';
 import '../utils/time_format.dart';
 import 'gold_tag.dart';
@@ -29,8 +30,12 @@ class LiveChannelInfoCard extends StatelessWidget {
   final VoidCallback onSchedule;
   final bool touch;
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TimedSubtree('card', child: _build(context));
+
+  Widget _build(BuildContext context) {
     final epg = context.watch<EpgService>();
     final program = at == null
         ? epg.getCurrentProgram(channel.epgId)

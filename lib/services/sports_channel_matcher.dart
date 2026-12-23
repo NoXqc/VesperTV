@@ -1609,6 +1609,7 @@ class SportsChannelMatcher {
         if (greek != null) raw.addAll(greek.stems);
       }
     }
+    breather.step = 'terms';
     final fewest = _fewestTerms(raw, breather);
     final terms = fewest is Set<String> ? fewest : await fewest;
     // Back far enough for a block already on at kickoff (see [_coverBefore]).
@@ -1622,7 +1623,8 @@ class SportsChannelMatcher {
     final List<EpgProgram> programmes =
         !guide || _byEpgId.isEmpty
             ? const []
-            : await _guideHits(earliest, latest, terms);
+            : await breather.wait(_guideHits(earliest, latest, terms));
+    breather.step = 'guide hits';
     // Send log: once per day, league set and guide update ([_logRun]).
     final logKey = guide ? _logRun(anchor, games) : null;
     final described = <SportsGame>{};
@@ -1658,6 +1660,7 @@ class SportsChannelMatcher {
 
     for (final g in games) {
       if (breather.due) await breather.pause();
+      breather.step = g.league.id;
       // A guide programme naming the game on a channel the viewer hid.
       String? hiddenInGuide;
       final found = <String, ChannelMatch>{};
@@ -1988,10 +1991,12 @@ class SportsChannelMatcher {
           hiddenChannel = known.isEmpty ? null : known;
         } else {
           final hits = _hiddenHits;
-          final names = await _hiddenNormalized();
+          final names = await breather.wait(_hiddenNormalized());
           final hidden = _hidden;
           for (var i = 0; i < names.length && i < hidden.length; i++) {
-            if (i % 5000 == 4999) await Future<void>.delayed(Duration.zero);
+            if (i % 5000 == 4999) {
+              await breather.wait(Future<void>.delayed(Duration.zero));
+            }
             if (groups.every((group) => group.any(names[i].contains))) {
               hiddenChannel = hidden[i].sourceName;
               break;
@@ -2009,7 +2014,7 @@ class SportsChannelMatcher {
       // for games still to come: ended programmes are deleted, so every
       // past kickoff would look uncovered.
       final coverage = g.start.isAfter(DateTime.now())
-          ? await _epg.guideCoverageAt(g.start)
+          ? await breather.wait(_epg.guideCoverageAt(g.start))
           : null;
       _noMatch[key] = NoMatch(coverage != null && coverage < 0.5
           ? NoMatchCause.guideNotReaching
@@ -2026,6 +2031,7 @@ class SportsChannelMatcher {
       _logSummary(logKey, games, out, described, noneDetails, terms.length,
           programmes.length);
     }
+    breather.report(games.length);
     return out;
   }
 
@@ -2300,7 +2306,35 @@ class _Breather {
   bool get due => _watch.elapsed >= slice;
 
   Future<void> pause() async {
-    await Future<void>.delayed(Duration.zero);
+    await wait(Future<void>.delayed(Duration.zero));
     _watch.reset();
+  }
+
+  /// Send log only: the longest piece without a wait, and what it was doing.
+  String step = 'names';
+  final _piece = Stopwatch()..start();
+  int _longestMs = 0;
+  String _longestStep = '';
+
+  void _endPiece() {
+    final ms = _piece.elapsedMilliseconds;
+    if (ms <= _longestMs) return;
+    _longestMs = ms;
+    _longestStep = step;
+  }
+
+  /// Awaits [work]: the piece before it is over, the next one starts after.
+  Future<T> wait<T>(Future<T> work) async {
+    _endPiece();
+    final out = await work;
+    _piece.reset();
+    return out;
+  }
+
+  void report(int games) {
+    _endPiece();
+    if (_longestMs < 100) return;
+    debugPrint('SportsMatch: longest piece without a pause ${_longestMs}ms '
+        '($_longestStep), $games games');
   }
 }

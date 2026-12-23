@@ -1,3 +1,4 @@
+import '../services/perf_diagnostics.dart';
 import '../widgets/archive_discovery_panel.dart'
     show ArchiveDiscoveryController;
 import '../widgets/glass_menu.dart';
@@ -1274,8 +1275,12 @@ class _SeriesPageState extends State<_SeriesPage> {
   /// (frame-cost audit, 2026-11-13).
   bool _favorited = false;
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TimedSubtree('showPage',
+      child: PerfDiagnostics.timedPart('showPageMake', () => _build(context)));
+
+  Widget _build(BuildContext context) {
     _favorited = context.select<PlaylistManager, bool>(
         (p) => p.isSeriesFavorited(widget.series.id));
     return withTvThemeIfNeeded(

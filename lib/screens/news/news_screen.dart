@@ -11,6 +11,7 @@ import '../../l10n/l10n.dart';
 import '../../services/news/news_bank.dart';
 import '../../services/news/news_service.dart';
 import '../../services/news/news_story.dart';
+import '../../services/perf_diagnostics.dart';
 import '../../utils/desktop_platform.dart';
 import '../../utils/focus_look.dart';
 import '../../utils/tv_theme.dart';
@@ -336,8 +337,12 @@ class _NewsScreenState extends State<NewsScreen> {
   static bool _narrow(BuildContext context) =>
       MediaQuery.sizeOf(context).width < 600;
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TimedSubtree('news',
+      child: PerfDiagnostics.timedPart('newsMake', () => _build(context)));
+
+  Widget _build(BuildContext context) {
     return withTvThemeIfNeeded(context, (context) {
       final accent = Theme.of(context).colorScheme.primary;
       final outlets = _outlets;

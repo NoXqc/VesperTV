@@ -2406,9 +2406,18 @@ class _PlayerScreenState extends State<PlayerScreen>
         ),
       );
 
+  /// Send log only: the bars are in the page.
+  bool? _barsUp;
+
   Widget _buildPlayer(BuildContext context, bool inPip) {
     final playback = context.watch<PlaybackService>();
     final controller = playback.controller;
+    // Without a player the bars are taken down, and built again with the next.
+    if (_barsUp != (controller != null)) {
+      _barsUp = controller != null;
+      debugPrint('PlayerBars: ${controller != null ? 'built' : 'gone'}'
+          '${playback.switching ? ' (channel changing)' : ''}');
+    }
     final prefs = context.watch<AppPreferences>();
     final dataOverlay =
         !inPip && controller != null && prefs.dataOverlayVisible;

@@ -17,6 +17,7 @@ import '../models/epg_program.dart';
 import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
 import '../services/display_match.dart';
+import '../services/perf_diagnostics.dart';
 import '../services/playback_service.dart';
 import 'tv_pip_panel.dart';
 import '../services/tv_pip.dart';
@@ -1170,8 +1171,12 @@ class PlayerControls extends StatelessWidget {
     );
   }
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TimedSubtree(optionsRow ? 'options' : 'bar', child: _build(context));
+
+  Widget _build(BuildContext context) {
     if (optionsRow) return _buildOptionsRow(context);
     if (liveInfoBar) return _buildLiveInfoBar(context);
     if (touchLayout) return _buildTouchBar(context);

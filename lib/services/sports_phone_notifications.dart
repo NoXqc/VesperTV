@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../models/sports.dart';
 import 'game_reminders.dart';
 import 'goals_alerts.dart';
+import 'perf_diagnostics.dart';
 import 'sports_service.dart';
 import 'storage_service.dart';
 
@@ -290,11 +291,13 @@ class SportsPhoneNotifications with WidgetsBindingObserver {
   /// back here too held the remote ~0.4 s more every 30 s during a game.
   static Future<bool> commit(
       StorageService scoped, String? expected, String data) async {
-    final saved = await channel.invokeMethod<bool>('checkpoint', {
-      'viewer': scoped.getActiveViewerId(),
-      'expected': expected,
-      'data': data,
-    });
+    final saved = await PerfDiagnostics.timedCall(
+        'goal alerts save',
+        () => channel.invokeMethod<bool>('checkpoint', {
+              'viewer': scoped.getActiveViewerId(),
+              'expected': expected,
+              'data': data,
+            }));
     return saved == true;
   }
 

@@ -1061,9 +1061,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           !node.hasFocus) {
         return null;
       }
-      final fresh = _rowsOf(context.read<ArchiveService>(), type)
-          .where((r) => r.key == row.key)
-          .firstOrNull;
+      final fresh = PerfDiagnostics.timedPart(
+          'hubStill',
+          () => _rowsOf(context.read<ArchiveService>(), type)
+              .where((r) => r.key == row.key)
+              .firstOrNull);
       return fresh != null && i < fresh.items.length && fresh.items[i].id == id
           ? fresh
           : null;
@@ -1976,8 +1978,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
 
+  /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => TimedSubtree('hub',
+      child: PerfDiagnostics.timedPart('hubMake', () => _build(context)));
+
+  Widget _build(BuildContext context) {
     PerfDiagnostics.hubBuilds++;
     // Poster look (size, corners, spacing, titles): PosterCard's sizes
     // follow it; rebuild when it changes.
@@ -1991,7 +1997,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final frostedOn =
         context.select<AppPreferences?, bool>((p) => FrostedTabBar.on(p));
     final frostedPill = _phoneLayout && frostedOn;
-    final rows = _rowsOf(service);
+    final rows =
+        PerfDiagnostics.timedPart('hubRowsOf', () => _rowsOf(service));
     final keptRow = rows.indexWhere((row) => row.key == _focusedRowKey);
     if (keptRow >= 0 && _contentScope.hasFocus) _focusedRow = keptRow;
     final narrow = MediaQuery.sizeOf(context).width < 700;
