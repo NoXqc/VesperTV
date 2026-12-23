@@ -777,6 +777,7 @@ const Map<String, String> kIt = {
   'GP': "G",
   'GD': "DR",
   'PTS': "PT",
+  'OTW': "VS",
   'OTL': "PS",
   'DIFF': "DIFF",
   'STRK': "SERIE",

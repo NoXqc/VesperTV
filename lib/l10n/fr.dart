@@ -780,6 +780,7 @@ const Map<String, String> kFr = {
   'GP': "PJ",
   'GD': "DIFF",
   'PTS': "PTS",
+  'OTW': "VP",
   'OTL': "DP",
   'DIFF': "DIFF",
   'STRK': "SÉQ",

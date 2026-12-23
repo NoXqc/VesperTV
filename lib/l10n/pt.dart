@@ -779,6 +779,7 @@ const Map<String, String> kPt = {
   'GP': "J",
   'GD': "DG",
   'PTS': "PTS",
+  'OTW': "VP",
   'OTL': "DP",
   'DIFF': "DIF",
   'STRK': "SEQ",

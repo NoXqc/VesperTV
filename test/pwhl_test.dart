@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/l10n/es.dart';
+import 'package:nox_iptv/l10n/fr.dart';
+import 'package:nox_iptv/l10n/it.dart';
+import 'package:nox_iptv/l10n/pt.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/epg_program.dart';
 import 'package:nox_iptv/models/sports.dart';
@@ -137,6 +141,13 @@ void main() {
       expect(
           sportsStandingColumns(sportsLeagueById('nhl')!).map((c) => c.label),
           isNot(contains('OTW')));
+    });
+
+    test('its overtime columns speak the languages that name them', () {
+      for (final strings in [kFr, kEs, kIt, kPt]) {
+        expect(strings['OTW'], isNotNull);
+        expect(strings['OTW'], isNot(strings['OTL']));
+      }
     });
 
     test('a team\'s season (My Teams), with the opponents\' colours', () {

@@ -778,6 +778,7 @@ const Map<String, String> kEs = {
   'GP': "PJ",
   'GD': "DIF",
   'PTS': "PTS",
+  'OTW': "GPR",
   'OTL': "PPR",
   'DIFF': "DIF",
   'STRK': "RACHA",
