@@ -15583,6 +15583,28 @@ class _SelectableRow extends StatefulWidget {
 
 class _SelectableRowState extends State<_SelectableRow> {
   bool _focused = false;
+  FocusNode? _ownedFocusNode;
+
+  FocusNode get _focusNode =>
+      widget.focusNode ?? (_ownedFocusNode ??= FocusNode());
+
+  @override
+  void dispose() {
+    _ownedFocusNode?.dispose();
+    super.dispose();
+  }
+
+  void _handleTap() {
+    // Pointer/mouse taps don't move Flutter's keyboard FocusNode, leaving the
+    // previously focused tab or row visibly highlighted beside the newly
+    // selected one (#65). Request focus before `widget.onTap()` so callbacks
+    // that redirect focus elsewhere (e.g. Live TV group -> first channel)
+    // still take precedence.
+    if (!_focusNode.hasFocus && _focusNode.canRequestFocus) {
+      _focusNode.requestFocus();
+    }
+    widget.onTap();
+  }
 
   Widget _label(TextStyle style, {bool upper = false}) =>
       widget.labelBuilder?.call(style) ??
@@ -15780,12 +15802,12 @@ class _SelectableRowState extends State<_SelectableRow> {
                       : BorderSide.none,
             ),
             child: InkWell(
-              focusNode: widget.focusNode,
+              focusNode: _focusNode,
               borderRadius: BorderRadius.circular(8),
               focusColor: quiet || frost || FocusLook.rimOf(context)
                   ? Colors.transparent
                   : null,
-              onTap: widget.onTap,
+              onTap: _handleTap,
               onLongPress: widget.onLongPress,
               onFocusChange: (f) {
                 setState(() => _focused = f);
@@ -16371,7 +16393,14 @@ class _GroupRowState extends State<_GroupRow> {
             }
           },
           child: GestureDetector(
-            onTap: widget.moving ? widget.onMoveDone : widget.onTap,
+            onTap: widget.moving
+                ? widget.onMoveDone
+                : () {
+                    if (!_focusNode.hasFocus && _focusNode.canRequestFocus) {
+                      _focusNode.requestFocus();
+                    }
+                    widget.onTap();
+                  },
             onLongPress: widget.moving ? null : widget.onLongPress,
             child: Container(
               // Always present (even with an empty shadow list) rather
