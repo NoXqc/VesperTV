@@ -315,7 +315,7 @@
     "id": "1099e67c9635be3e",
     "category": "Live TV",
     "title": "Thin lines and light instead of boxes",
-    "answer": "For TVs and computers: the TV screen drops its boxes for thin lines and big type, on black, oxblood (a very dark red) or forest (a very dark green). When the remote has rested a few seconds, a spark of light runs along the lines to what you are on and the programme's start time lights up; then again every 30 seconds, never over a full-screen video or while the app is still loading after a start. The light is amber or brass, or your theme colour if you picked another one than gold. Borderless , under it, hides the lines: the spark still runs where they were. Turns Frost theme, OLED black and Deep blue off; turned off, the one you had comes back. Just for this profile.",
+    "answer": "For TVs and computers: the TV screen drops its boxes for thin lines and big type, on black, oxblood (a very dark red) or forest (a very dark green). When the remote has rested two seconds, a spark of light runs along the lines to what you are on and the programme's start time lights up; then again every 30 seconds, never over a full-screen video. The light is amber or brass, or your theme colour if you picked another one than gold. Borderless , under it, hides the lines: the spark still runs where they were. Turns Frost theme, OLED black and Deep blue off; turned off, the one you had comes back. Just for this profile.",
     "controls": "Settings → Appearance → Look → Filament",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
