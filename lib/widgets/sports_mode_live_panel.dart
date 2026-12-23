@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
 import '../services/epg_service.dart';
 import '../services/playback_service.dart';
@@ -726,7 +727,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
                       Icon(g.icon,
                           size: 18,
                           color: g.key == _favoritesKey
-                              ? Colors.amber
+                              ? vesperGold
                               : g.key == _liveKey
                                   ? Colors.redAccent
                                   : Colors.white70),
@@ -926,8 +927,7 @@ class _ChannelRow extends StatelessWidget {
               if (playing)
                 const Padding(
                     padding: EdgeInsets.only(right: 6),
-                    child:
-                        Icon(Icons.play_arrow, size: 16, color: Colors.amber)),
+                    child: Icon(Icons.play_arrow, size: 16, color: vesperGold)),
               Expanded(
                   child: Text(channel.name,
                       maxLines: 1,
@@ -935,7 +935,7 @@ class _ChannelRow extends StatelessWidget {
                       style: const TextStyle(
                           fontSize: 14, fontWeight: FontWeight.w700))),
               if (channel.isFavorite)
-                const Icon(Icons.star, size: 14, color: Colors.amber),
+                const Icon(Icons.star, size: 14, color: vesperGold),
               if (source != null) ...[
                 const SizedBox(width: 6),
                 source!,

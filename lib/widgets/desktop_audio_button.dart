@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
 import '../services/audio_delay.dart';
 import '../services/desktop_audio.dart';
@@ -93,9 +94,8 @@ class _DesktopAudioButtonState extends State<DesktopAudioButton> {
                         track.id == currentId
                             ? Icons.check_circle
                             : Icons.circle_outlined,
-                        color: track.id == currentId
-                            ? Colors.amber
-                            : Colors.white54,
+                        color:
+                            track.id == currentId ? vesperGold : Colors.white54,
                       ),
                       title: DesktopAudio.label(track, i),
                       onTap: () => Navigator.of(sheet).pop(track),

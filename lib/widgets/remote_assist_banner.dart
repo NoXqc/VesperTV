@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../models/cyberpunk_palette.dart';
 import '../services/remote_assist/assist_host.dart';
 
 /// The gold pill at the bottom of every screen while someone helps through
@@ -41,14 +42,13 @@ class RemoteAssistBanner extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: const Color(0xE6000000),
                     borderRadius: BorderRadius.circular(24),
-                    border:
-                        Border.all(color: const Color(0xFFF0C75E), width: 1.5),
+                    border: Border.all(color: vesperGold, width: 1.5),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(Icons.support_agent,
-                          color: Color(0xFFF0C75E), size: 20),
+                          color: vesperGold, size: 20),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -64,7 +64,7 @@ class RemoteAssistBanner extends StatelessWidget {
                               .textTheme
                               .bodyMedium
                               ?.copyWith(
-                                  color: const Color(0xFFF0C75E),
+                                  color: vesperGold,
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600),
                         ),

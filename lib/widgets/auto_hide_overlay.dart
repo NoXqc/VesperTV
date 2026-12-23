@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../models/cyberpunk_palette.dart';
+
 /// A Multiview tile's name bar that fades out after [visibleFor], so it
 /// doesn't sit on the broadcaster's score bug (top-left on most NHL/NBA
 /// feeds — user report with a photo, 2026-10-19). It shows again whenever
@@ -120,7 +122,7 @@ class MultiviewAudioBadge extends StatelessWidget {
         padding: const EdgeInsets.all(4),
         decoration:
             const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-        child: const Icon(Icons.volume_up, color: Colors.amber, size: 14),
+        child: const Icon(Icons.volume_up, color: vesperGold, size: 14),
       ),
     );
   }

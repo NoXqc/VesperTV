@@ -1,3 +1,4 @@
+import '../models/cyberpunk_palette.dart';
 import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 
@@ -697,7 +698,7 @@ class _PosterCardState extends State<PosterCard> {
                             child: Text(
                               '★ ${widget.rating}',
                               style: const TextStyle(
-                                  color: Colors.amber,
+                                  color: vesperGold,
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold),
                             ),
@@ -711,7 +712,7 @@ class _PosterCardState extends State<PosterCard> {
                           top: widget.watched ? 26 : 4,
                           right: 4,
                           child: Icon(Icons.star,
-                              color: Colors.amber,
+                              color: vesperGold,
                               size: 16,
                               shadows: GlassBlur.shadows([
                                 const Shadow(

@@ -1,5 +1,15 @@
 import 'package:flutter/material.dart';
 
+/// The app's one gold: Dark / Gold, Platinum's wordmark, Filament's light,
+/// the Vesper theme's stars, the gold tags, stars, ticks and frames.
+/// Owner, 2026-12-23: "match the others themes gold accent with the
+/// filaments gold ... Oxblood and Black looks golder while the other looks
+/// more yellow ... The whole gold accent in general". Before: C9A355 (Dark /
+/// Gold, tan on a TV), F0C75E, F2C45A, E9C46A, D4AF37 and Material's amber.
+/// The logo, the splash and the website keep the logo's own golds; warnings
+/// keep their amber.
+const vesperGold = Color(0xFFFFA938);
+
 /// A curated duo-tone accent pair for the TV UI — deliberately two distinct
 /// hues (primary + secondary) rather than Material's single-seed tonal
 /// ramp, which can't represent "purple *and* magenta" as two intentional

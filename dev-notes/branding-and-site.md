@@ -18,7 +18,7 @@ Read when touching icons, the site, the carousel or screenshots.
   unfixable from the app. Leave the new resource names as they are.
 - **Palettes:** the default fresh-install theme is **Platinum** (`id: 'minimal'`, first entry of
   `cyberpunkPalettes`); its `primary`/`secondary` only drive the wordmark and small accent bars and
-  are now brand gold `F0C75E`/`C9781A` (they used to be the old purple/magenta — that was the bug
+  are now gold (`vesperGold` `FFA938` since 2026-12-23, was `F0C75E` / `C9781A`; they used to be the old purple/magenta — that was the bug
   behind "still purple after the rename"). The splash screen's glow/wordmark in `main.dart` are gold
   too. **Dark / Gold** (`dark_gold`) is the full gold theme. Don't move `dark_gold` to first place:
   fresh-install fallback is `cyberpunkPalettes.first`, and users who never picked a palette would

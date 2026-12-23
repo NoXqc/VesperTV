@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../models/cyberpunk_palette.dart';
 import '../../models/sports.dart';
 import '../../models/v_pulse.dart';
 import '../../utils/refined_finish.dart' show GlassBlur;
@@ -98,7 +99,7 @@ class PulseCard extends StatefulWidget {
   static const double cornerRadius = 20;
 
   /// VesperTV brand gold for the card currently on screen.
-  static const Color goldEdge = Color(0xFFE0B84C);
+  static const Color goldEdge = vesperGold;
 
   /// Tests and render scripts: supplies an offline [ImageProvider] for a logo.
   @visibleForTesting

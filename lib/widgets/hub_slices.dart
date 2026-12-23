@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:provider/provider.dart';
 
+import '../models/cyberpunk_palette.dart';
 import '../utils/eclipse_glow.dart';
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
@@ -697,7 +698,7 @@ class _HubSliceCardState extends State<HubSliceCard> {
                 const Positioned(
                     left: 9,
                     top: 9,
-                    child: Icon(Icons.star, color: Colors.amber, size: 17)),
+                    child: Icon(Icons.star, color: vesperGold, size: 17)),
             ]),
           ),
         ),

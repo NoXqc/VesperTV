@@ -26,29 +26,25 @@ import 'package:provider/provider.dart';
 import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
 
-/// Filament's ground: the light part, the middle, the edges, and the
-/// colour its light has by itself.
+/// Filament's ground: the light part, the middle and the edges. Its light is
+/// the app's gold on each of them ([vesperGold], which was black's and
+/// oxblood's first).
 enum FilamentGround {
-  black('black', Color(0xFF0B0B0A), Color(0xFF0B0B0A), Color(0xFF0B0B0A),
-      Color(0xFFFFA938)),
+  black('black', Color(0xFF0B0B0A), Color(0xFF0B0B0A), Color(0xFF0B0B0A)),
   // All darker than the Vesper theme's Deep blue (about a third of its light at
   // the brightest spot). In 1401 they were 3A0A10, like red wine on the
   // owner's TV ("a little more red ... and a bit darker"), and 09241A
   // ("green darker too").
-  oxblood('oxblood', Color(0xFF350604), Color(0xFF1A0302), Color(0xFF090101),
-      Color(0xFFFFA938)),
-  forest('forest', Color(0xFF061D13), Color(0xFF030E09), Color(0xFF010402),
-      Color(0xFFE9C46A)),
-  // "People want to see a very dark blue" (owner, 2026-12-23). Its light is
-  // the gold of the Vesper theme's stars.
-  midnight('midnight', Color(0xFF051533), Color(0xFF030B1C), Color(0xFF01040B),
-      Color(0xFFF2C45A));
+  oxblood('oxblood', Color(0xFF350604), Color(0xFF1A0302), Color(0xFF090101)),
+  forest('forest', Color(0xFF061D13), Color(0xFF030E09), Color(0xFF010402)),
+  // "People want to see a very dark blue" (owner, 2026-12-23).
+  midnight('midnight', Color(0xFF051533), Color(0xFF030B1C), Color(0xFF01040B));
 
-  const FilamentGround(this.id, this.glow, this.middle, this.edge, this.light);
+  const FilamentGround(this.id, this.glow, this.middle, this.edge);
 
   /// What is saved.
   final String id;
-  final Color glow, middle, edge, light;
+  final Color glow, middle, edge;
 
   static FilamentGround? of(String id) {
     for (final g in values) {
@@ -104,18 +100,15 @@ class Filament extends InheritedWidget {
   BorderSide side(Color color, {double width = 0.75}) =>
       borderless ? BorderSide.none : BorderSide(color: color, width: width);
 
-  /// The light's colour: the ground's own with the gold theme colours
-  /// (Platinum, Dark / Gold), else the viewer's theme colour.
-  static Color lightOf(FilamentGround ground, CyberpunkPalette palette) =>
-      palette.isMinimal || palette.id == 'dark_gold'
-          ? ground.light
-          : palette.primary;
+  /// The light's colour: the viewer's theme colour, which is the gold with
+  /// Platinum and Dark / Gold.
+  static Color lightOf(CyberpunkPalette palette) => palette.primary;
 
   /// [base] with the light as its accent.
   static ColorScheme scheme(
           FilamentGround ground, CyberpunkPalette palette, ColorScheme base) =>
       _schemes[(ground, palette, base)] ??= () {
-        final light = lightOf(ground, palette);
+        final light = lightOf(palette);
         return base.copyWith(
             primary: light,
             onPrimary: ground.edge,

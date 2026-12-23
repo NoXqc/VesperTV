@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../models/cyberpunk_palette.dart';
 import '../utils/refined_finish.dart';
 import 'gold_tag.dart';
 
@@ -213,7 +214,7 @@ class _EpisodeDrawerState extends State<EpisodeDrawer> {
                   color: focused
                       ? scheme.primary
                       : e.current
-                          ? Colors.amber
+                          ? vesperGold
                           : Colors.white24,
                   width: focused
                       ? 2

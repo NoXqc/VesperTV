@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../models/cyberpunk_palette.dart';
 import '../models/epg_program.dart';
 import '../services/epg_service.dart';
 import '../services/programme_search.dart';
@@ -145,7 +146,7 @@ class _SearchListTileState extends State<SearchListTile> {
                           Padding(
                             padding: const EdgeInsets.only(left: 6),
                             child: Icon(Icons.star,
-                                size: 14 * scale, color: Colors.amber),
+                                size: 14 * scale, color: vesperGold),
                           ),
                         if (widget.trailing != null)
                           Padding(

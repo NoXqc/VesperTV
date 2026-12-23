@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
+import '../models/cyberpunk_palette.dart';
 import '../models/sports.dart';
 import '../services/game_reminders.dart';
 import '../services/sports_channel_matcher.dart';
@@ -676,11 +677,10 @@ class _GameDetails extends StatelessWidget {
         if (g.state == GameState.pre && reminders.isSet(g)) ...[
           const SizedBox(height: 6),
           Row(children: [
-            const Icon(Icons.notifications_active,
-                size: 14, color: Colors.amber),
+            const Icon(Icons.notifications_active, size: 14, color: vesperGold),
             const SizedBox(width: 4),
             Text(tr('Reminder set'),
-                style: const TextStyle(color: Colors.amber, fontSize: 12)),
+                style: const TextStyle(color: vesperGold, fontSize: 12)),
           ]),
         ],
       ],

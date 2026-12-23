@@ -1,3 +1,4 @@
+import '../models/cyberpunk_palette.dart';
 import '../utils/poster_look.dart';
 import '../utils/phone_layout.dart';
 import '../utils/title_search.dart';
@@ -3348,7 +3349,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
                             color: _movingSelectedGroups
-                                ? Colors.amber
+                                ? vesperGold
                                 : Theme.of(context).colorScheme.primary),
                       ),
                       child: Text(
@@ -3388,7 +3389,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
                             color: _movingSelectedChannels
-                                ? Colors.amber
+                                ? vesperGold
                                 : Theme.of(context).colorScheme.primary),
                       ),
                       child: Text(
@@ -9754,8 +9755,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Always there, so turning the look on doesn't build the page again.
   Widget _filamentStage(AppPreferences prefs, Widget page) => FilamentStage(
         on: _filament != null && !_fullVideo && !_fullArt,
-        light: Filament.lightOf(
-            _filament ?? FilamentGround.black, prefs.palette),
+        light: Filament.lightOf(prefs.palette),
         barKey: _filamentRule,
         barShown: _topPill && !(prefs.topPillSlides && _focusDepth > 0),
         dividerKey: _filamentDivider,
@@ -14517,7 +14517,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               if (isMoving)
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Icon(Icons.swap_vert, color: Colors.amber),
+                  child: Icon(Icons.swap_vert, color: vesperGold),
                 ),
               // No hide / favourite buttons (owner, 2026-11-14): both are
               // in the hold OK menu (_showChannelOptions), like the
@@ -16380,7 +16380,7 @@ class _GroupRowState extends State<_GroupRow> {
             widget.icon == Icons.folder_special_outlined);
     final bare = numbered && !filament.numbers && !widget.collapsed;
     final star = Icon(Icons.star,
-        size: 12, color: highlighted ? scheme.tertiary : Colors.amber);
+        size: 12, color: highlighted ? scheme.tertiary : vesperGold);
     final fullIcon = Stack(
       clipBehavior: Clip.none,
       children: [
@@ -21472,7 +21472,7 @@ class _ChannelLabel extends StatelessWidget {
                 ),
               ),
             ],
-            if (moving) const Icon(Icons.swap_vert, color: Colors.amber),
+            if (moving) const Icon(Icons.swap_vert, color: vesperGold),
             if (selection case final sel?) _SelectionCheck(sel, channel.id),
           ],
         ),
@@ -21501,7 +21501,7 @@ class _ChannelLabel extends StatelessWidget {
     final marked = moving
         ? DecoratedBox(
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.amber, width: 2),
+              border: Border.all(color: vesperGold, width: 2),
               borderRadius: BorderRadius.circular(6),
             ),
             child: shown,
@@ -22149,9 +22149,9 @@ class _GuideNowChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
-          foregroundColor: Colors.amber,
+          foregroundColor: vesperGold,
           backgroundColor: Colors.black87,
-          side: const BorderSide(color: Colors.amber),
+          side: const BorderSide(color: vesperGold),
           padding: const EdgeInsets.symmetric(horizontal: 8),
           visualDensity: VisualDensity.compact,
         ),
@@ -22605,7 +22605,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                                     const Padding(
                                       padding: EdgeInsets.only(right: 4),
                                       child: Icon(Icons.history,
-                                          size: 13, color: Colors.amber),
+                                          size: 13, color: vesperGold),
                                     ),
                                   Expanded(child: title),
                                 ])

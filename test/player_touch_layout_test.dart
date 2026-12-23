@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
+import 'package:nox_iptv/models/cyberpunk_palette.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/playback_service.dart';
@@ -214,8 +215,7 @@ void main() {
           expect(find.text(label), findsOneWidget, reason: label);
         }
         // A favourite: the gold star.
-        expect(
-            tester.widget<Icon>(find.byIcon(Icons.star)).color, Colors.amber);
+        expect(tester.widget<Icon>(find.byIcon(Icons.star)).color, vesperGold);
         expect(find.text('Previous episode'), findsNothing);
 
         await tester.tap(find.text('More'));

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 
 import '../l10n/l10n.dart';
+import '../models/cyberpunk_palette.dart';
 import '../services/skip_segments.dart';
 import '../services/watch_tracker.dart';
 
@@ -303,7 +304,7 @@ class SkipSegmentButton extends StatelessWidget {
         color: Colors.white,
         shape: StadiumBorder(
             side: focused
-                ? const BorderSide(color: Color(0xFFD4AF37), width: 3)
+                ? const BorderSide(color: vesperGold, width: 3)
                 : BorderSide.none),
         elevation: focused ? 10 : 6,
         child: InkWell(

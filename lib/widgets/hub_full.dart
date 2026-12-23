@@ -19,6 +19,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart';
 
+import '../models/cyberpunk_palette.dart';
 import '../utils/eclipse_glow.dart';
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
@@ -557,7 +558,7 @@ class _HubFullCardState extends State<HubFullCard> {
                     const Positioned(
                         left: 8,
                         top: 8,
-                        child: Icon(Icons.star, color: Colors.amber, size: 16)),
+                        child: Icon(Icons.star, color: vesperGold, size: 16)),
                 ]),
               ),
             ),

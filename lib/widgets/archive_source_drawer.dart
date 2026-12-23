@@ -1,3 +1,4 @@
+import '../models/cyberpunk_palette.dart';
 import '../services/archive_stream_session.dart';
 import '../utils/refined_finish.dart';
 import 'dart:math' as math;
@@ -356,7 +357,7 @@ class _ArchiveSourceDrawerState extends State<_ArchiveSourceDrawer> {
                                           color: index == _index
                                               ? scheme.primary
                                               : current
-                                                  ? Colors.amber
+                                                  ? vesperGold
                                                   : Colors.white24,
                                           width: index == _index
                                               ? 2

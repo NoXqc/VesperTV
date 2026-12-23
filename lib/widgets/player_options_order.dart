@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../models/cyberpunk_palette.dart';
 import '../services/storage_service.dart';
 import 'hold_to_activate.dart';
 
@@ -284,7 +285,7 @@ class _MoveFrame extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: moving ? Colors.amber : Colors.transparent,
+          color: moving ? vesperGold : Colors.transparent,
           width: 2,
         ),
       ),
@@ -294,13 +295,13 @@ class _MoveFrame extends StatelessWidget {
           Visibility(
             visible: moving,
             maintainSize: false,
-            child: const Icon(Icons.chevron_left, color: Colors.amber),
+            child: const Icon(Icons.chevron_left, color: vesperGold),
           ),
           child,
           Visibility(
             visible: moving,
             maintainSize: false,
-            child: const Icon(Icons.chevron_right, color: Colors.amber),
+            child: const Icon(Icons.chevron_right, color: vesperGold),
           ),
         ],
       ),

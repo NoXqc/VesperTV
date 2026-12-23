@@ -24,6 +24,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
+import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
 
 /// The sky's colours: where the light is, the middle, the edges, and
@@ -68,7 +69,7 @@ class VesperSky extends InheritedWidget {
   final VesperGround? ground;
 
   /// Gold stars, white-gold shooting stars, on every ground.
-  static const gold = Color(0xFFF2C45A);
+  static const gold = vesperGold;
   static const paleGold = Color(0xFFFFF1C9);
 
   /// The ground of the scope above [context]; null = off, or no scope.

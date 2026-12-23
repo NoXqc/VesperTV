@@ -1375,7 +1375,7 @@ class AppConstants {
     CyberpunkPalette(
       id: 'minimal',
       label: 'Platinum',
-      primary: Color(0xFFF0C75E),
+      primary: vesperGold,
       secondary: Color(0xFFC9781A),
       isMinimal: true,
     ),
@@ -1448,7 +1448,7 @@ class AppConstants {
     CyberpunkPalette(
       id: 'dark_gold',
       label: 'Dark / Gold',
-      primary: Color(0xFFC9A355),
+      primary: vesperGold,
       secondary: Color(0xFF7A5A22),
       highlight: Color(0xFFF6E2A8),
       trueBlack: true,

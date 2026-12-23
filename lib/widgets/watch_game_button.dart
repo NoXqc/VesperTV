@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
+import '../models/cyberpunk_palette.dart';
 import '../services/watch_game_offer.dart';
 import '../utils/refined_finish.dart';
 
@@ -81,7 +82,7 @@ class WatchGameButton extends StatelessWidget {
   /// Floating glass (owner, +546): see-through dark blur, a soft shadow and
   /// a thin gold rim; gold and a little bigger when focused.
   Widget _pill(WatchGameOffer offer, bool focused) {
-    const gold = Color(0xFFD4AF37);
+    const gold = vesperGold;
     final hint = focused || showUpHint;
     return AnimatedScale(
       scale: focused ? 1.08 : 1,

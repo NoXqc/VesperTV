@@ -1,3 +1,4 @@
+import '../models/cyberpunk_palette.dart';
 import '../utils/refined_finish.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -3405,7 +3406,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             IconButton(
               icon: Icon(
                 _currentChannel.isFavorite ? Icons.star : Icons.star_border,
-                color: _currentChannel.isFavorite ? Colors.amber : Colors.white,
+                color: _currentChannel.isFavorite ? vesperGold : Colors.white,
               ),
               tooltip: _currentChannel.isFavorite
                   ? tr('Remove from favorites')
@@ -3506,7 +3507,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             if (context.watch<AppPreferences>().dataPool)
               IconButton(
                 icon: Icon(Icons.analytics_outlined,
-                    color: _dataPoolOpen ? Colors.amber : Colors.white),
+                    color: _dataPoolOpen ? vesperGold : Colors.white),
                 tooltip: tr('Data pool'),
                 onPressed: _toggleDataPool,
               ),
@@ -3515,7 +3516,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               IconButton(
                 icon: Icon(Icons.speed,
                     color: context.watch<AppPreferences>().dataOverlayShown
-                        ? Colors.amber
+                        ? vesperGold
                         : Colors.white),
                 tooltip: context.watch<AppPreferences>().dataOverlayShown
                     ? tr('Hide overlay')
@@ -3529,7 +3530,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 builder: (context, left) => IconButton(
                       icon: Icon(
                           left == null ? Icons.bedtime_outlined : Icons.bedtime,
-                          color: left == null ? Colors.white : Colors.amber),
+                          color: left == null ? Colors.white : vesperGold),
                       tooltip: left == null
                           ? tr('Sleep timer')
                           : sleepTimerTileLabel(left),
@@ -3541,7 +3542,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 icon: Icon(Icons.slow_motion_video,
                     color: _speed == PlaybackSpeed.normal
                         ? Colors.white
-                        : Colors.amber),
+                        : vesperGold),
                 tooltip: '${tr('Speed')} · ${PlaybackSpeed.label(_speed)}',
                 onPressed: _pickSpeed,
               ),
@@ -3837,7 +3838,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           children: [
             RingIconButton(
               icon: favourite ? Icons.star : Icons.star_border,
-              color: favourite ? Colors.amber : Colors.white,
+              color: favourite ? vesperGold : Colors.white,
               tooltip: favourite
                   ? tr('Remove from favorites')
                   : tr('Add to favorites'),
@@ -4627,7 +4628,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     final isFavourite = _currentChannel.isFavorite;
     final favourite = PlayerPill.slot(
         icon: isFavourite ? Icons.star : Icons.star_border,
-        iconColor: isFavourite ? Colors.amber : null,
+        iconColor: isFavourite ? vesperGold : null,
         label: tr('Favourite'),
         semanticLabel:
             isFavourite ? tr('Remove from favorites') : tr('Add to favorites'),

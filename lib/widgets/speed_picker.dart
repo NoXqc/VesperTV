@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../models/cyberpunk_palette.dart';
 import '../services/playback_speed.dart';
 import 'tv_menu_tile.dart';
 
@@ -38,7 +39,7 @@ Future<double?> showSpeedPicker(BuildContext context, double current) =>
                       speed == current
                           ? Icons.check_circle
                           : Icons.circle_outlined,
-                      color: speed == current ? Colors.amber : Colors.white54,
+                      color: speed == current ? vesperGold : Colors.white54,
                     ),
                     title: PlaybackSpeed.label(speed),
                     trailing: const SizedBox.shrink(),

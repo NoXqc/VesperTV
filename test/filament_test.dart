@@ -14,6 +14,7 @@ import 'package:nox_iptv/l10n/it.dart';
 import 'package:nox_iptv/l10n/pl.dart';
 import 'package:nox_iptv/l10n/pt.dart';
 import 'package:nox_iptv/l10n/uk.dart';
+import 'package:nox_iptv/models/cyberpunk_palette.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/startup_jobs.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -26,6 +27,7 @@ import 'package:nox_iptv/utils/focus_look.dart';
 import 'package:nox_iptv/utils/refined_finish.dart';
 import 'package:nox_iptv/widgets/filament_details.dart';
 import 'package:nox_iptv/widgets/filament_light.dart';
+import 'package:nox_iptv/widgets/sports_trak_name.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<AppPreferences> _prefs([Map<String, Object> saved = const {}]) async {
@@ -163,17 +165,19 @@ void main() {
     }
   });
 
-  test('the light: the ground\'s own with gold, else the theme colour', () {
+  // Owner, 2026-12-23: "match the others themes gold accent with the
+  // filaments gold ... The whole gold accent in general".
+  test('one gold: every gold theme colour, Filament and the Vesper stars', () {
     const palettes = AppConstants.cyberpunkPalettes;
     for (final p in palettes) {
-      final light = Filament.lightOf(FilamentGround.oxblood, p);
-      expect(
-          light,
-          p.id == 'minimal' || p.id == 'dark_gold'
-              ? FilamentGround.oxblood.light
-              : p.primary,
+      final light = Filament.lightOf(p);
+      expect(light, p.primary);
+      expect(light == vesperGold, p.id == 'minimal' || p.id == 'dark_gold',
           reason: p.id);
     }
+    expect(VesperSky.gold, vesperGold);
+    expect(SportsTrakName.gold, vesperGold);
+    expect(vesperGold, const Color(0xFFFFA938));
     // The same scheme object each build (CLAUDE.md §10 frame cost (2)).
     const base = ColorScheme.dark();
     expect(

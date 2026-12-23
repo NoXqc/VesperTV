@@ -1,3 +1,4 @@
+import '../models/cyberpunk_palette.dart';
 import '../utils/focus_look.dart';
 import '../utils/refined_finish.dart';
 import 'player_options_order.dart';
@@ -1287,7 +1288,7 @@ class PlayerControls extends StatelessWidget {
                                   ? Icons.star
                                   : Icons.star_border,
                               color: isFavorite == true
-                                  ? Colors.amber
+                                  ? vesperGold
                                   : Colors.white,
                               tooltip: isFavorite == true
                                   ? tr('Remove from favorites')
@@ -1634,7 +1635,7 @@ class PlayerControls extends StatelessWidget {
         ? null
         : PlayerPill.slot(
             icon: isFavorite == true ? Icons.star : Icons.star_border,
-            iconColor: isFavorite == true ? Colors.amber : null,
+            iconColor: isFavorite == true ? vesperGold : null,
             label: tr('Favourite'),
             semanticLabel: isFavorite == true
                 ? tr('Remove from favorites')
@@ -1959,14 +1960,14 @@ class BackToLiveButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.amber,
-            side: const BorderSide(color: Colors.amber, width: 1.4),
+            foregroundColor: vesperGold,
+            side: const BorderSide(color: vesperGold, width: 1.4),
             padding: const EdgeInsets.symmetric(horizontal: 10),
             visualDensity: VisualDensity.compact,
           ).copyWith(
             backgroundColor: WidgetStateProperty.resolveWith((states) =>
                 states.contains(WidgetState.focused)
-                    ? Colors.amber.withValues(alpha: 0.28)
+                    ? vesperGold.withValues(alpha: 0.28)
                     : null),
           ),
           icon: const Icon(Icons.fast_forward, size: 18),
@@ -2495,7 +2496,7 @@ class _AudioTrackButtonState extends State<_AudioTrackButton> {
                       track.isSelected
                           ? Icons.check_circle
                           : Icons.circle_outlined,
-                      color: track.isSelected ? Colors.amber : Colors.white54,
+                      color: track.isSelected ? vesperGold : Colors.white54,
                     ),
                     title: _trackLabel(track, i),
                     onTap: () => Navigator.of(sheetContext).pop(track),
@@ -2622,7 +2623,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
       autofocus: selected,
       leading: Icon(
         icon ?? (selected ? Icons.check_circle : Icons.circle_outlined),
-        color: selected ? Colors.amber : Colors.white54,
+        color: selected ? vesperGold : Colors.white54,
       ),
       title: title,
       subtitle: subtitle,
@@ -3313,11 +3314,11 @@ class LiveInfoBar extends StatelessWidget {
         label: label,
         onPressed: onPressed,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 17, color: Colors.amber),
+          Icon(icon, size: 17, color: vesperGold),
           const SizedBox(width: 6),
           Text(label,
               style: const TextStyle(
-                  color: Colors.amber,
+                  color: vesperGold,
                   fontSize: 13,
                   fontWeight: FontWeight.w700)),
         ]),
@@ -3464,7 +3465,7 @@ class LiveInfoBar extends StatelessWidget {
             },
             child: Icon(isFavorite == true ? Icons.star : Icons.star_border,
                 size: 24,
-                color: isFavorite == true ? Colors.amber : Colors.white),
+                color: isFavorite == true ? vesperGold : Colors.white),
           ),
           const SizedBox(width: 8),
         ],

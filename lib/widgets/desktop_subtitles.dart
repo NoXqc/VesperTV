@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../models/cyberpunk_palette.dart';
 import '../services/addon_service.dart';
 import '../services/aether/player_engine.dart' show isAetherPlayer;
 import '../services/app_preferences.dart';
@@ -198,7 +199,7 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
       autofocus: selected,
       leading: Icon(
         icon ?? (selected ? Icons.check_circle : Icons.circle_outlined),
-        color: selected ? Colors.amber : Colors.white54,
+        color: selected ? vesperGold : Colors.white54,
       ),
       title: title,
       subtitle: subtitle,

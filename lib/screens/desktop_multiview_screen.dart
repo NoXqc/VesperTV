@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:provider/provider.dart';
 
+import '../models/cyberpunk_palette.dart';
 import '../utils/focus_look.dart';
 import '../utils/desktop_platform.dart';
 import '../models/channel.dart';
@@ -2028,12 +2029,12 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                                         TextButton.icon(
                                           icon: Icon(Icons.swap_vert,
                                               color: _swapMode
-                                                  ? Colors.amber
+                                                  ? vesperGold
                                                   : Colors.white),
                                           label: Text(tr('Swap mode'),
                                               style: TextStyle(
                                                   color: _swapMode
-                                                      ? Colors.amber
+                                                      ? vesperGold
                                                       : Colors.white)),
                                           onPressed: _swapMode
                                               ? _exitSwapMode
@@ -2602,7 +2603,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
               color: focused
                   ? Colors.white
                   : active
-                      ? Colors.amber
+                      ? vesperGold
                       : Colors.white24,
               width: focused || active ? 3 : 1),
           borderRadius: BorderRadius.circular(8),
@@ -2680,7 +2681,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                           children: [
                             if (active) ...[
                               Icon(Icons.volume_up,
-                                  color: Colors.amber,
+                                  color: vesperGold,
                                   size: 15,
                                   shadows: GlassBlur.shadows([
                                     const Shadow(
@@ -2998,17 +2999,17 @@ class _DesktopSwapPillState extends State<_DesktopSwapPill>
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.75),
-          border: Border.all(color: Colors.amber, width: 2),
+          border: Border.all(color: vesperGold, width: 2),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.swap_vert, color: Colors.amber, size: 18),
+            const Icon(Icons.swap_vert, color: vesperGold, size: 18),
             const SizedBox(width: 6),
             Text(tr('SWAP'),
                 style: const TextStyle(
-                    color: Colors.amber,
+                    color: vesperGold,
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 2)),
@@ -3063,11 +3064,10 @@ class _DesktopSwapFlashState extends State<_DesktopSwapFlash>
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                    color: Colors.amber
-                        .withValues(alpha: (1 - _flash.value) * 0.9),
+                    color:
+                        vesperGold.withValues(alpha: (1 - _flash.value) * 0.9),
                     width: 4),
-                color:
-                    Colors.amber.withValues(alpha: (1 - _flash.value) * 0.18),
+                color: vesperGold.withValues(alpha: (1 - _flash.value) * 0.18),
               ),
             ),
           ),

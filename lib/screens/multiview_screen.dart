@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../models/cyberpunk_palette.dart';
 import '../utils/phone_layout.dart';
 import 'dart:math' as math;
 
@@ -405,9 +406,9 @@ Widget multiviewInfoButton(
       style: style,
       onPressed: onPressed,
       icon: Icon(on ? Icons.analytics : Icons.analytics_outlined,
-          color: on ? Colors.amber : Colors.white, size: 18),
+          color: on ? vesperGold : Colors.white, size: 18),
       label: Text(tr('Stream info'),
-          style: TextStyle(color: on ? Colors.amber : Colors.white)),
+          style: TextStyle(color: on ? vesperGold : Colors.white)),
     );
 
 /// The Stream info row of a screen's OK menu (Android's, Apple TV's): it
@@ -433,7 +434,7 @@ class MultiviewHeaderStrip extends StatelessWidget {
   /// The sound hint: the speaker and [text].
   static Widget hint(String text) =>
       Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.volume_up, color: Colors.amber, size: 16),
+        const Icon(Icons.volume_up, color: vesperGold, size: 16),
         const SizedBox(width: 4),
         Text(text,
             maxLines: 1,
@@ -479,7 +480,7 @@ Future<void> showMultiviewTips(BuildContext context) async {
         backgroundColor: const Color(0xFF1A1A1A),
         title: Row(
           children: [
-            const Icon(Icons.info_outline, color: Colors.amber),
+            const Icon(Icons.info_outline, color: vesperGold),
             const SizedBox(width: 8),
             Text(tr('Before you start'),
                 style: const TextStyle(color: Colors.white)),
@@ -537,7 +538,7 @@ Future<void> showNineScreensNotice(BuildContext context) async {
         backgroundColor: const Color(0xFF1A1A1A),
         title: Row(
           children: [
-            const Icon(Icons.apps, color: Colors.amber),
+            const Icon(Icons.apps, color: vesperGold),
             const SizedBox(width: 8),
             Text(tr('9 screens'), style: const TextStyle(color: Colors.white)),
           ],
@@ -3331,7 +3332,7 @@ class _LighterBadge extends StatelessWidget {
           ),
           child: const Text('720p',
               style: TextStyle(
-                  color: Colors.amber,
+                  color: vesperGold,
                   fontSize: 12,
                   fontWeight: FontWeight.w600)),
         ),
@@ -3383,8 +3384,8 @@ class _SwapModeBadgeState extends State<MultiviewSwapModeBadge>
             animation: _flash,
             builder: (_, __) => _flash.isAnimating
                 ? ColoredBox(
-                    color: Colors.amber
-                        .withValues(alpha: 0.35 * (1 - _flash.value)))
+                    color:
+                        vesperGold.withValues(alpha: 0.35 * (1 - _flash.value)))
                 : const SizedBox.shrink(),
           ),
         ],
@@ -3436,17 +3437,17 @@ class _SwapModePillState extends State<MultiviewSwapModePill>
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.75),
-            border: Border.all(color: Colors.amber, width: 2),
+            border: Border.all(color: vesperGold, width: 2),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.swap_vert, color: Colors.amber, size: 20),
+              const Icon(Icons.swap_vert, color: vesperGold, size: 20),
               const SizedBox(width: 6),
               Text(tr('SWAP'),
                   style: const TextStyle(
-                      color: Colors.amber,
+                      color: vesperGold,
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 2)),
@@ -3592,7 +3593,7 @@ class _MultiviewCellTileState extends State<MultiviewCellTile> {
                       border: Border.all(
                         color: _focused
                             ? accent
-                            : (widget.active ? Colors.amber : Colors.white24),
+                            : (widget.active ? vesperGold : Colors.white24),
                         width: _focused ? 3 : (widget.active ? 2 : 1),
                       ),
                       borderRadius: BorderRadius.circular(8),
@@ -3651,7 +3652,7 @@ class _MultiviewCellTileState extends State<MultiviewCellTile> {
                             children: [
                               if (widget.active) ...[
                                 Icon(Icons.volume_up,
-                                    color: Colors.amber,
+                                    color: vesperGold,
                                     size: 15,
                                     shadows: GlassBlur.shadows([
                                       const Shadow(

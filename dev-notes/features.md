@@ -3113,3 +3113,14 @@ Owner: "Top pill (original one not filaments) make it thinner. Also in the playe
 - `TvTopPill`: 56 -> 44 px (`thinnerBy`): icon 18, tight lines, less padding; the small pill under On Demand 39 -> 32. Home, the TV home and V-Musik, plain, Frost, OLED black and Vesper. Filament's bar and its 56 px are untouched.
 - The TV home's small preview takes the 12 px (160 -> 172, `_previewHeight`): the guide's rows end exactly where they did. With the full-screen video behind the guide the picture above simply shows more. Portrait phones and a phone held sideways: unchanged.
 - Player options: `liveBufferTileLabel`: "Buffer" when off, "Buffer 8 s" with one set, "Gradual"; never a second line. Android, Apple and computers.
+
+## One gold everywhere (2026-12-23, `claude/hub-speed`)
+
+Owner: "Can you match the others themes gold accent with the filaments gold. It looks much golder", then "The Oxblood and Black looks golder while the other looks more yellow but I mean all themes including Vesper Theme and frost. The whole gold accent in general".
+
+- `vesperGold` = FFA938 (lib/models/cyberpunk_palette.dart), Filament's light on black and oxblood until then. Use it for anything that is the app's gold; never write a gold by hand, never `Colors.amber` for an accent.
+- It took the place of: Dark / Gold's C9A355 and Platinum's F0C75E (theme colours, so every look with them: plain, Vesper, Frost, Refined finish), Filament Forest's and Midnight's own lights (all grounds have the same one now), the Vesper stars, Sports Trak's "Trak", the gold tags (4K, playlist), favourite and rating stars, ticks, move marks, Multiview's frame and flash, the Watch game / Skip pills, V-Pulse's card edge, Remote assistance's banner.
+- Kept: warnings (amber), colours people pick (group colours, subtitles, V-Musik), V-Pulse's "close" badge (it would look like "penalties"), Eclipse's copper, the logo, the splash and the website (the logo picture's own golds).
+- Eclipse next to it: 33 apart in CIELAB (17 with the old gold), though the hues are closer; focus_style_test measures that.
+- Frost mixes its background from the theme colour with fixed brightness and capped strength: 6 degrees warmer, no brighter.
+- Shared Dart (every platform).

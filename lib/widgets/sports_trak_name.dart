@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../models/cyberpunk_palette.dart';
+
 /// "Sports" with a small gold "Trak" sitting high after it, like the
 /// superscript tags in channel names (Prime ᴿᴬᵂ). The TV home tab: as two
 /// words it wrapped onto two lines (owner, 2026-11-17).
@@ -11,8 +13,8 @@ class SportsTrakName extends StatelessWidget {
 
   final TextStyle style;
 
-  /// VesperTV's brand gold (the Platinum palette's accent, the wordmark).
-  static const gold = Color(0xFFF0C75E);
+  /// The app's gold (as the Platinum palette's accent, the wordmark).
+  static const gold = vesperGold;
 
   @override
   Widget build(BuildContext context) {

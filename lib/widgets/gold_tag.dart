@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../models/cyberpunk_palette.dart';
+
 /// Shared gold outline used by channel quality and playlist labels.
 class GoldTag extends StatelessWidget {
   const GoldTag(
@@ -27,14 +29,14 @@ class GoldTag extends StatelessWidget {
                     : 5,
             vertical: compact ? 0 : 1),
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.amber, width: 1.2),
+          border: Border.all(color: vesperGold, width: 1.2),
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                color: Colors.amber,
+                color: vesperGold,
                 fontSize: fontSize ?? (compact ? 9 : 11),
                 fontWeight: FontWeight.bold,
                 height: 1.1)),

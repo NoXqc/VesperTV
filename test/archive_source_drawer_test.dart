@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/models/channel.dart';
+import 'package:nox_iptv/models/cyberpunk_palette.dart';
 import 'package:nox_iptv/services/archive_playback_sources.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/archive_stream_session.dart';
@@ -148,7 +149,7 @@ void main() {
             (w.decoration! as BoxDecoration).borderRadius ==
                 BorderRadius.circular(12));
     final border = (currentRow.decoration! as BoxDecoration).border! as Border;
-    expect(border.top.color, Colors.amber);
+    expect(border.top.color, vesperGold);
     expect(border.top.width, 1.2);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();

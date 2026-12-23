@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../models/cyberpunk_palette.dart';
 import '../utils/eclipse_glow.dart';
 import '../utils/poster_look.dart';
 import 'dart:async';
@@ -5003,7 +5004,7 @@ class _HeroInfoLine extends StatelessWidget {
                         fontWeight: FontWeight.w900)),
               )
             else
-              const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
+              const Icon(Icons.star_rounded, color: vesperGold, size: 16),
             const SizedBox(width: 5),
             Text(rating, style: style),
           ]),
