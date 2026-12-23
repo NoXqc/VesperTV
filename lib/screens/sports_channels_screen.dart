@@ -343,6 +343,10 @@ class _SportsChannelTilesState extends State<SportsChannelTiles> {
   }
 }
 
+/// The choices are being counted for a Filters menu that isn't up yet: OK
+/// pressed again meanwhile must not open a second one on top.
+bool _countingFilters = false;
+
 Future<Map<String, List<String>>?> showSportsChannelFilters(
     BuildContext context,
     SportsChannelLibrary library,
@@ -351,11 +355,19 @@ Future<Map<String, List<String>>?> showSportsChannelFilters(
   final selected = {
     for (final e in initial.entries) e.key: [...e.value]
   };
-  final counts = await library.facetCountsAsync(
-    subset: subset,
-    cancelled: () => !context.mounted,
-  );
-  if (counts == null || !context.mounted) return null;
+  if (_countingFilters) return null;
+  _countingFilters = true;
+  final Map<String, Map<String, int>>? counted;
+  try {
+    counted = await library.facetCountsAsync(
+      subset: subset,
+      cancelled: () => !context.mounted,
+    );
+  } finally {
+    _countingFilters = false;
+  }
+  if (counted == null || !context.mounted) return null;
+  final counts = counted;
   return showGlassMenu<Map<String, List<String>>>(
       context: context,
       builder: (dialog) => StatefulBuilder(
@@ -497,7 +509,8 @@ class SportsChannelsScreen extends StatefulWidget {
   final Future<void> Function(Channel) onFullScreen;
 
   @visibleForTesting
-  static void debugClearCache() => _SportsChannelsScreenState._cache = null;
+  static void debugClearCache() =>
+      _SportsChannelsScreenState._kept = Expando();
 
   @override
   State<SportsChannelsScreen> createState() => _SportsChannelsScreenState();
@@ -519,6 +532,7 @@ class _CardRow {
 class _NetworksSnapshot {
   const _NetworksSnapshot({
     required this.rawChannels,
+    required this.editsSignature,
     required this.viewerId,
     required this.lang,
     required this.storeSignature,
@@ -529,6 +543,7 @@ class _NetworksSnapshot {
     required this.total,
   });
   final List<Channel> rawChannels;
+  final int editsSignature;
   final String viewerId;
   final String lang;
   final int storeSignature;
@@ -544,7 +559,11 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
   /// playlists (e.g. 25k+ IPTV channels) slice work asynchronously across
   /// frames so opening Networks never blocks the UI thread or triggers an ANR.
   static const int _syncLimit = 500;
-  static _NetworksSnapshot? _cache;
+
+  /// The rows of the last visit, held by the list's first channel: when an
+  /// update replaces the channels, the old ones aren't kept in memory by
+  /// this (tens of thousands of them on a big playlist).
+  static Expando<_NetworksSnapshot> _kept = Expando();
 
   late final StorageService _storage;
   late SportsChannelLists _store;
@@ -575,7 +594,12 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
   SportsChannelLibrary? _library;
   List<Channel> _sportsChannels = const [];
   List<Channel>? _lastRawChannels;
+  int _lastEdits = 0;
   bool _loading = false;
+
+  /// No rows shown yet: the first ones take the remote ([_buildAsync]), also
+  /// when the list changed while they were being made.
+  bool _firstRows = true;
   int _buildSeq = 0;
   late final PlaylistManager _playlist;
 
@@ -586,6 +610,25 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
       if (!identical(a[i], b[i])) return false;
     }
     return true;
+  }
+
+  /// What the viewer changed on the channels (name, logo, number, guide
+  /// link). It is stamped on the same [Channel] objects, so
+  /// [_sameChannelList] doesn't see it, and the rows hold names.
+  static int _editsSignature(List<Channel> channels) {
+    var h = 0;
+    for (var i = 0; i < channels.length; i++) {
+      final c = channels[i];
+      if (c.nameOverride == null &&
+          c.logoOverride == null &&
+          c.numberOverride == null &&
+          c.epgIdOverride == null) {
+        continue;
+      }
+      h = Object.hash(h, i, c.nameOverride, c.logoOverride, c.numberOverride,
+          c.epgIdOverride);
+    }
+    return h;
   }
 
   static int _filtersSignature(Map<String, List<String>> filters) {
@@ -627,7 +670,9 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
   void _onPlaylistChanged() {
     if (!mounted) return;
     final raw = _playlist.sportsChannels();
-    if (_lastRawChannels != null && _sameChannelList(_lastRawChannels!, raw)) {
+    if (_lastRawChannels != null &&
+        _sameChannelList(_lastRawChannels!, raw) &&
+        _lastEdits == _editsSignature(raw)) {
       return;
     }
     _scheduleBuild(raw: raw);
@@ -639,9 +684,12 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     final lang = L10n.code;
     final storeSig = _storeSignature(_store);
     final filterSig = _filtersSignature(_viewFilters);
+    final edits = _editsSignature(channels);
     _lastRawChannels = channels;
-    final cached = _cache;
+    _lastEdits = edits;
+    final cached = channels.isEmpty ? null : _kept[channels.first];
     if (cached != null &&
+        cached.editsSignature == edits &&
         cached.viewerId == viewerId &&
         cached.lang == lang &&
         cached.storeSignature == storeSig &&
@@ -654,8 +702,9 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     }
     if (channels.length <= _syncLimit) {
       _buildSeq++;
-      final snap = _buildSync(channels, viewerId, lang, storeSig, filterSig);
-      _cache = snap;
+      final snap =
+          _buildSync(channels, edits, viewerId, lang, storeSig, filterSig);
+      if (channels.isNotEmpty) _kept[channels.first] = snap;
       _applySnapshot(snap);
       if (!initial && mounted) setState(() {});
       return;
@@ -666,20 +715,32 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     unawaited(_buildAsync(
       seq,
       channels,
+      edits,
       viewerId,
       lang,
       storeSig,
       filterSig,
-      focusFirst: initial,
     ));
   }
 
   void _applySnapshot(_NetworksSnapshot snap) {
     _library = snap.library;
     _sportsChannels = snap.sportsChannels;
-    _rows = snap.rows;
+    // Rows of an earlier visit hold that visit's list objects: Rename, Move
+    // and Delete on those would change nothing that gets saved. Same
+    // [_storeSignature] = the same lists, by id.
+    _rows = [
+      for (final r in snap.rows)
+        if (r.list case final list?)
+          _CardRow(r.id, r.title, r.cards,
+              list: _store.lists
+                  .firstWhere((l) => l.id == list.id, orElse: () => list))
+        else
+          r,
+    ];
     _total = snap.total;
     _loading = false;
+    _firstRows = false;
   }
 
   @override
@@ -972,6 +1033,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
 
   _NetworksSnapshot _composeSnapshot({
     required List<Channel> raw,
+    required int edits,
     required String viewerId,
     required String lang,
     required int storeSig,
@@ -1010,6 +1072,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     }
     return _NetworksSnapshot(
       rawChannels: raw,
+      editsSignature: edits,
       viewerId: viewerId,
       lang: lang,
       storeSignature: storeSig,
@@ -1023,6 +1086,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
 
   _NetworksSnapshot _buildSync(
     List<Channel> raw,
+    int edits,
     String viewerId,
     String lang,
     int storeSig,
@@ -1043,6 +1107,7 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     ];
     return _composeSnapshot(
       raw: raw,
+      edits: edits,
       viewerId: viewerId,
       lang: lang,
       storeSig: storeSig,
@@ -1057,13 +1122,14 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
   Future<void> _buildAsync(
     int seq,
     List<Channel> raw,
+    int edits,
     String viewerId,
     String lang,
     int storeSig,
-    int filterSig, {
-    required bool focusFirst,
-  }) async {
+    int filterSig,
+  ) async {
     bool cancelled() => !mounted || _buildSeq != seq;
+    final watch = Stopwatch()..start();
     // Let the first frame paint the Networks shell + spinner before slicing
     // through tens of thousands of channels.
     await Future<void>.delayed(Duration.zero);
@@ -1080,13 +1146,15 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
     );
     if (grouped == null || cancelled()) return;
     final listMembers = <(SportsChannelList, List<Channel>)>[];
-    for (final list in _store.lists) {
+    // A copy: a list can be made or deleted while this waits.
+    for (final list in [..._store.lists]) {
       final members = await library.membersAsync(list, cancelled: cancelled);
       if (members == null || cancelled()) return;
       listMembers.add((list, members));
     }
     final snap = _composeSnapshot(
       raw: raw,
+      edits: edits,
       viewerId: viewerId,
       lang: lang,
       storeSig: storeSig,
@@ -1097,8 +1165,11 @@ class _SportsChannelsScreenState extends State<SportsChannelsScreen> {
       listMembers: listMembers,
     );
     if (!mounted || _buildSeq != seq) return;
-    _cache = snap;
-    final moveFocus = focusFirst &&
+    _kept[raw.first] = snap;
+    // Send log.
+    debugPrint('Networks: ${raw.length} channels, ${snap.total} sports, '
+        '${snap.rows.length} rows in ${watch.elapsedMilliseconds}ms');
+    final moveFocus = _firstRows &&
         _rows.isEmpty &&
         snap.rows.isNotEmpty &&
         snap.rows.first.cards.isNotEmpty &&

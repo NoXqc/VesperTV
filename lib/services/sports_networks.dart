@@ -295,20 +295,22 @@ bool _isWordChar(int c) =>
 SportsNetwork? sportsNetworkOf(Channel channel) {
   final cached = _networkOf[channel];
   if (cached != null) return cached is SportsNetwork ? cached : null;
-  final raw = channel.sourceName;
-  final len = raw.length;
+  // In capitals before it's cut into words, as the patterns read it: a
+  // letter can only become a plain one there (Turkish "beıN" = BEIN).
+  final name = channel.sourceName.toUpperCase();
+  final len = name.length;
   List<SportsNetwork>? candidates;
   var i = 0;
   while (i < len) {
-    while (i < len && !_isWordChar(raw.codeUnitAt(i))) {
+    while (i < len && !_isWordChar(name.codeUnitAt(i))) {
       i++;
     }
     if (i >= len) break;
     final start = i;
-    while (i < len && _isWordChar(raw.codeUnitAt(i))) {
+    while (i < len && _isWordChar(name.codeUnitAt(i))) {
       i++;
     }
-    final word = raw.substring(start, i).toUpperCase();
+    final word = name.substring(start, i);
     final exact = _byWord[word];
     if (exact != null) {
       candidates ??= [];
@@ -337,7 +339,6 @@ SportsNetwork? sportsNetworkOf(Channel channel) {
     _networkOf[channel] = _none;
     return null;
   }
-  final name = raw.toUpperCase();
   SportsNetwork? found;
   var best = kSportsNetworks.length;
   for (final n in candidates) {
