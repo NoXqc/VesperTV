@@ -117,6 +117,18 @@ List<SportsStandingColumn> sportsStandingColumns(SportsLeague league) {
         SportsStandingColumn('BP', 'bonusPoints'),
         SportsStandingColumn('PTS', 'points', width: 50),
       ];
+    // Three points for a win, two in overtime, one for losing there.
+    case 'hockey' when league.id == 'hockey.pwhl':
+      return const [
+        SportsStandingColumn('GP', 'gamesPlayed'),
+        SportsStandingColumn('W', 'wins'),
+        SportsStandingColumn('OTW', 'OTWins'),
+        SportsStandingColumn('OTL', 'OTLosses'),
+        SportsStandingColumn('L', 'losses'),
+        SportsStandingColumn('PTS', 'points', width: 50),
+        SportsStandingColumn('DIFF', 'pointDifferential', width: 54),
+        strk,
+      ];
     case 'hockey':
       return const [
         SportsStandingColumn('GP', 'gamesPlayed'),

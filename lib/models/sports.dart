@@ -1638,6 +1638,23 @@ const List<SportsLeague> kSportsLeagueBank = [
           'https://r2.thesportsdb.com/images/media/league/badge/vefg091641808224.png',
       region: 'Baseball',
       hasStandings: false),
+  // Professional Women's Hockey League (owner, 2026-12-23), LPHF in French.
+  // On ESPN with scores, a table by conference and team schedules; no team
+  // colours, scorers, videos or TV networks (see `PwhlTeam`). Guides title
+  // the games "PWHL Hockey" / "Hockey LPHF", mostly without the teams.
+  SportsLeague(
+      id: 'hockey.pwhl',
+      espnPath: 'hockey/pwhl',
+      name: 'PWHL / LPHF',
+      shortName: 'PWHL',
+      logoUrl: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/pwhl.png',
+      region: 'Hockey',
+      seriesPhrases: [
+        'pwhl',
+        'lphf',
+        'professional womens hockey',
+        'ligue professionnelle de hockey feminin',
+      ]),
   SportsLeague(
       id: 'hockey.mens-college-hockey',
       espnPath: 'hockey/mens-college-hockey',

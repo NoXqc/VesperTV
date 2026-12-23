@@ -46,6 +46,8 @@ class MultiviewSports {
     'NFL',
     'NBA',
     'NHL',
+    'PWHL',
+    'LPHF',
     'MLB',
     'MLS',
     'NCAA',

@@ -250,7 +250,7 @@ class SportsChannelLibrary {
   static final _countryRe = RegExp(
       r'^\s*(US|USA|CA|CAFR|UK|GB|GR|FR|IT|ES|DE|BR|PT|AU|NZ|IE|RO|RS|HR|BG)\s*[:|\-]');
   static final _sportPatterns = <(String, RegExp)>[
-    ('hockey', RegExp(r'\b(HOCKEY|NHL|AHL)\b')),
+    ('hockey', RegExp(r'\b(HOCKEY|NHL|AHL|PWHL|LPHF)\b')),
     ('basketball', RegExp(r'\b(BASKETBALL|NBA|WNBA)\b')),
     ('football', RegExp(r'\b(NFL|CFL|AMERICAN FOOTBALL)\b')),
     ('soccer', RegExp(r'\b(SOCCER|FUTBOL|UEFA|PREMIER LEAGUE)\b')),
@@ -260,7 +260,7 @@ class SportsChannelLibrary {
     ('racing', RegExp(r'\b(FORMULA|NASCAR|RACING|MOTOGP|MOTO GP)\b')),
   ];
   static final _leagueTokensRe = RegExp(
-      r'\b(NFL|NBA|WNBA|NHL|MLB|MLS|CFL|AHL|ECHL|QMJHL|LHJMQ|ATP|WTA|PGA|F1|MOTOGP)\b');
+      r'\b(NFL|NBA|WNBA|NHL|MLB|MLS|CFL|AHL|ECHL|QMJHL|LHJMQ|PWHL|LPHF|ATP|WTA|PGA|F1|MOTOGP)\b');
   static final Map<String, List<String>> _leagueIdsByShort = () {
     final map = <String, List<String>>{};
     for (final l in [...kSportsLeagues, ...kSportsLeagueBank]) {
@@ -305,7 +305,11 @@ class SportsChannelLibrary {
     final leagues = <String>[];
     for (final token in _leagueTokensRe.allMatches(text)) {
       final raw = token.group(1);
-      final key = raw == 'LHJMQ' ? 'QMJHL' : raw;
+      final key = switch (raw) {
+        'LHJMQ' => 'QMJHL',
+        'LPHF' => 'PWHL',
+        _ => raw,
+      };
       if (key != null) {
         final ids = _leagueIdsByShort[key];
         if (ids != null) leagues.addAll(ids);

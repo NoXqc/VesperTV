@@ -12,6 +12,7 @@ import '../utils/constants.dart';
 import 'cfl_source.dart';
 import 'espn_backoff.dart';
 import 'sports_helper.dart';
+import 'pwhl_teams.dart';
 import 'sports_db_source.dart';
 import 'storage_service.dart';
 
@@ -1631,8 +1632,9 @@ SportsTeamSchedule? parseEspnTeamSchedule((List<String>, SportsLeague) args) {
     shortName: (t['shortDisplayName'] ?? t['name'] ?? name).toString(),
     abbreviation: (t['abbreviation'] ?? '').toString(),
     logoUrl: t['logo']?.toString(),
-    color: t['color']?.toString(),
-    altColor: t['alternateColor']?.toString(),
+    color: t['color']?.toString() ?? PwhlTeam.ofJson(t)?.color,
+    altColor: t['alternateColor']?.toString() ??
+        PwhlTeam.ofJson(t)?.altColor,
     record: t['recordSummary']?.toString(),
   );
   // Schedule events leave out team colours; give the followed team its own
@@ -2410,8 +2412,9 @@ SportsStandingRow _parseStandingRow(Map<String, dynamic> e) {
       abbreviation: (t['abbreviation'] ?? '').toString(),
       logoUrl:
           logos.isNotEmpty ? (logos.first as Map)['href']?.toString() : null,
-      color: t['color']?.toString(),
-      altColor: t['alternateColor']?.toString(),
+      color: t['color']?.toString() ?? PwhlTeam.ofJson(t)?.color,
+      altColor: t['alternateColor']?.toString() ??
+          PwhlTeam.ofJson(t)?.altColor,
     ),
     position: 0,
     stats: stats,
@@ -2490,8 +2493,9 @@ SportsTeam _parseTeam(Map<String, dynamic> c) {
     shortName: (t['shortDisplayName'] ?? t['name'] ?? name).toString(),
     abbreviation: (t['abbreviation'] ?? '').toString(),
     logoUrl: logo,
-    color: t['color']?.toString(),
-    altColor: t['alternateColor']?.toString(),
+    color: t['color']?.toString() ?? PwhlTeam.ofJson(t)?.color,
+    altColor: t['alternateColor']?.toString() ??
+        PwhlTeam.ofJson(t)?.altColor,
     record: record,
     score: score,
     pollRank: pollRank,

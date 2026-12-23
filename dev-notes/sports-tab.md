@@ -679,3 +679,17 @@ team schedule has names the opponent without colours (`TeamCardColors.of` needs 
 `/{league}/teams`, one request per competition, kept a day, an hour after a failure) fills missing colours / code / logo
 (`sportsGameWithLooks`); games the day rows have keep their scoreboard copy. (3) The card's top-left says the game's own
 competition by name with its logo (`_GameCard.teamRow`; `_eventLeague` = the event's own competition for soccer).
+
+## PWHL / LPHF (2026-12-23, `claude/hub-speed`)
+Owner: "Can we add PWHL". `hockey.pwhl`, League bank > Hockey, off until added. ESPN `hockey/pwhl` (checked 2026-12-23):
+scoreboard per day (a date range is HTTP 400: only a month `dates=202612` or a day), `teams`, `teams/{id}/schedule`,
+standings by conference, news. Missing: team colours, venue, broadcasts, plays (no scorer on a goal alert), videos.
+- **Colours:** `PwhlTeam.byId` (lib/services/pwhl_teams.dart), read off the logos; ESPN's own win the day it sends some. A new
+  team needs a line there (colours + home arena), or its cards are grey and its arena isn't known.
+- **Points:** 3 a win, 2 in overtime, 1 for losing there: columns W / OTW / OTL / L. A record reads W-OTW-OTL-L.
+- **Channels:** public guides that week (epgshare01 CA2, US2): "Live: PWHL Hockey" on TSN 5, CBC, MSG 2, NESN+, SportsNet
+  Pittsburgh; "Hockey LPHF" on Radio-Canada; no teams in the title. So the league's name counts (`seriesPhrases`), and the
+  description ("From the Canadian Tire Centre in Kanata, Ontario.") keeps a channel off the other game: 46 of the season's 180
+  games start within 30 min of another. `pwhl` / `lphf` are in `EpgDatabase.sportsCues` for that (descriptions kept).
+- **Not the NHL:** same cities, same codes, same sport. City alone or code alone only with PWHL / LPHF in the name, title or group;
+  the other leagues' code rules skip a text that says it.

@@ -735,6 +735,8 @@ class EpgDatabase {
     'rugby',
     'efl',
     'spfl',
+    'pwhl',
+    'lphf',
   ];
   static final _sportsCueSql =
       sportsCues.map((c) => "title LIKE '%$c%'").join(' OR ');

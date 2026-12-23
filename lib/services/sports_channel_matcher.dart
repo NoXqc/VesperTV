@@ -8,6 +8,7 @@ import '../models/channel.dart';
 import '../models/epg_program.dart';
 import '../models/sports.dart';
 import 'greek_sports_names.dart';
+import 'pwhl_teams.dart';
 import 'sports_text.dart';
 
 export 'sports_text.dart' show sportsNormalize;
@@ -644,6 +645,8 @@ const Map<String, List<String>> _groupSports = {
   'echl': ['hockey'],
   'qmjhl': ['hockey'],
   'lhjmq': ['hockey'],
+  'pwhl': ['hockey'],
+  'lphf': ['hockey'],
   'baseball': ['baseball'],
   'mlb': ['baseball'],
   'nfl': ['football'],
@@ -1644,7 +1647,13 @@ class SportsChannelMatcher {
     bool namesOtherGame(SportsGame g, String title) =>
         gamesByLeague[g.league.id]!.any((o) =>
             o != g &&
-            groupsByGame[o]!.every((group) => group.any(title.contains)));
+            (groupsByGame[o]!.every((group) => group.any(title.contains)) ||
+                PwhlTeam.namesGame(o, groupsByGame[o]!, title)));
+    // "PWHL Hockey" whose description is about another of the day's games.
+    bool describesOtherGame(SportsGame g, String text) =>
+        !PwhlTeam.describes(g, groupsByGame[g]!, text) &&
+        gamesByLeague[g.league.id]!.any(
+            (o) => o != g && PwhlTeam.describes(o, groupsByGame[o]!, text));
 
     // The guide hits by start time: a game reads only those of its own
     // window, and each title is normalized once (it was every hit for every
@@ -1701,6 +1710,22 @@ class SportsChannelMatcher {
         if (d != null && !_dateFits(d, g.start)) continue;
         add(i, MatchReason.name,
             (d != null ? 120 : 100) + _regionBias(i, g.league), null, true);
+      }
+
+      // "PWHL 03: Boston @ Seattle": the cities, where the name also says the
+      // league (the NHL and the NBA play in most of them).
+      if (PwhlTeam.isPwhl(g.league)) {
+        for (final i in _channelsNaming(const [' pwhl ', ' lphf '])) {
+          if (!PwhlTeam.namesGame(g, groups, _names[i])) continue;
+          final d = _dateInName(_names[i]);
+          if (d != null && !_dateFits(d, g.start)) continue;
+          add(
+              i,
+              MatchReason.name,
+              (d != null ? 120 : 100) + _regionBias(i, g.league),
+              null,
+              true);
+        }
       }
 
       // 2a. Fights: one fighter's name on a fight channel ("DAZN PPV:
@@ -1789,6 +1814,15 @@ class SportsChannelMatcher {
           if (!near(written) && !near(local)) continue;
           final date = _dateInName(_names[e.index]);
           if (date != null && !_dateFits(date, g.start)) continue;
+          // The PWHL shares its codes with the NHL (DET @ OTT), and its
+          // sport: only a name or group that says so is its, and never
+          // another league's.
+          if ((PwhlTeam.named(_names[e.index]) ||
+                  PwhlTeam.named(
+                      sportsNormalize(_channels[e.index].group))) !=
+              PwhlTeam.isPwhl(g.league)) {
+            continue;
+          }
           add(e.index, MatchReason.name, 95 + _regionBias(e.index, g.league),
               null, true);
         }
@@ -1840,13 +1874,15 @@ class SportsChannelMatcher {
             _isNotMotoGpSession(title, p.title)) {
           continue;
         }
-        final byName = groups.every((group) => group.any(title.contains));
+        final byName = groups.every((group) => group.any(title.contains)) ||
+            PwhlTeam.namesGame(g, groups, title);
         // Both team codes as words ("TOR @ BOS", GiladG2 on Discord,
         // 2026-11-18): some guides write only those.
         final byCode = !byName &&
             codes != null &&
             title.contains(codes.$1) &&
-            title.contains(codes.$2);
+            title.contains(codes.$2) &&
+            PwhlTeam.named(title) == PwhlTeam.isPwhl(g.league);
         // UK guides title the strand ("Live Premier League Football",
         // "Super Sunday") and name the teams in the description, which the
         // guide scan keeps for such titles only (EpgDatabase.sportsCues,
@@ -1876,6 +1912,17 @@ class SportsChannelMatcher {
             g.league.kind == SportsKind.team &&
             namesOtherGame(g, title)) {
           continue;
+        }
+        // "PWHL Hockey" on two channels at once: the arena says which.
+        if (!byName &&
+            !byCode &&
+            !byDescription &&
+            p.description != null &&
+            PwhlTeam.isPwhl(g.league)) {
+          final text =
+              descriptions[window[n]] ??= sportsNormalize(p.description!);
+          if (describesOtherGame(g, text)) continue;
+          byDescription = PwhlTeam.describes(g, groups, text);
         }
         if (byDescription) described.add(g);
         final diff = g.end != null || covers

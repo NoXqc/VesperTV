@@ -1144,6 +1144,11 @@ class _MiniTable extends StatelessWidget {
       return const ['overall', 'pointDifferential'];
     }
     return switch (league.espnPath.split('/').first) {
+      'hockey' when league.id == 'hockey.pwhl' => const [
+          'gamesPlayed',
+          'pointDifferential',
+          'points'
+        ],
       'hockey' => const ['wins', 'losses', 'otLosses', 'points'],
       'rugby' || 'rugby-league' => const [
           'gamesWon',
