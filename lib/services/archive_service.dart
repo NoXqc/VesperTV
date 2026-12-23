@@ -1628,10 +1628,7 @@ class ArchiveService extends ChangeNotifier {
 
   bool _sameTitle(
       Map<String, dynamic> e, ArchiveSource source, ArchiveMeta meta) {
-    final raw = e['meta'];
-    final old = raw is Map
-        ? ArchiveMeta.fromJson(Map<String, dynamic>.from(raw))
-        : null;
+    final old = _historyMeta(e);
     if (old == null) return false;
     final oldSource = ArchiveSource(manifestUrl: '${e['src']}', name: '');
     if (e['src'] == source.manifestUrl &&
@@ -1725,6 +1722,7 @@ class ArchiveService extends ChangeNotifier {
     return List.of(_decodedHistory);
   }
 
+  /// A saved title (history or Favourites), parsed once per decoded entry.
   ArchiveMeta? _historyMeta(Map entry) {
     final raw = entry['meta'];
     if (raw is! Map) return null;
@@ -1835,6 +1833,11 @@ class ArchiveService extends ChangeNotifier {
   }
 
   final Expando<Set<String>> _registeredMetas = Expando();
+
+  /// The ids of a title's episodes: asked once per episode when a show opens
+  /// (a daily soap has thousands).
+  final Expando<Set<String>> _videoIds = Expando();
+
   void registerIdentity(ArchiveSource source, ArchiveMeta meta,
       {ArchiveVideo? episode}) {
     final identity = archiveTitleIdentity(source, meta);
@@ -1843,8 +1846,9 @@ class ArchiveService extends ChangeNotifier {
     // registration below: keyed per episode, opening a 418-episode show
     // rebuilt every alias 418 times (~175k ids) and froze the Formuler
     // (LOG-YV5NC3, 2026-11-02).
-    final listed =
-        episode == null || meta.videos.any((v) => v.id == episode.id);
+    final listed = episode == null ||
+        (_videoIds[meta] ??= {for (final v in meta.videos) v.id})
+            .contains(episode.id);
     final scope = '${_storage.viewerGeneration}|${source.key}|'
         '${listed ? '' : episode.id}';
     final registered = _registeredMetas[meta] ??= <String>{};
@@ -1986,8 +1990,7 @@ class ArchiveService extends ChangeNotifier {
           !_disposed) {
         final entry = pending.removeAt(0);
         final source = byUrl[entry['src']]!;
-        final preview =
-            ArchiveMeta.fromJson(Map<String, dynamic>.from(entry['meta']));
+        final preview = _historyMeta(entry);
         if (preview == null) continue;
         final key = '$generation|${source.key}|${preview.id}';
         if (!_historyHydrated.add(key)) continue;
