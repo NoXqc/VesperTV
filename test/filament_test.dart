@@ -144,9 +144,9 @@ void main() {
   test('both colours are darker than Deep blue all over', () {
     for (final g in [FilamentGround.oxblood, FilamentGround.forest]) {
       expect(g.glow.computeLuminance(),
-          lessThan(DeepBlue.sky.computeLuminance() * 0.55));
+          lessThan(DeepBlue.sky.computeLuminance() * 0.4));
       expect(g.middle.computeLuminance(),
-          lessThan(DeepBlue.night.computeLuminance() * 0.55));
+          lessThan(DeepBlue.night.computeLuminance() * 0.4));
       expect(g.edge.computeLuminance(),
           lessThan(DeepBlue.navy.computeLuminance()));
     }
@@ -226,21 +226,25 @@ void main() {
   });
 
   group('the light run', () {
-    final rule = GlobalKey(), divider = GlobalKey();
+    final rule = GlobalKey(), divider = GlobalKey(), hours = GlobalKey();
     final a = FocusNode(), b = FocusNode();
     tearDownAll(() {
       a.dispose();
       b.dispose();
     });
 
-    Widget page({bool on = true, bool still = false}) => MaterialApp(
+    Widget page({bool on = true, bool still = false, bool calm = false}) =>
+        MaterialApp(
           home: MediaQuery(
             data: MediaQueryData(disableAnimations: still),
             child: FilamentStage(
               on: on,
               light: Colors.amber,
-              ruleKey: rule,
+              barKey: rule,
+              barShown: true,
               dividerKey: divider,
+              hoursKey: hours,
+              calm: calm,
               child: Column(children: [
                 SizedBox(key: rule, height: 50, width: double.infinity),
                 Expanded(
@@ -280,20 +284,54 @@ void main() {
       await tester.pumpWidget(page());
       a.requestFocus();
       await tester.pump();
-      await tester.pumpAndSettle();
-      // The first run (450 ms after the press) may have been settled above.
-      b.requestFocus();
-      await tester.pump();
       await tester.pump(); // the press's own frame
-      expect(await framesIn(tester, const Duration(milliseconds: 400)), 0,
+      expect(await framesIn(tester, const Duration(milliseconds: 2400)), 0,
           reason: 'before the rest');
-      expect(await framesIn(tester, const Duration(milliseconds: 2300)),
+      expect(await framesIn(tester, const Duration(milliseconds: 3800)),
           greaterThan(30));
-      expect(await framesIn(tester, const Duration(seconds: 17)), 0,
+      expect(await framesIn(tester, const Duration(seconds: 25)), 0,
           reason: 'between runs');
       expect(
-          await framesIn(tester, const Duration(seconds: 4)), greaterThan(30));
+          await framesIn(tester, const Duration(seconds: 6)), greaterThan(30));
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a channel playing: half the frames', (tester) async {
+      Future<int> run({required bool calm}) async {
+        await tester.pumpWidget(page(calm: calm));
+        await tester.pumpAndSettle();
+        (calm ? a : b).requestFocus();
+        await tester.pump();
+        await tester.pump();
+        await tester.binding.delayed(FilamentStage.rest);
+        await tester.pump();
+        var n = 0;
+        for (var i = 0; i < 60; i++) {
+          if (await _asks(tester, const Duration(milliseconds: 1000 ~/ 60))) {
+            n++;
+          }
+        }
+        await tester.pumpWidget(const SizedBox());
+        return n;
+      }
+
+      expect(await run(calm: false), greaterThan(55));
+      expect(await run(calm: true), inInclusiveRange(26, 32));
+    });
+
+    testWidgets('someone reading along: no light between their presses',
+        (tester) async {
+      await tester.pumpWidget(page());
+      a.requestFocus();
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 8; i++) {
+        (i.isEven ? b : a).requestFocus();
+        await tester.pump();
+        await tester.pump();
+        expect(await framesIn(tester, const Duration(milliseconds: 2000)), 0,
+            reason: 'press $i');
+      }
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -315,8 +353,9 @@ void main() {
       await tester.pumpWidget(page());
       a.requestFocus();
       await tester.pump();
+      await tester.pump();
       await tester.pump(FilamentStage.rest);
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(tester.binding.hasScheduledFrame, isTrue, reason: 'running');
       b.requestFocus();
       await tester.pump();
@@ -333,7 +372,7 @@ void main() {
         a.requestFocus();
         await tester.pump();
         await tester.pump();
-        expect(await framesIn(tester, const Duration(seconds: 3)), 0,
+        expect(await framesIn(tester, const Duration(seconds: 6)), 0,
             reason: 'on $on, still $still');
       }
       await tester.pumpWidget(page());
@@ -341,8 +380,79 @@ void main() {
           .state<NavigatorState>(find.byType(Navigator))
           .push(MaterialPageRoute<void>(builder: (_) => const Placeholder()));
       await tester.pumpAndSettle();
-      expect(await framesIn(tester, const Duration(seconds: 3)), 0);
+      expect(await framesIn(tester, const Duration(seconds: 6)), 0);
       await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('the spark\'s way', () {
+    const size = Size(960, 540);
+    const hours = Rect.fromLTWH(16, 220, 928, 1);
+    const preview = Rect.fromLTWH(17, 17, 283, 158);
+    // The preview and the details beside it.
+    const above = Rect.fromLTWH(17, 17, 926, 160);
+
+    List<Offset> points(Path way) {
+      final line = way.computeMetrics().single;
+      return [
+        for (var d = 0.0; d <= line.length; d += 2)
+          line.getTangentForOffset(d)!.position,
+        line.getTangentForOffset(line.length)!.position,
+      ];
+    }
+
+    test('tabs slid away: from the hours, under the channel, to the programme',
+        () {
+      const programme = Rect.fromLTWH(227, 341, 300, 40);
+      final way = points(filamentWay(
+          size: size,
+          focus: programme,
+          hours: hours,
+          divider: const Rect.fromLTWH(16, 16, 1, 508)));
+      expect(way.first, const Offset(944, 220.5));
+      // Under the channel's name, all along the row, into the programme.
+      for (final x in [60.0, 140.0, 220.0]) {
+        expect(way.any((p) => (p - Offset(x, 380.5)).distance < 3), isTrue);
+      }
+      expect(way.last.dy, 380.5);
+      expect(programme.inflate(1).contains(way.last), isTrue);
+      // Never over the picture or the title (it was, in 1401).
+      expect(way.where(above.contains), isEmpty);
+      expect(way.where(preview.contains), isEmpty);
+    });
+
+    test('tabs shown: from the clock, along their line', () {
+      final way = points(filamentWay(
+          size: size,
+          focus: const Rect.fromLTWH(227, 341, 300, 40),
+          bar: const Rect.fromLTWH(16, 16, 928, 56),
+          hours: hours,
+          divider: const Rect.fromLTWH(16, 80, 1, 444)));
+      expect(way.first, const Offset(944, 72));
+      expect(way.last.dy, 380.5);
+    });
+
+    test('a group above the hours: up the line beside it, then under it', () {
+      const group = Rect.fromLTWH(24, 57, 204, 30);
+      final way = points(filamentWay(
+          size: size,
+          focus: group,
+          hours: const Rect.fromLTWH(237, 220, 707, 1),
+          divider: const Rect.fromLTWH(236, 16, 1, 508)));
+      expect(way.first.dy, 220.5);
+      expect(way.last, const Offset(24, 86.5));
+      expect(
+          way.where(const Rect.fromLTWH(238, 17, 283, 160).contains), isEmpty);
+    });
+
+    test('a tab, and no line at all', () {
+      const bar = Rect.fromLTWH(16, 16, 928, 56);
+      final tab = points(filamentWay(
+          size: size, focus: const Rect.fromLTWH(420, 28, 50, 32), bar: bar));
+      expect(tab.last, const Offset(420, 72));
+      final alone = points(filamentWay(
+          size: size, focus: const Rect.fromLTWH(227, 341, 300, 40)));
+      expect(alone.first.dy, alone.last.dy);
     });
   });
 
@@ -366,6 +476,13 @@ void main() {
     expect(find.text('TVA SPORTS'), findsOneWidget);
     expect(find.text('14:00'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    // Whole lines only: the text's box is no taller than its room.
+    final about = find.textContaining('Match de la LNH');
+    expect(tester.widget<Text>(about).maxLines, greaterThan(0));
+    expect(
+        tester.getBottomLeft(about).dy,
+        lessThanOrEqualTo(
+            tester.getBottomLeft(find.byType(FilamentDetails)).dy));
     await show('Le très long titre de cette émission du dimanche soir');
     expect(tester.takeException(), isNull);
   });

@@ -446,9 +446,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   FilamentGround? _filamentGround;
   FilamentGround? _filament;
 
-  /// The line under the tabs and the one beside the groups: the spark's way.
+  /// The line under the tabs, the one beside the groups and the one under
+  /// the guide's hours: the spark's way.
   final _filamentRule = GlobalKey();
   final _filamentDivider = GlobalKey();
+  final _filamentHours = GlobalKey();
   bool _frostWarmed = false;
 
   /// Frost: the backdrop and the panels lying still on it as one picture
@@ -9705,8 +9707,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         on: _filament != null && !_fullVideo && !_fullArt,
         light: Filament.lightOf(
             _filament ?? FilamentGround.black, prefs.palette),
-        ruleKey: _filamentRule,
+        barKey: _filamentRule,
+        barShown: _topPill && !(prefs.topPillSlides && _focusDepth > 0),
         dividerKey: _filamentDivider,
+        hoursKey: _filamentHours,
+        // A channel in the preview: every frame is drawn beside its video.
+        calm: context.read<PlaybackService>().currentChannel != null,
         child: page,
       );
 
@@ -13622,6 +13628,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         focusNode: _guideHoldFocus,
         child: _TimelineGuide(
           key: _timelineGuideKey,
+          hoursKey: _filamentHours,
           holdFocus: _guideHoldFocus,
           rowDetails: _fullVideo && prefs.guideRowDetails,
           detailsGrow: threeRowFullVideo ? _guideDetailsGrow : null,
@@ -15832,7 +15839,7 @@ class _SelectableRowState extends State<_SelectableRow> {
                                                     (fontSize ?? 14) -
                                                         (widget.ordinal == null
                                                             ? 2
-                                                            : 0),
+                                                            : 1),
                                                     weight: _focused || block
                                                         ? 780
                                                         : 620,
@@ -15909,14 +15916,14 @@ class _FilamentNumber extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: _rowIconSize + 2,
-        height: _rowIconSize,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text('$number'.padLeft(2, '0'),
-              maxLines: 1, style: Filament.mono(8.5, color: color)),
-        ),
+        // Three digits fit; the text size setting doesn't grow it.
+        width: _rowIconSize,
+        child: Text('$number'.padLeft(2, '0'),
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.visible,
+            textScaler: TextScaler.noScaling,
+            style: Filament.mono(8.5, color: color)),
       );
 }
 
@@ -16459,10 +16466,12 @@ class _GroupRowState extends State<_GroupRow> {
                                       maxLines: widget.detail == null ? 2 : 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: filament != null
-                                          ? Filament.text(fontSize ?? 14,
+                                          // Capitals are wider: a size
+                                          // smaller keeps names on a line.
+                                          ? Filament.text((fontSize ?? 14) - 1,
                                               weight:
                                                   _focused || block ? 780 : 620,
-                                              spacing: 0.3,
+                                              spacing: 0.1,
                                               color: foregroundColor)
                                           : TextStyle(
                                         color: foregroundColor,
@@ -18197,7 +18206,11 @@ class _TimelineGuide extends StatefulWidget {
       this.translucent = false,
       this.rowDetails = false,
       this.detailsGrow,
-      this.empty});
+      this.empty,
+      this.hoursKey});
+
+  /// On the line under the hours (Filament's spark runs along it).
+  final Key? hoursKey;
 
   /// See `_TvHomeScreenState._guideHoldFocus`.
   final FocusNode? holdFocus;
@@ -19968,7 +19981,8 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
             ],
           ),
         ),
-        Divider(height: 1, color: _guideRule(context)),
+        Divider(
+            key: widget.hoursKey, height: 1, color: _guideRule(context)),
         Expanded(
           // Always a Stack (the rows keep their place in the tree): the
           // open details card sits over the gap.

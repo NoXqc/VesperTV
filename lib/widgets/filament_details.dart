@@ -99,12 +99,21 @@ class FilamentDetails extends StatelessWidget {
               ],
               if (about != null) ...[
                 const SizedBox(height: 5),
+                // As many whole lines as fit: never one cut in half.
                 Expanded(
-                  child: SingleChildScrollView(
-                    child: Text(about!,
-                        style: Filament.text(12, color: Filament.dim(0.86))
-                            .copyWith(height: 1.35)),
-                  ),
+                  child: LayoutBuilder(builder: (context, room) {
+                    final style = Filament.text(12, color: Filament.dim(0.86))
+                        .copyWith(height: 1.35);
+                    final line =
+                        MediaQuery.textScalerOf(context).scale(12) * 1.35;
+                    final lines = (room.maxHeight / line + 0.05).floor();
+                    return lines < 1
+                        ? const SizedBox.shrink()
+                        : Text(about!,
+                            maxLines: lines,
+                            overflow: TextOverflow.ellipsis,
+                            style: style);
+                  }),
                 ),
               ],
             ],
