@@ -164,10 +164,22 @@ class MainActivity : FlutterActivity() {
         // (glDrawArrays null pointer on the main thread, GitHub #23, LOG-FHGWYY).
         val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         val texture = nativeVideoSurfaceOn() &&
-            prefs.getBoolean("flutter.vesper_ui_texture", true)
+            prefs.getBoolean("flutter.vesper_ui_texture", uiTextureByDefault())
         Log.i("VesperNativeSurface", "startup: menus drawn on a ${if (texture) "TextureView" else "SurfaceView"}")
         return if (texture) RenderMode.texture else RenderMode.surface
     }
+
+    /**
+     * Draw the menus inside the app window when the switch was never touched: on, except on
+     * the Google TV Streamer. Its PowerVR driver crashed (glDrawArrays null pointer) while
+     * Flutter drew into the TextureView with the native surface on too (GitHub #59,
+     * LOG-T7WKPG: the crashing thread "JNISurfaceTextu" is Flutter's raster thread, renamed by
+     * the SurfaceTexture's frame callback, so the TextureView is what it drew into; #23 was the
+     * same crash with the native surface off). Dart's DeviceDefaults.uiTextureByDefault uses
+     * the same rule: keep the two in step. A switch the user set still wins.
+     */
+    private fun uiTextureByDefault(): Boolean =
+        !Build.MODEL.trim().equals("Google TV Streamer", ignoreCase = true)
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (!voiceBridge.onPermissionResult(requestCode, grantResults) &&
