@@ -6,7 +6,9 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
+import '../services/startup_jobs.dart';
 import '../utils/eclipse_glow.dart';
 import '../utils/filament.dart';
 import '../utils/filament_digits.dart';
@@ -110,21 +112,42 @@ class _LinesPainter extends BoxPainter {
   }
 }
 
+/// The light's run: [at] seconds into it (0 = none), the spark on its way
+/// for the first [travel] of them. Drives [FilamentTime] and the spark.
+class FilamentRun extends ChangeNotifier {
+  double at = 0, travel = 0;
+
+  /// Seconds after the spark arrived (negative = on its way).
+  double get since => at - travel;
+  bool get on => at > 0;
+
+  /// The start time is written, then cools, this long after the spark.
+  static const written = 0.75, cooled = 1.4;
+
+  void _show(double at) {
+    this.at = at;
+    notifyListeners();
+  }
+}
+
 /// The light's run over the TV home: [rest] after the remote last moved,
 /// then every [gap], a spark runs along the lines from the clock to what
 /// the remote is on, which flares, and [FilamentTime] is drawn in light.
 ///
 /// Nothing moves while the remote does (a spark to each press was 11 full
 /// frames a press on a TV box; one now), none over full-screen video, under
-/// another page, over Multiview or with animations off. A run is one
-/// one-shot controller; between runs only a Timer waits.
+/// another page, over Multiview, with animations off or while the launch
+/// still loads ([StartupJobs.launching]). Between runs only a Timer waits.
 class FilamentStage extends StatefulWidget {
   const FilamentStage({
     super.key,
     required this.on,
     required this.light,
-    required this.ruleKey,
+    required this.barKey,
+    required this.barShown,
     required this.dividerKey,
+    required this.hoursKey,
+    this.calm = false,
     required this.child,
   });
 
@@ -132,17 +155,33 @@ class FilamentStage extends StatefulWidget {
   final bool on;
   final Color light;
 
-  /// The bar whose lower edge is the line under the tabs, and the line
-  /// beside the groups: the spark's way. Either may be missing.
-  final GlobalKey ruleKey, dividerKey;
+  /// The bar whose lower edge is the line under the tabs: the spark leaves
+  /// from its end, the clock. Not [barShown] = slid away; it leaves from the
+  /// end of the line under the guide's hours then ([hoursKey]). Until 1401
+  /// it ran where the bar would have been, across the title and the picture
+  /// (owner: "I don't see the filament reaching the channel").
+  final GlobalKey barKey, hoursKey;
+  final bool barShown;
+
+  /// The line beside the groups: down it to the row.
+  final GlobalKey dividerKey;
+
+  /// 30 steady frames a second instead of 60: a channel plays, and each
+  /// frame is drawn beside its picture.
+  final bool calm;
   final Widget child;
 
-  static const length = Duration(milliseconds: 2000);
-  static const rest = Duration(milliseconds: 450);
-  static const gap = Duration(seconds: 20);
+  /// How long the remote rests first. 450 ms lit it between the presses of
+  /// anyone reading along (owner, 1401: "it's filamenting all the time").
+  static const rest = Duration(milliseconds: 2500);
+  static const gap = Duration(seconds: 30);
 
-  /// The run above [context] (0 to 1; 0 = none), for [FilamentTime].
-  static Animation<double>? runOf(BuildContext context) =>
+  /// The spark's pace, logical pixels a second: slow enough to follow, as
+  /// the mock-up's.
+  static const pace = 760.0;
+
+  /// The run above [context], for [FilamentTime].
+  static FilamentRun? runOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_StageScope>()?.run;
 
   @override
@@ -151,16 +190,16 @@ class FilamentStage extends StatefulWidget {
 
 class _StageScope extends InheritedWidget {
   const _StageScope({required this.run, required super.child});
-  final Animation<double> run;
+  final FilamentRun run;
   @override
   bool updateShouldNotify(_StageScope old) => old.run != run;
 }
 
 class _FilamentStageState extends State<FilamentStage>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _run =
-      AnimationController(vsync: this, duration: FilamentStage.length);
-  Timer? _next;
+  final _run = FilamentRun();
+  late final Ticker _ticker = createTicker(_tick);
+  Timer? _next, _steps;
   FocusNode? _last;
   _Way? _way;
 
@@ -174,6 +213,8 @@ class _FilamentStageState extends State<FilamentStage>
   @override
   void didUpdateWidget(FilamentStage old) {
     super.didUpdateWidget(old);
+    // The tabs slid away or back: the way it was on is gone.
+    if (old.barShown != widget.barShown) _douse();
     if (old.on == widget.on) return;
     if (widget.on) {
       _arm(FilamentStage.rest);
@@ -187,6 +228,8 @@ class _FilamentStageState extends State<FilamentStage>
   void dispose() {
     FocusManager.instance.removeListener(_onFocus);
     _next?.cancel();
+    _steps?.cancel();
+    _ticker.dispose();
     _run.dispose();
     super.dispose();
   }
@@ -200,10 +243,36 @@ class _FilamentStageState extends State<FilamentStage>
     _arm(FilamentStage.rest);
   }
 
+  void _tick(Duration elapsed) {
+    final at = elapsed.inMicroseconds / 1e6;
+    if (at - _run.travel >= FilamentRun.cooled) {
+      _douse();
+    } else {
+      _run._show(math.max(at, 0.001));
+    }
+  }
+
   /// The light goes out with the press: in its own frame, nothing after it.
   void _douse() {
     _way = null;
-    if (_run.value != 0) _run.value = 0;
+    _steps?.cancel();
+    _steps = null;
+    if (_ticker.isActive) _ticker.stop();
+    if (_run.on) _run._show(0);
+  }
+
+  void _light(_Way way) {
+    _way = way;
+    _run.travel = way.line == null
+        ? 0.1
+        : (way.line!.length / FilamentStage.pace).clamp(0.6, 2.2);
+    if (widget.calm) {
+      const step = Duration(microseconds: 1000000 ~/ 30);
+      // Ticks count periods gone by, also when one fires late.
+      _steps = Timer.periodic(step, (t) => _tick(step * t.tick));
+    } else {
+      unawaited(_ticker.start());
+    }
   }
 
   void _arm(Duration wait) {
@@ -213,14 +282,10 @@ class _FilamentStageState extends State<FilamentStage>
       final shown = TickerMode.valuesOf(context).enabled &&
           (ModalRoute.of(context)?.isCurrent ?? true) &&
           GlassBlur.live &&
+          !StartupJobs.launching &&
           !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-      if (shown) {
-        _way = _find();
-        if (_way != null) {
-          _run.forward(from: 0).whenCompleteOrCancel(() {
-            if (mounted && _run.isCompleted) _douse();
-          });
-        }
+      if (shown && !_run.on) {
+        if (_find() case final way?) _light(way);
       }
       _arm(FilamentStage.gap);
     });
@@ -233,6 +298,11 @@ class _FilamentStageState extends State<FilamentStage>
 
   Rect _on(RenderBox stage, RenderBox box) => MatrixUtils.transformRect(
       box.getTransformTo(stage), Offset.zero & box.size);
+
+  Rect? _place(RenderBox stage, GlobalKey key) {
+    final box = _box(key.currentContext);
+    return box == null || box.size.isEmpty ? null : _on(stage, box);
+  }
 
   /// What the remote is on, as much of it as its lists show, and the way
   /// there. Null = it is on another page, or on nothing to be seen.
@@ -251,42 +321,15 @@ class _FilamentStageState extends State<FilamentStage>
       if (view != null) focus = focus.intersect(_on(stage, view));
     }
     if (focus.width < 6 || focus.height < 6) return null;
-    final bar = _box(widget.ruleKey.currentContext);
-    final rule = bar == null ? null : _on(stage, bar);
-    final line = _box(widget.dividerKey.currentContext);
-    final divider = line == null || line.size.width == 0
-        ? null
-        : _on(stage, line).center.dx;
-    final way = Path();
-    final y = rule?.bottom;
-    final started = y != null;
-    if (y != null) way.moveTo(rule!.right, y);
-    if (y != null && focus.center.dy <= y) {
-      // A tab: along the line to under it.
-      way.lineTo(focus.center.dx, y);
-    } else if (divider != null) {
-      if (started) {
-        way.lineTo(divider, y);
-      } else {
-        way.moveTo(divider, 0);
-      }
-      way
-        ..lineTo(divider, focus.bottom)
-        ..lineTo(
-            divider <= focus.left ? focus.left : focus.right, focus.bottom);
-    } else if (started) {
-      way.lineTo(focus.center.dx, y);
-    }
-    if (!started && divider == null) {
-      // Neither (tabs in the left column, the guide open): along its own
-      // row, from the farther side of the screen.
-      final fromLeft = focus.left > stage.size.width - focus.right;
-      way
-        ..moveTo(fromLeft ? 0 : stage.size.width, focus.bottom)
-        ..lineTo(fromLeft ? focus.left : focus.right, focus.bottom);
-    }
-    final metrics = way.computeMetrics().toList();
-    return _Way(metrics.isEmpty ? null : metrics.first, focus);
+    return _Way(
+        filamentWay(
+          size: stage.size,
+          focus: focus,
+          bar: widget.barShown ? _place(stage, widget.barKey) : null,
+          hours: _place(stage, widget.hoursKey),
+          divider: _place(stage, widget.dividerKey),
+        ).computeMetrics().firstOrNull,
+        focus);
   }
 
   @override
@@ -309,40 +352,95 @@ class _FilamentStageState extends State<FilamentStage>
       );
 }
 
+/// The spark's way to [focus], along lines that are really there: from the
+/// right end of the tabs' line ([bar], null = slid away) or of the line
+/// under the guide's hours ([hours]), to the line beside the groups
+/// ([divider]; hidden with them, the guide's left edge), down or up it, and
+/// under the row: past the channel to the programme, or under the group.
+@visibleForTesting
+Path filamentWay({
+  required Size size,
+  required Rect focus,
+  Rect? bar,
+  Rect? hours,
+  Rect? divider,
+}) {
+  final way = Path();
+  if (bar != null && focus.center.dy <= bar.bottom) {
+    // A tab: along its line to under it.
+    return way
+      ..moveTo(bar.right, bar.bottom)
+      ..lineTo(focus.left, bar.bottom);
+  }
+  final down = divider?.center.dx ?? hours?.left;
+  final (from, right) = bar != null
+      ? (bar.bottom, bar.right)
+      : hours != null
+          ? (hours.center.dy, hours.right)
+          : (null, 0.0);
+  final under = focus.bottom - 0.5;
+  // Under the group it's on, or up to the programme and a little along it.
+  double end(double x) => x >= focus.right - 1
+      ? focus.left
+      : focus.left + math.min(focus.width, 70);
+  if (down != null) {
+    if (from != null) {
+      way
+        ..moveTo(right, from)
+        ..lineTo(down, from);
+    } else {
+      way.moveTo(down, divider?.top ?? 0);
+    }
+    return way
+      ..lineTo(down, under)
+      ..lineTo(end(down), under);
+  }
+  if (from != null) {
+    return way
+      ..moveTo(right, from)
+      ..lineTo(focus.center.dx, from);
+  }
+  // No line but its own: from the farther side of the screen.
+  final fromLeft = focus.left > size.width - focus.right;
+  return way
+    ..moveTo(fromLeft ? 0 : size.width, under)
+    ..lineTo(fromLeft ? end(0) : focus.right, under);
+}
+
 class _Way {
   const _Way(this.line, this.focus);
   final ui.PathMetric? line;
   final Rect focus;
 }
 
-/// The run's parts, seconds into it.
-const _sparkEnd = 0.7, _flareFrom = 0.62, _flareEnd = 1.5;
-const _writeFrom = 0.7, _writeEnd = 1.4, _coolEnd = 2.0;
-
 class _RunPainter extends CustomPainter {
   _RunPainter(this.stage, this.run, this.light) : super(repaint: run);
   final _FilamentStageState stage;
-  final Animation<double> run;
+  final FilamentRun run;
   final Color light;
 
-  static const _tail = 120.0, _parts = 9;
+  static const _tail = 150.0, _parts = 15;
 
   @override
   void paint(Canvas canvas, Size size) {
     final way = stage._way;
-    final x = run.value * 2;
-    if (way == null || x <= 0) return;
-    if (x > _flareFrom && x < _flareEnd) {
-      final v = math.sin((x - _flareFrom) / (_flareEnd - _flareFrom) * math.pi);
+    if (way == null || !run.on) return;
+    // What it reached flares.
+    const early = 0.08, flare = 0.95;
+    final lit = run.since + early;
+    if (lit > 0 && lit < flare) {
       EclipseGlow.paintHalo(canvas, way.focus, 0,
-          near: light, far: light, strength: 0.85 * v);
+          near: light,
+          far: light,
+          strength: 0.9 * math.sin(lit / flare * math.pi));
     }
     final line = way.line;
-    if (line == null || x >= _sparkEnd) return;
-    final head =
-        Curves.easeInOut.transform(x / _sparkEnd) * (line.length + _tail);
+    if (line == null) return;
+    // The head arrives with [FilamentRun.travel]; the tail runs in after it.
+    final head = run.at / run.travel * line.length;
+    if (head - _tail >= line.length) return;
     final p = Paint()..style = PaintingStyle.stroke;
-    for (var i = 0; i < _parts; i++) {
+    for (var i = _parts - 1; i >= 0; i--) {
       final from = head - _tail * (i + 1) / _parts;
       final to = head - _tail * i / _parts;
       if (to <= 0 || from >= line.length) continue;
@@ -352,14 +450,21 @@ class _RunPainter extends CustomPainter {
       canvas.drawPath(
           part,
           p
-            ..strokeWidth = 6
-            ..color = light.withValues(alpha: 0.20 * k));
+            ..strokeWidth = 8
+            ..color = light.withValues(alpha: 0.24 * k * k));
       canvas.drawPath(
           part,
           p
-            ..strokeWidth = 1.5
+            ..strokeWidth = 2
             ..color =
                 Color.lerp(light, Colors.white, k * k)!.withValues(alpha: k));
+    }
+    if (head < line.length) {
+      final at = line.getTangentForOffset(head)?.position;
+      if (at == null) return;
+      final dot = Paint()..color = light.withValues(alpha: 0.30);
+      canvas.drawCircle(at, 7, dot);
+      canvas.drawCircle(at, 2.6, dot..color = Colors.white);
     }
   }
 
@@ -371,8 +476,10 @@ class _RunPainter extends CustomPainter {
 /// run the outline is drawn in light, glows and cools.
 ///
 /// Stroking wide lines along the digits three times a frame was the run's
-/// heavy part (13-16 ms a frame on the Homatics): the glow is painted once
-/// into an image now and one thin stroke is drawn over it.
+/// heavy part (13-16 ms a frame on the Homatics), and painting their glow at
+/// full size a 100-190 ms frame each time a new start time lit up (1401).
+/// The outline is one image, the glow another at half size, and a run draws
+/// one thin stroke over them.
 class FilamentTime extends StatelessWidget {
   const FilamentTime(this.time, {super.key, required this.light});
 
@@ -386,11 +493,8 @@ class FilamentTime extends StatelessWidget {
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.infinite,
-        painter: _TimePainter(
-            time.replaceAll(RegExp('[^0-9:]'), ''),
-            light,
-            run ?? kAlwaysDismissedAnimation,
-            MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0)),
+        painter: _TimePainter(time.replaceAll(RegExp('[^0-9:]'), ''), light,
+            run, MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0)),
       ),
     );
   }
@@ -418,49 +522,71 @@ class _Digits {
   final Path path = Path();
   late final double width;
   late final List<ui.PathMetric> strokes = path.computeMetrics().toList();
-  ui.Image? glow;
-  int? glowColor;
+  ui.Image? _outline, _glow;
+  int? _glowColor;
 
-  void dispose() => glow?.dispose();
+  void dispose() {
+    _outline?.dispose();
+    _glow?.dispose();
+  }
 
   static const pad = 16.0;
 
-  /// The lit outline with its glow, made once per colour.
-  ui.Image glowOf(Color light, double dpr, double height) {
-    final argb = light.toARGB32();
-    if (glow case final made? when glowColor == argb) return made;
-    glow?.dispose();
+  ui.Image _bake(double scale, double height, void Function(Canvas) draw) {
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)
-      ..scale(dpr)
-      ..translate(pad, pad);
-    final p = Paint()..style = PaintingStyle.stroke;
-    canvas.drawPath(
-        path,
-        p
-          ..strokeWidth = 5
-          ..color = light.withValues(alpha: 0.34)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
-    canvas.drawPath(
-        path,
-        p
-          ..strokeWidth = 2
-          ..color = light.withValues(alpha: 0.6)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6));
+    draw(Canvas(recorder)
+      ..scale(scale)
+      ..translate(pad, pad));
     final picture = recorder.endRecording();
-    glowColor = argb;
-    final made = picture.toImageSync(
-        ((width + 2 * pad) * dpr).ceil(), ((height + 2 * pad) * dpr).ceil());
+    final image = picture.toImageSync(((width + 2 * pad) * scale).ceil(),
+        ((height + 2 * pad) * scale).ceil());
     picture.dispose();
-    return glow = made;
+    return image;
   }
+
+  /// The quiet outline.
+  ui.Image outlineAt(double dpr, double height) => _outline ??= _bake(
+      dpr,
+      height,
+      (canvas) => canvas.drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = Filament.dim(0.16)));
+
+  /// Its glow, soft anyway: half size, one blur.
+  ui.Image glowOf(Color light, double height) {
+    final argb = light.toARGB32();
+    if (_glow case final made? when _glowColor == argb) return made;
+    _glow?.dispose();
+    _glowColor = argb;
+    return _glow = _bake(
+        0.5,
+        height,
+        (canvas) => canvas.drawPath(
+            path,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 5
+              ..color = light.withValues(alpha: 0.5)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5)));
+  }
+
+  /// Draws an image made by [_bake] at [scale] in its place.
+  static void put(Canvas canvas, ui.Image image, double scale, Paint paint) =>
+      canvas.drawImageRect(
+          image,
+          Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+          Rect.fromLTWH(-pad, -pad, image.width / scale, image.height / scale),
+          paint..filterQuality = FilterQuality.low);
 }
 
 class _TimePainter extends CustomPainter {
   _TimePainter(this.time, this.light, this.run, this.dpr) : super(repaint: run);
   final String time;
   final Color light;
-  final Animation<double> run;
+  final FilamentRun? run;
   final double dpr;
 
   /// The last few times shown (one per row the remote was on).
@@ -470,7 +596,7 @@ class _TimePainter extends CustomPainter {
     final key = (time, height.round());
     final kept = _made.remove(key);
     if (kept != null) return _made[key] = kept;
-    while (_made.length >= 4) {
+    while (_made.length >= 6) {
       _made.remove(_made.keys.first)?.dispose();
     }
     return _made[key] = _Digits(time, height);
@@ -489,29 +615,23 @@ class _TimePainter extends CustomPainter {
     }
     canvas.translate(size.width - d.width,
         (size.height - height * 0.875) / 2 - height * 0.045);
-    final p = Paint()..style = PaintingStyle.stroke;
-    canvas.drawPath(
-        d.path,
-        p
-          ..strokeWidth = 1
-          ..color = Filament.dim(0.16));
-    final x = run.value * 2;
-    if (x <= 0 || x >= _coolEnd) return;
-    // Made while the spark still runs, before it's needed.
-    final glow = d.glowOf(light, dpr, height);
-    if (x <= _writeFrom) return;
-    final written = math.min(1.0, (x - _writeFrom) / (_writeEnd - _writeFrom));
-    final heat =
-        x < _writeEnd ? 1.0 : 1 - (x - _writeEnd) / (_coolEnd - _writeEnd);
-    canvas.drawImageRect(
-        glow,
-        Offset.zero & Size(glow.width.toDouble(), glow.height.toDouble()),
-        Rect.fromLTWH(
-            -_Digits.pad, -_Digits.pad, glow.width / dpr, glow.height / dpr),
-        Paint()
-          ..filterQuality = FilterQuality.low
-          ..color = Color.fromRGBO(0, 0, 0, heat * written * written));
-    p
+    _Digits.put(canvas, d.outlineAt(dpr, height), dpr, Paint());
+    final run = this.run;
+    if (run == null || !run.on) return;
+    // Made while the spark is still on its way, before it's needed.
+    final glow = d.glowOf(light, height);
+    final x = run.since;
+    if (x <= 0 || x >= FilamentRun.cooled) return;
+    final written = math.min(1.0, x / FilamentRun.written);
+    final heat = x < FilamentRun.written
+        ? 1.0
+        : 1 -
+            (x - FilamentRun.written) /
+                (FilamentRun.cooled - FilamentRun.written);
+    _Digits.put(canvas, glow, 0.5,
+        Paint()..color = Color.fromRGBO(0, 0, 0, heat * written * written));
+    final p = Paint()
+      ..style = PaintingStyle.stroke
       ..strokeWidth = 1.25
       ..color = light.withValues(alpha: heat);
     if (written >= 1) {

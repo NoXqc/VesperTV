@@ -31,11 +31,13 @@ import '../services/app_preferences.dart';
 enum FilamentGround {
   black('black', Color(0xFF0B0B0A), Color(0xFF0B0B0A), Color(0xFF0B0B0A),
       Color(0xFFFFA938)),
-  // Both darker than Deep blue all over (about 40 % and 50 % of its light
-  // at the brightest spot).
-  oxblood('oxblood', Color(0xFF3A0A10), Color(0xFF1E0508), Color(0xFF0B0203),
+  // Both darker than Deep blue all over (about a third of its light at
+  // the brightest spot). In 1401 they were 3A0A10, like red wine on the
+  // owner's TV ("a little more red ... and a bit darker"), and 09241A
+  // ("green darker too").
+  oxblood('oxblood', Color(0xFF350604), Color(0xFF1A0302), Color(0xFF090101),
       Color(0xFFFFA938)),
-  forest('forest', Color(0xFF09241A), Color(0xFF04130D), Color(0xFF020604),
+  forest('forest', Color(0xFF061D13), Color(0xFF030E09), Color(0xFF010402),
       Color(0xFFE9C46A));
 
   const FilamentGround(this.id, this.glow, this.middle, this.edge, this.light);
