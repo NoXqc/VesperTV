@@ -518,8 +518,7 @@ class VesperToolbox {
 
   /// Shown in Live TV for this viewer (hidden channels / groups, editor and
   /// Combine playlists all count).
-  bool isVisibleLive(Channel c) =>
-      playlist.visibleChannels(category: 'tv').any((x) => x.id == c.id);
+  bool isVisibleLive(Channel c) => playlist.isLiveShown(c.id);
 
   /// The live group best named by [query] ("PPV", "pay per view", "live
   /// events"), or null.

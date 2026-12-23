@@ -59,13 +59,26 @@ class _DirStorage extends StorageService {
   }
 }
 
+/// Counts how often the whole Live TV list is asked for.
+class _CountingManager extends PlaylistManager {
+  _CountingManager(super.storage, super.catalog);
+  int lists = 0;
+  @override
+  List<Channel> visibleChannels(
+      {String? playlistId, String? groupTitle, required String category}) {
+    lists++;
+    return super.visibleChannels(
+        playlistId: playlistId, groupTitle: groupTitle, category: category);
+  }
+}
+
 const _homeGuide = 'http://guide.example/home.xml?username=me&password=secret';
 const _otherGuide = 'http://other.example/xmltv.php';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late PlaylistManager manager;
+  late _CountingManager manager;
   late VesperToolbox box;
   late _Host host;
   late EpgService epg;
@@ -106,7 +119,7 @@ void main() {
     databaseFactory = databaseFactoryFfi;
     final catalog = CatalogDatabase(databasePath: '${temp.path}/catalog.db');
     addTearDown(catalog.close);
-    manager = PlaylistManager(storage, catalog);
+    manager = _CountingManager(storage, catalog);
     addTearDown(manager.dispose);
     await manager.addPlaylist(PlaylistProfile(
         id: 'p',
@@ -177,6 +190,34 @@ void main() {
     // The divider row is left out; ESPN has guide data.
     expect(home['live_channels'], 6);
     expect(home['without_guide'], 5);
+  });
+
+  test('the channel list is asked for once, not once per channel', () async {
+    // Owner's Homatics, 2026-12-23: ~27,000 channels, status copied the list
+    // for each of them, the app hung 2.5 min and Android closed it.
+    manager.notifyListeners();
+    manager.lists = 0;
+    await run({'action': 'status', 'playlist': 'Home'});
+    expect(manager.lists, 1);
+    await run({'action': 'suggest', 'playlist': 'Home', 'show': 'all'});
+    expect(manager.lists, 1);
+  });
+
+  test('a channel hidden meanwhile is left out at once', () async {
+    Future<Object?> shown() async {
+      final r = await run({'action': 'status', 'playlist': 'Home'});
+      return ((r['playlists'] as List).single as Map)['live_channels'];
+    }
+
+    expect(await shown(), 6);
+    final tsn = manager
+        .editorSession('p')!
+        .allLiveChannels
+        .firstWhere((c) => c.rawId == 'x1');
+    expect(manager.isLiveShown(tsn.id), isTrue);
+    await manager.toggleChannelHidden(tsn);
+    expect(manager.isLiveShown(tsn.id), isFalse);
+    expect(await shown(), 5);
   });
 
   test('suggest, link the sure ones, undo', () async {

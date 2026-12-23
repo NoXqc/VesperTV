@@ -112,6 +112,7 @@ class PlaylistManager extends ChangeNotifier {
     _liveCounts = null;
     _placedCache = null;
     _visibleCache.clear();
+    _shownLiveIds = null;
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       if (_deferredNotifyPending) return;
@@ -2507,6 +2508,19 @@ class PlaylistManager extends ChangeNotifier {
                     category: category));
     return List.of(cached);
   }
+
+  /// Whether the viewer sees the live channel [channelId] in Live TV: the ids
+  /// of [visibleChannels] ("tv"), worked out once and kept until the next
+  /// [notifyListeners] like its lists. For a question asked about many
+  /// channels: [visibleChannels] hands out a copy each time, and an AI app's
+  /// guide status copied ~27,000 channels once for each of ~27,000 channels
+  /// (owner's Homatics, 2026-12-23: the app hung for 2.5 min, then Android
+  /// closed it).
+  bool isLiveShown(String channelId) => (_shownLiveIds ??= {
+        for (final c in visibleChannels(category: 'tv')) c.id
+      })
+          .contains(channelId);
+  Set<String>? _shownLiveIds;
 
   List<Channel> _visibleChannels(
       {String? playlistId, String? groupTitle, required String category}) {
