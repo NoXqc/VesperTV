@@ -1,7 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-/// Settings > Appearance > Look > Frost theme (owner, 2026-12-14: users find
+/// Settings > Appearance > Theme > Frost theme (owner, 2026-12-14: users find
 /// VesperTV "not very modern"; mockups C:/Users/aarse/frost-mockups). On,
 /// under this scope (the TV home and Home set it):
 /// - the page is a soft glow in the theme's colours, or the viewer's Home

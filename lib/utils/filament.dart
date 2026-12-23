@@ -1,7 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-/// Settings > Appearance > Look > Filament (owner, 2026-12-22, from
+/// Settings > Appearance > Theme > Filament (owner, 2026-12-22, from
 /// mock-ups and a demo on their own TV: "Colours looks great"). A poster
 /// instead of panels: thin lines, big condensed type, no boxes, on black,
 /// very dark red or very dark green. The lines carry light: once the
@@ -59,6 +59,7 @@ class Filament extends InheritedWidget {
       {super.key,
       required this.ground,
       this.borderless = false,
+      this.numbers = true,
       required super.child});
 
   /// Null = the look is off here.
@@ -66,6 +67,9 @@ class Filament extends InheritedWidget {
 
   /// No lines between rows, programmes and columns.
   final bool borderless;
+
+  /// A number beside each group; off = only its name.
+  final bool numbers;
 
   /// The look above [context], or null when it's off.
   static Filament? of(BuildContext context) {
@@ -159,5 +163,7 @@ class Filament extends InheritedWidget {
 
   @override
   bool updateShouldNotify(Filament old) =>
-      ground != old.ground || borderless != old.borderless;
+      ground != old.ground ||
+      borderless != old.borderless ||
+      numbers != old.numbers;
 }

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-/// Settings > Appearance > Look > OLED black (owner, 2026-12-09, a photo of
+/// Settings > Appearance > Theme > OLED black (owner, 2026-12-09, a photo of
 /// the TV home: every row of the tabs and groups columns sat on a dark-blue
 /// rounded box with a shadow). On, under this scope:
 /// - the page background is pure black (`SettingsGradientBackground`);

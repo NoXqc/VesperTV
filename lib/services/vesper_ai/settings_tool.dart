@@ -645,6 +645,14 @@ final List<_AiSetting> _aiSettings = [
           '(this profile; only shows with Filament on).',
       (b) => b.prefs.filamentBorderless,
       (b, on) => b.prefs.setFilamentBorderless(on)),
+  _switch(
+      'filament_numbers',
+      'look',
+      'Group numbers',
+      'Filament\'s numbers beside the groups; off = only the names (this '
+          'profile; only shows with Filament on).',
+      (b) => b.prefs.filamentNumbers,
+      (b, on) => b.prefs.setFilamentNumbers(on)),
   // Owner, 2026-12-11: the guide's writing, like Settings.
   _AiSetting(
       'guide_text_color',

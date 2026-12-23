@@ -5730,7 +5730,7 @@ const Map<String, String> kEl = {
   "Get help shows a code. The person helping types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time. Help someone is the other way round: you see their VesperTV and press its buttons.": "Το «Πάρε βοήθεια» δείχνει έναν κωδικό. Το άτομο που σε βοηθά τον πληκτρολογεί στο VesperTV (Ρυθμίσεις > Βοήθεια > Απομακρυσμένη βοήθεια > Βοήθησε κάποιον) ή στο pair.vespertv.app/help, και βλέπει αυτή την οθόνη και πατά τα κουμπιά της. Λες πρώτα ναι και μπορείς να το σταματήσεις οποιαδήποτε στιγμή. Το «Βοήθησε κάποιον» είναι το αντίστροφο: βλέπεις το VesperTV του και πατάς τα κουμπιά του.",
   "{name} is helping you · Hold Back to stop": "Σε βοηθά: {name} · Κράτα πατημένο το Πίσω για διακοπή",
   "{name} is helping you · Stop it in Settings > Help": "Σε βοηθά: {name} · Διακοπή από Ρυθμίσεις > Βοήθεια",
-  // Settings > Appearance > Look > OLED black (2026-12-09).
+  // Settings > Appearance > Theme > OLED black (2026-12-09).
   "OLED black": "Μαύρο OLED",
   "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
       "Καθαρό μαύρο φόντο, χωρίς πλαίσια πίσω από τις γραμμές: μόνο το εικονίδιο και το κείμενο, μέχρι το τηλεχειριστήριο να βρεθεί σε μια γραμμή. Μόνο για αυτό το προφίλ.",
@@ -7147,7 +7147,7 @@ const Map<String, String> kEl = {
       "Δεν μπορεί να αναιρεθεί.",
   "Erase":
       "Διαγραφή",
-  // Settings > Appearance > Look > Filament (2026-12-22).
+  // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Νήμα φωτός",
   "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
@@ -7162,7 +7162,11 @@ const Map<String, String> kEl = {
       "Χωρίς γραμμές",
   "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
       "Το Νήμα φωτός χωρίς τις γραμμές ανάμεσα σε σειρές, προγράμματα και στήλες. Το φως τρέχει ακόμα εκεί που ήταν. Μόνο για αυτό το προφίλ.",
-  // Settings > Appearance > Look > Deep blue (2026-12-18).
+  "Group numbers":
+      "Αριθμοί ομάδων",
+  "The numbers beside the groups in Filament. Off: only the names. Just for this profile.":
+      "Οι αριθμοί δίπλα στις ομάδες στο Νήμα φωτός. Ανενεργό: μόνο τα ονόματα. Μόνο για αυτό το προφίλ.",
+  // Settings > Appearance > Theme > Deep blue (2026-12-18).
   "Deep blue":
       "Βαθύ μπλε",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":

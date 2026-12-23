@@ -1761,7 +1761,7 @@ the owner ("newer" or by years).
 Tests: search_lists_test (+4), catalog_search_test (+2), search_sort_test (4), programme_search_test (+2).
 
 ## Focus style Quiet + Graphite (2026-12-08, `claude/quiet-focus`)
-Owner-approved ("less flashy"; some users want less glow). Settings > Appearance > Look > **Focus style**: Standard
+Owner-approved ("less flashy"; some users want less glow). Settings > Appearance > Theme > **Focus style**: Standard
 (as before) / Quiet. Per viewer (`vesper_focus_style` via `_vk`, reloaded by `reloadPaletteForViewer`), AI settings key
 `focus_style`. One shared Dart look for every platform.
 - **One switch point:** `FocusLook` (lib/utils/focus_look.dart), a ThemeExtension put on every theme by
@@ -1970,7 +1970,7 @@ groups are one list across playlists instead of a run per playlist.
 
 ## OLED black (2026-12-09, Claude, `claude/oled-black`)
 Owner's TV photo: every tabs / groups row sat on a dark-blue rounded box with a shadow (Refined finish's unfocused glass).
-Settings > Appearance > Look > **OLED black** (per viewer `vesper_oled_black`, off, synced, profile copy with the Look keys; AI key
+Settings > Appearance > Theme > **OLED black** (per viewer `vesper_oled_black`, off, synced, profile copy with the Look keys; AI key
 `oled_black`). `OledBlack` (lib/utils/oled_black.dart) is an InheritedWidget set only by `TvHomeScreen.build`; under it
 `SettingsGradientBackground` is plain black, `RefinedFinish.decorate` returns an unfocused non-artwork box unchanged (no
 tint, bevel, shadow), `_SelectableRow` / `_GroupRow` drop the 4 % white wash, `PhonePillShell` (top pill, phone tab bar) is
@@ -3018,7 +3018,7 @@ Owner: "I just noticed windows doesn't have this" (Full-screen video behind the 
 
 ## Eclipse theme colour and its light (2026-12-22, `claude/eclipse-filament`)
 
-Owner, on the Eclipse mock-up: "that could be an accent color theme more than a redesign", then "I like how eclipse glow too so add this part also". Settings > Appearance > Look > Theme color > **Eclipse** (id `eclipse`, AI `theme` key `eclipse`, 8 languages): copper `#E0A070` on true black, hand-built like Dark / Gold, with `CyberpunkPalette.rimLight`.
+Owner, on the Eclipse mock-up: "that could be an accent color theme more than a redesign", then "I like how eclipse glow too so add this part also". Settings > Appearance > Theme > Theme color > **Eclipse** (id `eclipse`, AI `theme` key `eclipse`, 8 languages): copper `#E0A070` on true black, hand-built like Dark / Gold, with `CyberpunkPalette.rimLight`.
 
 - **The light** (`lib/utils/eclipse_glow.dart`): what the remote is on goes dark and is lit from behind: a copper ring with a bright spot, a halo, and one glint around the ring 0.38 s after the remote rests (0.9 s, 30 fps), then nothing ticks. No glint over full-screen video, Multiview or with animations off.
 - **Where it hooks in:** `FocusLook.rimOf` (theme extension, set by `RefinedFinish.apply(rim:)`). `RefinedFinish.decorate(focused: true)` returns `EclipseGlow.over(...)`, so every widget that already used it is lit; the ones that draw their own focus call `EclipseGlow.over` (pill slots, collection tiles, title-page buttons, Slices / Full picture cards). A ring drawn by a `Material` goes through `FocusLook.ring` (none with Eclipse: the decoration draws it). `keepFill` = RedZone keeps its red. A new focus look: use `RefinedFinish.decorate`.
@@ -3040,7 +3040,7 @@ Measured 2026-12-22 with a throwaway app on the Android TV emulator (1920x1080, 
 
 ## Filament, a whole look (2026-12-22, `claude/filament`)
 
-Owner, from mock-ups, then a demo app on their TV: "Colours looks great", "Also add a borderless toggle for this new theme". Settings > Appearance > Look > **Filament**: off / Black / Oxblood (very dark red) / Forest (very dark green), and **Borderless** under it. Per viewer (`vesper_filament`, `vesper_filament_borderless`), synced and copied like the other looks; AI settings `filament`, `filament_borderless`; 8 languages. Never with Frost, OLED black or Deep blue (`AppPreferences.setFilament` turns them off, remembers which in `vesper_filament_before`, off puts it back).
+Owner, from mock-ups, then a demo app on their TV: "Colours looks great", "Also add a borderless toggle for this new theme". Settings > Appearance > Theme > **Filament**: off / Black / Oxblood (very dark red) / Forest (very dark green), with **Borderless** and **Group numbers** under it. Per viewer (`vesper_filament`, `vesper_filament_borderless`, `vesper_filament_numbers`), synced and copied like the other looks; AI settings `filament`, `filament_borderless`, `filament_numbers`; 8 languages. Never with Frost, OLED black or Deep blue (`AppPreferences.setFilament` turns them off, remembers which in `vesper_filament_before`, off puts it back).
 
 - **What it is** (`lib/utils/filament.dart`): lines instead of boxes, Anton / Archivo / Vesper Mono type (assets/fonts, OFL, Latin only: other scripts fall back), numbered groups, the open group and tab a cream block, the programme details as a poster over its start time in big outlined digits (`FilamentDetails`, `FilamentTime`).
 - **Its light** (`lib/widgets/filament_light.dart`): 2 s after the remote last moved, then every 30 s, a spark runs along lines that are there (`filamentWay`) to what the remote is on, 760 px a second: from the clock along the line under the tabs, or with the tabs slid away from the end of the line under the guide's hours; down the line beside the groups (the guide's left edge when they are hidden), under the channel, into the programme. That flares, and the start time is drawn in light and cools. A press puts it out in its own frame. None over full-screen video, under another page, over Multiview, with animations off, or in the first 10 s of a launch. 30 frames a second while a channel plays, else 60.
@@ -3048,10 +3048,12 @@ Owner, from mock-ups, then a demo app on their TV: "Colours looks great", "Also 
 - **The light's colour:** the ground's own (amber, forest: brass) with Platinum and Dark / Gold, else the viewer's theme colour (`Filament.lightOf`).
 - **Where:** the TV home in columns (TVs, computers, a phone held sideways), top tabs or left column. Home and the Settings pages get the ground only; a portrait phone too. Movies / TV Shows, Media Hub, Sports Trak, V-Musik and the player keep their own look.
 - **Borderless:** no lines (`FilamentLines.color` null, column lines transparent); the focused outline stays, the spark runs where the lines were.
+- **Group numbers** (owner: "some users will ask me to be able to remove the numbers beside the groups and I know some will like having them"), on: off = only the names at the row's edge, no icon instead. A lock, a starred group's star, a group being moved and Select…'s ticks still show; the folded strip shows the usual icons.
+- **Settings > Appearance > Theme** (owner: OLED black sat far below the others, "create a standalone : theme / UI tab in appearance"): the first section: Theme color, OLED black, Deep blue, Frost theme, Filament + its switches, Refined finish, Focus style. Look keeps Minimalist, sizes, posters, tabs, column lines, guide colours, live styles, layout.
 - **Column lines** set to a colour by the viewer keep it; Transparent (new installs) gives way to Filament's own.
 - **Cost:** at rest as its neighbours (CPU rasterizer, whole TV home, compact: OLED black 5.8 ms, Filament black 5.4; Deep blue 21.4, oxblood 20.8). The digits' glow is one baked image and one thin stroke now (three wide strokes were 13-16 ms a frame on the Homatics). 
 - **Box 1401, the owner's first look:** "I don't see the filament reaching the channel like the artifact shows": with the tabs sliding away it ran where the tabs' line would have been, across the title and the picture, in 0.7 s (the mock-up takes 2.4). "It feels like it's filamenting all the time": the rest was 450 ms. The red looked like red wine, both colours darker please: 350604 and 061D13 now. `Frames:` showed 100-190 ms raster peaks: the digits' glow painted at full size for each new start time; half size and one blur now, the outline an image too. The slowness of the first minutes was the launch's jobs (settled 3 min 14 s in).
-- **Box 1402:** the light waited for the whole launch (`StartupJobs.settled`, 3 min and more): "still no effects", then "3min feels too long. And 2.5 also. Perhaps 2sec rest": 10 s and 2 s now. A light run with a 1080p60 channel in the preview: 102 frames, none over 33 ms, 10 ms raster on average (`Frames:`, 19:59:46).
+- **Box 1402:** the light waited for the whole launch (`StartupJobs.settled`, 3 min and more): "still no effects", then "3min feels too long. And 2.5 also. Perhaps 2sec rest": 10 s and 2 s now. A light run with a 1080p60 channel in the preview: 102 frames, none over 33 ms, 10 ms raster on average (`Frames:`, 19:59:46). Not every run is that clean: on 1403 two windows 30 s apart that look like runs (no home rebuild, nothing pressed as far as the log says) had 8 of 86 and 19 of 77 frames over 33 ms, 14 and 23 ms raster on average (20:14:03, 20:14:33). The owner found it "Very nice" with them; compare runs with and without video before making the light heavier.
 - In capitals names are a size smaller (they wrapped); the description shows whole lines only.
 - The bar is as tall as the pill (56): a shorter one left the guide's last row half cut.
-- Tests: test/filament_test.dart. Not on a box, Apple or a computer yet.
+- Tests: test/filament_test.dart, test/filament_group_numbers_test.dart, test/settings_folds_test.dart (Theme). On the owner's Homatics (1401-1403: "Very nice"); not on Apple or a computer yet.

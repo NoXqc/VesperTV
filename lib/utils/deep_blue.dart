@@ -1,7 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-/// Settings > Appearance > Look > Deep blue (owner, 2026-12-18: "use the
+/// Settings > Appearance > Theme > Deep blue (owner, 2026-12-18: "use the
 /// original non frost theme and create a deep blue toggle for it which takes
 /// the black and make it deep sky blue. Add some shooting stars or golden
 /// stars in there to keep our originality"). On, under this scope:

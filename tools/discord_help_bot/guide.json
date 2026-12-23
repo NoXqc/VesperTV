@@ -292,7 +292,7 @@
     "category": "Live TV",
     "title": "A pure black TV home",
     "answer": "The TV home turns pure black, and the tabs, groups and channels lose the box behind each row: just the icon and the name on black. The row the remote is on keeps its highlight, the open group keeps its marker, and group colours and live styles still show. Good on OLED TVs. Just for this profile.",
-    "controls": "Settings → Appearance → Look → OLED black",
+    "controls": "Settings → Appearance → Theme → OLED black",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
@@ -300,7 +300,7 @@
     "category": "Live TV",
     "title": "Frosted glass instead of plain black",
     "answer": "The TV home and Home sit on a soft glow in your theme colours, or on your Home wallpaper, softly blurred. The tabs, the groups and the guide are frosted glass panels, the row the remote is on turns solid white, and the guide becomes flat light blocks. With Refined finish also on, the focused items and the guide's blocks become glass bubbles with a soft shadow. Cards and posters keep their gold ring. Not with OLED black. Phones get it too: the groups, the guide and Home over your blurred wallpaper. Off by default, just for this profile.",
-    "controls": "Settings → Appearance → Look → Frost theme",
+    "controls": "Settings → Appearance → Theme → Frost theme",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
@@ -308,15 +308,15 @@
     "category": "Live TV",
     "title": "A night-sky blue instead of black",
     "answer": "The original look (not Frost) with its black made a deep night-sky blue: navy at the edges, a deeper sky blue where the tabs and groups are, small golden stars, and now and then a shooting star crossing the sky (one every 10 to 20 seconds, none while a video plays full screen or behind the full-video guide). It shows on the TV home, Home and the Settings pages; the top pill and the guide's dark blocks turn navy, and the tabs and groups have no box behind them until the remote is on one. Focus highlights, gold accents, group colours and live styles stay the same. Deep blue turns Frost theme or OLED black off, and turning Deep blue off puts that one back. Just for this profile.",
-    "controls": "Settings → Appearance → Look → Deep blue",
+    "controls": "Settings → Appearance → Theme → Deep blue",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
     "id": "1099e67c9635be3e",
     "category": "Live TV",
     "title": "Thin lines and light instead of boxes",
-    "answer": "For TVs and computers: the TV screen drops its boxes for thin lines and big type, on black, oxblood (a very dark red) or forest (a very dark green). When the remote has rested two seconds, a spark of light runs along the lines to what you are on and the programme's start time lights up; then again every 30 seconds, never over a full-screen video. The light is amber or brass, or your theme colour if you picked another one than gold. Borderless , under it, hides the lines: the spark still runs where they were. Turns Frost theme, OLED black and Deep blue off; turned off, the one you had comes back. Just for this profile.",
-    "controls": "Settings → Appearance → Look → Filament",
+    "answer": "For TVs and computers: the TV screen drops its boxes for thin lines and big type, on black, oxblood (a very dark red) or forest (a very dark green). When the remote has rested two seconds, a spark of light runs along the lines to what you are on and the programme's start time lights up; then again every 30 seconds, never over a full-screen video. The light is amber or brass, or your theme colour if you picked another one than gold. Borderless , under it, hides the lines: the spark still runs where they were. Group numbers , under it too, takes the numbers beside the groups away: only the names. Turns Frost theme, OLED black and Deep blue off; turned off, the one you had comes back. Just for this profile.",
+    "controls": "Settings → Appearance → Theme → Filament",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
@@ -324,7 +324,7 @@
     "category": "Live TV",
     "title": "A quieter look: less glow and flash",
     "answer": "Standard is the usual coloured ring and glow around what the remote is on. Quiet: a card lifts a little with a soft shadow and a thin off-white outline, buttons and rows get a light tint with white text, and the selected tab, playing channel or current source shows a thin coloured bar at its side. No glow, no gold ring, no Refined finish, moving group styles stay still. Works with every theme colour, and the Graphite theme (charcoal with a muted blue) goes well with it. Just for this profile.",
-    "controls": "Settings → Appearance → Look → Focus style",
+    "controls": "Settings → Appearance → Theme → Focus style",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
@@ -348,7 +348,7 @@
     "category": "Live TV",
     "title": "Refine the existing appearance",
     "answer": "Off by default and independent for each profile. Adds glossy panels, brighter reflections, bevelled edges and blur around focused controls. Uses more graphics resources. Keeps the same layout, theme colours, text sizes and remote navigation. Turn it off to restore the original finish.",
-    "controls": "Settings → Appearance → Look → Refined finish",
+    "controls": "Settings → Appearance → Theme → Refined finish",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {

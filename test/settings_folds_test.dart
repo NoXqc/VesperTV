@@ -67,7 +67,7 @@ void main() {
       (tester) async {
     await pump(tester, const SettingsMenuScreen());
     await key(tester, LogicalKeyboardKey.arrowDown); // Appearance
-    for (final title in ['Look', 'Home', 'Tabs', 'Live TV']) {
+    for (final title in ['Theme', 'Look', 'Home', 'Tabs', 'Live TV']) {
       expect(header(title), findsOneWidget, reason: title);
     }
     // Folded: the rows aren't there, their names are, under the title.
@@ -77,14 +77,14 @@ void main() {
 
     // Right lands on the first header; OK opens it, Down goes into it.
     await key(tester, LogicalKeyboardKey.arrowRight);
-    expect(focusedTitle(), 'Look');
+    expect(focusedTitle(), 'Theme');
     await key(tester, LogicalKeyboardKey.select);
     expect(find.text('Theme color'), findsOneWidget);
-    expect(focusedTitle(), 'Look');
+    expect(focusedTitle(), 'Theme');
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(focusedTitle(), 'Theme color');
 
-    // Another section folds the first (scrolled to: Look is a long section).
+    // Another section folds the first (scrolled to: Theme is a long section).
     await tester.ensureVisible(header('Live TV'));
     await tester.pumpAndSettle();
     await tester.tap(header('Live TV'));
@@ -95,6 +95,43 @@ void main() {
     await tester.tap(header('Live TV'));
     await tester.pumpAndSettle();
     expect(find.text('Mix playlists in Favourites'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Owner, 2026-12-22: "OLED black sits far down we should bring it back
+  // with the others and perhaps create a standalone : theme / UI tab".
+  testWidgets('Theme holds the looks together, Look the rest', (tester) async {
+    await pump(tester, const SettingsCategoryScreen(categoryId: 'appearance'),
+        size: const Size(400, 3000));
+    List<String> ids() => [
+          for (final t in tester
+              .widgetList<SettingsItemTile>(find.byType(SettingsItemTile)))
+            t.item.id
+        ];
+    await tester.tap(header('Theme'));
+    await tester.pumpAndSettle();
+    expect(ids(), [
+      'palette',
+      'oled_black',
+      'deep_blue',
+      'frost_theme',
+      'filament',
+      'refined_finish',
+      'focus_style',
+    ]);
+    // Filament on: its own two switches right under it.
+    tester
+        .element(header('Theme'))
+        .read<AppPreferences>()
+        .setFilament('oxblood');
+    await tester.pumpAndSettle();
+    expect(ids().skip(4).take(3),
+        ['filament', 'filament_borderless', 'filament_numbers']);
+    await tester.tap(header('Look'));
+    await tester.pumpAndSettle();
+    expect(ids().first, 'minimalist');
+    expect(ids(), isNot(contains('oled_black')));
+    expect(ids(), containsAll(['ui_size', 'main_tabs', 'layout']));
     expect(tester.takeException(), isNull);
   });
 
