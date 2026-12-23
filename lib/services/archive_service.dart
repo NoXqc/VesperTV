@@ -495,13 +495,30 @@ class ArchiveService extends ChangeNotifier {
   /// The sources as this profile sees them: the shared list with the
   /// profile's own Enabled / Show under Other (owner, 2026-11-05: turning a
   /// source off on one profile turned it off for everyone). Never save this
-  /// list back: [_storedSources] is what [_saveSources] writes.
-  List<ArchiveSource> get sources {
+  /// list back: [_storedSources] is what [_saveSources] writes. A list of
+  /// the caller's own each time (some add to it or take from it).
+  List<ArchiveSource> get sources => List.of(_sources);
+
+  /// [sources] itself: the same object until something it depends on changes
+  /// (one build of the tab asks for it a dozen times). Never change it.
+  List<ArchiveSource> get _sources {
     _ensureViewerState();
+    return _sourcesKept.of((
+      _stored,
+      _storage.getArchiveSourcePrefsJson(),
+      _storage.viewerGeneration,
+      isKidsProfile,
+      appStoreBuild,
+    ), _makeSources);
+  }
+
+  final _sourcesKept = _Kept<Record, List<ArchiveSource>>();
+
+  List<ArchiveSource> _makeSources() {
     final prefs = _sourcePrefs();
     final kids = isKidsProfile;
     return [
-      for (final s in _storedSources)
+      for (final s in _stored)
         // App Store build: media servers and Trakt / Simkl only.
         if (appStoreBuild && s.server == null && s.tracker == null)
           ...const <ArchiveSource>[]
@@ -666,7 +683,17 @@ class ArchiveService extends ChangeNotifier {
   }
 
   /// The shared list as saved (every profile's sources and their defaults).
-  List<ArchiveSource> get _storedSources {
+  /// A list of the caller's own each time, like [sources].
+  List<ArchiveSource> get _storedSources => List.of(_stored);
+
+  /// [_storedSources] itself, decoded once per saved text (and per year: a
+  /// stream-only source's rows carry it). Never change it.
+  List<ArchiveSource> get _stored => _storedKept
+      .of((_storage.getArchiveSourcesJson(), DateTime.now().year), _makeStored);
+
+  final _storedKept = _Kept<Record, List<ArchiveSource>>();
+
+  List<ArchiveSource> _makeStored() {
     final raw = _storage.getArchiveSourcesJson();
     if (raw == null) return const [];
     try {

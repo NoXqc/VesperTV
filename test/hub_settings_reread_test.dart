@@ -171,6 +171,43 @@ void main() {
     expect(service.collectionRowKeys(), hasLength(1));
   });
 
+  test('the saved sources are decoded once, each caller gets its own list',
+      () async {
+    final first = service.sources;
+    await storage.reloadPreferences();
+    final again = service.sources;
+    expect(again.single, same(first.single));
+    expect(service.enabledSources.last, same(first.single));
+
+    // A caller that changes its list changes nobody else's.
+    again.clear();
+    service.enabledSources.clear();
+    expect(service.sources, hasLength(1));
+    expect(service.enabledSources, isNotEmpty);
+
+    // Renamed in the saved text: the next read has it.
+    await storage.setArchiveSourcesJson(
+        jsonEncode([_aio.toJson()..['name'] = 'Another name']));
+    expect(service.sources.single.name, 'Another name');
+
+    // Unreadable text = no sources, and a good one after it works again.
+    await storage.setArchiveSourcesJson('not json');
+    expect(service.sources, isEmpty);
+    await storage.setArchiveSourcesJson(jsonEncode([_aio.toJson()]));
+    expect(service.sources, hasLength(1));
+  });
+
+  test('a profile keeps its own switches when profiles change', () async {
+    await service.setEnabled(service.sources.single, false);
+    expect(service.sources.single.enabled, isFalse);
+    await storage.setActiveViewerId('someone-else');
+    final other = service.sources.single.enabled;
+    await storage.setActiveViewerId('main');
+    expect(service.sources.single.enabled, isFalse);
+    await storage.setActiveViewerId('someone-else');
+    expect(service.sources.single.enabled, other);
+  });
+
   test('another profile starts fresh', () async {
     expect(service.collectionRowKeys(), isNotEmpty);
     await storage.setActiveViewerId('someone-else');
