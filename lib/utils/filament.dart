@@ -4,7 +4,7 @@
 /// Settings > Appearance > Theme > Filament (owner, 2026-12-22, from
 /// mock-ups and a demo on their own TV: "Colours looks great"). A poster
 /// instead of panels: thin lines, big condensed type, no boxes, on black,
-/// very dark red or very dark green. The lines carry light: once the
+/// very dark red, very dark green or very dark blue. The lines carry light: once the
 /// remote rests a spark leaves the clock and runs along them to what it is
 /// on, then the programme's start time is drawn in light
 /// (widgets/filament_light.dart). **Borderless** hides the lines; the
@@ -12,7 +12,7 @@
 ///
 /// The TV home in columns (TVs, computers, a phone held sideways) wears the
 /// whole look; Home and the Settings pages get its ground. Never with Frost,
-/// OLED black or Deep blue (`AppPreferences.filamentOn`).
+/// OLED black or the Vesper theme (`AppPreferences.filamentOn`).
 ///
 /// Cost, measured on the owner's Homatics (dev-notes/features.md): the page
 /// draws cheaper than the boxes it replaces. Keep it so: the ground and
@@ -31,14 +31,18 @@ import '../services/app_preferences.dart';
 enum FilamentGround {
   black('black', Color(0xFF0B0B0A), Color(0xFF0B0B0A), Color(0xFF0B0B0A),
       Color(0xFFFFA938)),
-  // Both darker than Deep blue all over (about a third of its light at
+  // All darker than the Vesper theme's Deep blue (about a third of its light at
   // the brightest spot). In 1401 they were 3A0A10, like red wine on the
   // owner's TV ("a little more red ... and a bit darker"), and 09241A
   // ("green darker too").
   oxblood('oxblood', Color(0xFF350604), Color(0xFF1A0302), Color(0xFF090101),
       Color(0xFFFFA938)),
   forest('forest', Color(0xFF061D13), Color(0xFF030E09), Color(0xFF010402),
-      Color(0xFFE9C46A));
+      Color(0xFFE9C46A)),
+  // "People want to see a very dark blue" (owner, 2026-12-23). Its light is
+  // the gold of the Vesper theme's stars.
+  midnight('midnight', Color(0xFF051533), Color(0xFF030B1C), Color(0xFF01040B),
+      Color(0xFFF2C45A));
 
   const FilamentGround(this.id, this.glow, this.middle, this.edge, this.light);
 
@@ -80,7 +84,7 @@ class Filament extends InheritedWidget {
   static bool isOn(BuildContext context) => of(context) != null;
 
   /// The ground above [context], or without a scope the viewer's setting
-  /// (Settings pages are routes of their own). As `DeepBlue.effective`.
+  /// (Settings pages are routes of their own). As `VesperSky.effective`.
   static FilamentGround? effective(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<Filament>();
     if (scope != null) return scope.ground;

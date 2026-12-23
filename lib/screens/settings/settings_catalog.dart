@@ -658,6 +658,15 @@ class SettingsCatalog {
 
   // ------------------------------------------------------------- appearance
 
+  /// The Vesper theme's / Filament's colour on its row, which has no room for
+  /// "(very dark red)"; null = the option's own label.
+  static String? _shortGround(String id) => switch (id) {
+        'oxblood' => tr('Oxblood (very dark red)').split(' (').first,
+        'forest' => tr('Forest (very dark green)').split(' (').first,
+        'midnight' => tr('Midnight (very dark blue)').split(' (').first,
+        _ => null,
+      };
+
   SettingsCategory _appearance(AppPreferences prefs) {
     final timeline = prefs.guideViewMode == 'timeline';
     final archive = context.watch<ArchiveService?>();
@@ -682,16 +691,25 @@ class SettingsCatalog {
                   'A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.'),
               value: prefs.oledBlack,
               onChanged: prefs.setOledBlack),
-          // Owner, 2026-12-18 (utils/deep_blue.dart): the original look,
-          // the black made a night-sky blue with golden stars.
-          SettingsToggle(
-              id: 'deep_blue',
+          // Owner, 2026-12-18 and 2026-12-23 (utils/vesper_sky.dart): the
+          // original look under golden and shooting stars, in Filament's
+          // colours and the blue it began with (it was "Deep blue").
+          SettingsChoice(
+              id: 'vesper_theme',
               icon: Icons.nights_stay_outlined,
-              title: tr('Deep blue'),
+              title: tr('Vesper theme'),
               help: tr(
-                  'The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.'),
-              value: prefs.deepBlue,
-              onChanged: prefs.setDeepBlue),
+                  'The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns Frost theme, OLED black and Filament off. Just for this profile.'),
+              options: [
+                SettingsOption('', tr('Vesper theme off')),
+                SettingsOption('black', tr('OLED black')),
+                SettingsOption('oxblood', tr('Oxblood (very dark red)')),
+                SettingsOption('forest', tr('Forest (very dark green)')),
+                SettingsOption('blue', tr('Deep blue')),
+              ],
+              selected: prefs.vesper,
+              valueText: _shortGround(prefs.vesper),
+              onPick: prefs.setVesper),
           // Owner, 2026-12-14 (FrostScope): users find the app "not very
           // modern"; frosted glass beside plain black.
           SettingsToggle(
@@ -708,20 +726,16 @@ class SettingsCatalog {
               icon: Icons.electric_bolt_outlined,
               title: tr('Filament'),
               help: tr(
-                  'Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.'),
+                  'Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Vesper theme off. Just for this profile.'),
               options: [
                 SettingsOption('', tr('Filament off')),
                 SettingsOption('black', tr('Black')),
                 SettingsOption('oxblood', tr('Oxblood (very dark red)')),
                 SettingsOption('forest', tr('Forest (very dark green)')),
+                SettingsOption('midnight', tr('Midnight (very dark blue)')),
               ],
               selected: prefs.filament,
-              // The row has no room for "(very dark red)".
-              valueText: switch (prefs.filament) {
-                'oxblood' => tr('Oxblood (very dark red)').split(' (').first,
-                'forest' => tr('Forest (very dark green)').split(' (').first,
-                _ => null,
-              },
+              valueText: _shortGround(prefs.filament),
               onPick: prefs.setFilament),
           if (prefs.filament.isNotEmpty) ...[
             SettingsToggle(

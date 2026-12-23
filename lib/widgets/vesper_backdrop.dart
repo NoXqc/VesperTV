@@ -7,28 +7,31 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../utils/deep_blue.dart';
+import '../utils/vesper_sky.dart';
 
-/// Deep blue's night sky (utils/deep_blue.dart): the gradient and the golden
-/// stars painted ONCE into an image (CLAUDE.md §10 rule 19: a full-screen
+/// The Vesper theme's night sky (utils/vesper_sky.dart) in [ground]'s
+/// colours: the gradient and the golden stars painted ONCE into an image (CLAUDE.md §10 rule 19: a full-screen
 /// gradient drawn live costs the Homatics' GPU every frame), shown as is,
 /// and [shootingStars] = now and then one streak in its own layer.
-class DeepBlueBackdrop extends StatelessWidget {
-  const DeepBlueBackdrop({super.key, this.shootingStars = true});
+class VesperBackdrop extends StatelessWidget {
+  const VesperBackdrop(this.ground, {super.key, this.shootingStars = true});
 
+  final VesperGround ground;
   final bool shootingStars;
 
   @override
   Widget build(BuildContext context) {
     return Stack(fit: StackFit.expand, children: [
-      const RepaintBoundary(child: _NightSky()),
+      RepaintBoundary(child: _NightSky(ground)),
       if (shootingStars) const RepaintBoundary(child: ShootingStars()),
     ]);
   }
 }
 
 class _NightSky extends StatefulWidget {
-  const _NightSky();
+  const _NightSky(this.ground);
+
+  final VesperGround ground;
 
   @override
   State<_NightSky> createState() => _NightSkyState();
@@ -45,17 +48,26 @@ class _NightSkyState extends State<_NightSky> {
     super.dispose();
   }
 
-  /// One image per size (a few sizes at most: the TV, a phone turned).
-  static ui.Image _bake(Size size) {
-    final key = '${size.width.round()}x${size.height.round()}';
+  static String _keyOf(VesperGround ground, Size size) =>
+      '${ground.id} ${size.width.round()}x${size.height.round()}';
+
+  /// One image per size (a few sizes at most: the TV, a phone turned), of
+  /// one ground at a time: another colour picked drops the last one's (8 MB
+  /// each at 1080p; who still shows one holds a clone).
+  static ui.Image _bake(VesperGround ground, Size size) {
+    final key = _keyOf(ground, size);
     final cached = _cache[key];
     if (cached != null) return cached;
+    for (final old
+        in _cache.keys.where((k) => !k.startsWith('${ground.id} ')).toList()) {
+      _cache.remove(old)?.dispose();
+    }
     // The logical size: the stars are a pixel or two, the gradient smooth.
     final w = size.width.ceil().clamp(8, 1920);
     final h = size.height.ceil().clamp(8, 1920);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(w / size.width, h / size.height);
-    paintNightSky(canvas, size);
+    paintNightSky(canvas, size, ground);
     final picture = recorder.endRecording();
     final image = picture.toImageSync(w, h);
     picture.dispose();
@@ -70,14 +82,14 @@ class _NightSkyState extends State<_NightSky> {
     return LayoutBuilder(builder: (context, constraints) {
       final size = constraints.biggest;
       if (!size.isFinite || size.isEmpty) return const SizedBox.shrink();
-      final key = '${size.width.round()}x${size.height.round()}';
+      final key = _keyOf(widget.ground, size);
       if (key != _key) {
         _key = key;
         _image?.dispose();
-        _image = _bake(size).clone();
+        _image = _bake(widget.ground, size).clone();
       }
       return RawImage(
-        key: const ValueKey('deep-blue-sky'),
+        key: const ValueKey('vesper-sky'),
         image: _image,
         width: size.width,
         height: size.height,
@@ -88,20 +100,20 @@ class _NightSkyState extends State<_NightSky> {
   }
 }
 
-/// The night sky over [size]: navy edges, a deep sky blue where the light
-/// is (upper left, where the tabs and groups are), golden stars and a few
-/// four-point sparkles (the logo's star). The same stars every time.
+/// The night sky over [size]: dark edges, [ground]'s light in the upper left
+/// (where the tabs and groups are), golden stars and a few four-point
+/// sparkles (the logo's star). The same stars every time, on every ground.
 @visibleForTesting
-void paintNightSky(Canvas canvas, Size size) {
+void paintNightSky(Canvas canvas, Size size, VesperGround ground) {
   final rect = Offset.zero & size;
   canvas.drawRect(
       rect,
       Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-0.45, -0.55),
+        ..shader = RadialGradient(
+          center: const Alignment(-0.45, -0.55),
           radius: 1.35,
-          colors: [DeepBlue.sky, DeepBlue.night, DeepBlue.navy],
-          stops: [0, 0.55, 1],
+          colors: [ground.glow, ground.middle, ground.edge],
+          stops: const [0, 0.55, 1],
         ).createShader(rect));
   final random = math.Random(1760);
   final count = (size.width * size.height / 9000).round().clamp(20, 220);
@@ -113,14 +125,14 @@ void paintNightSky(Canvas canvas, Size size) {
     final white = random.nextDouble() < 0.2;
     final alpha = 0.3 + random.nextDouble() * 0.5;
     dot.color =
-        (white ? DeepBlue.paleGold : DeepBlue.gold).withValues(alpha: alpha);
+        (white ? VesperSky.paleGold : VesperSky.gold).withValues(alpha: alpha);
     canvas.drawCircle(p, r, dot);
   }
   // A few brighter golden sparkles with a soft glow.
   final glow = Paint()
     ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5)
-    ..color = DeepBlue.gold.withValues(alpha: 0.35);
-  final ray = Paint()..color = DeepBlue.paleGold.withValues(alpha: 0.85);
+    ..color = VesperSky.gold.withValues(alpha: 0.35);
+  final ray = Paint()..color = VesperSky.paleGold.withValues(alpha: 0.85);
   final sparkles = (count / 18).round().clamp(3, 12);
   for (var i = 0; i < sparkles; i++) {
     final c = Offset(random.nextDouble() * size.width,
@@ -210,7 +222,7 @@ class _ShootingStarsState extends State<ShootingStars>
     if (streak == null) return const SizedBox.expand();
     return IgnorePointer(
       child: CustomPaint(
-        key: const ValueKey('deep-blue-shooting-star'),
+        key: const ValueKey('vesper-shooting-star'),
         size: Size.infinite,
         painter: _StreakPainter(streak, _run),
       ),
@@ -251,8 +263,8 @@ class _StreakPainter extends CustomPainter {
           ..strokeWidth = 2
           ..strokeCap = StrokeCap.round
           ..shader = ui.Gradient.linear(tail, head, [
-            DeepBlue.gold.withValues(alpha: 0),
-            DeepBlue.paleGold.withValues(alpha: 0.9 * fade),
+            VesperSky.gold.withValues(alpha: 0),
+            VesperSky.paleGold.withValues(alpha: 0.9 * fade),
           ]));
     canvas.drawCircle(
         head,

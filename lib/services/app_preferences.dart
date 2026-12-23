@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../utils/filament.dart';
+import '../utils/vesper_sky.dart';
 import '../utils/phone_layout.dart';
 import 'dart:convert';
 
@@ -115,10 +116,11 @@ class AppPreferences extends ChangeNotifier {
   /// off until loaded.
   bool frostTheme = false;
 
-  /// Settings > Appearance > Theme > Deep blue (`DeepBlue`): the original
-  /// look on a night-sky blue with golden stars. Per viewer, off until
-  /// loaded. Never with Frost or OLED black ([deepBlueOn]).
-  bool deepBlue = false;
+  /// Settings > Appearance > Theme > Vesper theme (`VesperSky`): '' = off, or
+  /// a `VesperGround` id: the original look under a night sky with golden
+  /// stars. Per viewer, off until loaded. Never with Frost or OLED black
+  /// ([vesperOn]).
+  String vesper = '';
 
   /// Settings > Appearance > Theme > Filament: '' or a `FilamentGround` id.
   /// Per viewer, off until loaded.
@@ -131,11 +133,12 @@ class AppPreferences extends ChangeNotifier {
   bool filamentNumbers = true;
 
   /// Filament's ground as it shows; null = off, or another look is on.
-  FilamentGround? get filamentOn => frostTheme || oledBlack || deepBlue
+  FilamentGround? get filamentOn =>
+      frostTheme || oledBlack || vesper.isNotEmpty
       ? null
       : FilamentGround.of(filament);
 
-  /// Filament on turns Frost, OLED black and Deep blue off and remembers
+  /// Filament on turns Frost, OLED black and the Vesper theme off and remembers
   /// which was on; off ('') puts it back. Another ground only changes it.
   void setFilament(String value) {
     final was = filament.isNotEmpty;
@@ -146,7 +149,7 @@ class AppPreferences extends ChangeNotifier {
           ? 'frost'
           : oledBlack
               ? 'oled'
-              : deepBlue
+              : vesper.isNotEmpty
                   ? 'deep_blue'
                   : '';
       if (!was || before.isNotEmpty) _storage.setFilamentBefore(before);
@@ -158,8 +161,8 @@ class AppPreferences extends ChangeNotifier {
         oledBlack = false;
         _storage.setOledBlack(false);
       }
-      if (deepBlue) {
-        deepBlue = false;
+      if (vesper.isNotEmpty) {
+        vesper = '';
         _storage.setDeepBlue(false);
       }
     } else if (was) {
@@ -171,8 +174,8 @@ class AppPreferences extends ChangeNotifier {
           oledBlack = true;
           _storage.setOledBlack(true);
         case 'deep_blue':
-          deepBlue = true;
           _storage.setDeepBlue(true);
+          vesper = _savedVesper(on: true);
       }
       _storage.setFilamentBefore('');
     }
@@ -200,15 +203,27 @@ class AppPreferences extends ChangeNotifier {
     _storage.setFilamentBefore('');
   }
 
-  /// Deep blue as it shows: on, and neither Frost nor OLED black.
-  bool get deepBlueOn => deepBlue && !frostTheme && !oledBlack;
+  /// The Vesper theme as it shows; null = off, or Frost / OLED black is on.
+  VesperGround? get vesperOn =>
+      frostTheme || oledBlack ? null : VesperGround.of(vesper);
 
-  /// Deep blue on turns Frost / OLED black off and remembers which; off puts
-  /// it back (like Frost over OLED black).
-  void setDeepBlue(bool value) {
-    deepBlue = value;
-    _storage.setDeepBlue(value);
-    if (value) {
+  /// What [vesper] is from the saved switch and colour: a switch without a
+  /// colour (saved while this was Deep blue) is blue, so is a colour this
+  /// version doesn't know.
+  String _savedVesper({required bool on}) => !on
+      ? ''
+      : (VesperGround.of(_storage.getVesperGround()) ?? VesperGround.blue).id;
+
+  /// The Vesper theme on turns Frost / OLED black / Filament off and
+  /// remembers which of the first two; off ('') puts it back (like Frost
+  /// over OLED black). Another colour only changes the colour.
+  void setVesper(String value) {
+    final ground = VesperGround.of(value);
+    final was = vesper.isNotEmpty;
+    vesper = ground?.id ?? '';
+    _storage.setDeepBlue(ground != null);
+    if (ground != null) {
+      _storage.setVesperGround(ground.id);
       _filamentOff();
       final before = frostTheme
           ? 'frost'
@@ -223,8 +238,8 @@ class AppPreferences extends ChangeNotifier {
         oledBlack = false;
         _storage.setOledBlack(false);
       }
-      _storage.setDeepBlueBefore(before);
-    } else {
+      if (!was || before.isNotEmpty) _storage.setDeepBlueBefore(before);
+    } else if (was) {
       final before = _storage.getDeepBlueBefore();
       if (before == 'frost') {
         frostTheme = true;
@@ -238,11 +253,11 @@ class AppPreferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Frost / OLED black turned on while Deep blue is on: Deep blue goes off
+  /// Frost / OLED black turned on while the Vesper theme is on: it goes off
   /// (nothing to put back).
-  void _deepBlueOff() {
-    if (!deepBlue) return;
-    deepBlue = false;
+  void _vesperOff() {
+    if (vesper.isEmpty) return;
+    vesper = '';
     _storage.setDeepBlue(false);
     _storage.setDeepBlueBefore('');
   }
@@ -253,7 +268,7 @@ class AppPreferences extends ChangeNotifier {
   void setFrostTheme(bool value) {
     frostTheme = value;
     _storage.setFrostTheme(value);
-    if (value) _deepBlueOff();
+    if (value) _vesperOff();
     if (value) _filamentOff();
     if (value && oledBlack) {
       oledBlack = false;
@@ -1035,7 +1050,7 @@ class AppPreferences extends ChangeNotifier {
     columnLines = _storage.getColumnLines();
     oledBlack = _storage.getOledBlack();
     frostTheme = _storage.getFrostTheme();
-    deepBlue = _storage.getDeepBlue();
+    vesper = _savedVesper(on: _storage.getDeepBlue());
     filament = _storage.getFilament();
     filamentBorderless = _storage.getFilamentBorderless();
     filamentNumbers = _storage.getFilamentNumbers();
@@ -1144,7 +1159,7 @@ class AppPreferences extends ChangeNotifier {
     columnLines = _storage.getColumnLines();
     oledBlack = _storage.getOledBlack();
     frostTheme = _storage.getFrostTheme();
-    deepBlue = _storage.getDeepBlue();
+    vesper = _savedVesper(on: _storage.getDeepBlue());
     filament = _storage.getFilament();
     filamentBorderless = _storage.getFilamentBorderless();
     filamentNumbers = _storage.getFilamentNumbers();
@@ -1292,7 +1307,7 @@ class AppPreferences extends ChangeNotifier {
     oledBlack = value;
     _storage.setOledBlack(value);
     _storage.setOledBeforeFrost(false);
-    if (value) _deepBlueOff();
+    if (value) _vesperOff();
     if (value) _filamentOff();
     if (value && frostTheme) {
       frostTheme = false;

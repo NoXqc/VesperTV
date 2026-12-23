@@ -4340,7 +4340,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               (
                 'buffer',
                 tile(Icons.hourglass_bottom, tr('Buffer'), _pickLiveBuffer,
-                    detail: liveBufferShortName(
+                    shortLabel: liveBufferTileLabel(
                         context.read<StorageService>().getLiveBufferMs()))
               ),
             (

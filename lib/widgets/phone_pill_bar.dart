@@ -7,8 +7,8 @@ import '../services/app_preferences.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/frost_look.dart';
 import '../utils/oled_black.dart';
-import '../utils/deep_blue.dart';
 import '../utils/refined_finish.dart';
+import '../utils/vesper_sky.dart';
 import 'frost_glass.dart';
 import 'filament_light.dart';
 
@@ -237,13 +237,13 @@ class PhonePillShell extends StatelessWidget {
     // OLED black (the TV home's top pill): black with its light edge, no
     // glass gradient, sheen or shadow. Same widgets either way.
     final oled = OledBlack.of(context);
-    // Deep blue: the same, in its navy (owner's 1354 photo: the pill was
-    // still grey/black).
-    final deepBlue = !oled && DeepBlue.of(context);
+    // Vesper theme: the same, in its colour (owner's 1354 photo of Deep
+    // blue: the pill was still grey/black).
+    final vesper = oled ? null : VesperSky.of(context);
     return Container(
-      decoration: oled || deepBlue
+      decoration: oled || vesper != null
           ? BoxDecoration(
-              color: deepBlue ? DeepBlue.panelFill : Colors.black,
+              color: vesper?.panelFill ?? Colors.black,
               borderRadius: BorderRadius.circular(radius))
           : BoxDecoration(
               gradient: const LinearGradient(
@@ -257,7 +257,7 @@ class PhonePillShell extends StatelessWidget {
                 BoxShadow(color: Colors.black54, blurRadius: 14),
               ]),
             ),
-      child: _glass(const _GlassRimPainter(radius), sheen: !oled && !deepBlue),
+      child: _glass(const _GlassRimPainter(radius), sheen: !oled && vesper == null),
     );
   }
 

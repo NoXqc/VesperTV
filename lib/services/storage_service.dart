@@ -2369,6 +2369,12 @@ class StorageService {
   Future<void> setDeepBlue(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyDeepBlue), value);
 
+  /// See [AppConstants.keyVesperGround]: '' = none saved (blue).
+  String getVesperGround() =>
+      _prefs.getString(_vk(AppConstants.keyVesperGround)) ?? '';
+  Future<void> setVesperGround(String value) =>
+      _prefs.setString(_vk(AppConstants.keyVesperGround), value);
+
   /// See [AppConstants.keyFilament].
   String getFilament() =>
       _prefs.getString(_vk(AppConstants.keyFilament)) ?? '';

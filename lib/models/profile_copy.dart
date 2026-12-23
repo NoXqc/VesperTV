@@ -69,6 +69,7 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keyOledBlack,
     AppConstants.keyFrostTheme,
     AppConstants.keyDeepBlue,
+    AppConstants.keyVesperGround,
     AppConstants.keyFilament,
     AppConstants.keyFilamentBorderless,
     AppConstants.keyFilamentNumbers,

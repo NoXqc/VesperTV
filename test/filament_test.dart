@@ -18,7 +18,7 @@ import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/startup_jobs.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
-import 'package:nox_iptv/utils/deep_blue.dart';
+import 'package:nox_iptv/utils/vesper_sky.dart';
 import 'package:nox_iptv/utils/eclipse_glow.dart';
 import 'package:nox_iptv/utils/filament.dart';
 import 'package:nox_iptv/utils/filament_digits.dart';
@@ -54,13 +54,13 @@ void main() {
         prefs.setOledBlack(false);
         if (before == 'frost') prefs.setFrostTheme(true);
         if (before == 'oled') prefs.setOledBlack(true);
-        if (before == 'deep_blue') prefs.setDeepBlue(true);
+        if (before == 'deep_blue') prefs.setVesper('blue');
         prefs.setFilament('oxblood');
         expect(prefs.filamentOn, FilamentGround.oxblood, reason: before);
         expect([
           prefs.frostTheme,
           prefs.oledBlack,
-          prefs.deepBlue
+          prefs.vesper.isNotEmpty
         ], [
           false,
           false,
@@ -74,7 +74,7 @@ void main() {
         expect([
           prefs.frostTheme,
           prefs.oledBlack,
-          prefs.deepBlue
+          prefs.vesper.isNotEmpty
         ], [
           before == 'frost',
           before == 'oled',
@@ -87,7 +87,7 @@ void main() {
       for (final other in [
         (AppPreferences p) => p.setFrostTheme(true),
         (AppPreferences p) => p.setOledBlack(true),
-        (AppPreferences p) => p.setDeepBlue(true),
+        (AppPreferences p) => p.setVesper('blue'),
       ]) {
         final prefs = await _prefs();
         prefs.setFilament('black');
@@ -134,6 +134,7 @@ void main() {
           'Filament off',
           'Oxblood (very dark red)',
           'Forest (very dark green)',
+          'Midnight (very dark blue)',
         ]) {
           expect(words[s], isNotNull, reason: '$code: $s');
         }
@@ -147,14 +148,18 @@ void main() {
     });
   });
 
-  test('both colours are darker than Deep blue all over', () {
-    for (final g in [FilamentGround.oxblood, FilamentGround.forest]) {
+  test('its colours are darker than the Vesper theme\'s Deep blue all over', () {
+    for (final g in [
+      FilamentGround.oxblood,
+      FilamentGround.forest,
+      FilamentGround.midnight
+    ]) {
       expect(g.glow.computeLuminance(),
-          lessThan(DeepBlue.sky.computeLuminance() * 0.4));
+          lessThan(VesperGround.blue.glow.computeLuminance() * 0.4));
       expect(g.middle.computeLuminance(),
-          lessThan(DeepBlue.night.computeLuminance() * 0.4));
+          lessThan(VesperGround.blue.middle.computeLuminance() * 0.4));
       expect(g.edge.computeLuminance(),
-          lessThan(DeepBlue.navy.computeLuminance()));
+          lessThan(VesperGround.blue.edge.computeLuminance()));
     }
   });
 

@@ -17,7 +17,7 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/widgets/baked_backdrop.dart';
-import 'package:nox_iptv/widgets/deep_blue_backdrop.dart';
+import 'package:nox_iptv/widgets/vesper_backdrop.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,7 +28,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Future<void> open(WidgetTester tester,
-      {required bool deepBlue, bool embedded = false}) async {
+      {required bool vesper, bool embedded = false}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -44,7 +44,7 @@ void main() {
     final prefs = AppPreferences(storage);
     await prefs.init();
     prefs.isTelevision = false;
-    if (deepBlue) prefs.setDeepBlue(true);
+    if (vesper) prefs.setVesper('blue');
     final viewers = ViewerProfileService(storage, playlist, playback);
     final epg = EpgService(storage);
     final archive = ArchiveService(storage);
@@ -72,10 +72,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('phone, Deep blue: the night sky, no dark fade over it',
+  testWidgets('phone, Vesper theme: the night sky, no dark fade over it',
       (tester) async {
-    await open(tester, deepBlue: true);
-    expect(find.byType(DeepBlueBackdrop), findsOneWidget);
+    await open(tester, vesper: true);
+    expect(find.byType(VesperBackdrop), findsOneWidget);
     expect(find.byType(BakedBackdrop), findsNothing,
         reason: 'no picture behind Home: nothing to darken');
     expect(tester.takeException(), isNull);
@@ -83,18 +83,18 @@ void main() {
 
   testWidgets('phone, original look: still nothing laid over black',
       (tester) async {
-    await open(tester, deepBlue: false);
-    expect(find.byType(DeepBlueBackdrop), findsNothing);
+    await open(tester, vesper: false);
+    expect(find.byType(VesperBackdrop), findsNothing);
     expect(find.byType(BakedBackdrop), findsNothing);
   });
 
   // Owner's phone, 2026-12-19: inside the TV home (a phone's Home tab) the
   // page drew a second sky sized to its own box, a darker rectangle with
   // edges behind the header. The TV home's full-screen sky shows through.
-  testWidgets('phone Home tab, Deep blue: no second sky, see-through page',
+  testWidgets('phone Home tab, Vesper theme: no second sky, see-through page',
       (tester) async {
-    await open(tester, deepBlue: true, embedded: true);
-    expect(find.byType(DeepBlueBackdrop), findsNothing);
+    await open(tester, vesper: true, embedded: true);
+    expect(find.byType(VesperBackdrop), findsNothing);
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
     expect(scaffold.backgroundColor, Colors.transparent);
   });

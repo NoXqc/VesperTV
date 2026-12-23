@@ -20,7 +20,7 @@ import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:nox_iptv/widgets/baked_backdrop.dart';
-import 'package:nox_iptv/widgets/deep_blue_backdrop.dart';
+import 'package:nox_iptv/widgets/vesper_backdrop.dart';
 import 'package:nox_iptv/widgets/frost_bake.dart';
 import 'package:nox_iptv/widgets/frost_glass.dart';
 import 'package:nox_iptv/widgets/tv_dialog_option.dart';
@@ -687,33 +687,33 @@ void main() {
     });
   });
 
-  // Deep blue (owner, 2026-12-18): the original look on a night sky, never
+  // Vesper theme (owner, 2026-12-18): the original look on a night sky, never
   // with Frost or OLED black.
-  group('Deep blue on the TV home', () {
+  group('Vesper theme on the TV home', () {
     Finder sky() =>
-        find.byKey(const ValueKey('deep-blue-sky'), skipOffstage: false);
+        find.byKey(const ValueKey('vesper-sky'), skipOffstage: false);
 
     testWidgets('on: the night sky behind the columns, no Frost glass',
         (tester) async {
       final prefs = await pumpHome(tester, frost: false);
       expect(sky(), findsNothing);
-      prefs.setDeepBlue(true);
+      prefs.setVesper('blue');
       await tester.pumpAndSettle();
       expect(sky(), findsOneWidget);
       expect(find.byType(ShootingStars), findsOneWidget);
       expect(find.byType(FrostBakedBackdrop), findsNothing);
-      // Frost on: Deep blue goes; off: nothing comes back by itself.
+      // Frost on: it goes; off: nothing comes back by itself.
       prefs.setFrostTheme(true);
       await tester.pumpAndSettle();
       expect(sky(), findsNothing);
-      expect(prefs.deepBlue, isFalse);
+      expect(prefs.vesper, '');
       await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('full-video guide: no sky, no shooting stars (the video is '
         'the background)', (tester) async {
       final prefs = await pumpHome(tester, frost: false, fullVideo: true);
-      prefs.setDeepBlue(true);
+      prefs.setVesper('blue');
       await tester.pumpAndSettle();
       expect(sky(), findsNothing);
       expect(find.byType(ShootingStars), findsNothing);
@@ -734,7 +734,7 @@ void main() {
       final prefs = await pumpHome(tester, frost: false);
       final before = washed();
       expect(before, greaterThan(0), reason: 'the original look washes rows');
-      prefs.setDeepBlue(true);
+      prefs.setVesper('blue');
       await tester.pumpAndSettle();
       expect(washed(), 0);
       await tester.pumpWidget(const SizedBox());
@@ -743,7 +743,7 @@ void main() {
     testWidgets('at rest nothing ticks between shooting stars',
         (tester) async {
       final prefs = await pumpHome(tester, frost: false);
-      prefs.setDeepBlue(true);
+      prefs.setVesper('blue');
       await tester.pumpAndSettle();
       // The shortest gap is 10 s: the first 9 s are quiet.
       for (var i = 0; i < 9; i++) {

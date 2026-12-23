@@ -113,7 +113,7 @@ void main() {
     expect(ids(), [
       'palette',
       'oled_black',
-      'deep_blue',
+      'vesper_theme',
       'frost_theme',
       'filament',
       'refined_finish',

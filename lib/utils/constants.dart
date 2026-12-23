@@ -1285,19 +1285,23 @@ class AppConstants {
   /// it back (owner, 2026-12-15).
   static const String keyOledBeforeFrost = 'vesper_oled_before_frost';
 
-  /// Settings > Appearance > Theme > Deep blue (per viewer, off; owner,
-  /// 2026-12-18: "use the original non frost theme and create a deep blue
-  /// toggle for it which takes the black and make it deep sky blue. Add some
-  /// shooting stars or golden stars"). Never with Frost or OLED black
-  /// (`DeepBlue`, utils/deep_blue.dart).
+  /// Settings > Appearance > Theme > Vesper theme is on (per viewer, off;
+  /// utils/vesper_sky.dart). It was the Deep blue switch until 2026-12-23
+  /// and keeps its key: who had Deep blue keeps it, and an older version on
+  /// a synced device shows Deep blue. Never with another look.
   static const String keyDeepBlue = 'vesper_deep_blue';
 
-  /// What Deep blue turned off (per viewer): 'frost' or 'oled'; Deep blue off
-  /// puts it back.
+  /// The Vesper theme's colour (per viewer): a `VesperGround` id ('black',
+  /// 'oxblood', 'forest', 'blue'); none saved = blue.
+  static const String keyVesperGround = 'vesper_theme_ground';
+
+  /// What the Vesper theme turned off (per viewer): 'frost' or 'oled'; the
+  /// Vesper theme off puts it back.
   static const String keyDeepBlueBefore = 'vesper_deep_blue_before';
 
   /// Settings > Appearance > Theme > Filament (per viewer): '' = off, or a
-  /// `FilamentGround` id: 'black', 'oxblood', 'forest' (utils/filament.dart).
+  /// `FilamentGround` id: 'black', 'oxblood', 'forest', 'midnight'
+  /// (utils/filament.dart).
   static const String keyFilament = 'vesper_filament';
 
   /// Filament without its lines (per viewer, off).
@@ -1306,8 +1310,8 @@ class AppConstants {
   /// Filament's numbers beside the groups (per viewer, on).
   static const String keyFilamentNumbers = 'vesper_filament_numbers';
 
-  /// What Filament turned off (per viewer): 'frost', 'oled' or 'deep_blue';
-  /// Filament off puts it back.
+  /// What Filament turned off (per viewer): 'frost', 'oled' or 'deep_blue'
+  /// (the Vesper theme); Filament off puts it back.
   static const String keyFilamentBefore = 'vesper_filament_before';
 
   /// Settings > Appearance > Guide text (per viewer): the Timeline guide's

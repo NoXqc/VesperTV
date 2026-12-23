@@ -15,6 +15,15 @@ void main() {
     expect(liveBufferShortName(8000), '8 s');
   });
 
+  // Owner, 2026-12-23: "Buffer / Off makes it taller. Remove the Off": one
+  // line, whatever is set.
+  test("the player's button says it on one line, and nothing when off", () {
+    expect(liveBufferTileLabel(0), 'Buffer');
+    expect(liveBufferTileLabel(8000), 'Buffer 8 s');
+    expect(liveBufferTileLabel(1500), 'Buffer 1.5 s');
+    expect(liveBufferTileLabel(-1), 'Gradual');
+  });
+
   // Settings > Playback > Live buffer and the player's Buffer button share
   // this picker: a pick is saved and becomes every new player's default.
   testWidgets('a pick is saved and becomes the default', (tester) async {

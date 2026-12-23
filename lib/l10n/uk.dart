@@ -7014,14 +7014,16 @@ const Map<String, String> kUk = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Нитка розжарення",
-  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
-      "Тонкі лінії та великі літери замість рамок, на чорному, дуже темному червоному або дуже темному зеленому. Коли пульт відпочиває, іскра біжить лініями до вибраного. Для телевізорів і комп’ютерів. Вимикає тему «Іній», «Чорний OLED» і «Глибокий синій». Лише для цього профілю.",
+  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Vesper theme off. Just for this profile.":
+      "Тонкі лінії та великі літери замість рамок, на чорному або дуже темному червоному, зеленому чи синьому. Коли пульт відпочиває, іскра біжить лініями до вибраного. Для телевізорів і комп’ютерів. Вимикає тему «Іній», «Чорний OLED» і тему Vesper. Лише для цього профілю.",
   "Filament off":
       "Вимкнено",
   "Oxblood (very dark red)":
       "Бордо (дуже темний червоний)",
   "Forest (very dark green)":
       "Ліс (дуже темний зелений)",
+  "Midnight (very dark blue)":
+      "Північ (дуже темний синій)",
   "Borderless":
       "Без ліній",
   "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
@@ -7030,11 +7032,16 @@ const Map<String, String> kUk = {
       "Номери груп",
   "The numbers beside the groups in Filament. Off: only the names. Just for this profile.":
       "Номери поруч із групами в темі «Нитка розжарення». Вимкнено: лише назви. Лише для цього профілю.",
-  // Settings > Appearance > Theme > Deep blue (2026-12-18).
+  // Settings > Appearance > Theme > Vesper theme (2026-12-23; its blue was
+  // "Deep blue").
+  "Vesper theme off":
+      "Вимкнено",
+  "Vesper theme":
+      "Тема Vesper",
   "Deep blue":
       "Глибокий синій",
-  "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
-      "Початковий вигляд на глибокому синьому нічному небі із золотими зірками та час від часу падаючою зіркою. Вимикає тему «Іній» і Чорний OLED. Лише для цього профілю.",
+  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns Frost theme, OLED black and Filament off. Just for this profile.":
+      "Початковий вигляд під нічним небом із золотими зірками та час від часу падаючою зіркою: чистий чорний, дуже темний червоний, дуже темний зелений або глибокий синій. Вимикає тему «Іній», «Чорний OLED» і «Нитку розжарення». Лише для цього профілю.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "ESPN відхилив і помічника VPN: у застосунку VPN виключіть VesperTV VPN helper з VPN (розділене тунелювання).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":

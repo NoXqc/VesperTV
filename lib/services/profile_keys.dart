@@ -56,6 +56,7 @@ const Set<String> profileKeyNames = {
   AppConstants.keyFrostTheme,
   AppConstants.keyDeepBlue,
   AppConstants.keyDeepBlueBefore,
+  AppConstants.keyVesperGround,
   AppConstants.keyFilament,
   AppConstants.keyFilamentBorderless,
   AppConstants.keyFilamentNumbers,

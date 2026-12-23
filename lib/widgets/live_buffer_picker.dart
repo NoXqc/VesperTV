@@ -43,6 +43,15 @@ String liveBufferShortName(int ms) => switch (ms) {
         }),
     };
 
+/// The player's Buffer button, on one line: "Buffer", or with a buffer set
+/// "Buffer 8 s" (owner, 2026-12-23: "Off" under it made the whole row of
+/// buttons taller). Gradual is long enough to stand alone.
+String liveBufferTileLabel(int ms) => switch (ms) {
+      < 0 => tr('Gradual'),
+      0 => tr('Buffer'),
+      _ => '${tr('Buffer')} ${liveBufferShortName(ms)}',
+    };
+
 /// Asks for a live buffer, saves it and makes it every new player's
 /// default. Returns the pick, or null when cancelled.
 Future<int?> pickLiveBuffer(BuildContext context) async {

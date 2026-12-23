@@ -2,12 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'deep_blue.dart';
 
 import 'desktop_platform.dart' show isAppleTv;
 import 'eclipse_glow.dart';
 import 'focus_look.dart';
 import 'oled_black.dart';
+import 'vesper_sky.dart';
 
 /// Reversible glass finish. Existing stable focus wrappers supply bounded blur;
 /// decorations preserve geometry and never sample or reconfigure native video.
@@ -227,7 +227,7 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
     if (!focused &&
         !artwork &&
         original.image == null &&
-        (OledBlack.of(context) || DeepBlue.of(context))) {
+        (OledBlack.of(context) || VesperSky.isOn(context))) {
       return original;
     }
     final translucent = RefinedFinishBackdrop.of(context);
@@ -313,13 +313,13 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
     if (!of(context)) return original;
     // Low-alpha white/accent fills were designed over OLED black. Resolve that
     // appearance first; raising their alpha directly would create a white panel.
-    // Deep blue: the glass is a see-through navy, never a grey-black slab
-    // (owner's 1354 photo).
-    if (DeepBlue.of(context)) {
-      return Color.alphaBlend(original, DeepBlue.panel).withValues(
+    // Vesper theme: the glass is its own colour, see-through (navy on Deep
+    // blue), never a grey-black slab (owner's 1354 photo).
+    if (VesperSky.of(context) case final ground?) {
+      return Color.alphaBlend(original, ground.panel).withValues(
           alpha: RefinedFinishBackdrop.of(context)
               ? math.min(original.a, 0.20)
-              : DeepBlue.panelAlpha);
+              : VesperGround.panelAlpha);
     }
     final resolved = Color.alphaBlend(original, const Color(0xFF14171C));
     // Apple TV (no blur behind it): half the cool grey-blue lift, so panels

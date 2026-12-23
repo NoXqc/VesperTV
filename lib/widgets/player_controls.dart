@@ -3081,7 +3081,7 @@ class _LiveBufferButtonState extends State<_LiveBufferButton> {
     return LabeledIconButton(
       icon: Icons.hourglass_bottom,
       label: tr('Buffer'),
-      detail: liveBufferShortName(ms),
+      shortLabel: liveBufferTileLabel(ms),
       onPressed: () async {
         widget.onActivity?.call();
         final picked = await pickLiveBuffer(context);

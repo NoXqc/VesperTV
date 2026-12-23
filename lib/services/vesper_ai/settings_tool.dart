@@ -608,17 +608,26 @@ final List<_AiSetting> _aiSettings = [
           '(this profile).',
       (b) => b.prefs.frostTheme,
       (b, on) => b.prefs.setFrostTheme(on)),
-  // Owner, 2026-12-18 (utils/deep_blue.dart).
-  _switch(
-      'deep_blue',
+  // Owner, 2026-12-18 and 2026-12-23 (utils/vesper_sky.dart).
+  _AiSetting(
+      'vesper_theme',
       'look',
-      'Deep blue',
-      'The original look (not Frost) with the black made a deep night-sky '
-          'blue, golden stars and now and then a shooting star, on the TV '
-          'home, Home and Settings. Turns Frost and OLED black off; off puts '
-          'back the one it turned off (this profile).',
-      (b) => b.prefs.deepBlue,
-      (b, on) => b.prefs.setDeepBlue(on)),
+      'Vesper theme',
+      'The original look (not Frost) under a night sky with golden stars and '
+          'now and then a shooting star, on the TV home, Home and Settings; '
+          'the sky pure black, very dark red, very dark green or deep blue '
+          '(blue was the "Deep blue" setting). Turns Frost, OLED black and '
+          'Filament off; off puts back Frost or OLED black if it turned it '
+          'off (this profile).',
+      choices: const [
+        ('off', 'Off'),
+        ('black', 'OLED black'),
+        ('oxblood', 'Oxblood (very dark red)'),
+        ('forest', 'Forest (very dark green)'),
+        ('blue', 'Deep blue'),
+      ],
+      read: (b) => b.prefs.vesper.isEmpty ? 'off' : b.prefs.vesper,
+      write: (b, v) async => b.prefs.setVesper(v == 'off' ? '' : '$v')),
   // Owner, 2026-12-22 (utils/filament.dart).
   _AiSetting(
       'filament',
@@ -626,14 +635,15 @@ final List<_AiSetting> _aiSettings = [
       'Filament',
       'Thin lines and big type instead of boxes, with a spark of light that '
           'runs along the lines when the remote rests; the ground black, very '
-          'dark red or very dark green. TVs and computers. Turns Frost, OLED '
-          'black and Deep blue off; off puts back the one it turned off '
+          'dark red, green or blue. TVs and computers. Turns Frost, OLED '
+          'black and the Vesper theme off; off puts back the one it turned off '
           '(this profile).',
       choices: const [
         ('off', 'Off'),
         ('black', 'Black'),
         ('oxblood', 'Oxblood (very dark red)'),
         ('forest', 'Forest (very dark green)'),
+        ('midnight', 'Midnight (very dark blue)'),
       ],
       read: (b) => b.prefs.filament.isEmpty ? 'off' : b.prefs.filament,
       write: (b, v) async => b.prefs.setFilament(v == 'off' ? '' : '$v')),

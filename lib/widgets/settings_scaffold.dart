@@ -6,8 +6,6 @@ import '../utils/filament.dart';
 import '../utils/oled_black.dart';
 import '../utils/refined_finish.dart';
 import 'package:flutter/material.dart';
-import '../utils/deep_blue.dart';
-import 'deep_blue_backdrop.dart';
 import 'package:provider/provider.dart';
 
 import 'glass_menu.dart';
@@ -19,7 +17,9 @@ import '../services/device_memory_service.dart';
 import '../services/home_wallpaper.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/reveal_on_screen.dart';
+import '../utils/vesper_sky.dart';
 import 'filament_light.dart';
+import 'vesper_backdrop.dart';
 
 /// Every Settings-family screen's background used to be whatever flat,
 /// near-black surface `ThemeData.scaffoldBackgroundColor` happened to
@@ -417,9 +417,9 @@ class _SettingsBackdropState extends State<SettingsBackdrop> {
         ),
       );
     }
-    // Deep blue (utils/deep_blue.dart): the night sky, its stars still.
-    if (DeepBlue.effective(context)) {
-      return const DeepBlueBackdrop(shootingStars: false);
+    // Vesper theme (utils/vesper_sky.dart): the night sky, its stars still.
+    if (VesperSky.effective(context) case final ground?) {
+      return VesperBackdrop(ground, shootingStars: false);
     }
     // Filament (utils/filament.dart): its ground.
     if (Filament.effective(context) case final ground?) {
@@ -470,9 +470,9 @@ class _SettingsGradientBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     // Keep the original black backdrop when off. The opt-in finish adds
     // palette light using opaque stops, keeping the page readable.
-    // Deep blue (utils/deep_blue.dart): the night sky in place of black.
-    if (DeepBlue.effective(context)) {
-      return const DeepBlueBackdrop(shootingStars: false);
+    // Vesper theme (utils/vesper_sky.dart): the night sky in place of black.
+    if (VesperSky.effective(context) case final ground?) {
+      return VesperBackdrop(ground, shootingStars: false);
     }
     // Filament (utils/filament.dart): its ground.
     if (Filament.effective(context) case final ground?) {

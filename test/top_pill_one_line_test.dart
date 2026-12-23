@@ -60,6 +60,8 @@ void main() {
           Rect slotOf(String n) =>
               tester.getRect(find.byKey(ValueKey('top-pill-$n')));
           final pillAtRest = tester.getRect(find.byType(TvTopPill));
+          // Owner, 2026-12-23: "make it thinner" (it was 56).
+          expect(pillAtRest.height, 56 - TvTopPill.thinnerBy);
           final slotsAtRest = {for (final n in names) n: slotOf(n)};
           for (final n in names) {
             Focus.of(tester.element(find.text(n))).requestFocus();

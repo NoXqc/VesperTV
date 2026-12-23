@@ -7184,14 +7184,16 @@ const Map<String, String> kEs = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Filamento",
-  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
-      "Líneas finas y letras grandes en lugar de recuadros, sobre negro, rojo muy oscuro o verde muy oscuro. Cuando el mando descansa, una chispa recorre las líneas hasta donde estás. Para televisores y ordenadores. Desactiva Tema escarchado, Negro OLED y Azul profundo. Solo para este perfil.",
+  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Vesper theme off. Just for this profile.":
+      "Líneas finas y letras grandes en lugar de recuadros, sobre negro o un rojo, verde o azul muy oscuro. Cuando el mando descansa, una chispa recorre las líneas hasta donde estás. Para televisores y ordenadores. Desactiva Tema escarchado, Negro OLED y Tema Vesper. Solo para este perfil.",
   "Filament off":
       "Desactivado",
   "Oxblood (very dark red)":
       "Sangre de buey (rojo muy oscuro)",
   "Forest (very dark green)":
       "Bosque (verde muy oscuro)",
+  "Midnight (very dark blue)":
+      "Medianoche (azul muy oscuro)",
   "Borderless":
       "Sin líneas",
   "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
@@ -7200,11 +7202,16 @@ const Map<String, String> kEs = {
       "Números de los grupos",
   "The numbers beside the groups in Filament. Off: only the names. Just for this profile.":
       "Los números junto a los grupos en Filamento. Desactivado: solo los nombres. Solo para este perfil.",
-  // Settings > Appearance > Theme > Deep blue (2026-12-18).
+  // Settings > Appearance > Theme > Vesper theme (2026-12-23; its blue was
+  // "Deep blue").
+  "Vesper theme off":
+      "Desactivado",
+  "Vesper theme":
+      "Tema Vesper",
   "Deep blue":
       "Azul profundo",
-  "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
-      "El aspecto original sobre un azul de cielo nocturno con estrellas doradas y, de vez en cuando, una estrella fugaz. Desactiva Tema escarchado y Negro OLED. Solo para este perfil.",
+  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns Frost theme, OLED black and Filament off. Just for this profile.":
+      "El aspecto original bajo un cielo nocturno con estrellas doradas y, de vez en cuando, una estrella fugaz: negro puro, rojo muy oscuro, verde muy oscuro o azul profundo. Desactiva Tema escarchado, Negro OLED y Filamento. Solo para este perfil.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "ESPN también rechazó el asistente VPN: en tu app de VPN, deja VesperTV VPN helper fuera del VPN (túnel dividido).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":

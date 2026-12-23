@@ -27,8 +27,8 @@ import '../widgets/filament_light.dart';
 import '../widgets/frost_bake.dart';
 import '../widgets/frost_glass.dart';
 import '../utils/oled_black.dart';
-import '../utils/deep_blue.dart';
-import '../widgets/deep_blue_backdrop.dart';
+import '../utils/vesper_sky.dart';
+import '../widgets/vesper_backdrop.dart';
 import '../utils/name_order.dart';
 import '../utils/refined_finish.dart';
 import 'dart:async';
@@ -437,8 +437,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Frost theme on for this screen (set in [build], see [FrostScope]).
   bool _frost = false;
 
-  /// Deep blue on for this build (`AppPreferences.deepBlueOn`).
-  bool _deepBlue = false;
+  /// The Vesper theme's ground for this build, null = off
+  /// (`AppPreferences.vesperOn`).
+  VesperGround? _vesper;
 
   /// Filament (utils/filament.dart): its ground for this build, null = off.
   /// [_filament] is the whole look, for the TV home in columns; a portrait
@@ -7995,6 +7996,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     );
   }
 
+  /// The guide's small preview. Under the thinner top pill it is as much
+  /// taller as the pill is lower ([TvTopPill.thinnerBy]): the guide's rows
+  /// stay where they were. Filament's bar kept its height.
+  double get _previewHeight => _shortScreen
+      ? 100
+      : _topPill && _filament == null
+          ? 160 + TvTopPill.thinnerBy
+          : 160;
+
+  double get _previewWidth => _shortScreen
+      ? 100 * 16 / 9
+      : (_previewHeight * 16 / 9).floorToDouble();
+
   /// Filament: the tabs stand on a line across the screen.
   Widget _filamentBar(Widget tabs) => DecoratedBox(
         key: _filamentRule,
@@ -9695,9 +9709,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // list pages sit on the same glass panels (_phoneFrostPage), nothing
     // baked (_frostBake is off on _compact).
     _frost = prefs.frostTheme && !prefs.oledBlack;
-    // Deep blue (utils/deep_blue.dart): the original look on a night sky,
-    // never with Frost or OLED black.
-    _deepBlue = prefs.deepBlueOn;
+    // Vesper theme (utils/vesper_sky.dart): the original look under a night
+    // sky, never with Frost or OLED black.
+    _vesper = prefs.vesperOn;
     _filamentGround = prefs.filamentOn;
     _filament = PhoneLayout.portrait(MediaQuery.sizeOf(context))
         ? null
@@ -9710,8 +9724,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final built = TimedSubtree('home',
         child: OledBlack(
             on: prefs.oledBlack,
-            child: DeepBlue(
-              on: _deepBlue,
+            child: VesperSky(
+              ground: _vesper,
               child: Filament(
                 ground: _filament,
                 borderless: prefs.filamentBorderless,
@@ -9938,12 +9952,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                   bake: _frostBake,
                                   primary: prefs.palette.primary,
                                   secondary: prefs.palette.secondary))
-                          // Deep blue: the night sky; none under the
+                          // Vesper theme: the night sky; none under the
                           // full-video guide (the video is the background).
-                          : _deepBlue
+                          : _vesper != null
                               ? (_fullVideo
                                   ? const SizedBox.expand()
-                                  : const DeepBlueBackdrop())
+                                  : VesperBackdrop(_vesper!))
                               : _filamentGround != null
                                   ? (_fullVideo
                                       ? const SizedBox.expand()
@@ -9962,7 +9976,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 Positioned.fill(
                   child: ValueListenableBuilder<_WhatsNewArt?>(
                     valueListenable: _whatsNewArt,
-                    builder: (context, art, _) => _WhatsNewBackdrop(art: art),
+                    // Vesper theme: nothing to show yet = its night sky,
+                    // not the title pages' glow.
+                    builder: (context, art, _) => art == null && _vesper != null
+                        ? const SizedBox.expand()
+                        : _WhatsNewBackdrop(art: art),
                   ),
                 ),
               SafeArea(
@@ -13586,14 +13604,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   child: _buildTimelinePreviewBox(channel),
                 )
               : LayoutBuilder(builder: (context, constraints) {
-                  // 284px fits beside the description on a TV, but an
+                  // 284-305px fits beside the description on a TV, but an
                   // unfolded phone (~720px) with tabs + groups open leaves
                   // the whole row narrower than that: give the video at
                   // most half the row there instead of overflowing.
                   final fixedPreviewWidth = constraints.maxWidth.isFinite
                       ? (constraints.maxWidth / 2)
-                          .clamp(0.0, _shortScreen ? 100 * 16 / 9 : 284.0)
-                      : 284.0;
+                          .clamp(0.0, _previewWidth)
+                      : _previewWidth;
                   final nowPanel = _fullVideo
                       ? const SizedBox.shrink()
                       : ValueListenableBuilder<(Channel?, EpgProgram?)>(
@@ -13936,9 +13954,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             ),
                           ]
                         : [
-                            SizedBox(
-                                height: _shortScreen ? 100 : 160,
-                                child: previewRow),
+                            SizedBox(height: _previewHeight, child: previewRow),
                             _frost
                                 ? const SizedBox(height: 12)
                                 : Divider(height: 12, color: _columnLineColor),
@@ -15654,9 +15670,9 @@ class _SelectableRowState extends State<_SelectableRow> {
     // tinted/outlined treatment instead.
     final isPlaying = widget.selected && !_focused;
     // OLED black: no wash behind a row the remote isn't on.
-    // Deep blue too: the rows read like the guide's channel names.
+    // Vesper theme too: the rows read like the guide's channel names.
     final unfocusedColor =
-        isPlaying || OledBlack.of(context) || DeepBlue.of(context)
+        isPlaying || OledBlack.of(context) || VesperSky.isOn(context)
         ? Colors.transparent
         : Colors.white.withValues(alpha: 0.04);
     // Focus style Quiet (FocusLook): tint + off-white outline + white text
@@ -16318,7 +16334,7 @@ class _GroupRowState extends State<_GroupRow> {
                 Filament.isOn(context) ||
                 widget.selected ||
                 OledBlack.of(context) ||
-                DeepBlue.of(context) ||
+                VesperSky.isOn(context) ||
                 frost)
             ? Colors.transparent
             : Colors.white
@@ -22517,20 +22533,18 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                                 ? (quiet ? FocusLook.tint : null)
                                 : widget.isNow
                                     ? (widget.translucent
-                                        ? (DeepBlue.of(context)
-                                                ? DeepBlue.panel
-                                                : Colors.black)
+                                        ? (VesperSky.of(context)?.panel ??
+                                                Colors.black)
                                             .withValues(
                                             alpha: guideNowFillAlpha(
                                                 context
                                                     .read<AppPreferences>()
                                                     .guideOverlayOpacity))
-                                        // Deep blue: a see-through navy,
-                                        // not a black box (owner's 1354
-                                        // photo).
-                                        : DeepBlue.of(context)
-                                            ? DeepBlue.panelFill
-                                            : Colors.black87)
+                                        // Vesper theme: its own colour,
+                                        // see-through, not a black box
+                                        // (owner's 1354 photo of Deep blue).
+                                        : VesperSky.of(context)?.panelFill ??
+                                            Colors.black87)
                                     : Colors.white.withValues(alpha: 0.06),
                             // Same real diagonal sheen as `_SelectableRow`'s own focus
                             // fix — see its doc comment for why a flat `black87` fill

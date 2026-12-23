@@ -121,6 +121,11 @@ class TvTopPill extends StatefulWidget {
   /// beside the pill it pushed the pill off centre, owner 1077).
   final Widget? trailing;
 
+  /// How much lower the pill is since build 1414 (owner, 2026-12-23: "make
+  /// it thinner"; it was 56 px): the TV home's small preview takes it, so
+  /// the guide's rows end where they did.
+  static const thinnerBy = 12.0;
+
   @override
   State<TvTopPill> createState() => _TvTopPillState();
 }
@@ -494,7 +499,7 @@ class _TvPillSlotState extends State<_TvPillSlot> {
   /// the tab in use), the old margin around it.
   Widget _frostSlot(bool frost, Widget slot) => frost
       ? Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
           child: FrostGlass(
             kind: _focused
                 ? FrostKind.focus
@@ -550,6 +555,8 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                       ? Colors.white
                       : Colors.white70,
               fontSize: widget.small ? _TvTopPillState._subFontSize : 11,
+              // Tight lines: the pill is as thin as its icon and name.
+              height: widget.small ? 14 / 12 : 13 / 11,
               fontWeight: lit ? FontWeight.w700 : FontWeight.w500,
             ),
     );
@@ -598,7 +605,8 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                   width: plain ? null : widget.width,
                   margin: frost
                       ? EdgeInsets.zero
-                      : const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+                      : EdgeInsets.symmetric(
+                          horizontal: 2, vertical: filament != null ? 3 : 2),
                   // The border is 1 px at rest and 2 focused: the padding gives
                   // the difference back, so a slot is the same size either way
                   // and the pill never changes height as the remote moves
@@ -606,9 +614,10 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                   padding: plain
                       ? EdgeInsets.symmetric(
                           horizontal: _focused ? 14 : 15,
-                          vertical: _focused ? 6 : 7)
-                      : EdgeInsets.fromLTRB(_focused ? 0 : 1, _focused ? 4 : 5,
-                          _focused ? 0 : 1, _focused ? 4 : 5),
+                          vertical: (filament != null ? 7 : 6) -
+                              (_focused ? 1 : 0))
+                      : EdgeInsets.fromLTRB(_focused ? 0 : 1, _focused ? 2 : 3,
+                          _focused ? 0 : 1, _focused ? 2 : 3),
                   decoration: frost
                       ? BoxDecoration(
                           borderRadius: BorderRadius.circular(26),
@@ -659,14 +668,14 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                           children: [
                             Icon(
                               item.icon,
-                              size: 20,
+                              size: 18,
                               color: frost && _focused
                                   ? Frost.ink(accent)
                                   : lit
                                       ? accent
                                       : Colors.white.withValues(alpha: 0.8),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 1),
                             Padding(
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 4),

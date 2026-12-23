@@ -15,6 +15,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/detail_header.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -295,6 +296,25 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  // Owner, 2026-12-23: "a Vesper theme in OLED black carrying the stars": the
+  // title pages' glow covered them while What's New had nothing to show.
+  testWidgets("Vesper theme: What's New without a picture shows the night sky",
+      (tester) async {
+    await pumpHome(tester, whatsNew: true, newShows: false);
+    final prefs = Provider.of<AppPreferences>(
+        tester.element(find.byType(TvHomeScreen)),
+        listen: false);
+    await pickTab(tester, 'TV Shows');
+    expect(find.byType(DetailBackdrop), findsOneWidget);
+    prefs.setVesper('black');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('vesper-sky')), findsOneWidget);
+    expect(find.byType(DetailBackdrop), findsNothing);
+    prefs.setVesper('');
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailBackdrop), findsOneWidget);
+  });
 
   testWidgets('top pill + What\'s New with no new shows: Down still enters',
       (tester) async {

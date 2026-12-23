@@ -3093,3 +3093,23 @@ A user's suggestion (Fire TV Stick / Cube): "forward EPG 2 days should display F
 - The Catch-up group keeps its button (Today / Yesterday / Sat 29) in that place; its words follow `_day` instead of the window's middle.
 - `_TimeRuler`: the tick at 00:00 has the day in front. `TimeFormat.day / hmOn / isDay`; the info panel, Filament's details, the details under a row and TalkBack say the day of a programme that isn't today's (a programme on now never does).
 - Tests: guide_day_test (4: forward two days and back to now, into the past, Logos only, Up to the search button), catchup_days_guide_test.
+
+## Vesper theme (was Deep blue) + Filament's midnight blue (2026-12-23, `claude/hub-speed`)
+
+Owner: "People want to see a very dark blue on the filament theme, and the same colours as filament on the *deep blue* theme which should become Vesper Theme (shooting stars) with a OLED black dark green dark red and deep blue", "a Vesper theme in OLED black carrying the stars and shooting stars".
+
+- Settings > Appearance > Theme > **Vesper theme**: Off / OLED black / Oxblood / Forest / Deep blue. `VesperGround` (lib/utils/vesper_sky.dart: `glow`, `middle`, `edge`, `panel` for the pill, guide blocks and rows), `VesperSky.of(context)` = the ground in use, `VesperBackdrop(ground)` = the baked sky + shooting stars. Black is 000000 all over; oxblood and forest are Filament's own colours (a test compares them); blue is Deep blue's, unchanged.
+- **Saved as before:** the on / off stays `vesper_deep_blue` (a bool), the colour is new (`vesper_theme_ground`). On without a colour = blue, so nobody's screen changed with the update, and an older version on a synced device shows Deep blue whatever the colour. An unknown colour = blue. Filament remembers "Vesper was on" as `deep_blue`; the colour comes back with it.
+- `AppPreferences.vesper` ('' or the ground's id), `vesperOn`, `setVesper`. Changing colour while it is on keeps what it turned off (Frost / OLED black).
+- **Filament > Midnight** (`FilamentGround.midnight`), darker than the Vesper theme's Deep blue all over, like its other two.
+- On Home a card with a picture still fades to black over the sky (`_artScrim`), as with Deep blue: the stars show with a card without one. On Demand > What's New with nothing to show leaves the sky alone (the title pages' glow covered it).
+- AI settings tool: `vesper_theme` (was the `deep_blue` switch), `filament` has `midnight`.
+- Shared Dart (every platform). Tests: vesper_theme_test, vesper_theme_home_phone_test, frost_theme_test, filament_test. All five looked at on the Android TV emulator (1414).
+
+## Thinner top pill, one-line Buffer button (2026-12-23, `claude/hub-speed`)
+
+Owner: "Top pill (original one not filaments) make it thinner. Also in the player option bar the Buffer / Off makes it taller. Remove the Off".
+
+- `TvTopPill`: 56 -> 44 px (`thinnerBy`): icon 18, tight lines, less padding; the small pill under On Demand 39 -> 32. Home, the TV home and V-Musik, plain, Frost, OLED black and Vesper. Filament's bar and its 56 px are untouched.
+- The TV home's small preview takes the 12 px (160 -> 172, `_previewHeight`): the guide's rows end exactly where they did. With the full-screen video behind the guide the picture above simply shows more. Portrait phones and a phone held sideways: unchanged.
+- Player options: `liveBufferTileLabel`: "Buffer" when off, "Buffer 8 s" with one set, "Gradual"; never a second line. Android, Apple and computers.

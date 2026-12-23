@@ -122,7 +122,7 @@ void main() {
     await pump(tester);
     await key(tester, LogicalKeyboardKey.arrowDown); // Appearance
     await key(tester, LogicalKeyboardKey.arrowRight); // Theme color
-    // OLED black, Deep blue, Frost theme, Filament, Refined finish.
+    // OLED black, Vesper theme, Frost theme, Filament, Refined finish.
     for (var i = 0; i < 5; i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
     }

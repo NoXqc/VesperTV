@@ -17,8 +17,8 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../utils/deep_blue.dart';
-import '../widgets/deep_blue_backdrop.dart';
+import '../utils/vesper_sky.dart';
+import '../widgets/vesper_backdrop.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit_video/media_kit_video.dart'
     show NoVideoControls, Video;
@@ -2571,23 +2571,23 @@ class _HomeScreenState extends State<HomeScreen> {
     // Phones too since 2026-12-17 (owner: "frost over the selected home
     // wallpaper").
     final frost = prefs.frostTheme && !prefs.oledBlack;
-    // Deep blue (utils/deep_blue.dart): the night sky under the cards' art
-    // and the wallpaper, in place of black.
-    final deepBlue = prefs.deepBlueOn;
+    // Vesper theme (utils/vesper_sky.dart): the night sky under the cards'
+    // art and the wallpaper, in place of black.
+    final vesper = prefs.vesperOn;
     // Inside the TV home (a phone's Home tab): its own full-screen sky is
     // under this page already. A second one sized to this box didn't line
     // up with it: a darker rectangle with edges behind the header (owner's
     // phone, 2026-12-19).
-    final ownSky = deepBlue && !widget.embedded;
+    final ownSky = widget.embedded ? null : vesper;
     // Filament (utils/filament.dart): its ground the same way.
     final ground = prefs.filamentOn;
     return Scaffold(
       backgroundColor:
-          (deepBlue || ground != null) && widget.embedded
+          (vesper != null || ground != null) && widget.embedded
               ? Colors.transparent
               : Colors.black,
-      body: DeepBlue(
-        on: deepBlue,
+      body: VesperSky(
+        ground: vesper,
         child: FrostScope(
         on: frost,
         child: Focus(
@@ -2606,7 +2606,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     secondary: prefs.palette.secondary),
               )
             else ...[
-            if (ownSky) const DeepBlueBackdrop(),
+            if (ownSky != null) VesperBackdrop(ownSky),
             if (ground != null && !widget.embedded) FilamentBackdrop(ground),
             RepaintBoundary(
               child: ListenableBuilder(
@@ -3064,7 +3064,7 @@ class _Backdrop extends StatelessWidget {
       child = const SizedBox.expand(key: ValueKey('none'));
     }
     // Nothing to darken (a phone, a card without art): no scrim. Over black
-    // it never showed; over Deep blue it drew a black box on Home (owner's
+    // it never showed; over the Vesper theme's sky it drew a black box on Home (owner's
     // iPhone-sized photo, 2026-12-19).
     final darken = teamGame || art || wall != null || glow;
     // The darkening over the art, baked into one small image per look

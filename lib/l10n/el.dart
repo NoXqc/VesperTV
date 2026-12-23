@@ -7160,14 +7160,16 @@ const Map<String, String> kEl = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Νήμα φωτός",
-  "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
-      "Λεπτές γραμμές και μεγάλα γράμματα αντί για πλαίσια, σε μαύρο, πολύ σκούρο κόκκινο ή πολύ σκούρο πράσινο. Όταν το τηλεχειριστήριο μένει ακίνητο, μια σπίθα τρέχει στις γραμμές ως εκεί που βρίσκεστε. Για τηλεοράσεις και υπολογιστές. Απενεργοποιεί το Θέμα παγωμένου γυαλιού, το Μαύρο OLED και το Βαθύ μπλε. Μόνο για αυτό το προφίλ.",
+  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Vesper theme off. Just for this profile.":
+      "Λεπτές γραμμές και μεγάλα γράμματα αντί για πλαίσια, σε μαύρο, πολύ σκούρο κόκκινο, πράσινο ή μπλε. Όταν το τηλεχειριστήριο μένει ακίνητο, μια σπίθα τρέχει στις γραμμές ως εκεί που βρίσκεστε. Για τηλεοράσεις και υπολογιστές. Απενεργοποιεί το Θέμα παγωμένου γυαλιού, το Μαύρο OLED και το Θέμα Vesper. Μόνο για αυτό το προφίλ.",
   "Filament off":
       "Ανενεργό",
   "Oxblood (very dark red)":
       "Μπορντό (πολύ σκούρο κόκκινο)",
   "Forest (very dark green)":
       "Δάσος (πολύ σκούρο πράσινο)",
+  "Midnight (very dark blue)":
+      "Μεσάνυχτα (πολύ σκούρο μπλε)",
   "Borderless":
       "Χωρίς γραμμές",
   "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
@@ -7176,11 +7178,16 @@ const Map<String, String> kEl = {
       "Αριθμοί ομάδων",
   "The numbers beside the groups in Filament. Off: only the names. Just for this profile.":
       "Οι αριθμοί δίπλα στις ομάδες στο Νήμα φωτός. Ανενεργό: μόνο τα ονόματα. Μόνο για αυτό το προφίλ.",
-  // Settings > Appearance > Theme > Deep blue (2026-12-18).
+  // Settings > Appearance > Theme > Vesper theme (2026-12-23; its blue was
+  // "Deep blue").
+  "Vesper theme off":
+      "Ανενεργό",
+  "Vesper theme":
+      "Θέμα Vesper",
   "Deep blue":
       "Βαθύ μπλε",
-  "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":
-      "Η αρχική εμφάνιση σε βαθύ μπλε νυχτερινού ουρανού με χρυσά αστέρια και, πού και πού, ένα πεφταστέρι. Απενεργοποιεί το Θέμα παγωμένου γυαλιού και το Μαύρο OLED. Μόνο για αυτό το προφίλ.",
+  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns Frost theme, OLED black and Filament off. Just for this profile.":
+      "Η αρχική εμφάνιση κάτω από έναν νυχτερινό ουρανό με χρυσά αστέρια και, πού και πού, ένα πεφταστέρι: απόλυτο μαύρο, πολύ σκούρο κόκκινο, πολύ σκούρο πράσινο ή βαθύ μπλε. Απενεργοποιεί το Θέμα παγωμένου γυαλιού, το Μαύρο OLED και το Νήμα φωτός. Μόνο για αυτό το προφίλ.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "Το ESPN απέρριψε και τον βοηθό VPN: στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN (split tunneling).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
