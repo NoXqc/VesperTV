@@ -16,6 +16,7 @@ import 'profile_photos.dart';
 import 'parental_pin.dart';
 import 'music/ytm_account.dart';
 import '../utils/app_store.dart';
+import '../utils/build_safe_notifier.dart';
 
 /// Whether a locked profile in use goes back behind its PIN after VesperTV
 /// was left for [away] ([relockMinutes] 0 = every time it is left).
@@ -33,7 +34,7 @@ bool profileSelectorApplies(bool setting, ViewerProfileService viewers) =>
 /// `PlaybackService` to apply a switch's effects on catalog/playback state;
 /// neither of those depends back on this class (see `PlaylistManager`'s own
 /// doc comment on why).
-class ViewerProfileService extends ChangeNotifier {
+class ViewerProfileService extends ChangeNotifier with BuildSafeNotifier {
   ViewerProfileService(
       this._storage, this._playlistManager, this._playbackService,
       {VoidCallback? onViewerChanged})

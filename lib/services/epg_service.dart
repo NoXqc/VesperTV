@@ -13,6 +13,7 @@ import 'channel_name_events.dart';
 import 'perf_diagnostics.dart';
 import 'startup_jobs.dart';
 import 'user_activity.dart';
+import '../utils/build_safe_notifier.dart';
 import '../utils/constants.dart';
 import 'epg_database.dart';
 import 'epg_channel_info.dart';
@@ -95,7 +96,7 @@ List<EpgProgram> _untangle(List<EpgRow> rows) {
 ///   returns the [_soonRows] slice meanwhile; [guideRowsLoaded] ticks when the
 ///   rows arrive.
 /// - [hasPrograms] reads [_withData].
-class EpgService extends ChangeNotifier {
+class EpgService extends ChangeNotifier with BuildSafeNotifier {
   EpgService(this._storage, {@visibleForTesting EpgDatabase? database})
       : _db = database ?? EpgDatabase() {
     updating.addListener(_syncLoadingGuide);

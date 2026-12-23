@@ -20,6 +20,7 @@ import '../models/channel.dart';
 import '../models/epg_program.dart';
 import '../models/playlist_profile.dart';
 import '../models/stream_drm.dart';
+import '../utils/build_safe_notifier.dart';
 import '../utils/app_store.dart';
 import '../utils/constants.dart';
 import '../widgets/native_video_hole.dart';
@@ -105,7 +106,7 @@ typedef ServerHold = Future<Future<void> Function()?> Function(Channel channel);
 /// (the inline pane, the fullscreen screen, a mini-player bar) can all watch
 /// the same live controller — switching between them is just a different
 /// wrapper around the same video, never a restart.
-class PlaybackService extends ChangeNotifier {
+class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
   /// Set by the app (main.dart): asked before a channel opens; false =
   /// don't play (a recording holds the playlist's only connection).
   static Future<bool> Function(Channel channel)? confirmOpen;

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../models/cyberpunk_palette.dart';
 import '../utils/app_store.dart';
+import '../utils/build_safe_notifier.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/hub_look.dart';
@@ -39,7 +40,7 @@ import 'music/music_catalog.dart';
 /// number of settings screens, that had become the classic "prop drilling"
 /// problem Provider exists to solve. Screens just `watch<AppPreferences>()`
 /// and call a setter; everything persists itself.
-class AppPreferences extends ChangeNotifier {
+class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   AppPreferences(this._storage);
 
   /// Send log only: how often this told its listeners.

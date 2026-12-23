@@ -25,6 +25,7 @@ import 'dispatcharr.dart' show Dispatcharr;
 import 'perf_diagnostics.dart';
 import 'play_on_tv/play_on_tv_protocol.dart'
     show PlayOnTvSyncAccess, PlayOnTvSyncKeys;
+import '../utils/build_safe_notifier.dart';
 import '../utils/constants.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import 'storage_service.dart';
@@ -202,7 +203,7 @@ String syncDeviceName(String maker, String model, {required String fallback}) {
 /// When to sync (start, resume, after changes, every 5 minutes) and
 /// applying other devices' changes to the running app are wired by the
 /// app, not the screen.
-class CloudSyncService extends ChangeNotifier {
+class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   CloudSyncService(this._storage,
       {SyncStore? store, SyncStore Function(String viewerId)? profileStore})
       : _store = store,

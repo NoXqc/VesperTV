@@ -301,6 +301,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // After the frame: this can come while the home registers (initState).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _tab != 'TV' || _focusDepth >= 2) return;
+      // Closed again before this frame (the last channel is no longer in
+      // this profile's lists): nothing would unfold it, and Down on the
+      // tab did nothing until OK (2026-12-23).
+      if (_homeOnTop) return;
       // No fold animation: tickers are paused under the player, so it ran
       // only once Back showed the home (the tabs and groups flashed, owner
       // +880). Zero-length animations finish without a ticker.

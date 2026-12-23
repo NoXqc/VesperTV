@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../models/sports.dart';
 import 'storage_service.dart';
 import 'sports_service.dart';
+import '../utils/build_safe_notifier.dart';
 
 class GameReminder {
   GameReminder(
@@ -91,7 +92,7 @@ class GameReminderNotice {
 
 /// Per-game and automatic team reminders, scoped to the viewer and device.
 /// The app-wide overlay schedules the next deadline only while foregrounded.
-class GameReminders extends ChangeNotifier {
+class GameReminders extends ChangeNotifier with BuildSafeNotifier {
   GameReminders(this._storage,
       {DateTime Function()? now,
       Future<SportsTeamSchedule?> Function(SportsLeague, String)? loadSchedule})

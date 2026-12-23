@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/episode_airing.dart';
 import 'storage_service.dart';
+import '../utils/build_safe_notifier.dart';
 
 /// A show the viewer asked to hear about ("Notify me" on its page): an IPTV
 /// series (provider playlist + series id) or a Media Hub show (add-on
@@ -190,7 +191,7 @@ int compareEpisode(int s1, int e1, int s2, int e2) =>
 /// episode becomes a Home card and, on Android, a system notification.
 /// Lookups are wired in by `main.dart` ([lookup]); this class only keeps
 /// the list, the baselines and the notices.
-class EpisodeAlerts extends ChangeNotifier {
+class EpisodeAlerts extends ChangeNotifier with BuildSafeNotifier {
   EpisodeAlerts(this.storage, {DateTime Function()? now})
       : now = now ?? DateTime.now {
     loadViewer();

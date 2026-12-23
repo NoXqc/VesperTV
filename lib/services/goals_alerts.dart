@@ -7,6 +7,7 @@ import '../models/sports.dart';
 import '../l10n/l10n.dart';
 import 'sports_service.dart';
 import 'storage_service.dart';
+import '../utils/build_safe_notifier.dart';
 
 class GoalAlertNotice {
   const GoalAlertNotice(
@@ -81,7 +82,7 @@ class _MatchScoreWatch {
 
 /// Foreground, opt-in scoring changes for My Teams and selected matches. Reuses the existing
 /// cached scoreboard client; no new endpoint or per-team network request.
-class GoalsAlerts extends ChangeNotifier {
+class GoalsAlerts extends ChangeNotifier with BuildSafeNotifier {
   GoalsAlerts(this.storage,
       {this.persistSamples = false,
       this.includeLeagueSubscriptions = true,

@@ -165,6 +165,24 @@ void main() {
       expect(node.context?.mounted, isTrue);
       expect(tester.takeException(), isNull);
     });
+
+    // The last channel's playlist turned off for the profile: the launch
+    // opens the player on it and closes it at once.
+    testWidgets('$tabs: the launch\'s player closed at once: Down still works',
+        (tester) async {
+      await pumpHome(tester, tabs: tabs);
+      final before = focused();
+      GuideKey.guideLayoutBehindPlayer();
+      navigator.push(MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('player'))));
+      navigator.popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
+      expect(focused(), before);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(focused(), isNot(before));
+      expect(tester.takeException(), isNull);
+    });
   }
 
   for (final (id, lands) in [

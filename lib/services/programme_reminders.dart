@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../models/channel.dart';
 import '../models/epg_program.dart';
 import 'storage_service.dart';
+import '../utils/build_safe_notifier.dart';
 
 String programmeKey(Channel channel, EpgProgram programme) =>
     '${channel.id}|${programme.start.toUtc().millisecondsSinceEpoch}';
@@ -66,7 +67,7 @@ class ProgrammeNotice {
 }
 
 /// Viewer/device-local, foreground reminders. Never tunes a channel or takes focus.
-class ProgrammeReminders extends ChangeNotifier {
+class ProgrammeReminders extends ChangeNotifier with BuildSafeNotifier {
   ProgrammeReminders(this.storage, {DateTime Function()? now})
       : now = now ?? DateTime.now {
     loadViewer();

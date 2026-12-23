@@ -9,6 +9,7 @@ import '../models/archive_models.dart';
 import '../models/archive_library.dart';
 import '../models/channel.dart';
 import '../models/hub_collection.dart';
+import '../utils/build_safe_notifier.dart';
 import '../utils/title_search.dart';
 import '../utils/app_store.dart';
 import 'archive_api_service.dart';
@@ -144,7 +145,7 @@ class ArchiveStreamOption {
 /// (see [ArchiveApiService]) — the app ships none, so nothing is
 /// contacted until the user adds one. Only direct http(s) streams are
 /// used; torrent/debrid entries are ignored on purpose.
-class ArchiveService extends ChangeNotifier {
+class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
   /// Settings > Media Hub > Custom posters changed: rows rebuild with the
   /// new poster addresses (`ArchiveMeta.posterUrl`).
   void postersChanged() => notifyListeners();
