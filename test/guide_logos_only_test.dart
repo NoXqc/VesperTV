@@ -168,10 +168,9 @@ void main() {
     return prefs;
   }
 
-  /// The guide's channel column (its search button spans it, less 4 px
-  /// each side).
-  double column(WidgetTester tester) =>
-      tester.getRect(find.bySemanticsLabel('Search channels').first).width + 8;
+  /// The guide's channel column (its head: the search button + the day).
+  final columnHead = find.byKey(const ValueKey('guide-channel-column'));
+  double column(WidgetTester tester) => tester.getRect(columnHead).width;
 
   testWidgets('Timeline: the logo, bigger, no name; the column narrows',
       (tester) async {
@@ -252,9 +251,8 @@ void main() {
   testWidgets('Timeline: the logo sits in the middle of its column',
       (tester) async {
     await pumpHome(tester, logosOnly: true, numbers: false);
-    final search =
-        tester.getRect(find.bySemanticsLabel('Search channels').first);
-    expect(tester.getCenter(_logoImage).dx, closeTo(search.center.dx, 0.1));
+    expect(tester.getCenter(_logoImage).dx,
+        closeTo(tester.getCenter(columnHead).dx, 0.1));
     expect(tester.widget<CachedNetworkImage>(_logoImage).alignment,
         Alignment.center);
     expect(tester.takeException(), isNull);

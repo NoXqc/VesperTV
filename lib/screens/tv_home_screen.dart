@@ -4683,13 +4683,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _catchupRowFocusNode.requestFocus();
   }
 
-  /// The day the guide shows, on the Catch-up group's day button.
-  String _catchupDayLabel() {
-    final now = DateTime.now();
-    return CatchupDays.dayLabel(
-        CatchupDays.offsetOf(_guideAnchor ?? now, now), now);
-  }
-
   /// The Catch-up group's day button (owner, 2026-12-02: "filter the
   /// catch-up group by time/days ... user friendly"): a day, back as far as
   /// the group's catch-up goes (each with how many channels reach into it),
@@ -13765,7 +13758,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               inLiveSearch ? _openLiveSearchInput : _openTimelineFilter,
           // The Catch-up group: a day button beside the search button.
           dayFocusNode: inCatchup ? _catchupDayFocusNode : null,
-          dayLabel: inCatchup ? _catchupDayLabel() : null,
           onPickDay: inCatchup ? _openCatchupDays : null,
           // While filtering, focus belongs to whichever input is actually
           // showing (the virtual keyboard's first key on TV, the TextField
@@ -18123,12 +18115,17 @@ class _GuideNowPanel extends StatelessWidget {
     }
 
     final now = DateTime.now();
+    final live = program != null && program.isNowPlaying(now);
+    // A show on another day says which one.
+    final start = program?.start.toLocal();
+    final otherDay =
+        start != null && !live && !TimeFormat.isDay(start, now) ? start : null;
     if (!compact && Filament.isOn(context)) {
-      final live = program != null && program.isNowPlaying(now);
       final ms = program?.stop.difference(program.start).inMilliseconds ?? 0;
       return FilamentDetails(
         channel: program == null ? null : channel?.name,
         title: program?.title ?? channel!.name,
+        day: otherDay == null ? null : TimeFormat.day(otherDay),
         start: program == null ? null : timeFormat.format(program.start),
         stop: program == null ? null : timeFormat.format(program.stop),
         done: live && ms > 0
@@ -18163,11 +18160,27 @@ class _GuideNowPanel extends StatelessWidget {
           if (program != null) ...[
             Row(
               children: [
-                Text(
-                    '${timeFormat.format(program.start)} - ${timeFormat.format(program.stop)}',
-                    style: TextStyle(
-                        color: Colors.white70, fontSize: compact ? 12 : null)),
-                if (program.isNowPlaying(now)) ...[
+                Flexible(
+                  flex: live ? 0 : 1,
+                  child: Text.rich(
+                      TextSpan(children: [
+                        if (otherDay != null)
+                          TextSpan(
+                              text: '${TimeFormat.day(otherDay)}  ',
+                              style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.w600)),
+                        TextSpan(
+                            text: '${timeFormat.format(program.start)} - '
+                                '${timeFormat.format(program.stop)}'),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: compact ? 12 : null)),
+                ),
+                if (live) ...[
                   const SizedBox(width: 12),
                   Expanded(
                     child: Builder(builder: (context) {
@@ -18261,7 +18274,6 @@ class _TimelineGuide extends StatefulWidget {
       required this.filterFocusNode,
       required this.onFilterToggle,
       this.dayFocusNode,
-      this.dayLabel,
       this.onPickDay,
       this.onReachedTop,
       this.onWindowStale,
@@ -18359,11 +18371,10 @@ class _TimelineGuide extends StatefulWidget {
   /// `_TvHomeScreenState._openTimelineFilter`.
   final VoidCallback onFilterToggle;
 
-  /// The Catch-up group's day button, right of the search button (null
-  /// elsewhere): [dayLabel] = the day on screen, OK = [onPickDay]
-  /// (`_TvHomeScreenState._openCatchupDays`).
+  /// The Catch-up group's day button, right of the search button, in place
+  /// of the plain day ([_GuideDay]) of the other groups: it says the day on
+  /// screen, OK = [onPickDay] (`_TvHomeScreenState._openCatchupDays`).
   final FocusNode? dayFocusNode;
-  final String? dayLabel;
   final VoidCallback? onPickDay;
 
   /// Up pressed while already at the top row ([_TimelineGuideState
@@ -18540,6 +18551,29 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   final ScrollController _gridVScroll = ScrollController();
   final ScrollController _labelVScroll = ScrollController();
 
+  /// The day the guide is on, said above the channel names (Discord,
+  /// 2026-12-23: only times, so past midnight nobody knew the day). Changes
+  /// at most once a day crossed: a step never rebuilds the guide for it.
+  late final ValueNotifier<DateTime> _day = ValueNotifier(_dayShown());
+
+  /// The day of the remote's time column, or of the view's left edge once
+  /// that column is scrolled out of sight (touch, mouse).
+  DateTime _dayShown() {
+    var at = _cursorSlot ?? DateTime.now();
+    if (_gridHScroll.hasClients && _gridHScroll.position.hasContentDimensions) {
+      final pos = _gridHScroll.position;
+      final x = _xFor(at);
+      if (x < pos.pixels - 1 || x >= pos.pixels + pos.viewportDimension) {
+        at = _windowStart.add(
+            Duration(seconds: (pos.pixels / _pixelsPerMinute * 60).round()));
+      }
+    }
+    final t = at.toLocal();
+    return DateTime(t.year, t.month, t.day);
+  }
+
+  void _syncDay() => _day.value = _dayShown();
+
   /// Wraps the programme grid (see [build]) so [didUpdateWidget] can check
   /// whether focus is genuinely, currently inside the grid right now —
   /// `.hasFocus` is true if *any* block anywhere inside currently has it.
@@ -18613,6 +18647,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     _totalWidth =
         _windowEnd.difference(_windowStart).inMinutes * _pixelsPerMinute;
     _gridHScroll.addListener(_mirrorRuler);
+    _gridHScroll.addListener(_syncDay);
     _gridVScroll.addListener(_mirrorLabels);
     _gridFocusScope.addListener(_onGridFocus);
     // Guide rows load from the EPG database on demand — see
@@ -18975,6 +19010,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
       if (!mounted) return;
       _checkWindowStale();
       _followLive();
+      _syncDay();
       setState(() {});
     });
   }
@@ -19103,6 +19139,8 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     }
     widget.epg.guideRowsLoaded.removeListener(_onGuideRowsLoaded);
     _gridHScroll.removeListener(_mirrorRuler);
+    _gridHScroll.removeListener(_syncDay);
+    _day.dispose();
     _gridVScroll.removeListener(_mirrorLabels);
     _gridHScroll.dispose();
     _rulerHScroll.dispose();
@@ -19414,6 +19452,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     _scheduleDetails(rowIndex, program);
     if (_guideDrivenFocus) {
       _guideDrivenFocus = false;
+      _syncDay();
       return;
     }
     // Focus arrived from outside the guide's own Up/Down/Left/Right
@@ -19427,6 +19466,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
           program.start.isBefore(_windowStart) ? _windowStart : program.start;
       _cursorSlot = _floorToSlot(start);
     }
+    _syncDay();
   }
 
   /// The time column Up/Down keep: the start of the programme Left/Right
@@ -19979,31 +20019,35 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
           height: _rulerHeight,
           child: Row(
             children: [
-              if (widget.onPickDay case final onPickDay?)
-                SizedBox(
-                  width: _channelColumnWidth,
-                  child: Row(
-                    children: [
-                      _TimelineFilterButton(
-                        focusNode: widget.filterFocusNode,
-                        onPressed: widget.onFilterToggle,
-                        width: _rulerHeight + 12,
+              SizedBox(
+                key: const ValueKey('guide-channel-column'),
+                width: _channelColumnWidth,
+                child: Row(
+                  children: [
+                    _TimelineFilterButton(
+                      focusNode: widget.filterFocusNode,
+                      onPressed: widget.onFilterToggle,
+                      width: _rulerHeight + 12,
+                    ),
+                    Expanded(
+                      child: ValueListenableBuilder<DateTime>(
+                        valueListenable: _day,
+                        builder: (context, day, _) {
+                          final onPickDay = widget.onPickDay;
+                          if (onPickDay == null) return _GuideDay(day);
+                          final now = DateTime.now();
+                          return _CatchupDayButton(
+                            focusNode: widget.dayFocusNode!,
+                            label: CatchupDays.dayLabel(
+                                CatchupDays.offsetOf(day, now), now),
+                            onPressed: onPickDay,
+                          );
+                        },
                       ),
-                      Expanded(
-                        child: _CatchupDayButton(
-                          focusNode: widget.dayFocusNode!,
-                          label: widget.dayLabel ?? '',
-                          onPressed: onPickDay,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                _TimelineFilterButton(
-                  focusNode: widget.filterFocusNode,
-                  onPressed: widget.onFilterToggle,
+                    ),
+                  ],
                 ),
+              ),
               VerticalDivider(width: 1, color: _guideLine(context)),
               Expanded(
                 child: Stack(
@@ -20403,7 +20447,18 @@ class _TimeRuler extends StatelessWidget {
               padding: const EdgeInsets.only(left: 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text(timeFormat.format(tick),
+                child: Text.rich(
+                    TextSpan(children: [
+                      // Midnight: the day that starts there.
+                      if (tick.hour == 0 && tick.minute == 0)
+                        TextSpan(
+                            text: '${TimeFormat.day(tick)}  ',
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w700)),
+                      TextSpan(text: timeFormat.format(tick)),
+                    ]),
+                    maxLines: 1,
                     style: filament
                         ? Filament.mono(9.5)
                         : const TextStyle(color: Colors.white70, fontSize: 12)),
@@ -20432,6 +20487,51 @@ class _TimeRuler extends StatelessWidget {
   }
 }
 
+/// The day the guide is on, right of its search button: "Friday Dec 25", in
+/// the theme's colour once it isn't today.
+class _GuideDay extends StatelessWidget {
+  const _GuideDay(this.day);
+
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = TimeFormat.isDay(day, DateTime.now());
+    final accent = Theme.of(context).colorScheme.primary;
+    final style = Filament.isOn(context)
+        ? Filament.mono(9.5)
+        : const TextStyle(color: Colors.white70, fontSize: 13);
+    return LayoutBuilder(
+      builder: (context, box) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          // Never cut: smaller where the column is narrow (Logos only).
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                    text: (box.maxWidth < 120
+                            ? DateFormat.E()
+                            : DateFormat.EEEE())
+                        .format(day),
+                    style: TextStyle(
+                        color: today ? Colors.white : accent,
+                        fontWeight: FontWeight.w700)),
+                TextSpan(text: '  ${DateFormat.MMMd().format(day)}'),
+              ]),
+              key: const ValueKey('guide-day'),
+              maxLines: 1,
+              style: today ? style : style.copyWith(color: accent),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Sits above the channel column, where [_TimelineGuideState]'s ruler row
 /// previously had nothing but a bare spacer — opens
 /// [_TvHomeScreenState._buildTimelineFilterBar] to narrow a large group's
@@ -20442,7 +20542,7 @@ class _TimelineFilterButton extends StatefulWidget {
   const _TimelineFilterButton(
       {required this.focusNode,
       required this.onPressed,
-      this.width,
+      required this.width,
       this.icon = Icons.search,
       this.label,
       this.semanticLabel});
@@ -20450,9 +20550,9 @@ class _TimelineFilterButton extends StatefulWidget {
   final FocusNode focusNode;
   final VoidCallback onPressed;
 
-  /// Null = the whole channel column. The Catch-up group's day button
-  /// ([_CatchupDayButton]) is this button with [icon], [label] and a ▾.
-  final double? width;
+  /// The Catch-up group's day button ([_CatchupDayButton]) is this button
+  /// with [icon], [label] and a ▾.
+  final double width;
   final IconData icon;
   final String? label;
   final String? semanticLabel;
@@ -20475,7 +20575,7 @@ class _TimelineFilterButtonState extends State<_TimelineFilterButton> {
     final iconColor = _focused ? scheme.tertiary : Colors.white70;
     final label = widget.label;
     return SizedBox(
-      width: widget.width ?? _TimelineGuideState._channelColumnWidth,
+      width: widget.width,
       height: _TimelineGuideState._rulerHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -21026,10 +21126,15 @@ class _GuideRowDetailsState extends State<_GuideRowDetails> {
             SizedBox(height: small ? 1 : 2),
             Row(
               children: [
-                Text(
-                    '${TimeFormat.hm.format(program.start.toLocal())} – '
-                    '${TimeFormat.hm.format(program.stop.toLocal())}',
-                    style: lineStyle),
+                Flexible(
+                  flex: live ? 0 : 1,
+                  child: Text(
+                      '${live ? TimeFormat.hm.format(program.start.toLocal()) : TimeFormat.hmOn(program.start.toLocal())} – '
+                      '${TimeFormat.hm.format(program.stop.toLocal())}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: lineStyle),
+                ),
                 if (live) ...[
                   const SizedBox(width: 10),
                   SizedBox(
@@ -22138,7 +22243,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
     if (p == null) {
       return widget.placeholderLabel ?? tr('No guide information');
     }
-    return '${p.title}, ${TimeFormat.hm.format(p.start.toLocal())} – '
+    return '${p.title}, ${TimeFormat.hmOn(p.start.toLocal())} – '
         '${TimeFormat.hm.format(p.stop.toLocal())}';
   }
 

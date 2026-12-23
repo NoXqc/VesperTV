@@ -32,6 +32,14 @@
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },
   {
+    "id": "998b68cc91bd009b",
+    "category": "Live TV",
+    "title": "Which day the guide is on",
+    "answer": "The weekday and date you are looking at are written above the channel names, beside the search button. They turn the theme's colour when it isn't today. Going forward or back with the arrows, the time line writes the new day at midnight, and a programme on another day shows its day in front of its time in the details. In the Catch-up group this place is the Go to a day button.",
+    "controls": "Timeline guide · the day above the channel names",
+    "url": "https://vespertv.app/remote.html#Live%20TV"
+  },
+  {
     "id": "ce227ba058e30ed4",
     "category": "Live TV",
     "title": "Back to now in the guide",

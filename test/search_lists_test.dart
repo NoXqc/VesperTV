@@ -19,11 +19,14 @@ import 'package:nox_iptv/widgets/desktop_row_scroller.dart';
 import 'package:nox_iptv/widgets/glass_filter_chip.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:nox_iptv/widgets/search_list_tiles.dart';
+import 'package:nox_iptv/utils/poster_look.dart';
 import 'package:nox_iptv/utils/typing_pause.dart';
 import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
 import 'package:nox_iptv/widgets/vesper_keyboard.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'whole_card.dart';
 
 /// [live] TSN channels; [vod] movies and one show (M3U, no catalog
 /// database).
@@ -927,4 +930,41 @@ void main() {
       await done(tester);
     });
   });
+
+  // Owner, 2026-12-23: the rows cut the top off the focused poster.
+  for (final (name, look) in const [
+    ('the usual cards', PosterLook()),
+    ('bigger, wider cards', PosterLook(sizeStep: 6, widthStep: 8)),
+    ('the biggest cards', PosterLook(sizeStep: 8, heightStep: 12)),
+  ]) {
+    testWidgets('the focused card of a row keeps its top: $name',
+        (tester) async {
+      await pump(tester, vod: 5, size: const Size(960, 540));
+      addTearDown(() => PosterLook.current = PosterLook.standard);
+      prefs.setPosterLook(look);
+      await tester.pumpAndSettle();
+      expect(PosterLook.current, look);
+      Rect? drawn;
+      var seen = 0;
+      for (var i = 0; i < 12 && focused() != 'TSN Story series'; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        if (focused() == 'switch' || focused() == '?') continue;
+        drawn = expectFocusedCardWhole(tester, sides: false);
+        // Clear of the heading's words above it.
+        for (final label in ['Live TV', 'Movies', 'TV Shows']) {
+          final at = find.text(label);
+          if (at.evaluate().isEmpty) continue;
+          final words = tester.getRect(at);
+          if (words.top < drawn.top) {
+            expect(drawn.top, greaterThanOrEqualTo(words.bottom - 1),
+                reason: '${focused()} under $label');
+          }
+        }
+        seen++;
+      }
+      expect(focused(), 'TSN Story series');
+      expect(seen, greaterThanOrEqualTo(3));
+      await done(tester);
+    });
+  }
 }

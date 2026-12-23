@@ -44,6 +44,7 @@ import '../widgets/title_hold_menu.dart';
 import '../widgets/vod_group_pick.dart';
 import '../utils/poster_look.dart';
 import '../widgets/poster_card.dart';
+import '../widgets/row_side_clip.dart';
 import '../widgets/search_list_tiles.dart';
 import '../widgets/search_source_menu.dart';
 import '../widgets/settings_scaffold.dart';
@@ -2533,16 +2534,21 @@ class _SearchScreenState extends State<SearchScreen> {
         entries.add(const SizedBox(height: 16));
         continue;
       }
+      final cards = row.posterHeight +
+          PosterCard.titleHeight * _scale +
+          12 +
+          (_sourceNames == null && !row.hasSource
+              ? 0
+              : PosterCard.sourceHeight * _scale);
+      // The focused card grows 5 % of the row's height upwards (8 px of it
+      // are under the heading already): the row used to cut it flat, as the
+      // Media Hub watch list did (owner, 2026-12-23).
+      final zoomRoom = math.max(6.0, cards * 0.05 - 6);
       entries.add(
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: SizedBox(
-            height: row.posterHeight +
-                PosterCard.titleHeight * _scale +
-                12 +
-                (_sourceNames == null && !row.hasSource
-                    ? 0
-                    : PosterCard.sourceHeight * _scale),
+            height: zoomRoom + cards,
             child: Focus(
               canRequestFocus: false,
               skipTraversal: true,
@@ -2553,14 +2559,19 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               child: _SideRow(
                 // The arrows centre on the pictures, not the names.
+                arrowTop: zoomRoom,
                 arrowHeight: row.posterHeight,
-                builder: (controller) => ListView(
-                  controller: controller,
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  // The next card is always built, so [_keepInRow] sees it.
-                  scrollCacheExtent: ScrollCacheExtent.pixels(_cardWidth * 2),
-                  children: row.children,
+                // Cut at the sides only: the focused card draws past the row.
+                builder: (controller) => RowSideClip(
+                  child: ListView(
+                    controller: controller,
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    padding: EdgeInsets.fromLTRB(10, zoomRoom, 10, 0),
+                    // The next card is always built, so [_keepInRow] sees it.
+                    scrollCacheExtent: ScrollCacheExtent.pixels(_cardWidth * 2),
+                    children: row.children,
+                  ),
                 ),
               ),
             ),
@@ -2581,10 +2592,13 @@ class _SearchScreenState extends State<SearchScreen> {
 /// arrows at both ends while the pointer is over it, as the Media Hub's rows
 /// ([DesktopRowScroller]). TV and phones: the list alone.
 class _SideRow extends StatefulWidget {
-  const _SideRow({required this.builder, this.arrowHeight});
+  const _SideRow({required this.builder, this.arrowTop = 0, this.arrowHeight});
 
   /// The list, with [controller] on computers (null elsewhere).
   final Widget Function(ScrollController? controller) builder;
+
+  /// [DesktopRowScroller.arrowTop], [DesktopRowScroller.arrowHeight].
+  final double arrowTop;
   final double? arrowHeight;
 
   @override
@@ -2606,6 +2620,7 @@ class _SideRowState extends State<_SideRow> {
     final controller = _controller ??= ScrollController();
     return DesktopRowScroller(
       controller: controller,
+      arrowTop: widget.arrowTop,
       arrowHeight: widget.arrowHeight,
       child: widget.builder(controller),
     );

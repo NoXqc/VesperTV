@@ -15,6 +15,16 @@ class TimeFormat {
       '${DateFormat('yyyy-MM-dd').format(t)} ${hm.format(t)}';
 
   /// "Fri, Oct 16 21:30" — locale-aware day + [hm].
-  static String dayTime(DateTime t) =>
-      '${DateFormat.MMMEd().format(t)} ${hm.format(t)}';
+  static String dayTime(DateTime t) => '${day(t)} ${hm.format(t)}';
+
+  /// "Fri, Oct 16", as the language writes it.
+  static String day(DateTime t) => DateFormat.MMMEd().format(t);
+
+  /// [hm], with the day in front when it isn't [now]'s (null = today's).
+  static String hmOn(DateTime t, {DateTime? now}) =>
+      isDay(t, now ?? DateTime.now()) ? hm.format(t) : dayTime(t);
+
+  /// [t] is on [day]'s calendar day.
+  static bool isDay(DateTime t, DateTime day) =>
+      t.year == day.year && t.month == day.month && t.day == day.day;
 }

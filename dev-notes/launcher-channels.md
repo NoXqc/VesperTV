@@ -108,6 +108,7 @@ games no channel carries included.
 | `poster_art_uri` | `content://com.nox.nox_iptv.launcherart/<hash>.png`, 640x360 PNG drawn by us, 16:9; read it with `ContentResolver.openInputStream`, no permission needed. A new score = a new address |
 | `live` | 1 while it's on |
 | `intent_uri` | `intent:` link to start as it is; opens the game's channel, else Sports Trak |
+| `internal_provider_id` | `today:` + 16 characters: the game's own id (league + game id). Never changes while the score, state or picture does; two games between the same teams have two. The link's `k` is the same. Vesper Home tells games apart by it (KC900, 2026-12-23): keep it |
 
 The link's data carries `league` (Sports Trak's id: `nhl`), `start` (UTC, ISO 8601; the day alone, `2027-03-06`, when the source gives no start time: golf, darts), `state` (`pre` / `live` / `final`) and
 `followed=1` for the viewer's own teams: `Intent.parseUri(intentUri, URI_INTENT_SCHEME).getData().getQueryParameter("start")`.

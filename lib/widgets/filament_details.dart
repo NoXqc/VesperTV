@@ -14,6 +14,7 @@ class FilamentDetails extends StatelessWidget {
     super.key,
     required this.channel,
     required this.title,
+    this.day,
     this.start,
     this.stop,
     this.done,
@@ -23,6 +24,9 @@ class FilamentDetails extends StatelessWidget {
   /// Null when [title] already is the channel (no programme known).
   final String? channel;
   final String title;
+
+  /// The day it is on ("Fri, Dec 25"), before [start]; null = today.
+  final String? day;
 
   /// As shown ("14:00", "2:00 PM").
   final String? start, stop;
@@ -86,7 +90,8 @@ class FilamentDetails extends StatelessWidget {
               if (start != null && stop != null) ...[
                 const SizedBox(height: 7),
                 Row(children: [
-                  Text(start!, style: Filament.mono(9.5)),
+                  Text(day == null ? start! : '$day  $start',
+                      style: Filament.mono(9.5)),
                   const SizedBox(width: 9),
                   Expanded(
                       child: SizedBox(

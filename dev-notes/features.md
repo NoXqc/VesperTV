@@ -3083,3 +3083,13 @@ Owner: "build the split tunelling between LIVE TV / on demand ... My box gets 70
 - Kept beside the tunnels (`liveOnly` in `no_backup/wireguard.json`; `vesper_wireguard_live_only` elsewhere), never synced / transferred / in backups. Taking the tunnel off forgets it: a tunnel given later carries everything.
 - Media Hub titles, recordings and downloads were outside the tunnel already.
 - Tests: playlist_wireguard_test "Live TV only" (6), wireguard_no_backup_test, playlist_manager_screen_test (with the remote). Checked on the Android TV emulator (1408) with `android/wireguard/testpeer` and a film on another server: Everything = the film is asked about and never reaches its server; Live TV only = it plays at once from its server, the live channel, list and guide through the tunnel. Not on a box or against a real VPN / provider.
+
+## Timeline guide: which day it is on (2026-12-23, `claude/hub-speed`)
+
+A user's suggestion (Fire TV Stick / Cube): "forward EPG 2 days should display Friday (possibly 25/12/2026) along with the time. EPG back should follow same format".
+
+- `_GuideDay` (tv_home_screen.dart), above the channel names: "Friday Dec 25" in the app's language, white today, the theme's colour on another day; the short weekday under 120 px (Logos only), scaled down rather than cut. Not a focus target. The search button beside it is an icon's width in every group now.
+- `_dayShown`: the day of the remote's time column (`_cursorSlot`, null = now) while it is in view, else the view's left edge (touch, mouse). A wide screen at a window's end can't put the picked time at the left edge: the edge alone said the day before. `_day` changes only when a day is crossed.
+- The Catch-up group keeps its button (Today / Yesterday / Sat 29) in that place; its words follow `_day` instead of the window's middle.
+- `_TimeRuler`: the tick at 00:00 has the day in front. `TimeFormat.day / hmOn / isDay`; the info panel, Filament's details, the details under a row and TalkBack say the day of a programme that isn't today's (a programme on now never does).
+- Tests: guide_day_test (4: forward two days and back to now, into the past, Logos only, Up to the search button), catchup_days_guide_test.

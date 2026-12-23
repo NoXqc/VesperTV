@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_models.dart';
@@ -12,9 +11,10 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/vesper_ai/watch_list.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/poster_look.dart';
-import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'whole_card.dart';
 
 class _Cache extends ArchiveCache {
   @override
@@ -202,35 +202,7 @@ void main() {
       void whole(int i) {
         expect(FocusManager.instance.primaryFocus?.debugLabel,
             'hub-watch-movie-$i');
-        final card = FocusManager.instance.primaryFocus!.context!
-            .findAncestorWidgetOfExactType<PosterCard>()!;
-        final poster = find
-            .descendant(
-                of: find.byWidget(card), matching: find.byType(Container))
-            .first;
-        final box = tester.renderObject<RenderBox>(poster);
-        // As drawn: with the zoom.
-        final drawn = MatrixUtils.transformRect(
-            box.getTransformTo(null), Offset.zero & box.size);
-        expect(drawn.height, greaterThan(box.size.height * 1.09),
-            reason: 'zoomed');
-        // Every clip above it lets all of it through.
-        RenderObject child = box;
-        for (var up = box.parent; up != null; up = up.parent) {
-          // A custom clip only says its own box there: ask it.
-          final clip = up is RenderClipRect && up.clipper != null
-              ? up.clipper!.getClip(up.size)
-              : up.describeApproximatePaintClip(child);
-          if (clip != null) {
-            final seen =
-                MatrixUtils.transformRect(up.getTransformTo(null), clip);
-            final cut = '$up cuts card $i: $drawn in $seen';
-            expect(seen.top, lessThanOrEqualTo(drawn.top), reason: cut);
-            expect(seen.left, lessThanOrEqualTo(drawn.left), reason: cut);
-            expect(seen.right, greaterThanOrEqualTo(drawn.right), reason: cut);
-          }
-          child = up;
-        }
+        final drawn = expectFocusedCardWhole(tester);
         // And it stays clear of the row's title.
         expect(
             drawn.top,
