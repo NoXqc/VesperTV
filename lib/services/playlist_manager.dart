@@ -5643,8 +5643,8 @@ class PlaylistManager extends ChangeNotifier {
   /// one turned off in this profile but on in another stays loaded for the
   /// household, and asked "Update content now?" at every launch of the
   /// profile that doesn't use it (owner, 2026-12-19: "the playlist has
-  /// always been off"). Update Content itself, the closed-app job and the
-  /// other profile's own launches still update it.
+  /// always been off"). The closed-app job and the other profile's own
+  /// launches still update it ([runFullCatalogSync]).
   bool needsFullSync() =>
       _enabledSessionsSorted.any((s) => s.needsFullSync());
 
@@ -5654,8 +5654,8 @@ class PlaylistManager extends ChangeNotifier {
       .where((s) => s.needsFullSync())
       .every((s) => s.profile.autoSync);
 
-  /// Runs every enabled Xtream playlist's full sync in turn (not in
-  /// parallel — the blocking "Updating Content" screen shows one
+  /// Runs the full sync of every Xtream playlist the viewer in use sees in
+  /// turn (not in parallel — the blocking "Updating Content" screen shows one
   /// playlist's progress at a time via [_foregroundSession], which would
   /// be meaningless if several ran concurrently). Used by both the
   /// automatic launch-time sync (main.dart, gated by [needsFullSync]) and
@@ -5665,10 +5665,30 @@ class PlaylistManager extends ChangeNotifier {
   /// [dueM3u]: the launch-time sync also reads again the M3U links that are
   /// due (Update content every, [PlaylistSession.updatesOnSchedule]). The
   /// manual Update Content leaves them to its own download of every M3U.
-  Future<void> runFullCatalogSync({bool dueM3u = false}) async {
+  ///
+  /// The playlists only other profiles use stay out (owner, 2026-12-23:
+  /// "a bunch of update catalog right now but I only have one playlist
+  /// active": the question asked about his one, the answer read five). They
+  /// keep their own updates: [runDueCatalogSync] while nobody uses the
+  /// device, and their profile's own launches and Update Content. At launch
+  /// one joins in only when none of those has reached it for
+  /// [othersLeftFor]. [everyProfile]: all of them, after Clear cache emptied
+  /// every catalog.
+  Future<void> runFullCatalogSync(
+      {bool dueM3u = false, bool everyProfile = false}) async {
+    final own = everyProfile ? _loadedSessionsSorted : _enabledSessionsSorted;
+    final left = [
+      for (final s in _loadedSessionsSorted)
+        if (!own.contains(s)) s
+    ];
+    final late = dueM3u ? left.where(_leftBehind).toList() : const [];
+    final sessions = <PlaylistSession>[...own, ...late];
+    debugPrint('CatalogSync: ${own.length} playlist(s) of this profile'
+        '${left.isEmpty ? '' : ', ${left.length} only other profiles use'
+            '${late.isEmpty ? '' : ' (${late.length} long overdue: read too)'}'}');
     _fullSyncStarted();
     try {
-      for (final session in _loadedSessionsSorted.where((s) => s.isXtream)) {
+      for (final session in sessions.where((s) => s.isXtream)) {
         // Update Content reads every part the playlist's switches allow; the
         // launch update, a playlist with its own parts / Live TV interval,
         // only what is due (a playlist with the usual settings is read whole
@@ -5683,7 +5703,7 @@ class PlaylistManager extends ChangeNotifier {
       }
       if (dueM3u) {
         for (final session
-            in _loadedSessionsSorted.where((s) => s.needsFullSync()).toList()) {
+            in sessions.where((s) => s.needsFullSync()).toList()) {
           if (session.isXtream) continue;
           _foregroundSession = session;
           notifyListeners();
@@ -5696,6 +5716,17 @@ class PlaylistManager extends ChangeNotifier {
     _invalidateFavoriteCatalog(clear: true);
     await ensureFavoriteCatalogLoaded();
   }
+
+  /// How long past due another profile's playlist waits for its own updates
+  /// before a launch reads it too: only a device that is never left on
+  /// unused gets there.
+  static const othersLeftFor = Duration(days: 3);
+
+  /// [othersLeftFor] past due. Never read at all isn't: its profile's own
+  /// launch asks about it, and opening a category loads it.
+  bool _leftBehind(PlaylistSession s) =>
+      (!s.isXtream || _storage.getLastFullSyncAt(s.profile.id) != null) &&
+      s.needsFullSync(early: -othersLeftFor);
 
   /// A due M3U link's update: the link again ([PlaylistSession
   /// .runScheduledM3uUpdate]: a bad answer keeps the saved list), or its

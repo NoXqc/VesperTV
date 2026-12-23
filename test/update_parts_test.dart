@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/playlist_profile.dart';
+import 'package:nox_iptv/models/viewer_profile.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/content_updates.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
@@ -452,6 +453,92 @@ void main() {
         expect(asked('get_live_streams'), isTrue);
         expect(asked('get_vod_categories'), isTrue);
         expect(asked('get_series'), isFalse);
+      });
+
+      // Owner, 2026-12-23: "a bunch of update catalog right now but I only
+      // have one playlist active": the launch question was about his one, the
+      // answer read the five every profile on the box uses.
+      group('the playlists only other profiles use', () {
+        final hourAgo = DateTime.now().subtract(const Duration(hours: 1));
+        final dueSince = DateTime.now().subtract(const Duration(hours: 30));
+        final longDue = DateTime.now().subtract(const Duration(days: 5));
+
+        bool readNow(String id) =>
+            storage.getLastFullSyncAt(id)?.isAfter(hourAgo) ?? false;
+
+        Future<void> household({bool theirsRead = true}) async {
+          await storage.setViewerProfiles([
+            ViewerProfile.main(),
+            ViewerProfile(
+                id: 'wife',
+                name: 'Wife',
+                colorIndex: 1,
+                isRestricted: false,
+                createdAt: DateTime(2026))
+          ]);
+          final server = local().xtreamServer!;
+          // Theirs first in the list: order must not matter.
+          await manager.addPlaylist(profile(id: 'theirs', server: server));
+          await manager.addPlaylist(profile(id: 'mine', server: server));
+          await manager.setPlaylistShown('theirs', false);
+          await storage.setLastFullSyncAt('mine', dueSince);
+          if (theirsRead) await storage.setLastFullSyncAt('theirs', dueSince);
+          requests.clear();
+        }
+
+        test('the launch update leaves them to their own updates', () async {
+          await household();
+          expect(manager.needsFullSync(), isTrue);
+          await manager.runFullCatalogSync(dueM3u: true);
+          expect(readNow('mine'), isTrue);
+          expect(readNow('theirs'), isFalse);
+          expect(manager.needsFullSync(), isFalse, reason: 'not asked again');
+          // The job while nobody uses the device still gets them.
+          expect(
+              await manager.runDueCatalogSync(
+                  early: true, closedApp: true, stop: () => false),
+              (1, 1));
+          expect(readNow('theirs'), isTrue);
+        });
+
+        test('Update Content by hand too', () async {
+          await household();
+          await manager.runFullCatalogSync();
+          expect(readNow('mine'), isTrue);
+          expect(readNow('theirs'), isFalse);
+        });
+
+        test('one no update reached for days joins the launch, after mine',
+            () async {
+          await household();
+          await storage.setLastFullSyncAt('theirs', longDue);
+          await manager.runFullCatalogSync();
+          expect(readNow('theirs'), isFalse, reason: 'never by hand');
+          await storage.setLastFullSyncAt('mine', dueSince);
+          await manager.runFullCatalogSync(dueM3u: true);
+          expect(readNow('theirs'), isTrue);
+          expect(
+              storage
+                  .getLastFullSyncAt('mine')!
+                  .isAfter(storage.getLastFullSyncAt('theirs')!),
+              isFalse);
+        });
+
+        test('one just switched on from another device waits too', () async {
+          await household(theirsRead: false);
+          await manager.runFullCatalogSync(dueM3u: true);
+          expect(readNow('mine'), isTrue);
+          expect(storage.getLastFullSyncAt('theirs'), isNull);
+          expect(ContentDue.playlistsDue(storage, DateTime.now()), 1,
+              reason: 'the idle job reads it');
+        });
+
+        test('Clear cache emptied theirs as well: everyProfile', () async {
+          await household();
+          await manager.runFullCatalogSync(everyProfile: true);
+          expect(readNow('mine'), isTrue);
+          expect(readNow('theirs'), isTrue);
+        });
       });
 
       test('a playlist with every part off is never counted or updated',

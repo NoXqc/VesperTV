@@ -9152,14 +9152,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     return _buildBrowseScaffold(rows: rows);
   }
 
-  /// Re-syncs every enabled playlist — Xtream ones via a full catalog
-  /// sync (one confirm covers all of them), M3U ones via a plain re-fetch
-  /// of their flat list.
+  /// Re-syncs every playlist this profile shows — Xtream ones via a full
+  /// catalog sync (one confirm covers all of them), M3U ones via a plain
+  /// re-fetch of their flat list. The ones only other profiles use have
+  /// their own updates ([PlaylistManager.runFullCatalogSync]).
   Future<void> _refreshPlaylist(BuildContext context) async {
     final playlist = context.read<PlaylistManager>();
     if (playlist.profiles.isEmpty) return;
 
-    if (playlist.profiles.any((p) => p.enabled && p.isXtream)) {
+    if (playlist.shownProfiles.any((p) => p.isXtream)) {
       // Shared with Settings > Clear Cache — see its doc comment for why
       // this needed to become a reusable helper rather than living here.
       final didSync = await confirmAndRunFullCatalogSync(context, playlist,
@@ -9168,7 +9169,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
 
     final m3uProfiles =
-        playlist.profiles.where((p) => p.enabled && !p.isXtream).toList();
+        playlist.shownProfiles.where((p) => !p.isXtream).toList();
     if (m3uProfiles.isEmpty || !context.mounted) return;
 
     // M3U mode: no per-category concept to re-sync, just a plain re-fetch

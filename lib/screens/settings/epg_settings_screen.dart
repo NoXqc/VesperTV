@@ -150,7 +150,7 @@ class _EpgSettingsScreenState extends State<EpgSettingsScreen>
     // restart, not mid-session). Offering it immediately here means the
     // user doesn't have to know to relaunch to see it.
     if (playlist.isXtream && mounted) {
-      await confirmAndRunFullCatalogSync(context, playlist);
+      await confirmAndRunFullCatalogSync(context, playlist, everyProfile: true);
     }
   }
 

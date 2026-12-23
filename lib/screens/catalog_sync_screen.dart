@@ -183,9 +183,11 @@ void refreshGuideAfterContentUpdate(EpgService? epg) {
 /// Returns true if the sync actually ran (false if cancelled), so
 /// callers know whether to show their own "content updated" toast.
 /// [beforeRun]: runs once confirmed (TV home stops the background channel).
+/// [everyProfile]: the playlists only other profiles use too (Clear cache
+/// emptied theirs as well), see [PlaylistManager.runFullCatalogSync].
 Future<bool> confirmAndRunFullCatalogSync(
     BuildContext context, PlaylistManager playlist,
-    {Future<void> Function()? beforeRun}) async {
+    {Future<void> Function()? beforeRun, bool everyProfile = false}) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -215,7 +217,7 @@ Future<bool> confirmAndRunFullCatalogSync(
   if (beforeRun != null) await beforeRun();
   if (!context.mounted) return false;
 
-  final syncFuture = playlist.runFullCatalogSync();
+  final syncFuture = playlist.runFullCatalogSync(everyProfile: everyProfile);
   if (!context.mounted) return false;
   await runBehindProgressPage(
     Navigator.of(context),
