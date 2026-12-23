@@ -1,7 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-/// Settings > Appearance > Look > Focus style (owner, 2026-12-08: some
+/// Settings > Appearance > Theme > Focus style (owner, 2026-12-08: some
 /// viewers want less glow and flash). Standard = the app's own focus look
 /// (gold ring, accent fill, glow, Refined finish when on). Quiet:
 /// - a focused card lifts a little (at most [maxZoom]) over a soft dark

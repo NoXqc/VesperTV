@@ -2378,6 +2378,10 @@ class StorageService {
       _prefs.getBool(_vk(AppConstants.keyFilamentBorderless)) ?? false;
   Future<void> setFilamentBorderless(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyFilamentBorderless), value);
+  bool getFilamentNumbers() =>
+      _prefs.getBool(_vk(AppConstants.keyFilamentNumbers)) ?? true;
+  Future<void> setFilamentNumbers(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyFilamentNumbers), value);
   String getFilamentBefore() =>
       _prefs.getString(_vk(AppConstants.keyFilamentBefore)) ?? '';
   Future<void> setFilamentBefore(String value) => value.isEmpty

@@ -17,7 +17,7 @@ import 'package:nox_iptv/utils/oled_black.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Settings > Appearance > Look > OLED black (owner, 2026-12-09): the TV
+/// Settings > Appearance > Theme > OLED black (owner, 2026-12-09): the TV
 /// home's rows lose their dark-blue box (Refined finish's glass, the white
 /// wash) while the remote is elsewhere; the focused row keeps its highlight.
 class _Groups extends PlaylistManager {

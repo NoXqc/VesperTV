@@ -58,6 +58,7 @@ const Set<String> profileKeyNames = {
   AppConstants.keyDeepBlueBefore,
   AppConstants.keyFilament,
   AppConstants.keyFilamentBorderless,
+  AppConstants.keyFilamentNumbers,
   AppConstants.keyFilamentBefore,
   AppConstants.keyFrostedTabBar,
   AppConstants.keyGameReminders,

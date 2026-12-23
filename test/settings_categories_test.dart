@@ -72,7 +72,7 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowRight);
     expect(focusedLabel(), 'Theme color');
     await key(tester, LogicalKeyboardKey.arrowDown);
-    expect(focusedLabel(), 'Refined finish');
+    expect(focusedLabel(), 'OLED black');
 
     // Left: back on the same category.
     await key(tester, LogicalKeyboardKey.arrowLeft);
@@ -122,7 +122,11 @@ void main() {
     await pump(tester);
     await key(tester, LogicalKeyboardKey.arrowDown); // Appearance
     await key(tester, LogicalKeyboardKey.arrowRight); // Theme color
-    await key(tester, LogicalKeyboardKey.arrowDown); // Refined finish
+    // OLED black, Deep blue, Frost theme, Filament, Refined finish.
+    for (var i = 0; i < 5; i++) {
+      await key(tester, LogicalKeyboardKey.arrowDown);
+    }
+    expect(focusedLabel(), 'Refined finish');
     expect(prefs.refinedFinish, isFalse);
     expect(
         find.text(

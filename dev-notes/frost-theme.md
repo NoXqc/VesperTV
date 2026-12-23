@@ -1,6 +1,6 @@
 # Frost theme
 
-Settings > Appearance > Look > **Frost theme** (owner, 2026-12-14: users find VesperTV "not very modern").
+Settings > Appearance > Theme > **Frost theme** (owner, 2026-12-14: users find VesperTV "not very modern").
 Per viewer (`vesper_frost_theme` through `_vk`, off by default), copied by profile copy. Mockups the owner picked
 from: `C:/Users/aarse/frost-mockups/` (guide variant 3, "TiviMate-like").
 
@@ -128,7 +128,7 @@ never runs them: run one by path, e.g. `flutter test tool/frost_bubble_margin_te
 
 ## Deep blue (2026-12-18, Claude, `claude/deep-blue`)
 Owner: "use the original non frost theme and create a deep blue toggle for it which takes the black and make it deep
-sky blue. Add some shooting stars or golden stars in there to keep our originality." Settings > Appearance > Look >
+sky blue. Add some shooting stars or golden stars in there to keep our originality." Settings > Appearance > Theme >
 **Deep blue** (per viewer `vesper_deep_blue` via `_vk`, off; profile_keys, ProfileCopy look, sync part Appearance by
 default; AI settings key `deep_blue`).
 - Never with Frost or OLED black: `AppPreferences.setDeepBlue` on turns them off and remembers which

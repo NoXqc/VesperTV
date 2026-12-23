@@ -667,8 +667,80 @@ class SettingsCatalog {
       title: tr('Appearance'),
       description: tr('Colours, language, Home, tabs and how lists look.'),
       sections: [
-        SettingsSection(title: tr('Look'), [
+        // Owner, 2026-12-22: OLED black sat far below the other looks;
+        // "create a standalone : theme / UI tab in appearance". The colour
+        // and the looks that take each other's place, then the finish.
+        SettingsSection(title: tr('Theme'), [
           _paletteChoice('palette', prefs),
+          // Owner, 2026-12-09 (a photo of the TV home): no dark-blue boxes
+          // behind the rows, pure black.
+          SettingsToggle(
+              id: 'oled_black',
+              icon: Icons.contrast,
+              title: tr('OLED black'),
+              help: tr(
+                  'A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.'),
+              value: prefs.oledBlack,
+              onChanged: prefs.setOledBlack),
+          // Owner, 2026-12-18 (utils/deep_blue.dart): the original look,
+          // the black made a night-sky blue with golden stars.
+          SettingsToggle(
+              id: 'deep_blue',
+              icon: Icons.nights_stay_outlined,
+              title: tr('Deep blue'),
+              help: tr(
+                  'The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.'),
+              value: prefs.deepBlue,
+              onChanged: prefs.setDeepBlue),
+          // Owner, 2026-12-14 (FrostScope): users find the app "not very
+          // modern"; frosted glass beside plain black.
+          SettingsToggle(
+              id: 'frost_theme',
+              icon: Icons.blur_on,
+              title: tr('Frost theme'),
+              help: tr(
+                  'Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.'),
+              value: prefs.frostTheme,
+              onChanged: prefs.setFrostTheme),
+          // Owner, 2026-12-22 (utils/filament.dart).
+          SettingsChoice(
+              id: 'filament',
+              icon: Icons.electric_bolt_outlined,
+              title: tr('Filament'),
+              help: tr(
+                  'Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.'),
+              options: [
+                SettingsOption('', tr('Filament off')),
+                SettingsOption('black', tr('Black')),
+                SettingsOption('oxblood', tr('Oxblood (very dark red)')),
+                SettingsOption('forest', tr('Forest (very dark green)')),
+              ],
+              selected: prefs.filament,
+              // The row has no room for "(very dark red)".
+              valueText: switch (prefs.filament) {
+                'oxblood' => tr('Oxblood (very dark red)').split(' (').first,
+                'forest' => tr('Forest (very dark green)').split(' (').first,
+                _ => null,
+              },
+              onPick: prefs.setFilament),
+          if (prefs.filament.isNotEmpty) ...[
+            SettingsToggle(
+                id: 'filament_borderless',
+                icon: Icons.border_clear,
+                title: tr('Borderless'),
+                help: tr(
+                    'Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.'),
+                value: prefs.filamentBorderless,
+                onChanged: prefs.setFilamentBorderless),
+            SettingsToggle(
+                id: 'filament_numbers',
+                icon: Icons.format_list_numbered,
+                title: tr('Group numbers'),
+                help: tr(
+                    'The numbers beside the groups in Filament. Off: only the names. Just for this profile.'),
+                value: prefs.filamentNumbers,
+                onChanged: prefs.setFilamentNumbers),
+          ],
           SettingsToggle(
               id: 'refined_finish',
               icon: Icons.auto_awesome_outlined,
@@ -690,50 +762,8 @@ class SettingsCatalog {
               ],
               selected: prefs.quietFocus ? 'quiet' : 'standard',
               onPick: (v) => prefs.setQuietFocus(v == 'quiet')),
-          // Owner, 2026-12-14 (FrostScope): users find the app "not very
-          // modern"; frosted glass beside plain black.
-          SettingsToggle(
-              id: 'frost_theme',
-              icon: Icons.blur_on,
-              title: tr('Frost theme'),
-              help: tr(
-                  'Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.'),
-              value: prefs.frostTheme,
-              onChanged: prefs.setFrostTheme),
-          // Owner, 2026-12-18 (utils/deep_blue.dart): the original look,
-          // the black made a night-sky blue with golden stars.
-          SettingsToggle(
-              id: 'deep_blue',
-              icon: Icons.nights_stay_outlined,
-              title: tr('Deep blue'),
-              help: tr(
-                  'The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.'),
-              value: prefs.deepBlue,
-              onChanged: prefs.setDeepBlue),
-          // Owner, 2026-12-22 (utils/filament.dart).
-          SettingsChoice(
-              id: 'filament',
-              icon: Icons.electric_bolt_outlined,
-              title: tr('Filament'),
-              help: tr(
-                  'Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.'),
-              options: [
-                SettingsOption('', tr('Filament off')),
-                SettingsOption('black', tr('Black')),
-                SettingsOption('oxblood', tr('Oxblood (very dark red)')),
-                SettingsOption('forest', tr('Forest (very dark green)')),
-              ],
-              selected: prefs.filament,
-              onPick: prefs.setFilament),
-          if (prefs.filament.isNotEmpty)
-            SettingsToggle(
-                id: 'filament_borderless',
-                icon: Icons.border_clear,
-                title: tr('Borderless'),
-                help: tr(
-                    'Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.'),
-                value: prefs.filamentBorderless,
-                onChanged: prefs.setFilamentBorderless),
+        ]),
+        SettingsSection(title: tr('Look'), [
           SettingsToggle(
               id: 'minimalist',
               icon: Icons.crop_square,
@@ -826,16 +856,6 @@ class SettingsCatalog {
               ],
               selected: prefs.columnLines,
               onPick: prefs.setColumnLines),
-          // Owner, 2026-12-09 (a photo of the TV home): no dark-blue boxes
-          // behind the rows, pure black.
-          SettingsToggle(
-              id: 'oled_black',
-              icon: Icons.contrast,
-              title: tr('OLED black'),
-              help: tr(
-                  'A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.'),
-              value: prefs.oledBlack,
-              onChanged: prefs.setOledBlack),
           // Owner, 2026-12-11: the guide's writing in the groups' colours
           // or the theme's.
           SettingsChoice(

@@ -1,7 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Settings > Appearance > Look > Focus style: Standard / Quiet (owner,
+// Settings > Appearance > Theme > Focus style: Standard / Quiet (owner,
 // 2026-12-08: "less flashy") + the Graphite palette.
 
 import 'dart:convert';

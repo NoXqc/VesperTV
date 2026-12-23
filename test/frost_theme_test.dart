@@ -29,7 +29,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Settings > Appearance > Look > Frost theme (utils/frost_look.dart): off
+/// Settings > Appearance > Theme > Frost theme (utils/frost_look.dart): off
 /// keeps today's TV home; on draws the columns, the guide and its blocks
 /// on baked glass (one small image per kind, never one per row).
 Channel _ch(String id, String name) => Channel(

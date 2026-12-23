@@ -100,21 +100,24 @@ class AppPreferences extends ChangeNotifier {
   /// on them (per viewer, off; `OledBlack`). Off until loaded.
   bool oledBlack = false;
 
-  /// Settings > Appearance > Look > Frost theme (`FrostScope`). Per viewer,
+  /// Settings > Appearance > Theme > Frost theme (`FrostScope`). Per viewer,
   /// off until loaded.
   bool frostTheme = false;
 
-  /// Settings > Appearance > Look > Deep blue (`DeepBlue`): the original
+  /// Settings > Appearance > Theme > Deep blue (`DeepBlue`): the original
   /// look on a night-sky blue with golden stars. Per viewer, off until
   /// loaded. Never with Frost or OLED black ([deepBlueOn]).
   bool deepBlue = false;
 
-  /// Settings > Appearance > Look > Filament: '' or a `FilamentGround` id.
+  /// Settings > Appearance > Theme > Filament: '' or a `FilamentGround` id.
   /// Per viewer, off until loaded.
   String filament = '';
 
   /// Filament without its lines.
   bool filamentBorderless = false;
+
+  /// Filament's numbers beside the groups; off = only the names.
+  bool filamentNumbers = true;
 
   /// Filament's ground as it shows; null = off, or another look is on.
   FilamentGround? get filamentOn => frostTheme || oledBlack || deepBlue
@@ -168,6 +171,12 @@ class AppPreferences extends ChangeNotifier {
   void setFilamentBorderless(bool value) {
     filamentBorderless = value;
     _storage.setFilamentBorderless(value);
+    notifyListeners();
+  }
+
+  void setFilamentNumbers(bool value) {
+    filamentNumbers = value;
+    _storage.setFilamentNumbers(value);
     notifyListeners();
   }
 
@@ -1018,6 +1027,7 @@ class AppPreferences extends ChangeNotifier {
     deepBlue = _storage.getDeepBlue();
     filament = _storage.getFilament();
     filamentBorderless = _storage.getFilamentBorderless();
+    filamentNumbers = _storage.getFilamentNumbers();
     guideTextColor = _storage.getGuideTextColor();
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();
@@ -1126,6 +1136,7 @@ class AppPreferences extends ChangeNotifier {
     deepBlue = _storage.getDeepBlue();
     filament = _storage.getFilament();
     filamentBorderless = _storage.getFilamentBorderless();
+    filamentNumbers = _storage.getFilamentNumbers();
     guideTextColor = _storage.getGuideTextColor();
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();

@@ -5768,7 +5768,7 @@ const Map<String, String> kPt = {
   "Get help shows a code. The person helping types it in VesperTV (Settings > Help > Remote assistance > Help someone) or at pair.vespertv.app/help, then sees this screen and presses its buttons. You say yes first, and you can stop it any time. Help someone is the other way round: you see their VesperTV and press its buttons.": "«Receber ajuda» mostra um código. A pessoa que o ajuda escreve-o no VesperTV (Definições > Ajuda > Assistência remota > Ajudar alguém) ou em pair.vespertv.app/help, depois vê este ecrã e carrega nos seus botões. Diz primeiro que sim e pode parar a qualquer momento. «Ajudar alguém» é o contrário: vê o VesperTV da pessoa e carrega nos botões dela.",
   "{name} is helping you · Hold Back to stop": "{name} está a ajudar · Mantenha Voltar premido para parar",
   "{name} is helping you · Stop it in Settings > Help": "{name} está a ajudar · Pare em Definições > Ajuda",
-  // Settings > Appearance > Look > OLED black (2026-12-09).
+  // Settings > Appearance > Theme > OLED black (2026-12-09).
   "OLED black": "Preto OLED",
   "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
       "Um fundo preto puro, sem caixas atrás das linhas: só o ícone e o texto, até o comando estar numa linha. Só para este perfil.",
@@ -7185,7 +7185,7 @@ const Map<String, String> kPt = {
       "Não é possível anular.",
   "Erase":
       "Apagar",
-  // Settings > Appearance > Look > Filament (2026-12-22).
+  // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Filamento",
   "Thin lines and big type instead of boxes, on black, very dark red or very dark green. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Deep blue off. Just for this profile.":
@@ -7200,7 +7200,11 @@ const Map<String, String> kPt = {
       "Sem linhas",
   "Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.":
       "Filamento sem as suas linhas entre filas, programas e colunas. A luz continua a passar por onde estavam. Apenas para este perfil.",
-  // Settings > Appearance > Look > Deep blue (2026-12-18).
+  "Group numbers":
+      "Números dos grupos",
+  "The numbers beside the groups in Filament. Off: only the names. Just for this profile.":
+      "Os números ao lado dos grupos em Filamento. Desligado: apenas os nomes. Apenas para este perfil.",
+  // Settings > Appearance > Theme > Deep blue (2026-12-18).
   "Deep blue":
       "Azul profundo",
   "The original look on a deep night-sky blue with golden stars, and now and then a shooting star. Turns Frost theme and OLED black off. Just for this profile.":

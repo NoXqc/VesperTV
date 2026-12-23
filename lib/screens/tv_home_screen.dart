@@ -9682,6 +9682,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               child: Filament(
                 ground: _filament,
                 borderless: prefs.filamentBorderless,
+                numbers: prefs.filamentNumbers,
                 child: FrostScope(
                   on: _frost,
                   child: FrostBakeScope(
@@ -12017,10 +12018,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                 ? _showGroupSelectionOptions()
                                 : _showGroupOptions(
                                     group.playlistId, group.title),
-                        iconWrap: (icon) => _GroupSelectionIcon(
+                        iconWrap: (icon, gap) => _GroupSelectionIcon(
                             _groupSelection,
                             _groupKey(group.playlistId, group.title),
-                            icon),
+                            icon,
+                            gap: gap),
                         moving: _movingGroupKey ==
                                 _groupKey(group.playlistId, group.title) ||
                             (_movingSelectedGroups &&
@@ -15655,12 +15657,19 @@ class _SelectableRowState extends State<_SelectableRow> {
                 ? scheme.tertiary
                 : Colors.white70;
     final leadingWidget = widget.leading ??
-        (filament != null && widget.ordinal != null
+        (filament != null && filament.numbers && widget.ordinal != null
             ? _FilamentNumber(widget.ordinal!,
                 block ? filament.ground!.edge : scheme.primary)
             : Icon(widget.icon,
                 color: block ? filament.ground!.edge : iconColor,
                 size: _rowIconSize));
+    // Filament without its numbers: only the name (the folded strip keeps an
+    // icon, or it would be empty).
+    final bare = filament != null &&
+        !filament.numbers &&
+        widget.ordinal != null &&
+        widget.leading == null &&
+        !widget.collapsed;
     // Compact UI: one size smaller than the row's own (14 = body text).
     final fontSize = _compactUi ? (widget.fontSize ?? 14) - 1 : widget.fontSize;
 
@@ -15816,8 +15825,10 @@ class _SelectableRowState extends State<_SelectableRow> {
                           )
                         : Row(
                             children: [
-                              leadingWidget,
-                              const SizedBox(width: 10),
+                              if (!bare) ...[
+                                leadingWidget,
+                                const SizedBox(width: 10),
+                              ],
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -16079,8 +16090,10 @@ class _GroupRow extends StatefulWidget {
   final Widget Function(double size, Color color)? iconBuilder;
 
   /// Select… on the groups column: the row's icon, or its tick while
-  /// selecting ([_GroupSelectionIcon]).
-  final Widget Function(Widget icon)? iconWrap;
+  /// selecting ([_GroupSelectionIcon]). `gap` = the room the tick keeps
+  /// before the name when the row has no icon to do it (Filament without
+  /// its numbers).
+  final Widget Function(Widget icon, double gap)? iconWrap;
 
   /// A small line under [label] (Mix playlists in groups: its playlist).
   final String? detail;
@@ -16303,32 +16316,41 @@ class _GroupRowState extends State<_GroupRow> {
 
     // Compact UI: one size smaller (see _SelectableRow).
     final fontSize = _compactUi ? (widget.fontSize ?? 14) - 1 : widget.fontSize;
-    final plainIcon = Stack(
+    // Filament's number takes the plain icon's place; a lock says something
+    // a number doesn't. Without numbers there is only the name (the folded
+    // strip keeps the icon, or it would be empty), and a starred group's star.
+    final numbered = filament != null &&
+        widget.ordinal != null &&
+        widget.iconBuilder == null &&
+        !widget.moving &&
+        (widget.icon == Icons.grid_view_rounded ||
+            widget.icon == Icons.folder_special_outlined);
+    final bare = numbered && !filament.numbers && !widget.collapsed;
+    final star = Icon(Icons.star,
+        size: 12, color: highlighted ? scheme.tertiary : Colors.amber);
+    final fullIcon = Stack(
       clipBehavior: Clip.none,
       children: [
         if (widget.iconBuilder != null && !widget.moving)
           widget.iconBuilder!(_rowIconSize, iconColor)
-        else if (filament != null &&
-            widget.ordinal != null &&
-            !widget.moving &&
-            // A lock says something a number doesn't.
-            (widget.icon == Icons.grid_view_rounded ||
-                widget.icon == Icons.folder_special_outlined))
+        else if (numbered && filament.numbers)
           _FilamentNumber(widget.ordinal!, block ? iconColor : scheme.primary)
         else
           Icon(widget.moving ? Icons.swap_vert : widget.icon,
               color: iconColor, size: _rowIconSize),
         if (widget.isFavorited)
-          Positioned(
-            right: -4,
-            top: -4,
-            child: Icon(Icons.star,
-                size: 12, color: highlighted ? scheme.tertiary : Colors.amber),
-          ),
+          Positioned(right: -4, top: -4, child: star),
       ],
     );
-    final iconWidget =
-        widget.moving ? plainIcon : (widget.iconWrap?.call(plainIcon) ?? plainIcon);
+    final noIcon = bare && !widget.isFavorited;
+    final plainIcon = !bare
+        ? fullIcon
+        : noIcon
+            ? const SizedBox.shrink()
+            : star;
+    final iconWidget = widget.moving
+        ? plainIcon
+        : (widget.iconWrap?.call(plainIcon, noIcon ? 10 : 0) ?? plainIcon);
 
     return Opacity(
       opacity: widget.isPendingHide ? 0.4 : 1.0,
@@ -16456,7 +16478,7 @@ class _GroupRowState extends State<_GroupRow> {
                           : Row(
                               children: [
                                 iconWidget,
-                                const SizedBox(width: 10),
+                                if (!noIcon) const SizedBox(width: 10),
                                 Expanded(
                                   child: _withDetail(
                                     widget.detail,
@@ -20762,10 +20784,11 @@ class _TimelineKeyboardKeyState extends State<_TimelineKeyboardKey> {
 /// nothing otherwise. Listens itself: a tick repaints only this.
 /// A live group's icon, or its tick while Select… on the groups column runs.
 class _GroupSelectionIcon extends StatelessWidget {
-  const _GroupSelectionIcon(this.selection, this.id, this.icon);
+  const _GroupSelectionIcon(this.selection, this.id, this.icon, {this.gap = 0});
   final ValueListenable<Map<String, M3uGroup>?> selection;
   final String id;
   final Widget icon;
+  final double gap;
 
   @override
   Widget build(BuildContext context) =>
@@ -20773,14 +20796,17 @@ class _GroupSelectionIcon extends StatelessWidget {
         valueListenable: selection,
         builder: (context, ticked, _) => ticked == null
             ? icon
-            : Icon(
-                ticked.containsKey(id)
-                    ? Icons.check_circle
-                    : Icons.radio_button_unchecked,
-                size: 20,
-                color: ticked.containsKey(id)
-                    ? Theme.of(context).colorScheme.primary
-                    : Colors.white38),
+            : Padding(
+                padding: EdgeInsets.only(right: gap),
+                child: Icon(
+                    ticked.containsKey(id)
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                    size: 20,
+                    color: ticked.containsKey(id)
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.white38),
+              ),
       );
 }
 

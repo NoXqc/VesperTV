@@ -1,7 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Settings > Appearance > Look > Filament (utils/filament.dart, owner
+// Settings > Appearance > Theme > Filament (utils/filament.dart, owner
 // 2026-12-22): one look at a time, its light, and that nothing moves while
 // the remote does.
 import 'package:flutter/material.dart';
@@ -101,15 +101,18 @@ void main() {
       final prefs = await _prefs({
         AppConstants.keyFilament: 'forest',
         AppConstants.keyFilamentBorderless: true,
+        AppConstants.keyFilamentNumbers: false,
         AppConstants.keyOledBlack: false,
       });
       expect(prefs.filamentOn, FilamentGround.forest);
       expect(prefs.filamentBorderless, isTrue);
+      expect(prefs.filamentNumbers, isFalse);
       final odd = await _prefs({
         AppConstants.keyFilament: 'purple',
         AppConstants.keyOledBlack: false,
       });
       expect(odd.filamentOn, isNull);
+      expect(odd.filamentNumbers, isTrue);
     });
 
     test('its words are in every language', () {
@@ -126,6 +129,8 @@ void main() {
         for (final s in [
           'Filament',
           'Borderless',
+          'Group numbers',
+          'Theme',
           'Filament off',
           'Oxblood (very dark red)',
           'Forest (very dark green)',

@@ -1,4 +1,4 @@
-// Settings > Appearance > Look > Deep blue (owner, 2026-12-18): the original
+// Settings > Appearance > Theme > Deep blue (owner, 2026-12-18): the original
 // look on a night-sky blue with golden stars, never with Frost or OLED black,
 // and shooting stars that schedule nothing between them.
 import 'package:flutter/material.dart';

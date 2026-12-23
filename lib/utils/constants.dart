@@ -1070,7 +1070,7 @@ class AppConstants {
   static const String keyPaletteId = 'nox_palette_id';
   static const String keyRefinedFinish = 'vesper_refined_finish';
 
-  /// Settings > Appearance > Look > Focus style (per viewer): 'standard' or
+  /// Settings > Appearance > Theme > Focus style (per viewer): 'standard' or
   /// 'quiet' (`FocusLook`).
   static const String keyFocusStyle = 'vesper_focus_style';
   static const String keyViewerPalettesMigrated =
@@ -1261,7 +1261,7 @@ class AppConstants {
   /// 'white', or a `GroupColor` id.
   static const String keyColumnLines = 'vesper_column_lines';
 
-  /// Settings > Appearance > Look > OLED black (per viewer, off; owner,
+  /// Settings > Appearance > Theme > OLED black (per viewer, off; owner,
   /// 2026-12-09, a photo of the TV home's rows on dark-blue boxes): the TV
   /// home on pure black, rows without a box until the remote is on them.
   static const String keyOledBlack = 'vesper_oled_black';
@@ -1272,7 +1272,7 @@ class AppConstants {
   /// (owner, 2026-12-19: new users only). Decided once; this device only.
   static const String keyNewLookDefaults = 'vesper_new_look_defaults';
 
-  /// Settings > Appearance > Look > Frost theme (utils/frost_look.dart):
+  /// Settings > Appearance > Theme > Frost theme (utils/frost_look.dart):
   /// frosted glass panels over a soft glow or the Home wallpaper. Per
   /// viewer, off.
   static const String keyFrostTheme = 'vesper_frost_theme';
@@ -1281,7 +1281,7 @@ class AppConstants {
   /// it back (owner, 2026-12-15).
   static const String keyOledBeforeFrost = 'vesper_oled_before_frost';
 
-  /// Settings > Appearance > Look > Deep blue (per viewer, off; owner,
+  /// Settings > Appearance > Theme > Deep blue (per viewer, off; owner,
   /// 2026-12-18: "use the original non frost theme and create a deep blue
   /// toggle for it which takes the black and make it deep sky blue. Add some
   /// shooting stars or golden stars"). Never with Frost or OLED black
@@ -1292,12 +1292,15 @@ class AppConstants {
   /// puts it back.
   static const String keyDeepBlueBefore = 'vesper_deep_blue_before';
 
-  /// Settings > Appearance > Look > Filament (per viewer): '' = off, or a
+  /// Settings > Appearance > Theme > Filament (per viewer): '' = off, or a
   /// `FilamentGround` id: 'black', 'oxblood', 'forest' (utils/filament.dart).
   static const String keyFilament = 'vesper_filament';
 
   /// Filament without its lines (per viewer, off).
   static const String keyFilamentBorderless = 'vesper_filament_borderless';
+
+  /// Filament's numbers beside the groups (per viewer, on).
+  static const String keyFilamentNumbers = 'vesper_filament_numbers';
 
   /// What Filament turned off (per viewer): 'frost', 'oled' or 'deep_blue';
   /// Filament off puts it back.
