@@ -169,6 +169,45 @@ mpv's demuxer cache instead of a copy of the stream: `services/desktop_timeshift
   controller on a fake mpv), `test/desktop_live_timeline_test.dart` (10). Not on a real Apple TV
   yet (mpv 0.41 there: the read-back line says whether every option was taken).
 
+## Android's queue: why "Live pause state" took seconds (2026-12-23, `claude/live-pause-hold`)
+
+Owner's Homatics, build 1420: `SlowCall: Live pause state` up to 6,330 ms, "Skipped 183 frames" seconds
+after a channel started. The guess was that the main thread waits for the thread that writes the copy.
+The log says no:
+
+- **No thread was held.** Dart and Android share the main thread (Flutter 3.47). During the 6.3 s call
+  Dart's one-second timer on that thread fired nine more times, and `MainStall:` (a 200 ms timer more than
+  700 ms late) stayed at 0. A held thread would have stopped both.
+- **The calls stood in Android's queue.** For each of the 9 late frames in that log: calls asked before the
+  frame was due were answered before it was drawn, calls asked after it came after.
+- **Why the queue was long.** Android runs ALL of Flutter's waiting work before EACH message of its own
+  (`MessageQueue.next` calls `nativePollOnce` first, AOSP 14). With Dart busy in pieces of 100-250 ms,
+  too short for a `MainStall:`, that is 4-10 messages a second. What plays sent about 13 a second, answered
+  or not: the position every 100 ms (`video_player_hdr`'s controller), the buffer, Live pause and the freeze
+  guard every second. Up to 11 Live pause questions were waiting at once.
+- **What it did.** Flutter draws into a TextureView, which only shows with Android's own next frame, and
+  that frame stood in the same queue.
+
+**Fix.** A repeated question is not asked again before its answer (`OneAtATime`: position, buffer;
+`_pollTimeshift`; Multiview's bar). Whoever asks meanwhile gets the answer that is on its way; after a seek
+it's asked anew; a question lost for 10 s is given up. Answered within 100 ms, nothing changes. A model of
+the loop in `android_queue_test.dart` gives a frame's longest wait with 200 ms pieces for 10 s: 6 s before,
+under 1 s now. Calculated, not measured on the box.
+
+`timeshiftState` stays on the main thread, in the same queue as `timeshiftJump`: a state asked before a jump
+is answered before it, so no guard for the order is needed. Moving it to another thread would need one.
+
+**Only suspected, so timed, not changed:**
+
+- `SlowCall: Live pause state 3388ms (3388ms in Android's queue, 0ms for the copy)`: which of the two.
+- `Timeshift: one write to storage took N ms, the main thread waited N ms for it`: the lock, from 200 / 50 ms.
+- `Timeshift: on, 30 min kept (an earlier copy deleted: 140 files in 90 ms)`: once per run. The delete stays
+  where it was (the room on the storage is measured right after it).
+- `AndroidQueue: a call waited N ms for its turn; Dart work of 50ms+ in these 10 s: 31, 5120ms in all [...]`:
+  the Dart work to make shorter. Names from the second long wait within 2 minutes on (`SlowCalls.arm`).
+
+For anything new that asks Android on a timer: one question at a time.
+
 ## Not done / open
 
 - HLS live channels on Android (mpv's cache covers HLS on the other players).

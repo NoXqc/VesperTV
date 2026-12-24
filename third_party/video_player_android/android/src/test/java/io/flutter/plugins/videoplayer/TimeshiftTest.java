@@ -680,4 +680,54 @@ public class TimeshiftTest {
     }
     assertTrue(fromSecond);
   }
+
+  // ------------------------------------------------------------------ Send log: who waited for what
+
+  @Test
+  public void state_saysHowLongItWaitedForTheWriter() throws Exception {
+    timeshift = new Timeshift(cache, () -> null, null);
+    java.util.concurrent.CountDownLatch writing = new java.util.concurrent.CountDownLatch(1);
+    // The writer asks for the time first thing, with the lock: a write that takes 200 ms.
+    timeshift.clock = () -> {
+      writing.countDown();
+      try {
+        Thread.sleep(200);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+      return 1;
+    };
+    Thread writer = new Thread(() -> timeshift.appendForTest(packet(0, 0, 0), TS));
+    writer.start();
+    writing.await();
+    Map<String, Object> m = timeshift.state(0);
+    writer.join();
+    assertTrue("waited " + m, (long) m.get("waitedMs") >= 100);
+    assertTrue("held " + m, (long) m.get("heldMs") >= 150);
+
+    Map<String, Object> next = timeshift.state(0);
+    assertTrue("nobody in the way " + next, (long) next.get("waitedMs") < 50);
+    assertEquals("only since the last question", 0L, next.get("heldMs"));
+  }
+
+  @Test
+  public void arm_saysWhatItDeletedOfAnEarlierRun() throws Exception {
+    java.lang.reflect.Field once = Timeshift.class.getDeclaredField("oldRingsCleaned");
+    once.setAccessible(true);
+    once.setBoolean(null, false);
+    File old = new File(new File(cache, "timeshift"), "ring-1-1");
+    assertTrue(old.mkdirs());
+    for (int i = 0; i < 3; i++) Files.write(new File(old, i + ".ts").toPath(), new byte[10]);
+    timeshift = new Timeshift(cache, () -> null, null);
+    timeshift.usableOverride = 4L * 1024 * 1024 * 1024;
+    assertEquals(null, timeshift.arm(30));
+    assertFalse("deleted before the room is measured, as before", old.exists());
+    assertTrue(timeshift.cleaned(), timeshift.cleaned().matches("3 files in \\d+ ms"));
+
+    Timeshift next = new Timeshift(cache, () -> null, null);
+    next.usableOverride = timeshift.usableOverride;
+    assertEquals(null, next.arm(30));
+    assertEquals("once per run", null, next.cleaned());
+    next.release();
+  }
 }

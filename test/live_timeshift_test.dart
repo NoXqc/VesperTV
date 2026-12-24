@@ -13,6 +13,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catchup_back_to_now_test.dart' show CuStorage, CuPlaylist, FakePlayer;
 
+/// One player for every channel, never closed.
+class _KeptPlayer extends FakePlayer {
+  _KeptPlayer(super.url, super.log);
+
+  @override
+  // ignore: must_call_super
+  Future<void> dispose() async {}
+}
+
 /// Live pause & rewind (owner + cillfog, Discord 2026-11-25): the native
 /// player keeps a rolling copy of a live channel on its one connection;
 /// Pause keeps it, the skip buttons jump in it. And the Skip buttons
@@ -48,6 +57,9 @@ void main() {
   late Map<String, Object?> nativeState;
   late bool nativeOn;
   late int queuedMs;
+
+  /// Android is busy: each "how far behind live" question waits here.
+  List<Completer<Map<String, Object?>>>? heldStates;
   var rendered = 0;
 
   setUp(() async {
@@ -60,6 +72,7 @@ void main() {
     clockNow = now;
     nativeOn = true;
     queuedMs = 0;
+    heldStates = null;
     nativeState = {
       'on': true,
       'behindMs': 1500,
@@ -91,6 +104,11 @@ void main() {
             if (!nativeOn) 'reason': 'not a single stream (HLS)'
           };
         case 'timeshiftState':
+          final held = heldStates;
+          if (held != null) {
+            held.add(Completer<Map<String, Object?>>());
+            return held.last.future;
+          }
           return nativeState;
         case 'getStats':
           return {'bufferedMs': queuedMs, 'rendered': rendered += 25};
@@ -137,6 +155,93 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(playback.timeshift.value?.on, isTrue);
     expect(playback.timeshift.value?.available, const Duration(minutes: 10));
+  });
+
+  // Owner's Homatics, build 1420 (2026-12-23): up to 11 of these questions
+  // stood in Android's queue at once, answered after 3-7 s.
+  tsTest('no second question while the last one is unanswered', (tester) async {
+    await playback.play(plain);
+    await settle(tester);
+    final held = heldStates = [];
+    log.clear();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(calls('timeshiftState'), hasLength(1), reason: 'was 6');
+    held.single.complete({...nativeState, 'behindMs': 2500});
+    await tester.pump();
+    expect(
+        playback.timeshift.value?.behind, const Duration(milliseconds: 2500));
+    // Answered: asked every second, as before.
+    heldStates = null;
+    log.clear();
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(calls('timeshiftState'), hasLength(3));
+  });
+
+  tsTest('another channel asks at once, the one before is not waited for',
+      (tester) async {
+    await playback.play(plain);
+    await settle(tester);
+    final held = heldStates = [];
+    await tester.pump(const Duration(seconds: 2));
+    expect(held, hasLength(1));
+    await playback.play(withCatchup);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(held, hasLength(2));
+    held.last.complete({...nativeState, 'behindMs': 3000});
+    await tester.pump();
+    // The late answer is about the channel before.
+    held.first.complete({...nativeState, 'behindMs': 99000});
+    await tester.pump();
+    expect(playback.timeshift.value?.behind, const Duration(seconds: 3));
+    heldStates = null;
+    log.clear();
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls('timeshiftState'), hasLength(1), reason: 'still asking');
+  });
+
+  tsTest('the same player on another channel (a fast zap on a TV box)',
+      (tester) async {
+    final kept = _KeptPlayer('http://host:80/live/u/pw/12.ts', log);
+    playback.createController =
+        (url, {closedCaptionFile, httpHeaders = const {}}) => kept;
+    await playback.play(plain);
+    await settle(tester);
+    final held = heldStates = [];
+    await tester.pump(const Duration(seconds: 2));
+    expect(held, hasLength(1));
+    await playback.play(withCatchup);
+    await settle(tester);
+    expect(playback.controller, same(kept));
+    // About the channel before: dropped.
+    held.first.complete({...nativeState, 'behindMs': 99000});
+    await tester.pump();
+    expect(playback.timeshift.value, isNull);
+    await tester.pump(const Duration(seconds: 1));
+    held.last.complete({...nativeState, 'behindMs': 3000});
+    await tester.pump();
+    expect(playback.timeshift.value?.behind, const Duration(seconds: 3));
+    heldStates = null;
+  });
+
+  tsTest('a question asked before a jump never undoes it', (tester) async {
+    await playback.play(plain);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    final held = heldStates = [];
+    await tester.pump(const Duration(seconds: 1));
+    playback.timeshiftNudge(const Duration(seconds: -30));
+    // Android answers in the order it was asked: the state, then the jump.
+    held.single.complete({...nativeState, 'behindMs': 1600});
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(calls('timeshiftJump'), hasLength(1));
+    expect(
+        playback.timeshift.value?.behind, const Duration(milliseconds: 31500));
+    expect(playback.timeshift.value?.atLive, isFalse);
   });
 
   tsTest('off in Settings: never asked, nothing shown', (tester) async {
@@ -453,6 +558,14 @@ void main() {
       await switchWith(tester, queued: 26000, behind: 27000);
       expect(calls('timeshiftJump'), isEmpty);
     });
+  });
+
+  test('Send log: what the question waited for comes along', () {
+    final s = TimeshiftState.fromMap(
+        const {'on': true, 'behindMs': 1000, 'waitedMs': 310, 'heldMs': 1840});
+    expect((s.waitedMs, s.heldMs), (310, 1840));
+    expect(TimeshiftState.fromMap(const {'on': true, 'behindMs': 1000}), s,
+        reason: 'not a change to show');
   });
 
   test('state from the native map, labels', () {

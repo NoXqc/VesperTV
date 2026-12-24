@@ -3,6 +3,10 @@
 
 import 'dart:async';
 
+/// The callbacks of [SlowCalls.busyMs] or more of one window: how many, their
+/// time, and the names that took most of it.
+typedef BusyWork = ({int count, int ms, List<String> by});
+
 /// Names the Dart work behind a `MainStall:` (claude/stall-diag,
 /// 2026-12-19). The owner's Homatics (LOG-FZA7RM) stalled 0.7-0.8 s about
 /// once a minute while idle with `jobs=[]`: no named [PerfDiagnostics.task]
@@ -33,6 +37,9 @@ class SlowCalls {
   /// now, per nesting level.
   static final List<int> _inner = [];
 
+  /// The same for callbacks of [busyMs] or more.
+  static final List<int> _innerBusy = [];
+
   /// Where the callback running now was registered (an async function, a
   /// `.then`, a timer: its zone registration), and whether it is a timer's.
   static StackTrace? _origin;
@@ -44,6 +51,7 @@ class SlowCalls {
   @pragma('vm:prefer-inline')
   static int _begin() {
     _inner.add(0);
+    _innerBusy.add(0);
     return _clock.elapsedMicroseconds;
   }
 
@@ -54,6 +62,11 @@ class SlowCalls {
     final slow = own >= slowMs;
     if (slow) _note(fn, own, returned);
     if (_inner.isNotEmpty) _inner.last += slow ? ms : inner;
+    final innerBusy = _innerBusy.removeLast();
+    final ownBusy = ms - innerBusy;
+    final busy = ownBusy >= busyMs;
+    if (busy) _noteBusy(fn, ownBusy);
+    if (_innerBusy.isNotEmpty) _innerBusy.last += busy ? ms : innerBusy;
   }
 
   static void _note(Object fn, int ms, bool returned) {
@@ -66,17 +79,55 @@ class SlowCalls {
       if (_window[low].$2 >= ms) return;
       _window.removeAt(low);
     }
-    String label;
+    final label = _labelOf(fn);
+    _window.add((returned ? label : '$label (threw)', ms));
+  }
+
+  static String _labelOf(Object fn) {
     try {
       final origin = _origin;
-      label = origin != null
+      return origin != null
           ? '${_timer ? 'timer' : 'async'} ${originOf(origin)}'
           : nameOf(fn);
-      if (!returned) label = '$label (threw)';
     } catch (_) {
-      label = '?';
+      return '?';
     }
-    _window.add((label, ms));
+  }
+
+  /// Pieces of work long enough to hold Android's queue up when they come one
+  /// after the other (`AndroidQueue:`), each too short for a `MainStall:`.
+  static const busyMs = 50;
+
+  static int _busyCount = 0;
+  static int _busyTotalMs = 0;
+  static final Map<String, (int, int)> _busyBy = {};
+
+  static void _noteBusy(Object fn, int ms) {
+    _busyCount++;
+    _busyTotalMs += ms;
+    // Names only while registrations are followed: that's when they say
+    // something, and a name costs a stack trace's text.
+    if (!armed) return;
+    var label = _labelOf(fn);
+    if (_busyBy.length >= 40 && !_busyBy.containsKey(label)) label = 'others';
+    final (n, total) = _busyBy[label] ?? (0, 0);
+    _busyBy[label] = (n + 1, total + ms);
+  }
+
+  /// The window's [BusyWork], and a new window.
+  static BusyWork takeBusy({int max = 6}) {
+    final by = _busyBy.entries.toList()
+      ..sort((a, b) => b.value.$2.compareTo(a.value.$2));
+    final work = (
+      count: _busyCount,
+      ms: _busyTotalMs,
+      by: [
+        for (final e in by.take(max)) '${e.key} ${e.value.$2}ms x${e.value.$1}'
+      ],
+    );
+    _busyCount = _busyTotalMs = 0;
+    _busyBy.clear();
+    return work;
   }
 
   /// The window's slow callbacks, slowest first (`label Nms`), and a new

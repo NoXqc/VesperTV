@@ -71,7 +71,7 @@ final class Timeshift {
   static final long LIVE_EDGE_US = 3_000_000;
 
   private static final Set<File> activeDirs = new HashSet<>();
-  private static boolean cleaned;
+  private static boolean oldRingsCleaned;
   private static final java.util.concurrent.atomic.AtomicInteger nextId =
       new java.util.concurrent.atomic.AtomicInteger();
 
@@ -134,6 +134,10 @@ final class Timeshift {
   private int reconnects;
   private int trims;
   @Nullable private String note;
+  /** The writer's longest hold of the lock since the last {@link #state} (Send log). */
+  private long heldNs;
+  /** What {@link #arm} deleted of an earlier run, and how long it took (Send log). */
+  @Nullable private volatile String cleaned;
 
   private static final class Chunk {
     final long start;
@@ -204,7 +208,7 @@ final class Timeshift {
       if (minutes <= 0) return "off";
       windowUs = minutes * 60L * 1_000_000L;
       if (armed) return null;
-      cleanOldRings();
+      cleaned = cleanOldRings();
       long usable = usable();
       long room = usable - DISK_RESERVE;
       if (room >= MIN_DISK) {
@@ -250,20 +254,28 @@ final class Timeshift {
     return probe.getUsableSpace();
   }
 
-  /** Rings left by an earlier run (killed app): deleted once per process. */
-  private void cleanOldRings() {
+  /**
+   * Rings left by an earlier run (killed app): deleted once per process. Returns what went and
+   * how long that held the caller (the main thread), null when nothing was left.
+   */
+  @Nullable
+  private String cleanOldRings() {
     synchronized (activeDirs) {
-      if (cleaned) return;
-      cleaned = true;
+      if (oldRingsCleaned) return null;
+      oldRingsCleaned = true;
       File[] old = root.listFiles();
-      if (old == null) return;
+      if (old == null) return null;
+      long from = System.nanoTime();
+      int files = 0;
       for (File f : old) {
-        if (!activeDirs.contains(f)) deleteDir(f);
+        if (!activeDirs.contains(f)) files += deleteDir(f);
       }
+      return files == 0 ? null : files + " files in " + msSince(from) + " ms";
     }
   }
 
-  private static void deleteDir(File d) {
+  /** Returns how many files it held. */
+  private static int deleteDir(File d) {
     File[] files = d.listFiles();
     if (files != null) {
       for (File f : files) {
@@ -273,6 +285,17 @@ final class Timeshift {
     }
     //noinspection ResultOfMethodCallIgnored
     d.delete();
+    return files == null ? 0 : files.length;
+  }
+
+  private static long msSince(long fromNs) {
+    return (System.nanoTime() - fromNs) / 1_000_000;
+  }
+
+  /** Send log: see {@link #cleanOldRings}. Without the lock: the main thread asks. */
+  @Nullable
+  String cleaned() {
+    return cleaned;
   }
 
   // ---------------------------------------------------------------- writer
@@ -461,6 +484,7 @@ final class Timeshift {
 
   /** Under lock: [n] new bytes at the head. */
   private void append(byte[] buf, int n) {
+    long from = System.nanoTime();
     long now = clock.nowMs();
     index.feed(buf, 0, n, head, now);
     int done = 0;
@@ -489,8 +513,8 @@ final class Timeshift {
     trim();
     // Up to ~1000 blocks a second come in: only wake a player that waits for one.
     if (waiting > 0) lock.notifyAll();
+    heldNs = Math.max(heldNs, System.nanoTime() - from);
   }
-
 
   /** Under lock: reads waiting for new bytes. */
   private int waiting;
@@ -775,10 +799,17 @@ final class Timeshift {
     return at - Math.max(0, bufferedMs) * 1000;
   }
 
-  /** For Dart: on, how far behind live the picture is, how much can be rewound. */
+  /**
+   * For Dart: on, how far behind live the picture is, how much can be rewound. Asked on the main
+   * thread, which waits here while the writer has the lock ("waitedMs", "heldMs": Send log).
+   */
   Map<String, Object> state(long bufferedMs) {
     java.util.HashMap<String, Object> m = new java.util.HashMap<>();
+    long from = System.nanoTime();
     synchronized (lock) {
+      m.put("waitedMs", msSince(from));
+      m.put("heldMs", heldNs / 1_000_000);
+      heldNs = 0;
       boolean on = armed && !released && started && !index.isEmpty();
       m.put("on", on);
       m.put("armed", armed && !released);

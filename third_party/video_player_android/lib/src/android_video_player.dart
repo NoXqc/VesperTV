@@ -11,6 +11,7 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 
 import 'messages.g.dart' hide videoEvents;
 import 'messages.g.dart' as pigeon show videoEvents;
+import 'one_at_a_time.dart';
 import 'platform_view_player.dart';
 import 'android_video_player_options.dart';
 
@@ -416,11 +417,18 @@ class _PlayerInstance {
   }
 
   Future<void> seekTo(Duration position) {
+    _position.forget();
     return _api.seekTo(position.inMilliseconds);
   }
 
+  /// VesperTV patch: the controller asks every 100 ms, one question at a time
+  /// ([OneAtATime]).
+  late final OneAtATime<int> _position = OneAtATime<int>(
+    _api.getCurrentPosition,
+  );
+
   Future<Duration> getPosition() async {
-    return Duration(milliseconds: await _api.getCurrentPosition());
+    return Duration(milliseconds: await _position.ask());
   }
 
   Stream<VideoEvent> videoEvents() {
@@ -594,10 +602,15 @@ class _PlayerInstance {
 
         // Start polling for buffer position, since there is no buffer position
         // event to listen to.
+        // VesperTV patch: never a second question before the answer.
+        final buffered = OneAtATime<int>(_api.getBufferedPosition);
         _bufferPollingTimer = Timer.periodic(const Duration(seconds: 1), (
           Timer timer,
         ) async {
-          final int position = await _api.getBufferedPosition();
+          if (buffered.waiting) {
+            return;
+          }
+          final int position = await buffered.ask();
           if (!_isDisposed) {
             _updateBufferPosition(position);
           }

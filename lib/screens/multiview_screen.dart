@@ -1457,9 +1457,17 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     _shiftTimer?.cancel();
     // How far behind live, for the bar (cheap: one native call a second
     // while the bar is up).
+    // Never a second question before the answer (PlaybackService does the same).
+    var asked = false;
     _shiftTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
-      if (!_barShown || _shiftOn != c) return;
-      final s = await LiveTimeshift.state(c);
+      if (!_barShown || _shiftOn != c || asked) return;
+      asked = true;
+      final TimeshiftState? s;
+      try {
+        s = await LiveTimeshift.state(c);
+      } finally {
+        asked = false;
+      }
       if (mounted && _shiftOn == c && s != _shift) setState(() => _shift = s);
     });
     final s = await LiveTimeshift.state(c);
