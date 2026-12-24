@@ -176,6 +176,8 @@ class VodStallLog {
 ///   the decoder or audio, not the network);
 /// - seek waits, failed loads (retried), audio underruns, dropped frames;
 /// - a summary every 5 minutes of playing.
+///
+/// And one `DolbyVision:` line for a profile 7 film (a Blu-ray copy).
 class VodStallTracker {
   static const every = Duration(seconds: 5);
 
@@ -205,6 +207,8 @@ class VodStallTracker {
   int _lastUnderrunLineMs = -1 << 40;
   int _lastDropLineMs = -1 << 40;
   String? _readAheadNote;
+  String? _dolbyNote;
+  bool _dolbyRepeated = false;
 
   List<String> add(int player, Map<Object?, Object?> m,
       {required Duration duration,
@@ -223,8 +227,11 @@ class VodStallTracker {
       _fileMbps = null;
       _readAheadNote = null;
       _behind = false;
+      _dolbyNote = null;
+      _dolbyRepeated = false;
     }
     _polls++;
+    lines.addAll(_dolbyVision7(m));
     _samples
       ..add((now, n('bytes')))
       ..removeWhere((s) => s.$1 < now - 70000);
@@ -330,6 +337,34 @@ class VodStallTracker {
           'VodBuffer: at ${_clock(position)}, $speed, buffer $buffered s$stored, '
           'freezes $stalls, seek waits $seekWaits, dropped $dropped, '
           'audio ran dry $underruns, load errors $loadErrors');
+    }
+    return lines;
+  }
+
+  /// A Dolby Vision profile 7 film: what was done with it and by which
+  /// decoder, once that is known; again only when it changes (the decoder
+  /// refused the converted film). Nothing for any other video.
+  List<String> _dolbyVision7(Map<Object?, Object?> m) {
+    final done = m['dolby7'];
+    if (done == null && m['dvProfile'] != 7) return const [];
+    final decoder = m['videoDecoder'];
+    if (decoder == null && _polls < 3) return const [];
+    final layer = m['dolby7Layer'];
+    final note = done == 'converted'
+        ? 'played as 8.1'
+        : 'left as it is (${m['dolby7Why'] ?? (VodBuffering.dolbyVision7 ? 'not for this player or stream' : 'Blu-ray films in Dolby Vision is off')})';
+    final repeated = (m['dolby7Repeated'] as num?)?.toInt() ?? 0;
+    final lines = <String>[];
+    if (note != _dolbyNote) {
+      _dolbyNote = note;
+      lines.add('DolbyVision: profile 7${layer == null ? '' : ' ($layer)'} '
+          '$note, decoder ${decoder ?? '?'}');
+    }
+    if (repeated > 0 && !_dolbyRepeated) {
+      _dolbyRepeated = true;
+      lines.add(
+          'DolbyVision: $repeated of ${repeated + ((m['dolby7Frames'] as num?)?.toInt() ?? 0)} '
+          'frames without data it can read (the frame before\'s was used)');
     }
     return lines;
   }

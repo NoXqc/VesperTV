@@ -253,6 +253,10 @@ class AppConstants {
   /// most accounts allow one, and the provider cuts it when a second opens).
   static const String keyReadAheadIptv = 'vesper_iptv_read_ahead';
 
+  /// Device-only like [keyReadAhead], OFF by default: Blu-ray films in Dolby
+  /// Vision (vendored DolbyVisionProfile7): what the box and the TV can do.
+  static const String keyDolbyVision7 = 'vesper_dolby_vision_7';
+
   /// Device-only (a backup keeps it), 30 by default: Live pause & rewind
   /// keeps this many minutes of a live channel on the device, 0 = off
   /// (vendored player's Timeshift, Android).

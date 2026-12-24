@@ -1496,6 +1496,14 @@
     "url": "https://vespertv.app/remote.html#Media%20Hub"
   },
   {
+    "id": "16078481741d3e05",
+    "category": "Media Hub",
+    "title": "Blu-ray films in Dolby Vision",
+    "answer": "Most 4K Blu-ray copies (remuxes) carry the disc's kind of Dolby Vision, profile 7. TV boxes can't play that kind, so the film shows in HDR10. Turn on Blu-ray films in Dolby Vision (off by default) and VesperTV turns it into profile 8.1 while the film plays. You need a box with a Dolby Vision decoder and a TV with Dolby Vision. It is for movies and episodes in MKV or MP4; every other video stays as it is, and a film your box refuses plays in HDR10 as before. The Data pool card then says \"profile 8.1, converted from profile 7\". On Apple TV and iPhone (tvOS / iOS 18 or newer) such films play in Dolby Vision already.",
+    "controls": "Settings > Playback > Movies & TV Shows ANDROID",
+    "url": "https://vespertv.app/remote.html#Media%20Hub"
+  },
+  {
     "id": "0a1b6040b8726dd8",
     "category": "Media Hub",
     "title": "Silo media server",

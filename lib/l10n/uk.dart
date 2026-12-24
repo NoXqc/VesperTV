@@ -448,6 +448,12 @@ const Map<String, String> kUk = {
       "Dolby Vision (профіль {p}, без резерву HDR10)",
   "Dolby Vision (profile {p}, HDR10 compatible)":
       "Dolby Vision (профіль {p}, сумісний з HDR10)",
+  "Dolby Vision (profile {p}, converted from profile 7)":
+      "Dolby Vision (профіль {p}, перетворено з профілю 7)",
+  "Blu-ray films in Dolby Vision":
+      "Фільми Blu-ray у Dolby Vision",
+  "Most 4K Blu-ray copies carry the disc's kind of Dolby Vision (profile 7), which TV boxes can't play: the film shows in HDR10. On: VesperTV turns it into the kind they can play (profile 8.1) while the film plays. It needs a box with a Dolby Vision decoder and a Dolby Vision TV. Only for MKV and MP4 movies and episodes; every other video stays as it is. If your box refuses a film, it plays in HDR10 as before. Applies from the next film.":
+      "Більшість копій 4K Blu-ray містять Dolby Vision з дисків (профіль 7), який ТВ-приставки не можуть відтворити: фільм показується в HDR10. Увімкнено: VesperTV під час відтворення перетворює його на різновид, який вони можуть відтворити (профіль 8.1). Потрібні приставка з декодером Dolby Vision і телевізор із Dolby Vision. Лише для фільмів та серій у MKV і MP4; усе інше відео лишається як є. Якщо приставка відмовиться від фільму, він відтвориться в HDR10, як і раніше. Діє з наступного фільму.",
   "Dolby Vision (profile {p}, HLG compatible)":
       "Dolby Vision (профіль {p}, сумісний з HLG)",
   "Dolby Vision (profile {p})": "Dolby Vision (профіль {p})",

@@ -466,6 +466,21 @@ class SettingsCatalog {
     ];
   }
 
+  /// Blu-ray films in Dolby Vision (Android's player: DolbyVisionProfile7).
+  /// Apple 18+ plays them that way already (AetherEngine).
+  @visibleForTesting
+  SettingsToggle dolbyVision7() => SettingsToggle(
+      id: 'dolby_vision_7',
+      icon: Icons.hdr_on_outlined,
+      title: tr('Blu-ray films in Dolby Vision'),
+      help: tr(
+          "Most 4K Blu-ray copies carry the disc's kind of Dolby Vision (profile 7), which TV boxes can't play: the film shows in HDR10. On: VesperTV turns it into the kind they can play (profile 8.1) while the film plays. It needs a box with a Dolby Vision decoder and a Dolby Vision TV. Only for MKV and MP4 movies and episodes; every other video stays as it is. If your box refuses a film, it plays in HDR10 as before. Applies from the next film."),
+      value: _storage.getDolbyVision7(),
+      onChanged: (v) => _save(() async {
+            await _storage.setDolbyVision7(v);
+            VodBuffering.dolbyVision7 = v;
+          }));
+
   FasterDownloadsCheck _iptvConnections() => FasterDownloadsCheck(
       context.read<PlaylistManager?>()?.shownProfiles ?? const []);
 
@@ -2008,7 +2023,7 @@ class SettingsCatalog {
                 onPick: (v) =>
                     _saveViewer(() => _storage.setTitleLinkOpens(v))),
           // The Android player only (vendored ExoPlayer's ReadAhead).
-          if (Platform.isAndroid) ...fasterDownloads(),
+          if (Platform.isAndroid) ...[...fasterDownloads(), dolbyVision7()],
           SettingsLink(
               id: 'stream_badges',
               floating: true,

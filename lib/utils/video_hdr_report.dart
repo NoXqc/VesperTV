@@ -33,6 +33,11 @@ class VideoHdrReport {
   static String _dolbyVision(Map stats) {
     final profile = stats['dvProfile'];
     if (profile is! int) return 'Dolby Vision';
+    // A Blu-ray film the player converts (vendored DolbyVisionProfile7).
+    if (stats['dolby7'] == 'converted') {
+      return tr(
+          'Dolby Vision (profile {p}, converted from profile 7)', {'p': '8.1'});
+    }
     final base = stats['dvBase'] as String? ?? '';
     if (profile == 5) {
       return tr('Dolby Vision (profile {p}, no HDR10 fallback)', {'p': '5'});
