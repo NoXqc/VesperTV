@@ -17,8 +17,7 @@ class ScreenSaver {
   static bool _up = false;
   static bool get up => _up;
 
-  static PhysicalKeyboardKey? _ending;
-  static Duration? _endedAt;
+  static KeyEvent? _ending;
 
   static void began() {
     _up = true;
@@ -28,16 +27,16 @@ class ScreenSaver {
   /// [by]: the press that ended it, null for a touch or the time.
   static void ended([KeyEvent? by]) {
     _up = false;
-    _ending = by?.physicalKey;
-    _endedAt = by?.timeStamp;
+    _ending = by;
   }
 
   /// [event] is the screen saver's: any key while it is up, then the rest of
   /// the press that ended it.
   static bool owns(KeyEvent event) {
     if (_up) return true;
-    if (event.physicalKey != _ending) return false;
-    if (event is KeyDownEvent && event.timeStamp != _endedAt) {
+    if (event.physicalKey != _ending?.physicalKey) return false;
+    // The framework hands every listener the same object for one event.
+    if (event is KeyDownEvent && !identical(event, _ending)) {
       _ending = null; // pressed again
       return false;
     }
