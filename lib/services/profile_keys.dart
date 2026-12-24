@@ -171,6 +171,7 @@ const Set<String> profileKeyNames = {
   AppConstants.keySportsShowOdds,
   AppConstants.keySportsTeamRows,
   AppConstants.keySubtitleDelays,
+  AppConstants.keySyncMapLook,
   AppConstants.keyPreferredSubtitleLanguage,
   AppConstants.keyTabOrder,
   AppConstants.keyColumnTabOrder,

@@ -2364,6 +2364,12 @@ class StorageService {
   Future<void> setPageOpening(String value) =>
       _prefs.setString(_vk(AppConstants.keyPageOpening), value);
 
+  /// See [AppConstants.keySyncMapLook]; null unless chosen.
+  String? getSyncMapLook() =>
+      _prefs.getString(_vk(AppConstants.keySyncMapLook));
+  Future<void> setSyncMapLook(String value) =>
+      _prefs.setString(_vk(AppConstants.keySyncMapLook), value);
+
   /// See [AppConstants.keyColumnLines]; '' = the theme's lines.
   String getColumnLines() =>
       _prefs.getString(_vk(AppConstants.keyColumnLines)) ??

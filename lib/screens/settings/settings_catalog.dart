@@ -102,6 +102,7 @@ import 'storage_screen.dart';
 import 'sports_country_settings_screen.dart';
 import 'support_screen.dart';
 import 'sync_screen.dart';
+import 'sync/map/sync_map_screen.dart';
 import 'sync/sync_how_it_works.dart';
 import 'tmdb_settings_screen.dart';
 import 'trackers_screen.dart';
@@ -3067,6 +3068,13 @@ class SettingsCatalog {
                 subtitle:
                     tr('Show a code to type or scan on the other device.'),
                 run: openSyncAddDevice),
+            if (viewers != null)
+              SettingsLink(
+                  id: 'sync_map',
+                  icon: Icons.hub_outlined,
+                  title: tr('Sync map'),
+                  subtitle: tr('Who watches what, on which device.'),
+                  page: (_) => const SyncMapScreen()),
             if (syncThisDeviceOffered(sync, viewers))
               SettingsLink(
                   id: 'sync_this_device',

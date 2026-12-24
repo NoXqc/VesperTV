@@ -15,6 +15,7 @@ import '../utils/data_overlay_options.dart';
 import '../utils/hub_look.dart';
 import '../utils/page_opening.dart';
 import '../utils/poster_look.dart';
+import 'sync_map.dart' show SyncMapLook;
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
 import '../utils/video_fit.dart';
@@ -311,6 +312,10 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
 
   /// How a page opens and closes (per viewer, Android).
   PageOpening pageOpening = PageOpening.standard;
+
+  /// Settings > Sync > Sync map: Orbit or Constellation (per viewer); null =
+  /// not chosen, the map takes the one that suits the sync.
+  SyncMapLook? syncMapLook;
 
   /// Live list / Timeline guide: the channel the remote stops on plays in
   /// the preview (opt-in, per viewer like the other guide settings).
@@ -1053,6 +1058,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
     pageOpening = PageOpening.byId(_storage.getPageOpening());
+    syncMapLook = SyncMapLook.byId(_storage.getSyncMapLook());
     columnLines = _storage.getColumnLines();
     oledBlack = _storage.getOledBlack();
     frostTheme = _storage.getFrostTheme();
@@ -1163,6 +1169,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
     pageOpening = PageOpening.byId(_storage.getPageOpening());
+    syncMapLook = SyncMapLook.byId(_storage.getSyncMapLook());
     columnLines = _storage.getColumnLines();
     oledBlack = _storage.getOledBlack();
     frostTheme = _storage.getFrostTheme();
@@ -1300,6 +1307,12 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   void setMainTabs(String value) {
     mainTabs = value;
     _storage.setMainTabs(value);
+    notifyListeners();
+  }
+
+  void setSyncMapLook(SyncMapLook value) {
+    syncMapLook = value;
+    _storage.setSyncMapLook(value.id);
     notifyListeners();
   }
 

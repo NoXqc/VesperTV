@@ -252,6 +252,9 @@ enum SyncMapRefusal {
 
   /// The playlist belongs to another profile.
   notTheirs,
+
+  /// The device keeps its own playlists: nobody else knows or changes them.
+  ownLists,
 }
 
 /// One line of "what Save changes": [device] or [profile] gains [added] or
@@ -318,6 +321,13 @@ class SyncMapDraft extends ChangeNotifier {
           if (isUsed(profileId, l.id)) l
       ];
 
+  /// Whether [device] plays [list] for [profileId]: a line on the map. Not
+  /// a file playlist on another device, nor where the playlists aren't known.
+  bool reaches(SyncMapDevice device, String profileId, SyncMapList list) =>
+      isUsed(profileId, list.id) &&
+      (device.you || !list.hereOnly) &&
+      _data.listsKnown(device, profileId);
+
   /// How many devices show [profileId].
   int devicesWith(String profileId) =>
       _data.devices.where((d) => isOn(d.slot, profileId)).length;
@@ -359,7 +369,12 @@ class SyncMapDraft extends ChangeNotifier {
     return profilesOn(slot).length < 2 ? SyncMapRefusal.lastProfile : null;
   }
 
-  SyncMapRefusal? whyNotList(String profileId, String listId) {
+  /// The same for a playlist; [on] = the device it is seen from.
+  SyncMapRefusal? whyNotList(String profileId, String listId, {String? on}) {
+    final d = _data.devices.where((d) => d.slot == on).firstOrNull;
+    if (d != null && !_data.listsKnown(d, profileId)) {
+      return SyncMapRefusal.ownLists;
+    }
     final owner = _data.lists.where((l) => l.id == listId).firstOrNull?.owner;
     return owner != null && owner != profileId
         ? SyncMapRefusal.notTheirs
@@ -375,8 +390,8 @@ class SyncMapDraft extends ChangeNotifier {
     return null;
   }
 
-  SyncMapRefusal? toggleList(String profileId, String listId) {
-    final why = whyNotList(profileId, listId);
+  SyncMapRefusal? toggleList(String profileId, String listId, {String? on}) {
+    final why = whyNotList(profileId, listId, on: on);
     if (why != null) return why;
     _flip(_uses, (profileId, listId),
         saved: _data.uses[profileId]?.contains(listId) ?? false);
@@ -397,6 +412,19 @@ class SyncMapDraft extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A Kids profile gets a playlist it didn't have: a parent's word (as
+  /// `SourceProfiles.pick` asks it).
+  bool get givesKidsAList => _data.profiles.any((p) =>
+      p.isRestricted && _uses.entries.any((e) => e.key.$1 == p.id && e.value));
+
+  /// The devices a playlist change of [profileId] reaches.
+  int _reached(String profileId, Iterable<SyncMapList> lists) => _data.devices
+      .where((d) =>
+          isOn(d.slot, profileId) &&
+          _data.listsKnown(d, profileId) &&
+          (d.you || lists.any((l) => !l.hereOnly)))
+      .length;
+
   /// How many connections Save changes.
   int get changeCount => _shown.length + _uses.length;
 
@@ -414,14 +442,14 @@ class SyncMapDraft extends ChangeNotifier {
           for (final added in const [false, true])
             if ([
               for (final l in _data.lists)
-                if (_uses[(p.id, l.id)] == added) l.name
+                if (_uses[(p.id, l.id)] == added) l
             ]
-                case final names when names.isNotEmpty)
+                case final lists when lists.isNotEmpty)
               SyncMapChange(
                   profile: p,
-                  names: names,
+                  names: [for (final l in lists) l.name],
                   added: added,
-                  devices: devicesWith(p.id)),
+                  devices: _reached(p.id, lists)),
       ];
 
   /// Writes the changes: playlists first, then the devices. The rules are

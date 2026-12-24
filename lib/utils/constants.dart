@@ -1267,6 +1267,10 @@ class AppConstants {
   /// 'standard', 'short_fade' or 'instant' (`PageOpening`).
   static const String keyPageOpening = 'vesper_page_opening';
 
+  /// Settings > Sync > Sync map's look (per viewer): 'orbit' or
+  /// 'constellation' (`SyncMapLook`); none = whichever suits the sync.
+  static const String keySyncMapLook = 'vesper_sync_map_look';
+
   /// Settings > Appearance > Column lines (per viewer; owner, 2026-11-25:
   /// users want the lines between the TV home's columns in a colour, not
   /// background colours): '' = the theme's, 'accent' = the palette colour,

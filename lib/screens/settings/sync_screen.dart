@@ -42,6 +42,7 @@ import '../../widgets/setting_row.dart';
 import '../../widgets/settings_panel.dart';
 import 'sync/sync_how_it_works.dart';
 import 'profiles_here_screen.dart';
+import 'sync/map/sync_map_screen.dart';
 import 'sync/profile_sync_screens.dart';
 import 'transfer_screen.dart' show TransferCodeKey;
 
@@ -1020,6 +1021,10 @@ class _SyncScreenState extends State<SyncScreen> {
           if (last != null)
             _line(tr('Last sync: {time}', {'time': _syncAge(last)})),
           const SizedBox(height: 6),
+          if (viewers != null)
+            _tile('map', Icons.hub_outlined, tr('Sync map'),
+                subtitle: tr('Who watches what, on which device.'),
+                () => _run('map', () => SyncMapScreen.open(context))),
           _addDeviceTile(sync, 'link'),
           if (viewers != null) _addProfileTile(),
         ]),
