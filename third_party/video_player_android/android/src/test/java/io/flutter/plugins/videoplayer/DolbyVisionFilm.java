@@ -49,6 +49,12 @@ final class DolbyVisionFilm {
   boolean blockGroups;
   boolean audio;
 
+  /**
+   * The MKV's header says a picture may come with extra data (MaxBlockAdditionID), as real Blu-ray
+   * copies do: media3 then writes the picture's size in front of each one. Block groups have some.
+   */
+  boolean extraData;
+
   /** The video track is announced, its pictures never come. */
   boolean withoutPictures;
 
@@ -121,6 +127,7 @@ final class DolbyVisionFilm {
             el(0x73C5, 1),
             el(0x83, 1),
             el(0x86, ascii("V_MPEGH/ISO/HEVC")),
+            extraData ? el(0x55EE, 4) : new byte[0],
             el(0x63A2, HVCC),
             el(
                 0xE0,
@@ -191,6 +198,9 @@ final class DolbyVisionFilm {
     };
     if (!group) return el(0xA3, join(head, data));
     byte[] block = el(0xA1, join(head, data));
+    if (extraData) {
+      block = join(block, el(0x75A1, el(0xA6, join(el(0xEE, 4), el(0xA5, new byte[] {1, 2, 3})))));
+    }
     return el(0xA0, key ? block : join(block, el(0xFB, new byte[] {-FRAME_MS})));
   }
 

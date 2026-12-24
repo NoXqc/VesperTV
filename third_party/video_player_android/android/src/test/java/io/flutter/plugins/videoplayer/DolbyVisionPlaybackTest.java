@@ -251,7 +251,17 @@ public class DolbyVisionPlaybackTest {
 
   @Test
   public void aRealPlayerPlaysResumesAndSeeksInAConvertedFilm() throws Exception {
+    playsResumesAndSeeks(false);
+  }
+
+  @Test
+  public void theSameInAnMkvWithRoomForExtraData() throws Exception {
+    playsResumesAndSeeks(true);
+  }
+
+  private void playsResumesAndSeeks(boolean extraData) throws Exception {
     DolbyVisionFilm film = DolbyVisionFilm.of(120, FULL_LAYER);
+    film.extraData = extraData;
     FilmRenderer renderer = new FilmRenderer();
     ExoPlayer player = player(film.mkv(), renderer);
     // A resume in the fourth group: the keyframe before it, then on to the end.
@@ -275,7 +285,17 @@ public class DolbyVisionPlaybackTest {
 
   @Test
   public void aDecoderThatRefusesItGetsTheFilmAsItWas_withoutAnError() throws Exception {
+    refused(false);
+  }
+
+  @Test
+  public void refused_theSameInAnMkvWithRoomForExtraData() throws Exception {
+    refused(true);
+  }
+
+  private void refused(boolean extraData) throws Exception {
     DolbyVisionFilm film = DolbyVisionFilm.of(120, FULL_LAYER);
+    film.extraData = extraData;
     FilmRenderer renderer = new FilmRenderer();
     renderer.refusesProfile8 = true;
     ExoPlayer player = player(film.mkv(), renderer);

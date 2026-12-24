@@ -32,6 +32,7 @@ import androidx.media3.extractor.text.SubtitleParser;
 import androidx.media3.test.utils.FakeExtractorInput;
 import java.io.EOFException;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -71,6 +72,22 @@ public class DolbyVisionProfile7Test {
     film.blockGroups = true;
     assertConverted(film, film.mkv(), MKV);
     assertEquals("MEL", status.layer());
+  }
+
+  /** Spider-Man: No Way Home on the owner's Homatics, 2026-12-24: it was left in HDR10. */
+  @Test
+  public void anMkvWithRoomForExtraDataComesOutAsProfile8() throws IOException {
+    for (boolean groups : new boolean[] {false, true}) {
+      for (String[] layer : new String[][] {FULL_LAYER, EMPTY_LAYER}) {
+        DolbyVisionFilm film = DolbyVisionFilm.of(40, layer);
+        film.extraData = true;
+        film.blockGroups = groups;
+        film.audio = true;
+        assertConverted(film, film.mkv(), MKV);
+        assertTrue(status.isConverting());
+        assertNull(status.why());
+      }
+    }
   }
 
   @Test
@@ -145,7 +162,17 @@ public class DolbyVisionProfile7Test {
 
   @Test
   public void twoSecondsOfThemAndTheFilmGoesOnAsItWas() throws IOException {
+    twoSecondsOfThem(false);
+  }
+
+  @Test
+  public void theSameWithRoomForExtraData() throws IOException {
+    twoSecondsOfThem(true);
+  }
+
+  private void twoSecondsOfThem(boolean extraData) throws IOException {
     DolbyVisionFilm film = DolbyVisionFilm.of(100, FULL_LAYER);
+    film.extraData = extraData;
     for (int i = 20; i < 100; i++) replaceRpu(film, i, damaged());
     byte[] file = film.mkv();
     Track stock = video(extract(reader(MKV), file, false));
@@ -156,8 +183,15 @@ public class DolbyVisionProfile7Test {
       boolean converted = i < 72;
       assertEquals("" + i, converted ? "dvhe.08.06" : "dvhe.07.06", ours.samples.get(i).format.codecs);
       assertEquals(stock.samples.get(i).timeUs, ours.samples.get(i).timeUs);
+      // The picture it gives up at has let go of its size already: the same picture, plain.
+      boolean plain = extraData && i == 72;
+      assertEquals(extraData && !converted && !plain, hasExtraData(ours.samples.get(i).flags));
       if (!converted) {
-        assertArrayEquals("picture " + i, stock.samples.get(i).data, ours.samples.get(i).data);
+        byte[] asItWas = stock.samples.get(i).data;
+        assertArrayEquals(
+            "picture " + i,
+            plain ? Arrays.copyOfRange(asItWas, 4, asItWas.length) : asItWas,
+            ours.samples.get(i).data);
         assertEquals(stock.samples.get(i).format, ours.samples.get(i).format);
       }
     }
@@ -168,7 +202,17 @@ public class DolbyVisionProfile7Test {
 
   @Test
   public void aSeekInTheMiddleOfAPictureStartsClean() throws IOException {
+    seekInTheMiddleOfAPicture(false);
+  }
+
+  @Test
+  public void aSeekStartsCleanWithRoomForExtraData() throws IOException {
+    seekInTheMiddleOfAPicture(true);
+  }
+
+  private void seekInTheMiddleOfAPicture(boolean extraData) throws IOException {
     DolbyVisionFilm film = DolbyVisionFilm.of(48, FULL_LAYER);
+    film.extraData = extraData;
     byte[] file = film.mkv();
     int to = 2 * DolbyVisionFilm.GROUP;
     long toUs = to * DolbyVisionFilm.FRAME_MS * 1000L;
@@ -261,6 +305,8 @@ public class DolbyVisionProfile7Test {
       film.audio = true;
       replaceRpu(film, 0, first);
       assertUntouched(film.mkv(), MKV, CAN_SHOW, false);
+      film.extraData = true;
+      assertUntouched(film.mkv(), MKV, CAN_SHOW, false);
       assertUntouched(film.mp4(), MP4, CAN_SHOW, false);
       assertNotNull(status.why());
     }
@@ -324,13 +370,25 @@ public class DolbyVisionProfile7Test {
     assertEquals(count, after.samples.size());
     for (int i = 0; i < count; i++) {
       // The film is what the test thinks it is.
-      assertArrayEquals(DolbyVisionFilm.sample(film.pictures.get(i)), before.samples.get(i).data);
+      byte[] picture = DolbyVisionFilm.sample(film.pictures.get(i));
+      assertEquals(film.extraData, hasExtraData(before.samples.get(i).flags));
+      if (film.extraData) {
+        picture =
+            ByteBuffer.allocate(4 + picture.length).putInt(picture.length).put(picture).array();
+      }
+      assertArrayEquals(picture, before.samples.get(i).data);
       assertEquals("dvhe.07.06", before.samples.get(i).format.codecs);
       assertArrayEquals("picture " + i, expected(film, i), after.samples.get(i).data);
       assertEquals("dvhe.08.06", after.samples.get(i).format.codecs);
       assertEquals(before.samples.get(i).timeUs, after.samples.get(i).timeUs);
-      assertEquals(before.samples.get(i).flags, after.samples.get(i).flags);
+      assertEquals(
+          before.samples.get(i).flags & ~C.BUFFER_FLAG_HAS_SUPPLEMENTAL_DATA,
+          after.samples.get(i).flags);
     }
+  }
+
+  private static boolean hasExtraData(int flags) {
+    return (flags & C.BUFFER_FLAG_HAS_SUPPLEMENTAL_DATA) != 0;
   }
 
   /** The picture without its second layer, its data converted; everything else byte for byte. */

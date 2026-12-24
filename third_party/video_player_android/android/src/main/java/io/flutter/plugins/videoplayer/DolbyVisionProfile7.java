@@ -417,6 +417,11 @@ final class DolbyVisionProfile7 {
    * One track. MKV and MP4 readers write a sample as a start code (4 bytes, a call of its own) and
    * the NAL unit's bytes in as many calls as they take, for each NAL unit; then the sample's time
    * and size. Everything but a profile 7 track goes straight through.
+   *
+   * An MKV whose header says a picture may come with extra data (MaxBlockAdditionID, in real
+   * Blu-ray copies) has the picture's size in front of each one, 4 bytes in a part of their own,
+   * and the extra data after it. media3 only ever fills that in for VP9, so a converted film goes
+   * on without it: that size would be wrong once the picture is shorter.
    */
   private static final class Track implements TrackOutput {
     /** Straight through. */
@@ -446,6 +451,9 @@ final class DolbyVisionProfile7 {
     // The first picture as it came, and where its start codes are.
     @Nullable private byte[] held;
     private int heldBytes;
+
+    /** How many of them come before the picture: its size, where extra data may follow it. */
+    private int heldLead;
     private int[] heldStarts = new int[0];
     private int heldStartCount;
 
@@ -529,6 +537,7 @@ final class DolbyVisionProfile7 {
         return delegate.sampleData(input, length, allowEndOfInput, sampleDataPart);
       }
       if (sampleDataPart != SAMPLE_DATA_PART_MAIN) {
+        // No reader does this for the size or the extra data: those come as bytes it has.
         notOnlyPicture();
         int n = delegate.sampleData(input, length, allowEndOfInput, sampleDataPart);
         if (n > 0) written += n;
@@ -580,6 +589,7 @@ final class DolbyVisionProfile7 {
 
     @Override
     public void sampleData(@NonNull ParsableByteArray data, int length, int sampleDataPart) {
+      if (sampleDataPart == SAMPLE_DATA_PART_SUPPLEMENTAL && besidePicture(data, length)) return;
       if (mode != THROUGH && sampleDataPart != SAMPLE_DATA_PART_MAIN) notOnlyPicture();
       if (mode == THROUGH || sampleDataPart != SAMPLE_DATA_PART_MAIN) {
         delegate.sampleData(data, length, sampleDataPart);
@@ -639,7 +649,11 @@ final class DolbyVisionProfile7 {
       long outStart = sampleEnd - size - shorterUntil(sampleEnd - size);
       long outWritten = written - shorterUntil(written);
       delegate.sampleMetadata(
-          timeUs, flags, (int) (outEnd - outStart), (int) (outWritten - outEnd), cryptoData);
+          timeUs,
+          flags & ~C.BUFFER_FLAG_HAS_SUPPLEMENTAL_DATA,
+          (int) (outEnd - outStart),
+          (int) (outWritten - outEnd),
+          cryptoData);
       forgetCuts(sampleEnd);
       if (gaveUp && offset == 0) {
         mode = THROUGH;
@@ -649,6 +663,7 @@ final class DolbyVisionProfile7 {
 
     void dropPartialSample() {
       heldBytes = 0;
+      heldLead = 0;
       heldStartCount = 0;
       nal = NONE;
       rpuBytes = 0;
@@ -679,7 +694,7 @@ final class DolbyVisionProfile7 {
     @Nullable
     private String whyNotFirstPicture() {
       byte[] bytes = held;
-      if (bytes == null || heldStartCount == 0 || heldStarts[0] != 0) {
+      if (bytes == null || heldStartCount == 0 || heldStarts[0] != heldLead) {
         return "its samples aren't plain pictures";
       }
       DolbyVisionRpu c = converter;
@@ -712,6 +727,8 @@ final class DolbyVisionProfile7 {
       if (format == null || bytes == null) return;
       mode = CONVERT;
       delegate.format(asProfile8(format));
+      written += heldLead;
+      cut(heldLead);
       ParsableByteArray picture = new ParsableByteArray(bytes, heldBytes);
       for (int i = 0; i < heldStartCount; i++) {
         startNal();
@@ -733,8 +750,13 @@ final class DolbyVisionProfile7 {
       owner.status.leave(reason);
       if (format != null) delegate.format(format);
       if (heldBytes > 0) {
-        delegate.sampleData(
-            new ParsableByteArray(held, heldBytes), heldBytes, SAMPLE_DATA_PART_MAIN);
+        ParsableByteArray picture = new ParsableByteArray(held, heldBytes);
+        if (heldLead > 0) {
+          delegate.sampleData(picture, heldLead, SAMPLE_DATA_PART_SUPPLEMENTAL);
+        }
+        if (heldBytes > heldLead) {
+          delegate.sampleData(picture, heldBytes - heldLead, SAMPLE_DATA_PART_MAIN);
+        }
       }
       forgetHeld();
     }
@@ -742,11 +764,34 @@ final class DolbyVisionProfile7 {
     private void forgetHeld() {
       held = null;
       heldBytes = 0;
+      heldLead = 0;
       heldStarts = new int[0];
       heldStartCount = 0;
     }
 
-    /** Encryption or supplemental data beside the picture: not something we know. */
+    /**
+     * The picture's size in front of it, or extra data after it: true = dealt with. Held with the
+     * first picture, dropped from a converted one.
+     */
+    private boolean besidePicture(ParsableByteArray data, int length) {
+      if (mode == THROUGH) return false;
+      if (length == 0) return true;
+      if (mode == FIRST) {
+        if (heldBytes != heldLead || !room(length)) return false;
+        data.readBytes(held, heldBytes, length);
+        heldBytes += length;
+        heldLead += length;
+        return true;
+      }
+      // The picture before it is whole.
+      endNal();
+      data.skipBytes(length);
+      written += length;
+      cut(length);
+      return true;
+    }
+
+    /** Encryption, or extra data after the first picture: not something we know. */
     private void notOnlyPicture() {
       if (mode == FIRST) leave("its samples aren't plain pictures");
     }
