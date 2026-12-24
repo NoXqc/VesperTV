@@ -6565,6 +6565,7 @@ const Map<String, String> kPl = {
   "Right: its playlists": "W prawo: playlisty",
   "OK: connect or disconnect, on every device that shows {name}": "OK: połącz lub rozłącz na każdym urządzeniu, które pokazuje {name}",
   "OK: confirm · Up: back to the map": "OK: potwierdź · W górę: powrót do mapy",
+  "{n} more": "Jeszcze {n}",
   "Only the mother ship can change another device.": "Tylko statek matka może zmienić inne urządzenie.",
   "Sync {part} again": "Synchronizuj ponownie: {part}",
   "This device's own {part} will be replaced by the synced one.": "To, co to urządzenie ma w „{part}”, zostanie zastąpione wersją zsynchronizowaną.",

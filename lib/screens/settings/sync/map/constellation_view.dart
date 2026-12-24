@@ -10,6 +10,7 @@ import '../../../../models/viewer_profile.dart';
 import '../../../../services/sync_map.dart';
 import '../../../../services/sync_map_cursor.dart';
 import '../../../../utils/focus_look.dart';
+import '../../../../utils/refined_finish.dart';
 import '../../../../widgets/profile_card.dart';
 import 'sync_map_view.dart';
 
@@ -316,9 +317,9 @@ class SyncMapBox extends StatelessWidget {
             color: focused || lit ? edge : Colors.white12,
             // Inside the box: a thicker ring never moves the text.
             width: focused ? 2 : 1),
-        boxShadow: focused && !quiet
+        boxShadow: GlassBlur.shadows(focused && !quiet
             ? [BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 14)]
-            : null,
+            : null),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),

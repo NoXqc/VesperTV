@@ -6733,6 +6733,7 @@ const Map<String, String> kIt = {
   "Right: its playlists": "Destra: le sue playlist",
   "OK: connect or disconnect, on every device that shows {name}": "OK: collega o scollega, su ogni dispositivo che mostra {name}",
   "OK: confirm · Up: back to the map": "OK: conferma · Su: torna alla mappa",
+  "{n} more": "Altri {n}",
   "Only the mother ship can change another device.": "Solo la nave madre può modificare un altro dispositivo.",
   "Sync {part} again": "Sincronizza di nuovo: {part}",
   "This device's own {part} will be replaced by the synced one.": "Ciò che questo dispositivo ha in «{part}» sarà sostituito dalla versione sincronizzata.",

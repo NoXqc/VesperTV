@@ -6550,6 +6550,7 @@ const Map<String, String> kUk = {
   "Right: its playlists": "Праворуч: плейлисти",
   "OK: connect or disconnect, on every device that shows {name}": "OK: з'єднати або від'єднати на кожному пристрої, де є {name}",
   "OK: confirm · Up: back to the map": "OK: підтвердити · Вгору: назад до карти",
+  "{n} more": "Ще {n}",
   "Only the mother ship can change another device.": "Лише корабель-матка може змінювати інший пристрій.",
   "Sync {part} again": "Знову синхронізувати: {part}",
   "This device's own {part} will be replaced by the synced one.": "Те, що цей пристрій має в «{part}», буде замінено синхронізованою версією.",

@@ -24,6 +24,7 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/sync_device_choice.dart';
 import 'package:nox_iptv/services/sync_map.dart';
+import 'package:nox_iptv/services/sync_map_cursor.dart';
 import 'package:nox_iptv/services/sync_parts.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
@@ -287,6 +288,37 @@ void main() {
     await press(tester, [down, ok]);
     expect(find.byType(SyncMapScreen), findsNothing);
     expect(sync.saved, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Orbit: walked with the remote; no moons, nowhere to go',
+      (tester) async {
+    await pump(tester, look: SyncMapLook.orbit);
+    SyncMapCursor at() =>
+        tester.widget<OrbitView>(find.byType(OrbitView)).view.cursor;
+    await press(tester, [up, right]);
+    expect(at().zone, SyncMapZone.profiles);
+    await shot(tester, 'orbit-planet');
+    await press(tester, [up]);
+    expect(at().zone, SyncMapZone.lists);
+    await press(tester, [ok]);
+    expect(find.text('1 change to save'), findsOneWidget);
+    await shot(tester, 'orbit-moon');
+    // The phone keeps its own playlists: none are drawn, so Up from a planet
+    // leaves the map instead of lighting nothing.
+    await press(tester, [left, down, right, right]);
+    expect(at().zone, SyncMapZone.devices);
+    expect(at().device, 2);
+    await shot(tester, 'orbit-phone');
+    await press(tester, [up]);
+    expect(at().zone, SyncMapZone.profiles);
+    await press(tester, [up]);
+    expect(at().zone, SyncMapZone.profiles);
+    await press(tester, [down, ok]);
+    expect(at().zone, isNot(SyncMapZone.lists));
+    // From a moon to a device that has none: on its planet's level or lower.
+    await press(tester, [down, left, up, up]);
+    expect(at().zone, SyncMapZone.lists);
     expect(tester.takeException(), isNull);
   });
 

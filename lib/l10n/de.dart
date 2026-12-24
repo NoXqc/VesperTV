@@ -6627,6 +6627,7 @@ const Map<String, String> kDe = {
   "Right: its playlists": "Rechts: die Playlists",
   "OK: connect or disconnect, on every device that shows {name}": "OK: verbinden oder trennen, auf jedem Gerät, das {name} zeigt",
   "OK: confirm · Up: back to the map": "OK: bestätigen · Hoch: zurück zur Karte",
+  "{n} more": "{n} weitere",
   "Only the mother ship can change another device.": "Nur das Mutterschiff kann ein anderes Gerät ändern.",
   "Sync {part} again": "{part} wieder synchronisieren",
   "This device's own {part} will be replaced by the synced one.": "Was dieses Gerät unter „{part}“ hat, wird durch die synchronisierte Fassung ersetzt.",

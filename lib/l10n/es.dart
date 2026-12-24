@@ -6720,6 +6720,7 @@ const Map<String, String> kEs = {
   "Right: its playlists": "Derecha: sus listas",
   "OK: connect or disconnect, on every device that shows {name}": "OK: conectar o desconectar, en cada dispositivo que muestra {name}",
   "OK: confirm · Up: back to the map": "OK: confirmar · Arriba: volver al mapa",
+  "{n} more": "{n} más",
   "Only the mother ship can change another device.": "Solo la nave nodriza puede cambiar otro dispositivo.",
   "Sync {part} again": "Sincronizar de nuevo: {part}",
   "This device's own {part} will be replaced by the synced one.": "Lo que este dispositivo tiene en «{part}» se sustituirá por la versión sincronizada.",

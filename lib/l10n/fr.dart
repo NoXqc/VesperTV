@@ -6744,6 +6744,7 @@ const Map<String, String> kFr = {
   "Right: its playlists": "Droite : ses playlists",
   "OK: connect or disconnect, on every device that shows {name}": "OK : relier ou détacher, sur chaque appareil qui montre {name}",
   "OK: confirm · Up: back to the map": "OK : confirmer · Haut : retour à la carte",
+  "{n} more": "{n} de plus",
   "Only the mother ship can change another device.": "Seul le vaisseau mère peut modifier un autre appareil.",
   "Sync {part} again": "Synchroniser à nouveau : {part}",
   "This device's own {part} will be replaced by the synced one.": "Ce que cet appareil a dans « {part} » sera remplacé par la version synchronisée.",

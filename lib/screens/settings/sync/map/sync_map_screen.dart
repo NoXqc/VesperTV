@@ -136,13 +136,27 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     if (mounted) setState(() => _cursor = _settled(_cursor));
   }
 
-  SyncMapCounts get _counts {
+  /// What the remote can move over from [at].
+  SyncMapCounts _countsAt(SyncMapCursor at) {
     final d = _draft!.data;
     return SyncMapCounts(
         devices: d.devices.length,
         profiles: d.profiles.length,
-        lists: d.lists.length,
+        lists: _moonless(at) ? 0 : d.lists.length,
         bar: _draft!.hasChanges);
+  }
+
+  /// Orbit draws no moons for a profile whose playlists aren't known on the
+  /// device: the remote must not go to one.
+  bool _moonless(SyncMapCursor at) {
+    final d = _draft!.data;
+    if (_look != SyncMapLook.orbit || d.devices.isEmpty || d.profiles.isEmpty) {
+      return false;
+    }
+    final device = d.devices[at.device.clamp(0, d.devices.length - 1)];
+    final profile = d.profiles[
+        (at.profile ?? _firstProfile(at)).clamp(0, d.profiles.length - 1)];
+    return !d.listsKnown(device, profile.id);
   }
 
   SyncMapLook get _look =>
@@ -152,7 +166,7 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
   int _firstProfile(SyncMapCursor at) {
     final data = _draft!.data;
     if (data.devices.isEmpty) return 0;
-    final slot = data.devices[at.device].slot;
+    final slot = data.devices[at.device.clamp(0, data.devices.length - 1)].slot;
     final i = data.profiles.indexWhere((p) => _draft!.isOn(slot, p.id));
     return i < 0 ? 0 : i;
   }
@@ -169,8 +183,9 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
   /// always has one in front, Constellation shows them all from a device.
   SyncMapCursor _settled(SyncMapCursor at) {
     if (_draft == null) return at;
-    at = at.within(_counts);
-    if (_counts.profiles == 0) return at;
+    final counts = _countsAt(at);
+    at = at.within(counts);
+    if (counts.profiles == 0) return at;
     final one = _look == SyncMapLook.orbit ||
         at.zone == SyncMapZone.profiles ||
         at.zone == SyncMapZone.lists;
@@ -341,9 +356,9 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     }
     if (event is KeyUpEvent) return KeyEventResult.handled;
     final next = _look == SyncMapLook.orbit
-        ? orbitMove(_cursor, arrow, _counts,
+        ? orbitMove(_cursor, arrow, _countsAt(_cursor),
             firstProfile: _firstProfile(_cursor))
-        : constellationMove(_cursor, arrow, _counts,
+        : constellationMove(_cursor, arrow, _countsAt(_cursor),
             firstProfile: _firstProfile(_cursor),
             firstList: _firstList(_cursor));
     if (next.zone == SyncMapZone.top) {

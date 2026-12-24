@@ -674,5 +674,8 @@ row of Sync > Overview > Your sync.
 - **The look** is per profile (`vesper_sync_map_look`, synced). Not chosen: Orbit, but Constellation for a household with more
   than its orbits show (6 profiles, 7 playlists). Below 680 x 400 (phones) neither fits: `SyncMapCards`, a card per device.
 - Constellation shows the rows around the remote with "n more" arrows, never half a row.
+- Orbit (`orbit_view.dart`): the device is the sun, its profiles planets, the profile's playlists moons; a neighbouring device
+  waits at each side. A household larger than the orbits shows says "n more". A profile whose playlists aren't known on the
+  device has no moons, and the remote has nowhere to go to there (`_moonless`).
 - Not in Music only (no playlists are loaded there).
-Tests: sync_map_test (17), sync_map_screen_test (9; `SYNC_MAP_SHOTS=<folder>` also saves pictures of the page).
+Tests: sync_map_test (17), sync_map_screen_test (10; `SYNC_MAP_SHOTS=<folder>` also saves pictures of the page), orbit_view_test.

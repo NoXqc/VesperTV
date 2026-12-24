@@ -6696,6 +6696,7 @@ const Map<String, String> kEl = {
   "Right: its playlists": "Δεξιά: οι λίστες του",
   "OK: connect or disconnect, on every device that shows {name}": "OK: σύνδεση ή αποσύνδεση, σε κάθε συσκευή που δείχνει {name}",
   "OK: confirm · Up: back to the map": "OK: επιβεβαίωση · Πάνω: πίσω στον χάρτη",
+  "{n} more": "{n} ακόμα",
   "Only the mother ship can change another device.": "Μόνο το μητρικό σκάφος μπορεί να αλλάξει άλλη συσκευή.",
   "Sync {part} again": "Συγχρονισμός ξανά: {part}",
   "This device's own {part} will be replaced by the synced one.": "Ό,τι έχει αυτή η συσκευή στο «{part}» θα αντικατασταθεί από τη συγχρονισμένη έκδοση.",
