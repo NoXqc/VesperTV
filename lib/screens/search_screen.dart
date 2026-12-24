@@ -678,8 +678,11 @@ class _SearchScreenState extends State<SearchScreen> {
     // query matches, in their own order, unless the query names a slot
     // ("TSN+ 05"): "TSN" lists TSN 1-5 first, not 300 slots (owner,
     // 2026-12-16). The list cap then keeps the real ones.
-    final found = rankSearchChannels(all, search,
-        slotsLast: slotsLast, named: (c) => (_named(c).$2, _named(c).$3));
+    final found =
+        rankSearchChannels(all, search, slotsLast: slotsLast, named: (c) {
+      final (_, folded, isSlot) = _named(c);
+      return (folded, isSlot);
+    });
     _localMatches[category] = (signature, found);
     return found;
   }
