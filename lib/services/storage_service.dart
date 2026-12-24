@@ -1318,6 +1318,14 @@ class StorageService {
       ? _prefs.remove(AppConstants.keyPlayOnTvAllowed)
       : _prefs.setString(AppConstants.keyPlayOnTvAllowed, json);
 
+  /// Family photos' own text settings, by the name after
+  /// [AppConstants.keyFamilyPhotosPrefix] (services/family_photos/transport/).
+  String? getFamilyPhotos(String name) =>
+      _prefs.getString('${AppConstants.keyFamilyPhotosPrefix}$name');
+  Future<void> setFamilyPhotos(String name, String? value) => value == null
+      ? _prefs.remove('${AppConstants.keyFamilyPhotosPrefix}$name')
+      : _prefs.setString('${AppConstants.keyFamilyPhotosPrefix}$name', value);
+
   String? getPhoneSetup() => _prefs.getString(AppConstants.keyPhoneSetup);
   Future<void> setPhoneSetup(String? value) => value == null
       ? _prefs.remove(AppConstants.keyPhoneSetup)
@@ -3800,6 +3808,8 @@ class StorageService {
     AppConstants.keyAiDevicePrefix,
     // Play on TV's keys and allowed phones: this device's own.
     AppConstants.keyPlayOnTvPrefix,
+    // Family photos: who may send to this TV, the TVs this phone sends to.
+    AppConstants.keyFamilyPhotosPrefix,
     AppConstants.keySportsDbRounds,
     AppConstants.keyNextEpisodes,
     // Rewritten every 15 s while catch-up plays (CatchupResume).

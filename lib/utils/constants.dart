@@ -743,6 +743,11 @@ class AppConstants {
   /// Device-only like every `play_on_tv_dev_` key.
   static const String keyPhoneSetup = 'play_on_tv_dev_setup';
 
+  /// Family photos (services/family_photos/): who may send here, the TVs
+  /// this phone sends to, its switches. This device's own, never
+  /// transferred, synced or backed up (StorageService._transferSkipPrefixes).
+  static const String keyFamilyPhotosPrefix = 'family_photos_dev_';
+
   /// What AI apps / Vesper changed in the playlist editor, for undo
   /// (`AiEditLog`, per viewer). Device-only: the edits themselves sync.
   static const String keyAiEditorUndo = 'vesper_ai_dev_editor_undo';
