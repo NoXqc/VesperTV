@@ -65,6 +65,21 @@ void main() {
     expect(compact(), isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    // The strip grows over 220 ms: the rows under it move, they aren't built
+    // again on each of those frames.
+    double rowTop() => tester.getTopLeft(find.byType(ListView).first).dy;
+    await tester.pump();
+    final row = tester.widget(find.byType(ListView).first);
+    final from = rowTop();
+    var moved = 0;
+    for (var last = from, i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (rowTop() != last) moved++;
+      last = rowTop();
+      expect(tester.widget(find.byType(ListView).first), same(row),
+          reason: 'frame $i');
+    }
+    expect(moved, greaterThan(4));
     await tester.pumpAndSettle();
     expect(onProfile(), isTrue);
     expect(compact(), isFalse);

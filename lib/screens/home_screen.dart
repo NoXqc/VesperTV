@@ -390,7 +390,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadWallpaper() async {
     final viewer = context.read<ViewerProfileService>().active.id;
     final bytes = await HomeWallpaper.instance.load(viewer);
-    if (mounted) setState(() => _wallpaper = bytes);
+    // No wallpaper, as before: nothing to draw again.
+    if (!mounted || identical(bytes, _wallpaper)) return;
+    setState(() => _wallpaper = bytes);
   }
 
   // --- Mini player (Settings > Interface > Tabs, per viewer) ---------------
@@ -2581,6 +2583,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final ownSky = widget.embedded ? null : vesper;
     // Filament (utils/filament.dart): its ground the same way.
     final ground = prefs.filamentOn;
+    // Made here, not in the LayoutBuilder below: that one runs again on every
+    // frame while the profiles or the top pill change height, and handing it
+    // the same widgets leaves the rows and their cards alone.
+    final rows = [
+      for (var r = 0; r < _rows.length; r++) _buildRow(r, scheme, pad),
+    ];
     return Scaffold(
       backgroundColor:
           (vesper != null || ground != null) && widget.embedded
@@ -2886,8 +2894,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     // away with it (owner, 2026-12-01).
                                     if (phone && _spotlightOn)
                                       _phoneSpotlight(size.width, pad),
-                                    for (var r = 0; r < _rows.length; r++)
-                                      _buildRow(r, scheme, pad),
+                                    ...rows,
                                   ],
                                 ),
                               ),
