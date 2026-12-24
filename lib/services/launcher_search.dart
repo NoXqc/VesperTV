@@ -155,19 +155,17 @@ class LauncherSearch {
     final liveFile = File('${dir.path}/live.tsv');
     if (force || liveSig != _liveSig || !await liveFile.exists()) {
       if (showLive) {
+        // One pass over every live channel on the UI isolate: each group's
+        // name is looked at once; [liveLines] (its isolate) does the
+        // channels' own names and logos.
+        final adultGroups = <String, bool>{};
         final rows = [
           for (final c in playlist.visibleChannels(category: 'tv'))
             if (!playlist.isChannelUnderLock(c) &&
-                !isAdultGroupName(c.group) &&
-                !isAdultGroupName(c.name))
-              (
-                id: c.id,
-                name: c.name,
-                image: LauncherChannels.safeImage(c.logoUrl),
-                year: null,
-              ),
+                !(adultGroups[c.group] ??= isAdultGroupName(c.group)))
+              (id: c.id, name: c.name, image: c.logoUrl, year: null),
         ];
-        final index = await compute(_indexLines, (rows: rows, max: maxLive));
+        final index = await compute(liveLines, (rows: rows, max: maxLive));
         await _write(liveFile, index.text);
         _liveCount = index.count;
       } else {
@@ -325,17 +323,28 @@ class LauncherSearch {
         },
       };
 
-  /// [indexLines] off the UI isolate.
-  static ({String text, int count}) _indexLines(
+  /// [indexLines] for live channels, off the UI isolate: the rows carry names
+  /// and logos as the playlist gives them. A name with an adult word is left
+  /// out, and only public logos ([LauncherChannels.safeImage]) are written.
+  @visibleForTesting
+  static ({String text, int count}) liveLines(
           ({List<IndexRow> rows, int max}) input) =>
-      indexLines(input);
+      indexLines((
+        rows: [
+          for (final r in input.rows)
+            if (!isAdultGroupName(r.name)) r,
+        ],
+        max: input.max,
+      ), image: LauncherChannels.safeImage);
 
   /// One line per title, `" " + fold \t id \t title \t image \t year`
   /// (LauncherSearchIndex.kt `SearchLines`): the first of each name kept
-  /// (copies across playlists and qualities), [max] at most.
+  /// (copies across playlists and qualities), [max] at most. [image] turns a
+  /// row's picture into the one written; without it, the row's own.
   @visibleForTesting
   static ({String text, int count}) indexLines(
-      ({List<IndexRow> rows, int max}) input) {
+      ({List<IndexRow> rows, int max}) input,
+      {String? Function(String? url)? image}) {
     final out = StringBuffer();
     final seen = <String>{};
     var count = 0;
@@ -350,7 +359,7 @@ class LauncherSearch {
         ..write('\t')
         ..write(_clean(r.name))
         ..write('\t')
-        ..write(_clean(r.image ?? ''))
+        ..write(_clean((image == null ? r.image : image(r.image)) ?? ''))
         ..write('\t')
         ..write(r.year ?? '')
         ..write('\n');
