@@ -53,3 +53,12 @@ and stopped the whole launcher update; Sports Trak scrolled to a chip of a page 
   map in memory may use `identical` only when that list is always replaced, never changed.
 - Something handed out as a fresh copy until now and kept from today: check that no reader edits it in place first
   (News' choices, Sports Trak's matches: none does).
+
+## Measured for Round 2: the Trakt start-up job (audit DATA-2-5), 2026-12-24
+
+Owner's Homatics, build 1429, a 78 Mbit/s film playing, ~2.5 min after the start. `vodTmdbIds` held the catalog's connection
+for about 140 s (everything else that asks the catalog waits behind it; the film was reading from the network at the same
+time), then its 91,946 titles were walked. Android's queue stood ~5 s behind around then: a reading due every 10 s came 15 s
+after the last one, with the film's position right again at the next. `MainStall` said nothing: the work goes in short pieces,
+and Android gets one turn per piece. The film didn't slow; a press on the remote in those seconds would have waited (not
+tried). Not caused by the film or by Dolby Vision. The audit's fix (read in pages, feed each page on) stands.

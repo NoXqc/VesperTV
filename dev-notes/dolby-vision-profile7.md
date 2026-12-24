@@ -1,7 +1,8 @@
 # Blu-ray films in Dolby Vision (profile 7 played as 8.1, Android)
 
-2026-12-23, `claude/dolby-vision`. Owner: "Get one of them on Dolby vision". Built and tested on the PC,
-**not run on a box yet** (list at the end).
+2026-12-23, `claude/dolby-vision`. Owner: "Get one of them on Dolby vision". Run on the owner's Homatics with real
+Blu-ray copies on 2026-12-24 ("On the box", below). **The fix those copies needed (ce17e125, build 1429) is only on
+`claude/family-photos`: `claude/dolby-vision` itself refuses them.** The picture itself still has to be judged by eye.
 
 ## What the viewer gets
 
@@ -17,8 +18,8 @@ Dolby Vision decoder for profile 8 and none for 7, on a Dolby Vision TV. Today s
 - media3 1.9.2 reads the MKV / MP4 record (`dvcC`) and calls the track `video/dolby-vision`,
   `dvhe.07.06`. For profiles 4 and 8 it also offers the box's HEVC decoders; for 7 it doesn't. So the box's
   Dolby Vision decoder should be the one that plays it today, as HDR10, although it doesn't list profile 7.
-  That is read from media3's source, not seen on the box: the Send log line below names the decoder, also
-  with the switch off.
+  Seen on the box, switch off: `c2.amlogic.dolby-vision.dav1.decoder` (Amlogic's Dolby Vision component made for
+  AV1; inside it opens video/hevc), HDR10 colours.
 - The owner's Homatics lists profiles 4, 5 and 8 (`dumpsys media.player`: 16, 32, 256; 7 would be 128).
 
 **Renaming the track isn't enough.** Wholphin tried it on the same box (issue #244): the second layer must
@@ -103,12 +104,37 @@ A failed network, a sound error or another app taking the decoder doesn't count 
   queue): media3 alone 27-38 ms per GB, converted 30-49. An hour of 100 Mbit/s is 45 GB, so about 0.2 s of
   a PC's CPU per hour of film. About 1.1 MB once per film (the held first picture), nothing per picture.
 
-## Only the box can show
+## On the box (owner's Homatics, 2026-12-24)
 
-1. The TV really switches to Dolby Vision, and the picture looks right (dark scenes, skin): one FEL film
-   and one MEL film. The Send log line says which it is.
-2. The Send log names a `dolby-vision` decoder. If it names an `hevc` one, the box refused quietly and
-   media3 took HEVC: HDR10, as before.
-3. Start, resume, seeks, Faster downloads, TrueHD passthrough and subtitles on such a film.
-4. No dropped frames on a 100 Mbit/s remux (32-bit ARM).
-5. A profile 8 film, a profile 5 one and an HDR10 one look as before with the switch on.
+Real copies, played from Media Hub, build 1429, switch on:
+
+| Film (copy) | Layer | Log | Frames dropped, by the box's own counter |
+| --- | --- | --- | --- |
+| Spider-Man: No Way Home (disc remux, 78 Mbit/s) | MEL | played as 8.1, `c2.amlogic.dolby-vision.dvhe.decoder`, `dvhe.08.06` | 7 of 4,906, over a start and jumps |
+| Spider-Man: Far From Home (another maker's remux, 61 Mbit/s) | MEL | the same | 0 of 705 (30 s) |
+| Gladiator II (disc remux, 75 Mbit/s) | FEL | the same | 3 of 6,562, over a start and jumps |
+| No Way Home, switch off (build 1428) | MEL | left as it is, `...dav1.decoder` | 4 of 2,542 |
+
+Jumps 1.5-2.3 s (1.8 s with the switch off), resume at the saved place, pause / play: fine. A profile 8 copy went to the
+`dvhe` decoder as before with the switch on (1428).
+
+**What the box found (1428 refused every real copy):** "its samples aren't plain pictures". A disc remux's video track
+says `MaxBlockAdditionID` (0x55EE) above 0: room for extra data beside each picture. media3's MatroskaExtractor then flags
+every sample `BUFFER_FLAG_HAS_SUPPLEMENTAL_DATA` and writes the picture's 4-byte size in front of it as a sample part of its
+own (the extra data itself is only ever filled in for VP9). The PC's test films had none of it. Now the size goes, the flag
+goes, and a film that isn't converted keeps both. Tests: `DolbyVisionFilm.extraData`.
+
+**The TV's Dolby Vision logo proves nothing on this box:** it sends Dolby Vision to the TV all the time, menus too
+(`/sys/class/amhdmitx/amhdmitx0/hdmi_hdr_status` = `DolbyVision-Std`). The decoder's name in the log does. Screenshots
+show HDR video as black.
+
+Which discs have it: Sony's three Spider-Man films do (the two played are MEL); Avengers: Infinity War and Endgame are HDR10 only on disc.
+
+## Still to see on a box
+
+1. **By eye:** the picture looks right (dark scenes, skin), one FEL film and one MEL film.
+2. TrueHD passthrough and subtitles on such a film; one played for its whole length.
+3. A 100 Mbit/s remux (32-bit ARM; 78 was the most so far).
+4. A profile 5 film and an HDR10 one look as before with the switch on.
+5. Another box than the Homatics. A log that names an `hevc` decoder = the box refused quietly and media3 took HEVC:
+   HDR10, as before.

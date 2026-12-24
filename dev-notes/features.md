@@ -3158,7 +3158,8 @@ Dolby Vision profile 7 movie or episode (a 4K Blu-ray copy, MKV / MP4) plays as 
 profile 8 decoder and none for 7, on a Dolby Vision TV. Anything unexpected = HDR10 as before. Apple 18+
 does it with AetherEngine; computers: no. How it works, what was checked and what only a box can show:
 dev-notes/dolby-vision-profile7.md. Tests: dolby_vision_7_test (Dart), DolbyVisionRpuTest,
-DolbyVisionProfile7Test, DolbyVisionPlaybackTest (native). Not run on a box yet.
+DolbyVisionProfile7Test, DolbyVisionPlaybackTest (native). On the owner's Homatics (build 1429, real MEL and FEL
+Blu-ray copies): converted and played; the picture not judged by eye yet.
 
 ## Family photos (2026-12-23, `claude/family-photos`)
 
