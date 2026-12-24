@@ -6,6 +6,7 @@ import 'package:nox_iptv/services/guide_games.dart';
 import 'package:nox_iptv/services/music/ytm_client.dart';
 import 'package:nox_iptv/services/recording_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/utils/redraw_check.dart';
 import 'package:nox_iptv/widgets/wide_card_art.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -41,6 +42,11 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // the real matcher; the poster tests set the game themselves.
   GuideGames.debugFind = (_, __, ___) async => null;
   GuideGames.settle = Duration.zero;
+  // Each time the TV home keeps its last picture, it is drawn again and the
+  // two compared: a difference fails the test (utils/redraw_check.dart).
+  // Off: --dart-define=HOME_REDRAW_CHECK=false.
+  RedrawCheck.on =
+      const bool.fromEnvironment('HOME_REDRAW_CHECK', defaultValue: true);
   if (Platform.isMacOS) {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;

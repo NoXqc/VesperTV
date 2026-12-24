@@ -3732,6 +3732,17 @@ class SettingsCatalog {
                             content: Text(tr(
                                 'Close the app completely and open it again to apply this change.'))));
                       })),
+            // The way back from the lighter TV home (2026-12-24,
+            // dev-notes/tv-home-redraws.md): a part that stays on its old
+            // value is seen by turning this on.
+            SettingsToggle(
+                id: 'redraw_home_always',
+                icon: Icons.refresh,
+                title: tr('Redraw the whole TV screen on every change'),
+                help: tr(
+                    'Off by default: the TV screen only redraws when something on it changed, so the remote answers faster. Turn it on if the guide, the preview or the tabs keep showing something old, and send us a log. Applies at once. This device only.'),
+                value: prefs.redrawHomeAlways,
+                onChanged: prefs.setRedrawHomeAlways),
             if (isDesktop)
               SettingsToggle(
                   id: 'software_video',

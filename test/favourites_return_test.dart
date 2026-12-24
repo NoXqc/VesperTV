@@ -312,8 +312,12 @@ void main() {
     await pumpHome(tester, 'timeline');
     await fullScreen(tester, playlist.starred[1]);
     expect(row(), 's1');
-    epg.shift = const Duration(minutes: 5);
-    await fullScreen(tester, playlist.starred[1], to: playlist.starred[4]);
+    await fullScreen(tester, playlist.starred[1], to: playlist.starred[4],
+        during: () {
+      // The service tells its listeners after an update.
+      epg.shift = const Duration(minutes: 5);
+      epg.notifyListeners();
+    });
     expect(row(), 's4', reason: 's1, still on screen, had the remote');
   });
 

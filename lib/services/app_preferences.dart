@@ -557,6 +557,15 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
       DeviceDefaults.values[DeviceDefaults.hideVideoOnSports] ??
       false;
 
+  /// Advanced > Device fixes: the TV home redraws for every change it is
+  /// told of, not only when something it draws changed. Device-only, off;
+  /// applies at once.
+  bool get redrawHomeAlways => _storage.getRedrawHomeAlways();
+  void setRedrawHomeAlways(bool value) {
+    _storage.setRedrawHomeAlways(value);
+    notifyListeners();
+  }
+
   /// True when [setting] (a DeviceDefaults name) is on only because this
   /// device is on the list — Settings says "Automatic" under it.
   bool isAutomaticOn(String setting) {

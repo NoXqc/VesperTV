@@ -772,6 +772,12 @@ class AppConstants {
   /// Homatics at 4K HDR).
   static const String keyUiTexture = 'vesper_ui_texture';
 
+  /// Advanced > Device fixes > Redraw the whole TV screen on every change
+  /// (device-only, off): the TV home draws itself again for every player,
+  /// guide and page change, as before 2026-12-24, instead of only when
+  /// something it draws changed (dev-notes/tv-home-redraws.md).
+  static const String keyRedrawHomeAlways = 'vesper_redraw_home_always';
+
   /// Settings > Playback > Frame rate & resolution (device-only; DisplayMatch).
   static const String keyMatchFrameRate = 'vesper_match_frame_rate';
   static const String keyMatch5060Only = 'vesper_match_5060_only';

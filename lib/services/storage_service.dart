@@ -1373,6 +1373,11 @@ class StorageService {
   Future<void> setUiTexture(bool value) =>
       _prefs.setBool(AppConstants.keyUiTexture, value);
 
+  bool getRedrawHomeAlways() =>
+      _prefs.getBool(AppConstants.keyRedrawHomeAlways) ?? false;
+  Future<void> setRedrawHomeAlways(bool value) =>
+      _prefs.setBool(AppConstants.keyRedrawHomeAlways, value);
+
   /// Off by default everywhere. Apple TV was on by default (TestFlight 968):
   /// with the Apple TV's own Match Frame Rate on, every movie closed the app
   /// (GitHub #20; off = they play), cause not found yet: off until a test box
@@ -3728,6 +3733,7 @@ class StorageService {
     AppConstants.keyVideoMediaOverlay,
     AppConstants.keyNativeVideoSurface,
     AppConstants.keyUiTexture,
+    AppConstants.keyRedrawHomeAlways,
     AppConstants.keyMatchFrameRate,
     AppConstants.keyMatch5060Only,
     AppConstants.keyMatchResolution,
