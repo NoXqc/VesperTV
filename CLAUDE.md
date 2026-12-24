@@ -334,6 +334,12 @@ media3 is ready and skips the picture's samples along with the sound; a new deco
 says `resting`: `LiveFreezeGuard` and anything else that reads `rendered` must not take it for a freeze. Built in place of the
 stock renderer in `PlatformViewVideoPlayer.buildVideoRenderers`: redo on a media3 bump. Tests: RestingVideoRendererTest (6),
 PictureRestBridgeTest (5).
+Unreleased (2026-12-23, `claude/dolby-vision`): **`DolbyVisionProfile7.java` + `DolbyVisionRpu.java`** - Blu-ray films in Dolby Vision
+(profile 7) play as profile 8.1 on a box with a profile 8 decoder and no 7 (the Homatics) instead of HDR10: `HttpVideoAsset` wraps the
+MKV / MP4 readers, the second layer goes, every frame's data is rewritten (libdovi's "mode 2" in Java, MIT notice in the file). Off by
+default (device-only switch); off = nothing is wrapped. Dart asks with the reserved header `X-VesperTV-Dolby7`, removed before any
+request. Data that can't be read, or a decoder that refuses = the film as media3 made it. Details, limits and what only a box can show:
+`dev-notes/dolby-vision-profile7.md`. Tests: DolbyVisionProfile7Test, DolbyVisionRpuTest (native suite 459).
 **Licensing (2026-11-26, owner):** Flutter's original code here is BSD (`LICENSE`); VesperTV's own files and changes are GPL-3.0 (`LICENSE-VESPERTV.md` in the folder). A new file starts with `// Copyright (C) 2026 VesperTV contributors` + `// SPDX-License-Identifier: GPL-3.0-only`; a Flutter file you change gets the `// Changed by VesperTV contributors` lines under Flutter's header (keep them on a re-sync).
 **Recording (1.0.32) is NOT in this plugin** — it is app-side Kotlin (`RecorderService.kt`,
 `RecorderScheduler.kt` in `android/app/.../nox_iptv/`), so a plugin re-sync doesn't touch it.
