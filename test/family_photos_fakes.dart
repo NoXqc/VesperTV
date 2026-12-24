@@ -103,6 +103,8 @@ class FakePost extends ChangeNotifier implements FamilyPhotoPost {
   @override
   String name = 'Anna';
   @override
+  bool named = true;
+  @override
   List<FamilyTv> tvs;
   @override
   List<FamilyPosted> posted;
@@ -120,6 +122,7 @@ class FakePost extends ChangeNotifier implements FamilyPhotoPost {
   @override
   Future<void> setName(String value) async {
     name = value;
+    named = true;
     notifyListeners();
   }
 

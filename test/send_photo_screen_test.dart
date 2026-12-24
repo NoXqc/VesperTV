@@ -128,6 +128,44 @@ void main() {
     expect(find.text('Send to Living room'), findsOneWidget);
   });
 
+  testWidgets('a phone nobody named: asked who it is, once, before it sends',
+      (tester) async {
+    chosen = [
+      [0],
+      [1]
+    ];
+    final post = FakePost(tvs: [tv('Living room')])
+      ..name = 'Pixel 9'
+      ..named = false;
+    await show(tester, post);
+    await tap(tester, find.text('Choose photos'));
+    await settleImages(tester);
+    Future<void> send() async {
+      await tap(tester, find.text('Send to Living room'));
+      await tester.pumpAndSettle();
+    }
+
+    await send();
+    expect(find.text('Your name on the photos'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(post.sent, isEmpty);
+    expect(post.named, isFalse);
+
+    await send();
+    await tester.enterText(find.byType(TextField).last, 'Anna');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(post.name, 'Anna');
+    expect(post.sent, hasLength(1));
+
+    await tap(tester, find.text('Choose photos'));
+    await settleImages(tester);
+    await send();
+    expect(find.text('Your name on the photos'), findsNothing);
+    expect(post.sent, hasLength(2));
+  });
+
   testWidgets('the only TV, or the ones of the last photo, are chosen already',
       (tester) async {
     await show(tester, FakePost(tvs: [tv('Living room')]));

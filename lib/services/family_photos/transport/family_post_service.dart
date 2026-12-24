@@ -31,6 +31,7 @@ class FamilyPostNeeds {
     required this.folder,
     required this.identity,
     required this.defaultName,
+    this.profileName,
     this.accesses = _noAccesses,
     this.devicesOn = _noDevices,
     required this.discover,
@@ -44,6 +45,9 @@ class FamilyPostNeeds {
   final Future<Directory> Function() folder;
   final Future<PlayOnTvIdentity> Function() identity;
   final String Function() defaultName;
+
+  /// The profile's, when somebody gave it one.
+  final String? Function()? profileName;
 
   /// The syncs this phone is on (the household's first), and their devices.
   final Future<List<PlayOnTvSyncAccess>> Function() accesses;
@@ -95,7 +99,8 @@ class FamilyPost extends ChangeNotifier
       folder: () async => Directory(
           '${(await getApplicationSupportDirectory()).path}/family_photos_out'),
       identity: play.identity,
-      defaultName: () => _profileName(storage) ?? play.sender.name(),
+      defaultName: play.sender.name,
+      profileName: () => _profileName(storage),
       accesses: sync.playOnTvAccesses,
       devicesOn: (access) async => access.viewer == null
           ? await play.sender.syncedDevices()
@@ -143,10 +148,21 @@ class FamilyPost extends ChangeNotifier
 
   @override
   String get name {
-    final saved = familyText(_needs?.notes.read(_kName) ?? '', 40);
-    if (saved.isNotEmpty) return saved;
+    final given = _givenName;
+    if (given.isNotEmpty) return given;
     final other = familyText(_needs?.defaultName() ?? '', 40);
     return other.isEmpty ? 'Phone' : other;
+  }
+
+  @override
+  bool get named => _givenName.isNotEmpty;
+
+  /// Typed here, else the profile's.
+  String get _givenName {
+    final saved = familyText(_needs?.notes.read(_kName) ?? '', 40);
+    return saved.isNotEmpty
+        ? saved
+        : familyText(_needs?.profileName?.call() ?? '', 40);
   }
 
   @override

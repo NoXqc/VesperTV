@@ -161,6 +161,9 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
 
   Future<void> _send() async {
     if (!_ready) return;
+    // "Pixel 9 sent you a photo": who is that? Asked once.
+    if (!_post.named && !await _rename()) return;
+    if (!mounted || !_ready) return;
     final to = _picked, words = _words.text.trim();
     final photos = [for (final c in _chosen) c.jpeg!];
     FocusScope.of(context).unfocus();
@@ -202,6 +205,9 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
       });
 
   Future<void> _code() async {
+    // Their TV asks "Let Anna send photos to this TV?".
+    if (!_post.named && !await _rename()) return;
+    if (!mounted) return;
     final key = {for (final t in _post.tvs) t.key}, before = _picked;
     final joined = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -244,12 +250,15 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
     if (leave == true) await _post.leave(tv.key);
   }
 
-  Future<void> _rename() async {
+  /// False: closed without Save.
+  Future<bool> _rename() async {
     final name = await showDialog<String>(
       context: context,
       builder: (_) => _NameDialog(name: _post.name),
     );
-    if (name != null && name.isNotEmpty) await _post.setName(name);
+    if (name == null) return false;
+    await _post.setName(name.isEmpty ? _post.name : name);
+    return true;
   }
 
   // -------------------------------------------------------------------- sent
@@ -930,7 +939,11 @@ class _NameDialog extends StatefulWidget {
 }
 
 class _NameDialogState extends State<_NameDialog> {
-  late final _text = TextEditingController(text: widget.name);
+  // All of it selected: typing replaces it.
+  late final _text = TextEditingController.fromValue(TextEditingValue(
+      text: widget.name,
+      selection:
+          TextSelection(baseOffset: 0, extentOffset: widget.name.length)));
 
   @override
   void dispose() {

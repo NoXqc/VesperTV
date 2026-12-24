@@ -164,6 +164,10 @@ enum FamilyJoinResult { joined, wrongCode, refused, noAnswer, unavailable }
 abstract interface class FamilyPhotoPost implements Listenable {
   /// The name on the photos ("From Anna"): the profile's until it's changed.
   String get name;
+
+  /// Somebody chose it; false = it is only what the phone is called
+  /// ("Pixel 9"), which says little on a family's TV.
+  bool get named;
   Future<void> setName(String name);
 
   /// Known TVs at once, then who is on. [lookForTvs] searches again.
