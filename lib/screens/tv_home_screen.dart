@@ -117,6 +117,7 @@ import '../utils/time_format.dart';
 import '../utils/bulk_move.dart';
 import '../utils/constants.dart';
 import '../utils/display_title.dart';
+import '../utils/redraw_check.dart';
 import '../utils/route_observer.dart';
 import '../utils/tv_theme.dart';
 import '../utils/image_urls.dart';
@@ -259,6 +260,10 @@ class TvHomeScreen extends StatefulWidget {
     if (home == null || !home.mounted) return;
     unawaited(home._parkLiveChannel(resumeOnReturn: true));
   }
+
+  /// Tests: the clock's minute (`_TvHomeScreenState._minute`).
+  @visibleForTesting
+  static int Function()? debugMinute;
 
   @override
   State<TvHomeScreen> createState() => _TvHomeScreenState();
@@ -5959,6 +5964,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   @override
   void dispose() {
     _frostBake.dispose();
+    _minute.dispose();
     if (identical(_current, this)) _current = null;
     TvPip.instance.floating.removeListener(_onPipChanged);
     AppleTvMenu.setAtRoot(false);
@@ -9761,6 +9767,166 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     PerfDiagnostics.homeCause(causes.isEmpty ? 'other' : causes.join('+'));
   }
 
+  // ---- Keeping the last picture (dev-notes/tv-home-redraws.md) -----------
+  //
+  // The screen is told of every PlaybackService and EpgService notify and of
+  // every page or dialog over it (`context.watch`, `ModalRoute.of`), and drew
+  // itself whole each time: ~5 times while a channel started, once for a
+  // dialog opening and once for it closing, 50-150 ms each on the Homatics
+  // (interface speed audit, 2026-12-23). Now [build] first asks whether
+  // anything it draws changed; if not, it returns the very same widget and
+  // Flutter stops there, as it already did behind an opaque page.
+
+  /// From outside this State, what the last drawn picture was made of
+  /// ([_drawnFrom]); null = nothing drawn yet.
+  List<Object?>? _picture;
+  int _pictureSetStates = 0;
+  int _picturePlayback = 0;
+  Widget? _pictureWidget;
+
+  /// What had been told at the last build, drawn or kept.
+  (int, int, bool?)? _toldSeen;
+
+  /// The clock's minute for the few parts that show how far a programme is:
+  /// a kept picture must not leave them behind ([_HomeMinute]).
+  final ValueNotifier<int> _minute = ValueNotifier(0);
+
+  /// Everything the whole-screen build reads that isn't in this State's own
+  /// fields (those change in a [setState], which always draws) or in the
+  /// live lists ([PlaylistManager.liveViewSignature]). **A new read of a
+  /// service in the build goes in here, or into a small widget that listens
+  /// for itself**: left out, the screen stays on the old value. The parts
+  /// that listen for themselves (the preview, the guide, NOW PLAYING, the
+  /// now cards...) are listed in dev-notes/tv-home-redraws.md.
+  List<Object?> _drawnFrom() {
+    final playback = context.read<PlaybackService>();
+    return [
+      // The settings: 69 of them are read here, so any change draws. The
+      // language is one of them.
+      context.read<AppPreferences>().notifyCount,
+      // The screen (size, text size, insets) and the theme around it.
+      context.getInheritedWidgetOfExactType<MediaQuery>()?.data,
+      Theme.of(context),
+      // The channel in the preview and over the whole picture; during a
+      // catch-up it is the programme's own, and the live one behind it says
+      // which group is on screen when none is picked ([_effectiveLiveGroup]).
+      // iPhone / iPad / Apple TV / computers: the mini player's.
+      playback.currentChannel,
+      _playingLive(playback),
+      // The launch's channel, not started yet: the now card and the group.
+      playback.pendingResumeChannel,
+      // The preview takes no tap while it shows an error.
+      playback.error,
+      // Cleared in [didChangeDependencies], without a setState.
+      _videoHiddenForSports,
+      // The magnifier beside the browse tabs' groups. Its column's own
+      // setState comes with every change known today.
+      _tabSearchFocusNode.hasFocus,
+    ];
+  }
+
+  (int, int, bool?) _toldNow() => (
+        context.read<PlaybackService>().notifyCount,
+        context.read<EpgService>().notifyCount,
+        ModalRoute.of(context)?.isCurrent,
+      );
+
+  /// This build has nothing new to draw: the player, the guide or a page
+  /// over the screen told it something, and none of what it draws changed.
+  /// False whenever that isn't certain.
+  bool _keepsPicture() {
+    final before = _toldSeen;
+    final now = _toldSeen = _toldNow();
+    final picture = _picture;
+    // Its own setState, another widget from above, shown again after an
+    // opaque page: always drawn.
+    if (picture == null ||
+        _homeHiddenBuild ||
+        _homeSetStates != _pictureSetStates ||
+        !identical(widget, _pictureWidget)) {
+      return false;
+    }
+    if (context.read<AppPreferences>().redrawHomeAlways) return false;
+    // Neither of those three: the theme, the screen, a hot reload...
+    if (now == before) return false;
+    if (_tab != 'TV') {
+      // Movies, TV Shows, Favourites: watched marks and progress are read
+      // from the saved positions, which change with the player and under a
+      // menu or a page. Only the guide's news and a page opening over them
+      // change nothing there. Home (phones) draws for everything.
+      if (!_isBrowseTab(_tab)) return false;
+      if (now.$1 != _picturePlayback) return false;
+      if (before?.$3 != now.$3 && now.$3 != false) return false;
+    }
+    return _drawsTheSame(picture);
+  }
+
+  bool _drawsTheSame(List<Object?> picture) {
+    final from = _drawnFrom();
+    for (var i = 0; i < from.length; i++) {
+      if (!identical(from[i], picture[i]) && from[i] != picture[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// Everything else a build does, without drawing.
+  void _keepPicture() {
+    PerfDiagnostics.homeKept++;
+    // Not a cause of the next drawn build.
+    _homeSeen = (_homeSetStates, _toldSeen!.$1, _toldSeen!.$2,
+        context.read<AppPreferences>().notifyCount, _toldSeen!.$3);
+    // [didPopNext] uncovers the preview without telling the pill.
+    _syncLiveGuideResumeHint(context.read<PlaylistManager>());
+    _minute.value = _minuteNow();
+    if (isAppleTv) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reportAppleTvRoot());
+    }
+    assert(() {
+      if (RedrawCheck.on) _checkKeptPicture();
+      return true;
+    }());
+  }
+
+  static int _minuteNow() =>
+      TvHomeScreen.debugMinute?.call() ??
+      DateTime.now().millisecondsSinceEpoch ~/ 60000;
+
+  void _notePicture() {
+    _picture = _drawnFrom();
+    _pictureSetStates = _homeSetStates;
+    _pictureWidget = widget;
+    _toldSeen = _toldNow();
+    _picturePlayback = _toldSeen!.$1;
+    assert(() {
+      _pictureMinute = DateTime.now().millisecondsSinceEpoch ~/ 60000;
+      return true;
+    }());
+  }
+
+  bool _checkingPicture = false;
+  int _pictureMinute = 0;
+
+  /// Tests: the kept picture against a freshly drawn one ([RedrawCheck]).
+  void _checkKeptPicture() {
+    if (_checkingPicture) return;
+    _checkingPicture = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkingPicture = false;
+      if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+      // Another minute on the wall clock: the guide's own timer moves its
+      // now line within 30 s, a fresh drawing has it already.
+      if (DateTime.now().millisecondsSinceEpoch ~/ 60000 != _pictureMinute) {
+        return;
+      }
+      // Changed since the frame: its own notify is on the way.
+      if (!_drawsTheSame(_picture!)) return;
+      RedrawCheck.compare(context as Element,
+          what: 'The TV home ($_tab)', redraw: () => setState(() {}));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     _listenPlaylist();
@@ -9769,6 +9935,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (hidden && last != null) {
       _homeHiddenBuild = true;
       return last;
+    }
+    if (_keepsPicture()) {
+      _keepPicture();
+      return last!;
     }
     _noteHomeCause();
     final sw = Stopwatch()..start();
@@ -9794,7 +9964,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _frostWarmed = true;
       FrostGlass.warm(context);
     }
-    final built = TimedSubtree('home',
+    _minute.value = _minuteNow();
+    final page = TimedSubtree('home',
         child: OledBlack(
             on: prefs.oledBlack,
             child: VesperSky(
@@ -9813,8 +9984,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                               'homeBuild', () => _build(context))))),
               ),
             )));
+    final built = _HomeMinute(notifier: _minute, child: page);
     PerfDiagnostics.part('homeMake', sw.elapsedMicroseconds);
     _lastBuilt = built;
+    _notePicture();
     if (isAppleTv) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _reportAppleTvRoot());
     }
@@ -10435,9 +10608,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     child: IgnorePointer(
                         // Nothing playing yet: the cold-launch resume
                         // channel, so the card isn't empty.
-                        child: _uiText(_buildFullVideoNowCard(
-                            liveChannel ?? playbackState.pendingResumeChannel,
-                            epg))),
+                        child: _uiText(_buildFullVideoNowCard(liveChannel ??
+                            playbackState.pendingResumeChannel))),
                   ),
                 ),
               if (_fullVideo && isDesktopTarget && _focusDepth > 0)
@@ -10460,23 +10632,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   /// Full-video mode's description card, pinned in the screen's top-right
   /// corner (above the top bar's row — owner wanted it up in the corner).
-  Widget _buildFullVideoNowCard(Channel? channel, EpgService epg) =>
+  Widget _buildFullVideoNowCard(Channel? channel) =>
       _frost
           ? FrostGlass(
               kind: FrostKind.smoked,
               radius: 16,
-              child: _fullVideoNowCard(channel, epg, null))
+              child: _fullVideoNowCard(channel, null))
           : _fullVideoNowCard(
               channel,
-              epg,
               BoxDecoration(
                 color: Colors.black.withValues(
                     alpha: context.read<AppPreferences>().guideOverlayOpacity),
                 borderRadius: BorderRadius.circular(12),
               ));
 
-  Widget _fullVideoNowCard(
-          Channel? channel, EpgService epg, Decoration? decoration) =>
+  Widget _fullVideoNowCard(Channel? channel, Decoration? decoration) =>
       Container(
         constraints: const BoxConstraints(maxWidth: 420),
         decoration: decoration,
@@ -10486,7 +10656,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             focusedChannel: focus.$1,
             focusedProgram: focus.$2,
             playingChannel: channel,
-            epg: epg,
             compact: true,
           ),
         ),
@@ -12719,8 +12888,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         // the highlighted programme (the Timeline's), else the one on now,
         // pictured over the box; the logo until it is in, and for good
         // without a TMDB key or with the switch off (ProgrammeArtBuilder).
+        _HomeMinute.follow(context);
         final program = (listed == null ? _guideFocus.value.$2 : null) ??
-            context.read<EpgService>().getCurrentProgram(channel.epgId);
+            context.watch<EpgService>().getCurrentProgram(channel.epgId);
         final title = program?.title;
         if (title == null) return logoBox;
         // The guide's own picture first, then the game Sports Trak knows
@@ -12749,7 +12919,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Widget _buildTimelinePreviewBox(Channel? channel, {bool whole = false}) {
     // Settings > Interface > Live TV > Quality on the preview.
     final showBadges = !whole && context.watch<AppPreferences>().previewBadges;
-    if (usesMediaKit) {
+    if (usesMediaKitTarget) {
       // A real video feed, unlike the first pass at this box — unlike
       // `video_player_hdr`'s platform views (see `LiveResumeHint`'s own
       // doc comment for the real multi-consumer rendering bug that caused
@@ -13684,7 +13854,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             focusedChannel: focus.$1,
                             focusedProgram: focus.$2,
                             playingChannel: channel,
-                            epg: epg,
                           ),
                         );
                   return Row(
@@ -13767,6 +13936,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 )
               : _lockedGroupNotice(playlist),
           epg: epg,
+          route: () => guideRoute,
           anchor: _guideAnchor,
           initialRow: _guideInitialRow,
           initialCursor: _guideInitialCursor,
@@ -14177,7 +14347,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                     focusedChannel: focus.$1,
                                     focusedProgram: focus.$2,
                                     playingChannel: channel,
-                                    epg: epg,
                                   ),
                                 );
                               },
@@ -14194,8 +14363,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                     color: Colors.black.withValues(alpha: 0.62),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child:
-                                      _ProgramDetails(channel: shown, epg: epg),
+                                  child: _ProgramDetails(channel: shown),
                                 );
                               },
                             ),
@@ -18098,6 +18266,7 @@ class _CurrentProgramLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    _HomeMinute.follow(context);
     final epg = context.watch<EpgService>();
     final current = epg.getCurrentProgram(channelId);
     final style = this.style ?? const TextStyle(fontSize: 12);
@@ -18112,16 +18281,30 @@ class _CurrentProgramLine extends StatelessWidget {
   }
 }
 
+/// The clock's minute, for the parts of the TV home that show what is on
+/// now or how far it is. They used to move whenever the whole screen was
+/// drawn; it now keeps its picture when nothing on it changed
+/// (`_TvHomeScreenState._keepsPicture`) and moves only this.
+class _HomeMinute extends InheritedNotifier<ValueNotifier<int>> {
+  const _HomeMinute({required super.notifier, required super.child});
+
+  /// The widget of [context] builds again when the minute changes.
+  static void follow(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_HomeMinute>();
+}
+
 /// Right-panel program info card — current show, time range with a
-/// progress bar, description, and the next show.
+/// progress bar, description, and the next show. Follows the guide and the
+/// clock by itself.
 class _ProgramDetails extends StatelessWidget {
-  const _ProgramDetails({required this.channel, required this.epg});
+  const _ProgramDetails({required this.channel});
 
   final Channel channel;
-  final EpgService epg;
 
   @override
   Widget build(BuildContext context) {
+    _HomeMinute.follow(context);
+    final epg = context.watch<EpgService>();
     // epgId (rawId, or a manual override), not the composite `id`
     // — see
     // PlaylistManager.knownChannelIdsFor's doc comment.
@@ -18197,13 +18380,13 @@ class _ProgramDetails extends StatelessWidget {
 /// [_ProgramDetails] rather than parameterising it: that one always
 /// describes a channel's *live* programme plus what's next, while this one
 /// has to describe any block the D-pad lands on, including ones hours
-/// ahead, where a progress bar would be meaningless.
+/// ahead, where a progress bar would be meaningless. Follows the guide and
+/// the clock by itself.
 class _GuideNowPanel extends StatelessWidget {
   const _GuideNowPanel({
     required this.focusedChannel,
     required this.focusedProgram,
     required this.playingChannel,
-    required this.epg,
     this.compact = false,
   });
 
@@ -18214,10 +18397,11 @@ class _GuideNowPanel extends StatelessWidget {
   final Channel? focusedChannel;
   final EpgProgram? focusedProgram;
   final Channel? playingChannel;
-  final EpgService epg;
 
   @override
   Widget build(BuildContext context) {
+    _HomeMinute.follow(context);
+    final epg = context.watch<EpgService>();
     final timeFormat = TimeFormat.hm;
     // Whichever channel the guide is actually focused on, even if that
     // row turned out to have no programme data (focusedProgram null but
@@ -18391,6 +18575,7 @@ class _TimelineGuide extends StatefulWidget {
       {super.key,
       required this.channels,
       required this.epg,
+      required this.route,
       required this.onOpen,
       required this.onFocusChanged,
       required this.onShowOptions,
@@ -18470,6 +18655,12 @@ class _TimelineGuide extends StatefulWidget {
 
   final List<Channel> channels;
   final EpgService epg;
+
+  /// The page this guide is on, asked of the TV home. The guide's own
+  /// `ModalRoute.of` built it again for every page and dialog that opened or
+  /// closed over it, with nothing to change.
+  final ModalRoute<dynamic>? Function() route;
+
   final void Function(Channel channel) onOpen;
   final void Function(Channel channel, EpgProgram? program) onFocusChanged;
 
@@ -18524,8 +18715,8 @@ class _TimelineGuide extends StatefulWidget {
 
 class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   /// Same inputs = the very same row widget, so Flutter skips the row. The
-  /// guide rebuilds on every page pushed over it or popped (its
-  /// `ModalRoute.of` dependency) and when the home screen shows again, and
+  /// guide rebuilds with the home (a group, a column, shown again after a
+  /// page) and on the guide's news, and
   /// rebuilding every row and programme block cost ~250 ms + their semantics
   /// in one frame on the Homatics: the glide to full screen and back held
   /// still for 0.5-1.3 s (timeline trace, 2026-11-13). The row's callbacks
@@ -18749,7 +18940,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     _tagTimer = Timer(GuideTagCheck.after, () {
       _tagTimer = null;
       // Covered: checked on the way back ([didPopNext]).
-      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      if (!mounted || widget.route()?.isCurrent == false) return;
       debugPrint(GuideTagCheck.read(context, _tagPlayback?.liveChannel?.id));
     });
   }
@@ -18809,7 +19000,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     // catch-up past) when the owner left Home (2026-11-05 photo).
     void jumpToNow(int triesLeft) {
       if (!mounted) return;
-      final covered = ModalRoute.of(context)?.isCurrent == false;
+      final covered = widget.route()?.isCurrent == false;
       if (!_gridHScroll.hasClients ||
           !_gridHScroll.position.hasContentDimensions) {
         if (triesLeft > 0 || covered) {
@@ -18861,7 +19052,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   void _focusRowAt(int row, DateTime time, int triesLeft) {
     if (!mounted) return;
     // Never under a dialog (see _focusPlayingInGuide).
-    if (ModalRoute.of(context)?.isCurrent == false) {
+    if (widget.route()?.isCurrent == false) {
       _restoreSkipped = true;
       return;
     }
@@ -19227,7 +19418,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final route = ModalRoute.of(context);
+    final route = widget.route();
     if (route is PageRoute<void>) appRouteObserver.subscribe(this, route);
   }
 
@@ -19467,7 +19658,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
         row >= widget.channels.length ||
         widget.movingChannelIds.isNotEmpty ||
         widget.selection?.value != null ||
-        ModalRoute.of(context)?.isCurrent == false) {
+        widget.route()?.isCurrent == false) {
       return;
     }
     // The mouse: one height for all, or the next card's would move the rows
@@ -20039,7 +20230,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     void focusRow(int tries) {
       if (!mounted) return;
       // Never under a dialog (see _focusPlayingInGuide).
-      if (ModalRoute.of(context)?.isCurrent == false) {
+      if (widget.route()?.isCurrent == false) {
         _restoreSkipped = true;
         return;
       }
@@ -20074,10 +20265,19 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     return true;
   }
 
-  /// Timed for the Send log (`Frames: ... parts(...)`).
+  Widget? _lastBuilt;
+
+  /// Timed for the Send log (`Frames: ... parts(...)`). Behind an opaque
+  /// page (a player) the guide keeps its last build like the home does: the
+  /// guide's news and its own ticks would build rows nobody sees. Built again
+  /// when shown (the TickerMode dependency).
   @override
-  Widget build(BuildContext context) => TimedSubtree('guide',
-      child: PerfDiagnostics.timedPart('guideMake', () => _build(context)));
+  Widget build(BuildContext context) {
+    final last = _lastBuilt;
+    if (last != null && !TickerMode.valuesOf(context).enabled) return last;
+    return _lastBuilt = TimedSubtree('guide',
+        child: PerfDiagnostics.timedPart('guideMake', () => _build(context)));
+  }
 
   Widget _build(BuildContext context) {
     // A phone held sideways always gets the Compact guide's rows.
@@ -20134,7 +20334,8 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     // before EPG had loaded at all. Only while an update runs (or the first
     // one is due): "Loading guide…" for good after a failed first update
     // read as broken too.
-    final epgLoading = widget.epg.guideLoading;
+    // Watched here, not by the home: an update builds the guide alone.
+    final epgLoading = context.watch<EpgService>().guideLoading;
     // Open programme details: the gap under that row in both lists.
     final detailsRow = _detailsRow;
     final gapRow = detailsRow != null &&

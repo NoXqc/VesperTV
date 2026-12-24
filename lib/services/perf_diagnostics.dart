@@ -44,8 +44,12 @@ class PerfDiagnostics {
   static int notifies = 0;
   static int homeBuilds = 0;
 
+  /// Times the TV home was told of a change it doesn't draw and kept its
+  /// picture (`homeKept=` on the Frames line; dev-notes/tv-home-redraws.md).
+  static int homeKept = 0;
+
   /// PlaybackService / EpgService / AppPreferences notifies in the window:
-  /// each rebuilds the whole TV home (interface speed audit, 2026-12-23).
+  /// each rebuilt the whole TV home (interface speed audit, 2026-12-23).
   static int playbackNotifies = 0;
   static int guideNotifies = 0;
   static int settingsNotifies = 0;
@@ -152,6 +156,8 @@ class PerfDiagnostics {
     Timer.periodic(const Duration(seconds: 10), (_) async {
       final stalls = _stalls, max = _maxStallMs, total = _stallTotalMs;
       final n = notifies, builds = homeBuilds, maxBuild = _windowMaxBuildMs;
+      final kept = homeKept;
+      homeKept = 0;
       final hub = hubBuilds, hubRows = hubRowBuilds;
       hubBuilds = hubRowBuilds = 0;
       final told = 'notifies(playlists/playback/guide/settings)='
@@ -172,7 +178,8 @@ class PerfDiagnostics {
         debugPrint('Frames: n=$_frames slow=$_jankFrames '
             'maxBuild=${maxBuild}ms maxRaster=${_windowMaxRasterMs}ms '
             'avgRaster=${_rasterTotalMs ~/ _frames}ms homeBuilds=$builds'
-            '${causes.isEmpty ? '' : ' homeCause=[$causes]'} $told'
+            '${causes.isEmpty ? '' : ' homeCause=[$causes]'}'
+            '${kept > 0 ? ' homeKept=$kept' : ''} $told'
             '${hub + hubRows > 0 ? ' hubBuilds=$hub hubRows=$hubRows' : ''}'
             '${_parts.isEmpty ? '' : ' parts(max/total ms): ${[
                 for (final e in _parts.entries)

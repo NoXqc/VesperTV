@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/startup_routes.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/player_controls.dart';
 
 import 'wide_guide_back_test.dart' show GuideEpg, GuidePlaylist;
 
@@ -343,7 +345,13 @@ void main() {
       await tester.pumpAndSettle();
       if (overlays.contains(page)) {
         expect(find.text('Page $page'), findsNothing);
-        expect(find.text('Nothing playing').hitTestable(), findsOneWidget);
+        // Android: the channel Home kept playing is in the preview.
+        final playing = playback.currentChannel != null &&
+            defaultTargetPlatform == TargetPlatform.android;
+        expect(find.text('Nothing playing').hitTestable(),
+            playing ? findsNothing : findsOneWidget);
+        expect(find.byType(VideoPlayerPane),
+            playing ? findsOneWidget : findsNothing);
         expect(find.byType(TvHomeScreen).hitTestable(), findsOneWidget);
       } else {
         expect(
