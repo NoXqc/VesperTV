@@ -862,6 +862,98 @@ void main() {
     await done(tester);
   });
 
+  // Owner's photo, 2026-12-24: "I've lost focus on my programmes cant move
+  // them". Up from a card far along the row, then Down asked for the row's
+  // first card, which had scrolled away.
+  testWidgets('a row scrolled along: Down and Up go back to its card',
+      (tester) async {
+    await pump(tester, live: 40, vod: 30);
+    const up = LogicalKeyboardKey.arrowUp, down = LogicalKeyboardKey.arrowDown;
+    const left = LogicalKeyboardKey.arrowLeft;
+    const right = LogicalKeyboardKey.arrowRight;
+    Future<void> keys(List<LogicalKeyboardKey> all) async {
+      for (final k in all) {
+        await press(tester, k);
+      }
+    }
+
+    await keys([down]);
+    expect(focused(), 'TSN 1');
+    await keys([for (var i = 0; i < 20; i++) right]);
+    expect(focused(), 'TSN 21');
+    expect(find.text('TSN 1'), findsNothing, reason: 'scrolled away');
+    await keys([up]);
+    expect(focused(), 'switch');
+    await keys([down]);
+    expect(focused(), 'TSN 21');
+    // From the category under it: its switch, then this row again.
+    await keys([down]);
+    final movie = focused();
+    expect(movie, 'TSN Film A');
+    await keys([up, up]);
+    expect(focused(), 'TSN 21');
+    // The row the remote passes on the way down, scrolled as well.
+    await keys([down, for (var i = 0; i < 15; i++) right]);
+    final far = focused();
+    expect(far, isNot(movie));
+    await keys([up, up, down]);
+    expect(focused(), far);
+    // Walked back to the start: that is the card now, not the one before.
+    await keys([up, up]);
+    await keys([for (var i = 0; i < 20; i++) left]);
+    expect(focused(), 'TSN 1');
+    await keys([left]);
+    expect(focused(), 'switch');
+    await keys([down]);
+    expect(focused(), 'TSN 1');
+    await done(tester);
+  });
+
+  testWidgets('other results in a row that was scrolled: from the first one',
+      (tester) async {
+    await pump(tester, live: 40);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    for (var i = 0; i < 20; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    // Its switch, the search field, other words.
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await tester.enterText(find.byType(TextField), 'ts');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('TSN 1'), findsNothing, reason: 'the row is as it was');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(), 'TSN 1');
+    await done(tester);
+  });
+
+  testWidgets('recent searches walked along: Down from the field finds them',
+      (tester) async {
+    final recents = [for (var i = 0; i < 10; i++) 'a longer search nr $i'];
+    await pump(tester,
+        text: null, recents: recents, size: const Size(700, 600));
+    String chip() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<ActionChip>()
+            ?.label
+            .toString() ??
+        '?';
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    final first = chip();
+    expect(first, isNot('?'));
+    final shown = storage.getRecentSearches().length;
+    for (var i = 0; i < shown; i++) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(chip(), isNot(first));
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    expect(chip(), '?');
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(chip(), first);
+    await done(tester);
+  });
+
   testWidgets('TV: the search field shows a ring while the remote is on it',
       (tester) async {
     await pump(tester, tv: true);

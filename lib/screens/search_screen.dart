@@ -604,6 +604,53 @@ class _SearchScreenState extends State<SearchScreen> {
   final Map<String, FocusNode> _itemNodes = {};
   FocusNode _switchNode(String view) =>
       _switchNodes.putIfAbsent(view, FocusNode.new);
+
+  /// Around each category's card row, never focused itself: the cards that
+  /// are built right now ([_focusCards]).
+  final Map<String, FocusNode> _rowHolders = {};
+  FocusNode _rowHolder(String view) => _rowHolders.putIfAbsent(
+      view, () => FocusNode(canRequestFocus: false, skipTraversal: true));
+
+  /// The card the remote was on last in each card row, and the search it was
+  /// a result of.
+  final Map<String, (String, FocusNode)> _lastCards = {};
+
+  static bool _built(FocusNode? node) => node?.context?.mounted ?? false;
+
+  /// The remote goes to [row]: in a card row back to the card it left, else
+  /// the first one. A row is lazy: scrolled along, its first card isn't there
+  /// to take the focus, and Down from the Row / List switch did nothing
+  /// (owner's photo, 2026-12-24: "I've lost focus on my programmes cant move
+  /// them").
+  void _focusCards(_ResultRow row) {
+    final first = row.firstFocusNode;
+    if (!row.list) {
+      final last = _lastCards[row.view];
+      if (last != null && last.$1 == _shown && _built(last.$2)) {
+        last.$2.requestFocus();
+        return;
+      }
+      if (!_built(first)) {
+        final here = _rowHolders[row.view]
+            ?.traversalDescendants
+            .where(_built)
+            .firstOrNull;
+        if (here != null) {
+          Scrollable.of(here.context!).position.jumpTo(0);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            if (_built(first)) {
+              first.requestFocus();
+            } else if (_built(here)) {
+              here.requestFocus();
+            }
+          });
+          return;
+        }
+      }
+    }
+    first.requestFocus();
+  }
   FocusNode _itemNode(String key) => _itemNodes.putIfAbsent(key, FocusNode.new);
 
   /// Row / List per category (owner, 2026-12-02: "A single row isn't
@@ -770,6 +817,7 @@ class _SearchScreenState extends State<SearchScreen> {
     for (final node in [
       ..._rowNodes.values,
       ..._switchNodes.values,
+      ..._rowHolders.values,
       ..._chipNodes.values,
       ..._itemNodes.values,
     ]) {
@@ -1324,7 +1372,7 @@ class _SearchScreenState extends State<SearchScreen> {
       // result, Up = the category above.
       if (_headingFocused(row)) {
         if (delta > 0) {
-          row.firstFocusNode.requestFocus();
+          _focusCards(row);
         } else {
           _enterZone(zone - 1, rows, fromBelow: true);
         }
@@ -1333,7 +1381,7 @@ class _SearchScreenState extends State<SearchScreen> {
       // A card row: Up = its heading's Row / List switch, then the category
       // above (owner on 1140: Movies' and TV Shows' switches couldn't be
       // reached; Up went straight to the row above).
-      if (!row.list && delta < 0 && row.switchNode.context != null) {
+      if (!row.list && delta < 0 && _built(row.switchNode)) {
         row.switchNode.requestFocus();
         return;
       }
@@ -1387,10 +1435,10 @@ class _SearchScreenState extends State<SearchScreen> {
     final last = row.grid
         ? row.itemNodes[(row.itemNodes.length - 1) ~/ row.columns * row.columns]
         : row.itemNodes.lastOrNull;
-    if (fromBelow && row.list && last?.context != null) {
+    if (fromBelow && row.list && _built(last)) {
       last!.requestFocus();
     } else {
-      row.firstFocusNode.requestFocus();
+      _focusCards(row);
     }
   }
 
@@ -1466,11 +1514,11 @@ class _SearchScreenState extends State<SearchScreen> {
     final rows = q.isEmpty ? const <_ResultRow>[] : _buildRows(playlist, q);
     if (_focusResultsWhenReady && rows.isNotEmpty) {
       _focusResultsWhenReady = false;
-      final first = rows.first.firstFocusNode;
+      final first = rows.first;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_resultsHolder.hasFocus) return;
         _focusedZone = 0;
-        first.requestFocus();
+        _focusCards(first);
       });
     }
 
@@ -1666,6 +1714,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     ? const EdgeInsets.symmetric(vertical: 2)
                     : null,
                 scrollDirection: Axis.horizontal,
+                // All of them: Down from the field asks for the first one,
+                // wherever the row was left ([_focusCards]).
+                scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
                 itemCount: _recentSearches.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (context, i) {
@@ -2563,13 +2614,19 @@ class _SearchScreenState extends State<SearchScreen> {
           child: SizedBox(
             height: zoomRoom + cards,
             child: Focus(
+              focusNode: _rowHolder(row.view),
               canRequestFocus: false,
               skipTraversal: true,
-              onKeyEvent: (node, event) => _keepInRow(
-                node,
-                event,
-                atStart: () => row.switchNode.requestFocus(),
-              ),
+              onKeyEvent: (node, event) {
+                // Up and Down leave the row from here: [_focusCards].
+                final card = FocusManager.instance.primaryFocus;
+                if (card != null) _lastCards[row.view] = (_shown, card);
+                return _keepInRow(
+                  node,
+                  event,
+                  atStart: () => row.switchNode.requestFocus(),
+                );
+              },
               child: _SideRow(
                 // The arrows centre on the pictures, not the names.
                 arrowTop: zoomRoom,
