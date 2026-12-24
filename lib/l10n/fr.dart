@@ -1374,6 +1374,11 @@ const Map<String, String> kFr = {
   "Quiet": "Discret",
   "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
       "Comment l'élément sélectionné apparaît. Discret : un léger relief avec un contour fin et une teinte légère, sans halo ni anneau doré, et sans Finition raffinée. Pour ce profil seulement.",
+  "Page opening": "Ouverture des pages",
+  "Short fade": "Fondu court",
+  "Instant": "Instantanée",
+  "How pages open and close. Standard: they slide and fade in. Short fade: a quick fade with no slide, lighter for a slow box. Instant: no animation. Just for this profile.":
+      "Comment les pages s'ouvrent et se ferment. Standard : elles glissent en fondu. Fondu court : un fondu rapide sans glissement, plus léger pour un boîtier lent. Instantanée : sans animation. Pour ce profil seulement.",
 
   // ── TMDB ─────────────────────────────────────────────────────────────
   'Cleared — TMDB sorting is now off': "Effacée — le tri TMDB est désactivé",

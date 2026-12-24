@@ -111,6 +111,44 @@ void main() {
     expect(calls, isNot(contains('cancel')));
   });
 
+  testWidgets("the voice's level moves the orb, the panel isn't built again",
+      (t) async {
+    await open(t);
+    double orb() => t
+        .getSize(find
+            .ancestor(
+                of: find.byIcon(Icons.auto_awesome),
+                matching: find.byType(Container))
+            .first)
+        .width;
+    final status = t.widget(find.text('Listening...'));
+    expect(orb(), 24);
+    for (final (value, size) in [(10.0, 38.0), (4.0, 31.0), (-5.0, 24.0)]) {
+      await says(t, {'type': 'level', 'value': value});
+      await t.pump();
+      expect(orb(), size);
+    }
+    expect(t.widget(find.text('Listening...')), same(status));
+    // What is heard still shows, and listening again starts from no level.
+    await says(t, {'type': 'level', 'value': 10.0});
+    await says(t, {'type': 'partial', 'text': 'play TSN'});
+    await t.pump();
+    expect(find.text('"play TSN"'), findsOneWidget);
+    expect(orb(), 38);
+    await says(t, {'type': 'error', 'code': 'nomatch'});
+    await says(t, {'type': 'end'});
+    await t.pump();
+    expect(orb(), 24);
+    await t.tap(find.text('Talk'));
+    // An ended stream's cancel answers outside the test's own clock.
+    await t.runAsync(() => Future<void>.delayed(Duration.zero));
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.text('Listening...'), findsOneWidget);
+    expect(orb(), 24);
+  });
+
   test('in the 8 languages', () {
     for (final l in ['fr', 'es', 'it', 'de', 'el', 'pl', 'pt', 'uk']) {
       expect(File('lib/l10n/$l.dart').readAsStringSync(), contains(sentence));

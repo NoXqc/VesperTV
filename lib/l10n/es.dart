@@ -1367,6 +1367,11 @@ const Map<String, String> kEs = {
   "Quiet": "Discreto",
   "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
       "Cómo se muestra el elemento seleccionado. Discreto: se eleva un poco con un contorno fino y un tono suave, sin brillo ni anillo dorado, y sin Acabado refinado. Solo para este perfil.",
+  "Page opening": "Apertura de páginas",
+  "Short fade": "Fundido corto",
+  "Instant": "Instantánea",
+  "How pages open and close. Standard: they slide and fade in. Short fade: a quick fade with no slide, lighter for a slow box. Instant: no animation. Just for this profile.":
+      "Cómo se abren y se cierran las páginas. Estándar: se deslizan con un fundido. Fundido corto: un fundido rápido sin deslizamiento, más ligero para un dispositivo lento. Instantánea: sin animación. Solo para este perfil.",
 
   // ── TMDB ─────────────────────────────────────────────────────────────
   'Cleared — TMDB sorting is now off':

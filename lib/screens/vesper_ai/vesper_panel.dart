@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -69,7 +70,10 @@ class _VesperPanelState extends State<VesperPanel> with WidgetsBindingObserver {
   String _heard = '';
   String _answer = '';
   bool _voice = false;
-  double _level = 0;
+
+  /// The voice's level, for the orb alone: Android gives it many times a
+  /// second, and each one built the whole panel again.
+  final _level = ValueNotifier<double>(0);
   StreamSubscription<VoiceEvent>? _listening;
   Timer? _autoClose;
 
@@ -91,6 +95,7 @@ class _VesperPanelState extends State<VesperPanel> with WidgetsBindingObserver {
     _talkFocus.dispose();
     _typeFocus.dispose();
     _field.dispose();
+    _level.dispose();
     super.dispose();
   }
 
@@ -162,7 +167,7 @@ class _VesperPanelState extends State<VesperPanel> with WidgetsBindingObserver {
       _stage = _Stage.listening;
       _heard = '';
       _answer = '';
-      _level = 0;
+      _level.value = 0;
     });
     var finalText = '';
     _listening = VoiceInput.instance.listen().listen((e) {
@@ -174,7 +179,7 @@ class _VesperPanelState extends State<VesperPanel> with WidgetsBindingObserver {
           finalText = e.text;
           setState(() => _heard = e.text);
         case 'level':
-          setState(() => _level = ((e.level + 2) / 12).clamp(0.0, 1.0));
+          _level.value = ((e.level + 2) / 12).clamp(0.0, 1.0);
         case 'error':
           _failedAt = DateTime.now();
           setState(() {
@@ -405,7 +410,7 @@ class _Orb extends StatefulWidget {
       required this.color});
   final bool active;
   final bool thinking;
-  final double level;
+  final ValueListenable<double> level;
   final Color color;
 
   @override
@@ -448,10 +453,10 @@ class _OrbState extends State<_Orb> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _pulse,
+      animation: Listenable.merge([_pulse, widget.level]),
       builder: (context, _) {
         final grow = widget.active
-            ? widget.level
+            ? widget.level.value
             : widget.thinking
                 ? _pulse.value * 0.6
                 : 0.0;
