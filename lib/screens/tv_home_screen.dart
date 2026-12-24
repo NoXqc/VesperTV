@@ -258,6 +258,10 @@ class TvHomeScreen extends StatefulWidget {
     unawaited(home._parkLiveChannel(resumeOnReturn: true));
   }
 
+  /// Tests: the clock's minute (`_TvHomeScreenState._minute`).
+  @visibleForTesting
+  static int Function()? debugMinute;
+
   @override
   State<TvHomeScreen> createState() => _TvHomeScreenState();
 }
@@ -5937,7 +5941,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _told = true;
     final route = ModalRoute.of(context);
     // A dialog over the home closed (the launch update prompt; dialogs never
     // reach didPopNext, appRouteObserver only reports pages): the focus
@@ -9745,10 +9748,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   // anything it draws changed; if not, it returns the very same widget and
   // Flutter stops there, as it already did behind an opaque page.
 
-  /// A service or a page above told this screen something since the last
-  /// build ([didChangeDependencies]).
-  bool _told = false;
-
   /// From outside this State, what the last drawn picture was made of
   /// ([_drawnFrom]); null = nothing drawn yet.
   List<Object?>? _picture;
@@ -9772,31 +9771,27 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// now cards...) are listed in dev-notes/tv-home-redraws.md.
   List<Object?> _drawnFrom() {
     final playback = context.read<PlaybackService>();
-    final mini = DesktopMiniPlayer.instance;
     return [
-      // The settings: ~70 of them are read here, so any change draws.
+      // The settings: 69 of them are read here, so any change draws. The
+      // language is one of them.
       context.read<AppPreferences>().notifyCount,
-      // The screen: its size, text size and insets; the theme, the language.
+      // The screen (size, text size, insets) and the theme around it.
       context.getInheritedWidgetOfExactType<MediaQuery>()?.data,
       Theme.of(context),
-      Localizations.maybeLocaleOf(context),
-      // The player: the channel in the preview and over the whole picture,
-      // the group on screen when none is picked ([_effectiveLiveGroup]), and
-      // the preview's error.
+      // The channel in the preview and over the whole picture; during a
+      // catch-up it is the programme's own, and the live one behind it says
+      // which group is on screen when none is picked ([_effectiveLiveGroup]).
+      // iPhone / iPad / Apple TV / computers: the mini player's.
       playback.currentChannel,
-      playback.catchup != null,
-      playback.liveChannel,
+      _playingLive(playback),
+      // The launch's channel, not started yet: the now card and the group.
       playback.pendingResumeChannel,
+      // The preview takes no tap while it shows an error.
       playback.error,
-      // iPhone / iPad / Apple TV / computers: the same from the mini player.
-      mini.channel.value,
-      mini.returningChannel,
-      // Fields that change without a setState.
+      // Cleared in [didChangeDependencies], without a setState.
       _videoHiddenForSports,
-      _selectedGroup,
-      _showWhatsNew,
-      _showFavorites,
-      _showHistory,
+      // The magnifier beside the browse tabs' groups. Its column's own
+      // setState comes with every change known today.
       _tabSearchFocusNode.hasFocus,
     ];
   }
@@ -9811,22 +9806,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// over the screen told it something, and none of what it draws changed.
   /// False whenever that isn't certain.
   bool _keepsPicture() {
-    final told = _told;
-    _told = false;
     final before = _toldSeen;
     final now = _toldSeen = _toldNow();
     final picture = _picture;
     // Its own setState, another widget from above, shown again after an
     // opaque page: always drawn.
     if (picture == null ||
-        !told ||
         _homeHiddenBuild ||
         _homeSetStates != _pictureSetStates ||
         !identical(widget, _pictureWidget)) {
       return false;
     }
     if (context.read<AppPreferences>().redrawHomeAlways) return false;
-    // Told by something else than those three (the theme, the screen...).
+    // Neither of those three: the theme, the screen, a hot reload...
     if (now == before) return false;
     if (_tab != 'TV') {
       // Movies, TV Shows, Favourites: watched marks and progress are read
@@ -9856,7 +9848,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // Not a cause of the next drawn build.
     _homeSeen = (_homeSetStates, _toldSeen!.$1, _toldSeen!.$2,
         context.read<AppPreferences>().notifyCount, _toldSeen!.$3);
-    _syncPreviewHint(_previewHintWanted);
+    // [didPopNext] uncovers the preview without telling the pill.
     _syncLiveGuideResumeHint(context.read<PlaylistManager>());
     _minute.value = _minuteNow();
     if (isAppleTv) {
@@ -9868,7 +9860,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }());
   }
 
-  static int _minuteNow() => DateTime.now().millisecondsSinceEpoch ~/ 60000;
+  static int _minuteNow() =>
+      TvHomeScreen.debugMinute?.call() ??
+      DateTime.now().millisecondsSinceEpoch ~/ 60000;
 
   void _notePicture() {
     _picture = _drawnFrom();
@@ -9876,7 +9870,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _pictureWidget = widget;
     _toldSeen = _toldNow();
     _picturePlayback = _toldSeen!.$1;
-    _told = false;
   }
 
   bool _checkingPicture = false;
@@ -12878,7 +12871,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Widget _buildTimelinePreviewBox(Channel? channel, {bool whole = false}) {
     // Settings > Interface > Live TV > Quality on the preview.
     final showBadges = !whole && context.watch<AppPreferences>().previewBadges;
-    if (usesMediaKit) {
+    if (usesMediaKitTarget) {
       // A real video feed, unlike the first pass at this box — unlike
       // `video_player_hdr`'s platform views (see `LiveResumeHint`'s own
       // doc comment for the real multi-consumer rendering bug that caused
