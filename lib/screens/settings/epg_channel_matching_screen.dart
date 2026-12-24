@@ -88,7 +88,7 @@ class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
   }
 
   Future<void> _autoPair(PlaylistManager playlist, EpgService epg) async {
-    if (epg.channelCatalog.isEmpty) {
+    if (!epg.hasChannelCatalog) {
       await showDialog<void>(
         context: context,
         builder: (_) => AlertDialog(
@@ -207,7 +207,7 @@ class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
             ),
           ),
         ),
-        if (epg.channelCatalog.isEmpty)
+        if (!epg.hasChannelCatalog)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Text(
@@ -230,8 +230,9 @@ class _EpgChannelMatchingScreenState extends State<EpgChannelMatchingScreen> {
                     final String status;
                     final bool ok;
                     if (overrideId != null) {
-                      status = tr('Assigned: {p}',
-                          {'p': epg.channelCatalog[overrideId] ?? overrideId});
+                      status = tr('Assigned: {p}', {
+                        'p': epg.channelCatalogName(overrideId) ?? overrideId
+                      });
                       ok = true;
                     } else if (hasPrograms) {
                       status = tr('Matched automatically');
@@ -314,16 +315,19 @@ class _AssignEpgScreenState extends State<_AssignEpgScreen> {
     final query = _typed.text.trim().toLowerCase();
     final entries = epg.channelCatalog.entries
         .where((e) => query.isEmpty || e.value.toLowerCase().contains(query))
-        .toList()
-      // A candidate with something airing right now is far more likely
-      // to be the actual right pick than one the feed has no current
-      // data for at all — surfaced first, alphabetical within each group.
-      ..sort((a, b) {
-        final aHas = epg.currentProgramInCatalog(a.key) != null;
-        final bHas = epg.currentProgramInCatalog(b.key) != null;
-        if (aHas != bHas) return aHas ? -1 : 1;
-        return a.value.compareTo(b.value);
-      });
+        .toList();
+    // Asked once per entry, not twice per comparison of the sort.
+    final onNow = {
+      for (final e in entries) e.key: epg.currentProgramInCatalog(e.key) != null
+    };
+    // A candidate with something airing right now is far more likely
+    // to be the actual right pick than one the feed has no current
+    // data for at all — surfaced first, alphabetical within each group.
+    entries.sort((a, b) {
+      final aHas = onNow[a.key]!, bHas = onNow[b.key]!;
+      if (aHas != bHas) return aHas ? -1 : 1;
+      return a.value.compareTo(b.value);
+    });
 
     return SettingsScaffold(
           // A multi-pane tool: the glass panel spans the screen.
@@ -352,7 +356,7 @@ class _AssignEpgScreenState extends State<_AssignEpgScreen> {
             ),
           ),
           Expanded(
-            child: epg.channelCatalog.isEmpty
+            child: !epg.hasChannelCatalog
                 // Distinct from a genuine no-match below — otherwise this
                 // reads as "nothing matched your search" when the real
                 // cause is "nothing's been loaded into memory this app

@@ -578,6 +578,11 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
   final Map<String, String> _channelCatalog = {};
   Map<String, String> get channelCatalog => Map.unmodifiable(_channelCatalog);
 
+  /// One of [channelCatalog]'s names, and whether it has any: that getter
+  /// copies the whole directory (tens of thousands of channels) at each read.
+  String? channelCatalogName(String id) => _channelCatalog[id];
+  bool get hasChannelCatalog => _channelCatalog.isNotEmpty;
+
   // Keep source identity for editor branding choices. Publish after a complete
   // parse only; failed refreshes retain the last successful source directory.
   final Map<String, List<EpgChannelInfo>> _sourceChannels = {};
