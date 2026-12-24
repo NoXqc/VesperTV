@@ -690,8 +690,12 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
     return [
       Row(children: [
         Expanded(
-          child: Text(tr('Sent'),
-              style: const TextStyle(fontSize: 14, color: familyMuted)),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(tr('Sent'),
+                style: const TextStyle(fontSize: 14, color: familyMuted)),
+          ),
         ),
         if (again)
           TextButton(
