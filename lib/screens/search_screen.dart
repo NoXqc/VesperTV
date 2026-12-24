@@ -883,6 +883,9 @@ class _SearchScreenState extends State<SearchScreen> {
     // PlaylistManager.searchVisibleVod's doc comment for why a direct DB
     // search has no hidden-group awareness at all.
     final vod = await playlist.searchVisibleVod(query, playlistIds);
+    // Another word meanwhile: its own search waits for this one to end, and
+    // an old word's shows would only be thrown away below.
+    if (!mounted || _query.trim() != query) return;
     final series = await playlist.searchVisibleSeries(query, playlistIds);
     // The query field may have moved on to something else (or been
     // cleared) by the time this actually returns — a stale result
