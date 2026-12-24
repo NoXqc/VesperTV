@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../models/channel.dart';
 import 'remote_buttons.dart';
+import 'screen_saver_state.dart';
 
 /// Channel numbers: the provider's own (Xtream `num`, M3U `tvg-chno`) or the
 /// playlist editor's (`Channel.numberOverride`), and
@@ -225,7 +226,7 @@ class ChannelNumberKeys {
     final physical = event.physicalKey;
     if (event is KeyUpEvent) return _taken.remove(physical);
     if (event is KeyRepeatEvent) return _taken.contains(physical);
-    if (event is! KeyDownEvent) return false;
+    if (event is! KeyDownEvent || ScreenSaver.owns(event)) return false;
     final key = event.logicalKey;
     final digit = _digitKeys[key];
     if (_digits.isNotEmpty && digit == null) {
