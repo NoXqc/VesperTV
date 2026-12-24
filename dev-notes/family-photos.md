@@ -3,8 +3,7 @@
 Owner: "I like family photo we'd have to find a way to first, not store them on the Vps and two store them in the app so they can have an
 album and also use them as *screen saver* alongside the sleep timer", "a small pop-up when the *receiver* gets a photo. Hey *nice adjective*
 you received a photo from ABC look at it now or visit your album later", "Family photo could sit in More and have a row in home if wanted".
-Drawn, then: "Yes I like the family photo plan". The drawings: `dev-notes/family-photos/*.html` (open in a browser; removed before the merge
-to main).
+Drawn, then: "Yes I like the family photo plan" (the drawings: `dev-notes/family-photos/*.html` in this branch's history, up to 8ce03cab).
 
 ## The rules
 - **Never saved on VesperTV's server.** On the same Wi-Fi the photo goes straight to the TV. From elsewhere it passes through the relay's
@@ -78,3 +77,15 @@ send from elsewhere (the page shows it as off) until it did, or a code. The four
 doesn't compare the numbers.
 
 Tests: family_photos_wire_test, family_photos_transport_test (real loopback sockets + a made-up relay), tools/pair_relay/test_photo_link.py.
+
+## Checked on the owner's Homatics (2026-12-23, builds 1424-1427)
+With the app on a phone emulator, and a made-up phone on the PC (`FamilyPost` in a throwaway test), over the Wi-Fi:
+- the question "Let ... send photos?", the pop-up over the guide with a 4K channel playing, Look now, Later, Back to the same guide row;
+- Look now over a recording: it stood still for as long as the photo was up (15 s), then went on by itself; a live channel goes on;
+- the album, its filters, NEW, Delete; the row on Home with the photo at the top of the page; "1 new" in More; More -> tabs -> More;
+- the show started by itself 10 minutes after the last key, any key only closed it;
+- the switch: off = gone from More, the phone says it is off and keeps the photo; on again = everything as it was set. The album page under
+  the settings stayed open (1426): it closes with them now (`_albumSettings`).
+
+Not seen on a device: a photo from outside the house (the relay part isn't on the server), the iPhone's picker (its Swift was never
+compiled), Apple TV, computers, a real HEIC photo, the show after the Sleep timer with a TV that has its own screen saver.

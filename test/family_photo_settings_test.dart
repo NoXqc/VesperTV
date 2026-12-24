@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/screens/family_photos/family_album_screen.dart';
 import 'package:nox_iptv/screens/family_photos/family_photo_settings_screen.dart';
+import 'package:nox_iptv/screens/family_photos/family_photos_open.dart';
 import 'package:nox_iptv/screens/play_on_tv/play_on_tv_allow.dart';
 import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
@@ -15,6 +17,7 @@ import 'package:nox_iptv/services/family_photos/family_photo_settings.dart';
 import 'package:nox_iptv/services/family_photos/family_post.dart';
 import 'package:nox_iptv/services/home_rows.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -120,6 +123,48 @@ void main() {
     expect(photos.on, isTrue);
     expect(photos.idleMinutes, 20);
     expect(row('family_photos_popup'), findsOneWidget);
+  });
+
+  testWidgets('turned off from the album\'s Settings: the album goes too',
+      (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider<StorageService>.value(value: storage),
+          ChangeNotifierProvider<AppPreferences>.value(value: prefs),
+          Provider<ViewerProfileService?>.value(value: null),
+        ],
+        child: MaterialApp(
+            home: Builder(
+                builder: (context) => TextButton(
+                    autofocus: true,
+                    onPressed: () => openFamilyPhotos(context),
+                    child: const Text('More'))))));
+    await tester.pumpAndSettle();
+    Future<void> settings() async {
+      await ok(tester); // the album, empty: Settings is its one button
+      expect(find.byType(FamilyAlbumScreen), findsOneWidget);
+      await ok(tester);
+      expect(find.byType(FamilyPhotoSettingsScreen), findsOneWidget);
+    }
+
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    await settings();
+    await back();
+    expect(find.byType(FamilyAlbumScreen), findsOneWidget); // still on: stays
+    await back();
+    await settings();
+    await ok(tester); // the switch
+    expect(photos.on, isFalse);
+    await back();
+    expect(find.byType(FamilyAlbumScreen), findsNothing);
+    expect(find.text('More'), findsOneWidget);
   });
 
   testWidgets('the row on Home is this profile\'s, off to start',

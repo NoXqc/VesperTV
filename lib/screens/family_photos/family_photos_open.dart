@@ -1,6 +1,8 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -30,8 +32,16 @@ Route<void> _album(BuildContext context) => MaterialPageRoute<void>(
     builder: (context) => FamilyPhotos.keepsAlbum
         ? FamilyAlbumScreen(
             kids: _kids(context),
-            onSettings: () => openFamilyPhotoSettings(context))
+            onSettings: () => unawaited(_albumSettings(context)))
         : SendPhotoScreen(post: FamilyPhotos.instance.post!));
+
+/// The album's Settings button. Family photos turned off there: the album
+/// under it goes too.
+Future<void> _albumSettings(BuildContext album) async {
+  await openFamilyPhotoSettings(album);
+  if (!album.mounted || FamilyPhotos.instance.on) return;
+  if (ModalRoute.of(album)?.isCurrent ?? false) Navigator.of(album).pop();
+}
 
 Future<void> openFamilyPhotoSettings(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(

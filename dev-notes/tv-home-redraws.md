@@ -75,3 +75,14 @@ change skipped. In the owner's box log (225 whole-screen drawings) player, guide
 screen's own setState was 125 and coming back from another page 36: those draw as before.
 
 Send log: `Frames: ... homeKept=N` = pictures kept in that window, beside `homeCause=[...]`.
+
+## On the owner's Homatics (2026-12-23, build 1424 without it, 1425 with it, one run each)
+| | whole-screen drawings | slow frames |
+|---|---|---|
+| in and out of full screen | 16 -> 4 | 10 -> 3 % |
+| the channel menu, open and closed | 4 -> 0 | 9 -> 9 % |
+| 12 channel changes | 18 -> 6 | |
+
+Looked at there, nothing left behind on the screen: channel and group changes, the clock and the now line at rest, full screen and back,
+the channel menu over the guide, More, Multiview and back, Recordings, Home, Settings, a photo's pop-up. A guide update wasn't seen there (its tests are
+above). The ~1 s frame on 4K channel changes was something else: `NativeVideoSurface`'s slow copy, dev-notes/bugs-and-fixes.md.

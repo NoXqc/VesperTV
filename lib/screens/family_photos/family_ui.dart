@@ -12,8 +12,7 @@ import '../../utils/refined_finish.dart';
 import '../../utils/time_format.dart';
 
 /// What the pages of Family photos share: their colours, their buttons and
-/// how they say when a photo was sent. The drawings:
-/// dev-notes/family-photos/*.html.
+/// how they say when a photo was sent. dev-notes/family-photos.md.
 
 const familyText = Color(0xFFF5F1E8);
 const familySoft = Color(0xFFE2DCCF);
