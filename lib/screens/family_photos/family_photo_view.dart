@@ -288,7 +288,10 @@ class _FamilyPhotoViewState extends State<FamilyPhotoView>
 
   Future<void> _delete(FamilyPhoto p) async {
     if (_asking) return;
-    _asking = true;
+    setState(() => _asking = true);
+    // The question's glass is the page as it is drawn now.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     final yes = await showGlassMenu<bool>(
       context: context,
       builder: (context) => GlassMenuDialog(
@@ -315,8 +318,8 @@ class _FamilyPhotoViewState extends State<FamilyPhotoView>
         ],
       ),
     );
-    _asking = false;
     if (!mounted) return;
+    setState(() => _asking = false);
     _node.requestFocus();
     if (yes != true) return;
     setState(() => _on = _Button.heart);
@@ -348,6 +351,8 @@ class _FamilyPhotoViewState extends State<FamilyPhotoView>
         body: Focus(
           focusNode: _node,
           autofocus: true,
+          // What the remote is on says so itself.
+          includeSemantics: false,
           onKeyEvent: _onKey,
           onFocusChange: (_) => setState(() {}),
           child: GestureDetector(
@@ -375,23 +380,6 @@ class _FamilyPhotoViewState extends State<FamilyPhotoView>
                   child: Icon(Icons.image_not_supported_outlined,
                       size: 56, color: familyMuted),
                 ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: math.min(size.height * 0.5, narrow ? 260 : 190),
-                child: const IgnorePointer(
-                  child: BakedBackdrop(layers: [
-                    BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x0008080A), Color(0xEB08080A)],
-                      ),
-                    ),
-                  ]),
-                ),
-              ),
               if (_index > 0) _edge(-1, side),
               if (_index < _ids.length - 1) _edge(1, side),
               if (touch)
@@ -408,29 +396,43 @@ class _FamilyPhotoViewState extends State<FamilyPhotoView>
                     ),
                   ),
                 ),
+              // The question is read over the photo, however bright it is.
+              if (_asking) const ColoredBox(color: Color(0xA6000000)),
               if (p != null)
                 Positioned(
-                  left: side + pad.left,
-                  right: side + pad.right,
-                  bottom: (narrow ? 20 : 30) + pad.bottom,
-                  child: narrow
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _words(p, narrow),
-                            const SizedBox(height: 14),
-                            _bar(p, narrow),
-                          ],
-                        )
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(child: _words(p, narrow)),
-                            const SizedBox(width: 24),
-                            _bar(p, narrow),
-                          ],
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Stack(children: [
+                    // As dark, and as high, as the words over it need.
+                    const Positioned.fill(
+                      child: IgnorePointer(
+                        child: BakedBackdrop(layers: [
+                          BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0x0008080A), Color(0xEB08080A)],
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                          minHeight:
+                              math.min(size.height * 0.5, narrow ? 260 : 190)),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(side + pad.left, 70,
+                            side + pad.right, (narrow ? 20 : 30) + pad.bottom),
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          heightFactor: 1,
+                          child: _foot(context, p, narrow),
                         ),
+                      ),
+                    ),
+                  ]),
                 ),
             ]),
           ),
@@ -463,41 +465,57 @@ class _FamilyPhotoViewState extends State<FamilyPhotoView>
         ),
       );
 
-  Widget _words(FamilyPhoto p, bool narrow) {
+  /// The words are never cut: long ones, or large text, get the whole width.
+  Widget _foot(BuildContext context, FamilyPhoto p, bool narrow) {
     final long = p.words.runes.length > 60;
+    final words = Text(
+      p.words,
+      style: TextStyle(
+        fontSize: long ? 20 : 26,
+        height: 1.25,
+        fontWeight: FontWeight.w700,
+        color: familyText,
+      ),
+    );
     final n = {'i': _index + 1, 'n': _ids.length};
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    final from = Text(
+      [
+        tr('From {name}', {'name': p.senderName}),
+        familyDayTime(familyWhen(p)),
+        if (_ids.length > 1)
+          widget.news ? tr('{i} of {n} new', n) : tr('{i} of {n}', n),
+      ].join(' · '),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 16, height: 1.3, color: familySoft),
+    );
+    const gap = SizedBox(height: 4);
+    Widget column(List<Widget> children) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: children,
+        );
+    if (narrow) {
+      return column([
+        if (p.words.isNotEmpty) ...[words, gap],
+        from,
+        const SizedBox(height: 14),
+        _bar(p, narrow),
+      ]);
+    }
+    final over = p.words.isNotEmpty &&
+        (long || MediaQuery.textScalerOf(context).scale(10) > 12);
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        if (p.words.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              p.words,
-              maxLines: narrow ? 5 : 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: long ? 20 : 26,
-                height: 1.25,
-                fontWeight: FontWeight.w700,
-                color: familyText,
-              ),
-            ),
-          ),
-        Text(
-          [
-            tr('From {name}', {'name': p.senderName}),
-            familyDayTime(familyWhen(p)),
-            if (_ids.length > 1)
-              widget.news ? tr('{i} of {n} new', n) : tr('{i} of {n}', n),
-          ].join(' · '),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 16, height: 1.3, color: familySoft),
+        Expanded(
+          child: over || p.words.isEmpty ? from : column([words, gap, from]),
         ),
+        const SizedBox(width: 24),
+        _bar(p, narrow),
       ],
     );
+    return over ? column([words, const SizedBox(height: 6), row]) : row;
   }
 
   Widget _bar(FamilyPhoto p, bool narrow) {

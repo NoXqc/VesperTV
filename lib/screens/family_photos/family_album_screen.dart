@@ -351,6 +351,8 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
             child: Focus(
               focusNode: _node,
               autofocus: true,
+              // What the remote is on says so itself.
+              includeSemantics: false,
               onKeyEvent: _onKey,
               onFocusChange: (_) => setState(() {}),
               child: Column(
@@ -525,9 +527,10 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
           final count = (_photos.length / columns).ceil();
           final shown = free
               ? box.maxHeight
-              : math.min(box.maxHeight, rows * row + 2 * _around);
+              : math.min(box.maxHeight, rows * row + _around);
           // The top of a row is always [_around] under the edge, so the row
-          // above it ends out of sight.
+          // above it ends out of sight, and the edge below is where the next
+          // one would begin.
           const top = _around - _TileFrame.out;
           return Align(
             alignment: Alignment.topCenter,
@@ -538,10 +541,11 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
                     ScrollConfiguration.of(context).copyWith(scrollbars: false),
                 child: ListView.builder(
                   controller: _scroll,
-                  physics:
-                      _WholeRows(_row, parent: const ClampingScrollPhysics()),
+                  physics: free
+                      ? null
+                      : _WholeRows(_row, parent: const ClampingScrollPhysics()),
                   padding: EdgeInsets.fromLTRB(side - _TileFrame.out, top,
-                      side - _TileFrame.out, 2 * _around - top),
+                      side - _TileFrame.out, (free ? 2 : 1) * _around - top),
                   itemExtent: _row,
                   itemCount: count,
                   itemBuilder: (context, r) => Align(
@@ -800,19 +804,22 @@ class _Tile extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(out, 8 - out, 0, 0),
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(
-                          text: photo.senderName,
-                          style: const TextStyle(
-                              color: familyText, fontWeight: FontWeight.w500)),
-                      TextSpan(text: ' · $day'),
-                    ]),
+                  padding: const EdgeInsets.fromLTRB(out, 8 - out, out, 0),
+                  // A long name gives way to the day.
+                  child: DefaultTextStyle.merge(
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         fontSize: 14, height: 1.3, color: familyMuted),
+                    child: Row(children: [
+                      Flexible(
+                        child: Text(photo.senderName,
+                            style: const TextStyle(
+                                color: familyText,
+                                fontWeight: FontWeight.w500)),
+                      ),
+                      Text(' · $day'),
+                    ]),
                   ),
                 ),
               ],

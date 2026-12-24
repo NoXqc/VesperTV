@@ -86,6 +86,8 @@ class FamilyShow extends StatefulWidget {
       pageBuilder: (_, __, ___) =>
           FamilyShow(album: from, photos: photos, limit: limit),
     ));
+    // Taken away before it was ever built: the keys belong to the app again.
+    if (ScreenSaver.up) ScreenSaver.ended();
   }
 
   /// Where the text stands for the [nth] photo: a slow walk over 30 x 22 px
@@ -378,6 +380,8 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
           child: Focus(
             focusNode: _node,
             autofocus: true,
+            // What the remote is on says so itself.
+            includeSemantics: false,
             child: AnimatedOpacity(
               opacity: _dark ? 0 : 1,
               duration: const Duration(milliseconds: 2500),
