@@ -141,8 +141,11 @@ const _right = LogicalKeyboardKey.arrowRight;
 const _up = LogicalKeyboardKey.arrowUp;
 const _down = LogicalKeyboardKey.arrowDown;
 
+/// The page opens with the remote on Movies in the bar; [enter] = Down from
+/// there, on the first title.
 Future<_Rows> _start(WidgetTester t,
     {Size size = const Size(960, 540),
+    bool enter = true,
     bool television = true,
     Map<String, Object> prefs = const {}}) async {
   t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -169,6 +172,7 @@ Future<_Rows> _start(WidgetTester t,
   for (var i = 0; i < 6; i++) {
     await t.pump();
   }
+  if (enter) await _press(t, _down);
   return service;
 }
 
@@ -212,8 +216,11 @@ void main() {
 
   testWidgets('the first title fills the screen as soon as the page opens',
       (t) async {
-    await _start(t);
-    expect(_on(t), 'Title c0');
+    await _start(t, enter: false);
+    // The remote is on Movies in the bar, not on the title.
+    expect(
+        t.widget<HubBarItem>(find.byType(HubBarItem).first).focusNode.hasFocus,
+        isTrue);
     await _rest(t);
     final shown = _shown(t)!;
     expect(shown.id, 'c0');

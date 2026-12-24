@@ -151,9 +151,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   bool get _tilesPage => _page == _HubPage.collections;
   final _tilesNode = FocusNode(debugLabel: 'archive-bar-collections');
 
-  /// The first row takes the remote once, unless it was used before.
-  bool _sliceEnter = true;
-
   /// Slices or Full picture: one top bar instead of the rail and the
   /// floating bar.
   bool get _barLook => hubLookOn(context) != HubLook.classic;
@@ -660,12 +657,14 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<ArchiveService>().open();
-      if (!_contentScope.hasFocus) _firstRailNode.requestFocus();
-      final query = widget.initialQuery?.trim() ?? '';
-      if (query.isNotEmpty) {
-        _sliceEnter = false;
-        unawaited(_searchFor(query));
+      // The remote starts on the page's own name in every look, and stays
+      // there when the rows come in (owner, 2026-12-24: "it should stay on
+      // Movies so people don't have to come back to the top").
+      if (!_contentScope.hasFocus) {
+        (_tilesPage ? _tilesNode : _firstRailNode).requestFocus();
       }
+      final query = widget.initialQuery?.trim() ?? '';
+      if (query.isNotEmpty) unawaited(_searchFor(query));
     });
   }
 
@@ -1040,7 +1039,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _clearWidePreview();
     _sliceTimer?.cancel();
     _sliceTimer = null;
-    _sliceEnter = false;
     _setTall(row);
     final open = _sliceOpen;
     if (open != null && open.$1 != row.key) _setSliceOpen(null, 0);
@@ -1205,7 +1203,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final clicked = _clickedCard;
     _clickedCard = null;
     _clearWidePreview();
-    _sliceEnter = false;
     _setTall(row);
     _wideTickOf(row.key).value++;
     _showFull(row, i,
@@ -2009,7 +2006,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     // Its source went (turned off, another profile): back to the rows.
     if (_newPage && !_hasNewPage(service)) _page = _HubPage.titles;
     if (_tilesPage && rows.isEmpty) _leaveCollections();
-    if (slices && !_newPage) _enterSlices(rows);
 
     return PopScope(
       // Back from the rows (or the bar) goes to the rail first, then leaves.
@@ -3665,19 +3661,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     );
   }
 
-  /// The page opens on its first title, as soon as there is one and unless
-  /// the remote was used first.
-  void _enterSlices(List<ArchiveRow> rows) {
-    if (!_sliceEnter || rows.isEmpty) return;
-    _sliceEnter = false;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_barLook || _contentScope.hasFocus) return;
-      if (ModalRoute.of(context)?.isCurrent == false) return;
-      final now = _rowsOf(context.read<ArchiveService>());
-      if (now.isNotEmpty) _focusRow(now, 0);
-    });
-  }
-
   /// The top bar's entries, in order (for explicit Left / Right).
   List<FocusNode> _sliceBarNodes(
           ArchiveService service, List<ArchiveRow> rows) =>
@@ -3712,11 +3695,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,
-        // Any press before the rows are in: the remote stays where it is.
-        onKeyEvent: (_, __) {
-          _sliceEnter = false;
-          return KeyEventResult.ignored;
-        },
         child: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>

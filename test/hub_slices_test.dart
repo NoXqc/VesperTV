@@ -155,8 +155,11 @@ const _right = LogicalKeyboardKey.arrowRight;
 const _up = LogicalKeyboardKey.arrowUp;
 const _down = LogicalKeyboardKey.arrowDown;
 
+/// The page opens with the remote on Movies in the bar; [enter] = Down from
+/// there, on the first title.
 Future<_Rows> _start(WidgetTester t,
     {Size size = const Size(960, 540),
+    bool enter = true,
     Map<String, Object> prefs = const {},
     void Function(_Rows)? setUp}) async {
   t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -181,8 +184,16 @@ Future<_Rows> _start(WidgetTester t,
   for (var i = 0; i < 4; i++) {
     await t.pump();
   }
+  if (enter) await _press(t, _down);
   return service;
 }
+
+/// The bar's entry the remote is on.
+String? _onBar(WidgetTester t) => t
+    .widgetList<HubBarItem>(find.byType(HubBarItem))
+    .where((b) => b.focusNode.hasFocus)
+    .firstOrNull
+    ?.label;
 
 Future<void> _end(WidgetTester t) async {
   await t.pumpWidget(const SizedBox());
@@ -243,7 +254,32 @@ void main() {
     });
   });
 
-  testWidgets('opens on the first title; it opens once the remote rests',
+  // Owner, 2026-12-24: "Focus jumps into the first row in Movies. I feel like
+  // it should stay on Movies so people don't have to come back to the top and
+  // go to series or what's new".
+  testWidgets('the remote starts on Movies and stays there', (t) async {
+    await _start(t, enter: false);
+    expect(_onBar(t), 'Movies');
+    await _rest(t);
+    await t.pump(const Duration(seconds: 2));
+    expect(_onBar(t), 'Movies');
+    expect(_open(t), isEmpty, reason: 'nothing opens under it');
+    // The first row is the large one all the same.
+    final m = HubSliceMetrics.of(const Size(960, 540));
+    final first =
+        find.byWidgetPredicate((w) => w is HubSliceCard && w.meta.id == 'c0');
+    expect(t.getSize(first).height, closeTo(m.height, 12));
+    // One press to TV Shows; Down = the titles.
+    await _press(t, _right);
+    expect(_onBar(t), 'TV Shows');
+    await _press(t, _left);
+    await _press(t, _down);
+    expect(_on(t), 'c0');
+    expect(t.takeException(), isNull);
+    await _end(t);
+  });
+
+  testWidgets('Down = the first title; it opens once the remote rests',
       (t) async {
     await _start(t);
     expect(find.byType(PosterCard), findsNothing);
@@ -450,8 +486,8 @@ void main() {
 
   testWidgets(
       'nothing loaded: the remote has the bar and the Refresh button; '
-      'the first title takes it once the rows are in', (t) async {
-    final service = await _start(t, setUp: (s) => s.empty = true);
+      'it stays on Movies when the rows come in', (t) async {
+    final service = await _start(t, enter: false, setUp: (s) => s.empty = true);
     bool barHas() => t
         .widgetList<HubBarItem>(find.byType(HubBarItem))
         .any((b) => b.focusNode.hasFocus);
@@ -461,11 +497,13 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await t.pump();
     }
+    expect(_onBar(t), 'Movies');
+    await _press(t, _down);
     expect(_on(t), 'c0');
     await _end(t);
 
     // Used before they came: it stays where the viewer put it.
-    final late = await _start(t, setUp: (s) => s.empty = true);
+    final late = await _start(t, enter: false, setUp: (s) => s.empty = true);
     await _press(t, _down);
     expect(barHas(), isFalse, reason: 'on Refresh');
     await _press(t, _up);

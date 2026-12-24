@@ -210,6 +210,8 @@ void main() {
           'Movies', 'TV Shows', 'Collections', 'Watch list', //
           'Search', 'Genres', 'More'
         ]);
+        expect(_bar(t, 'Movies').focusNode.hasFocus, isTrue);
+        await _press(t, _down);
         expect(_on(t), 'Title a0');
         expect(find.textContaining('Row x', findRichText: true), findsNothing);
         await _press(t, _down);
@@ -296,6 +298,9 @@ void main() {
         await _rest(t);
         expect(_bar(t, 'Collections').active, isTrue);
         expect(find.text('Add a source'), findsNothing);
+        // The remote on its own name in the bar, not on Movies.
+        expect(_bar(t, 'Collections').focusNode.hasFocus, isTrue);
+        await _press(t, _down);
         expect(_on(t), 'Tile x0');
         await _end(t);
       });
