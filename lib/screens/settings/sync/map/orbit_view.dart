@@ -14,17 +14,20 @@ import '../../../../services/sync_map_cursor.dart';
 import '../../../../utils/focus_look.dart';
 import '../../../../utils/time_format.dart';
 import '../../../../widgets/profile_card.dart';
+import 'constellation_view.dart';
 import 'sync_map_view.dart';
 
 /// The sync map as a solar system (owner, 2026-12-23): the device is the
 /// sun, its profiles the planets, the chosen profile's playlists the moons;
-/// the devices are a strip under the sky. A profile that isn't on the device
-/// is a hollow planet on a dotted orbit. The remote's moves: orbit_move.dart.
+/// the devices are a strip under the sky. Started from the profiles, the
+/// profile is the sun and the devices are its planets. A planet that isn't
+/// connected is hollow, on a dotted orbit. The remote's moves:
+/// orbit_move.dart.
 ///
 /// What a box pays for it (CLAUDE.md §10 "Frame cost"): the sky with its
 /// stars and the sun's light is one picture made once per size; the orbits
-/// are painted again only when the device, a connection or the chosen planet
-/// changes; a step along the moons or the devices repaints the planets and
+/// are painted again only when the sun, a connection or the chosen planet
+/// changes; a step along the moons or the strip repaints the planets and
 /// names alone. Nothing moves by itself: the planets slide for [slide] when
 /// another one is chosen (not with Focus style Quiet), then everything rests.
 class OrbitView extends StatefulWidget {
@@ -33,13 +36,6 @@ class OrbitView extends StatefulWidget {
   final SyncMapView view;
 
   static const slide = Duration(milliseconds: 180);
-
-  /// The planet the map opens on: the first profile the device shows.
-  static int firstProfile(SyncMapDraft draft, SyncMapDevice device) {
-    final i =
-        draft.data.profiles.indexWhere((p) => draft.isOn(device.slot, p.id));
-    return i < 0 ? 0 : i;
-  }
 
   @override
   State<OrbitView> createState() => _OrbitViewState();
@@ -65,7 +61,7 @@ class OrbitPlanet {
       required this.above,
       required this.near});
 
-  /// In `SyncMapData.profiles`.
+  /// The branch it is (`SyncMapTree`).
   final int index;
   final Offset at;
   final double radius, ring;
@@ -125,30 +121,30 @@ class OrbitMore {
 }
 
 /// The sizes that follow from the sky's size, the text size and how many
-/// profiles and playlists there are. They don't depend on where the remote
+/// branches and playlists there are. They don't depend on where the remote
 /// is, so moving it never changes how many planets or moons show.
 @immutable
 class OrbitSizes {
   factory OrbitSizes(
       {required Size sky,
       required double text,
-      required int profiles,
+      required int branches,
       required int lists,
       double longest = 190}) {
     final most =
         math.min(sky.width / 930, sky.height / 330).clamp(0.85, 1.6).toDouble();
-    // On a big screen the bodies get smaller before a profile is left out,
+    // On a big screen the bodies get smaller before a planet is left out,
     // down to what a TV shows.
     final least = math.min(most, 1.0);
     OrbitSizes? best;
     for (var unit = most;; unit = math.max(least, unit - 0.1)) {
-      final sizes = OrbitSizes._at(unit, sky, text, profiles, lists, longest);
+      final sizes = OrbitSizes._at(unit, sky, text, branches, lists, longest);
       if (best == null || sizes.planets > best.planets) best = sizes;
-      if (sizes.planets >= profiles || unit <= least) return best;
+      if (sizes.planets >= branches || unit <= least) return best;
     }
   }
 
-  factory OrbitSizes._at(double unit, Size sky, double text, int profiles,
+  factory OrbitSizes._at(double unit, Size sky, double text, int branches,
       int lists, double longest) {
     final font = unit.clamp(1.0, 1.25).toDouble();
     final em = font * text;
@@ -181,15 +177,15 @@ class OrbitSizes {
         rows: math.max(0, rows),
         gap: gap,
         near: ring,
-        profiles: profiles,
+        branches: branches,
         lists: lists,
         longest: longest,
         planets: 0);
-    var n = math.max(1, profiles);
+    var n = math.max(1, branches);
     while (n > 1 && !sizes._fits(n)) {
       n--;
     }
-    return sizes._showing(math.min(n, profiles));
+    return sizes._showing(math.min(n, branches));
   }
 
   const OrbitSizes._(
@@ -202,7 +198,7 @@ class OrbitSizes {
       required this.rows,
       required this.gap,
       required this.near,
-      required this.profiles,
+      required this.branches,
       required this.lists,
       required this.longest,
       required this.planets});
@@ -217,7 +213,7 @@ class OrbitSizes {
       rows: rows,
       gap: gap,
       near: near,
-      profiles: profiles,
+      branches: branches,
       lists: lists,
       longest: longest,
       planets: planets);
@@ -245,7 +241,7 @@ class OrbitSizes {
 
   /// The chosen planet's ring.
   final double near;
-  final int profiles, lists;
+  final int branches, lists;
 
   /// The longest playlist name's width, at a text size of 1.
   final double longest;
@@ -262,7 +258,7 @@ class OrbitSizes {
   /// From a ring to its planet's name: past the dots on the small ones.
   double clear(bool near) => near ? 4 : dot + 3;
 
-  /// The device's name under the sun.
+  /// The root's name under the sun.
   double get sunTextTop => sun.dy + sunRadius + 6 * unit;
 
   /// The lines under that name: two, one in a very low window.
@@ -293,9 +289,9 @@ class OrbitSizes {
   /// Where the names may start: right of the sun and of "3 more" over it.
   double get _left =>
       sun.dx +
-      (profiles > planets ? math.max(40 * unit, moreWidth / 2) + 2 : 28 * unit);
+      (branches > planets ? math.max(40 * unit, moreWidth / 2) + 2 : 28 * unit);
 
-  double get _right => sky.width - (profiles > planets ? moreWidth : 2);
+  double get _right => sky.width - (branches > planets ? moreWidth : 2);
 
   /// The planets' distance from the left edge, the narrowest way.
   List<double> _across(int n, int chosen, double label) {
@@ -325,7 +321,7 @@ class OrbitSizes {
   }
 
   bool _fits(int n) {
-    // Fewer planets than profiles need room for "3 more".
+    // Fewer planets than branches need room for "3 more".
     final s = _showing(n);
     for (var i = 0; i < n; i++) {
       if (s._spare(n, i, _labelMin) < 0) return false;
@@ -339,12 +335,12 @@ class OrbitSizes {
       other.sky == sky &&
       other.em == em &&
       other.font == font &&
-      other.profiles == profiles &&
+      other.branches == branches &&
       other.lists == lists &&
       other.longest == longest;
 
   @override
-  int get hashCode => Object.hash(sky, em, font, profiles, lists, longest);
+  int get hashCode => Object.hash(sky, em, font, branches, lists, longest);
 }
 
 /// Where everything in the sky is, with the planet at [chosen] open.
@@ -431,7 +427,7 @@ class OrbitLayout {
           tilt, math.sqrt(math.max(1, half * half - d.dy * d.dy)) / d.dx);
     }
     final row = math.max(20.0, OrbitSizes.subSize * 1.25 * s.em + 6);
-    final after = s.profiles - first - n;
+    final after = s.branches - first - n;
     final side = s._left - 2 - sun.dx;
 
     final open_ = planets.where((p) => p.near).firstOrNull;
@@ -550,7 +546,7 @@ class _OrbitViewState extends State<OrbitView>
   late final AnimationController _move =
       AnimationController(vsync: this, duration: OrbitView.slide, value: 1);
   OrbitLayout? _from, _to;
-  int _firstPlanet = 0, _firstMoon = 0, _firstDevice = 0;
+  int _firstPlanet = 0, _firstMoon = 0, _firstRoot = 0;
 
   /// Worked out once per size and count, not on every press.
   OrbitSizes? _sizes;
@@ -561,22 +557,25 @@ class _OrbitViewState extends State<OrbitView>
   SyncMapView get _view => widget.view;
   SyncMapDraft get _draft => _view.draft;
   SyncMapData get _data => _view.data;
+  SyncMapTree get _tree => _view.tree;
   SyncMapCursor get _cursor => _view.cursor;
+  int get _root => _cursor.root;
 
-  static int _chosenIn(SyncMapView view) => view.data.profiles.isEmpty
-      ? 0
-      : (view.cursor.profile ?? OrbitView.firstProfile(view.draft, view.device))
-          .clamp(0, view.data.profiles.length - 1);
+  static int _chosenIn(SyncMapView view) {
+    final tree = view.tree, at = view.cursor;
+    return tree.branches == 0
+        ? 0
+        : (at.branch ?? tree.firstBranch(at.root)).clamp(0, tree.branches - 1);
+  }
 
   @override
   void didUpdateWidget(OrbitView old) {
     super.didUpdateWidget(old);
-    final to = _to;
-    if (to == null || _data.devices.isEmpty || old.view.data.devices.isEmpty) {
-      return;
-    }
+    final to = _to, before = old.view.tree;
+    if (to == null || _tree.roots == 0 || before.roots == 0) return;
     if (_chosenIn(old.view) == _chosenIn(_view) ||
-        old.view.device.slot != _view.device.slot) {
+        old.view.start != _view.start ||
+        before.rootId(old.view.cursor.root) != _tree.rootId(_root)) {
       return;
     }
     if (FocusLook.of(context) ||
@@ -602,7 +601,7 @@ class _OrbitViewState extends State<OrbitView>
 
   @override
   Widget build(BuildContext context) {
-    if (_data.devices.isEmpty) return const SizedBox.shrink();
+    if (_tree.roots == 0) return const SizedBox.shrink();
     // Its own layer: a step on the map doesn't repaint the page around it.
     return RepaintBoundary(
         child: MediaQuery.withClampedTextScaling(
@@ -653,24 +652,23 @@ class _OrbitViewState extends State<OrbitView>
   Widget _sky(BuildContext context, Size sky, double text) {
     final chosen = _chosenIn(_view);
     // Its playlists aren't known here: no moons, and no room for them.
-    final lists = _data.profiles.isNotEmpty &&
-            _data.listsKnown(_view.device, _data.profiles[chosen].id)
+    final branches = _tree.branches;
+    final lists = branches > 0 && _tree.listsKnown(_root, chosen)
         ? _data.lists.length
         : 0;
     final longest = lists == 0 ? 0.0 : _longestName(context);
-    final facts = (sky, text, _data.profiles.length, lists, longest);
+    final facts = (sky, text, branches, lists, longest);
     if (_sizes == null || facts != _sizesFor) {
       _sizesFor = facts;
       _sizes = OrbitSizes(
           sky: sky,
           text: text,
-          profiles: _data.profiles.length,
+          branches: branches,
           lists: lists,
           longest: longest);
     }
     final sizes = _sizes!;
-    _firstPlanet =
-        orbitWindow(_firstPlanet, chosen, _data.profiles.length, sizes.planets);
+    _firstPlanet = orbitWindow(_firstPlanet, chosen, branches, sizes.planets);
     _firstMoon =
         orbitWindow(_firstMoon, _cursor.list, lists, math.max(1, sizes.moons));
     final layout = _to = OrbitLayout(sizes,
@@ -685,7 +683,7 @@ class _OrbitViewState extends State<OrbitView>
   }
 
   Widget _bodies(BuildContext context, OrbitLayout at, _OrbitColours colours) {
-    final s = at.sizes, device = _view.device;
+    final s = at.sizes;
     return Stack(clipBehavior: Clip.none, children: [
       Positioned.fill(
         child: RepaintBoundary(
@@ -694,21 +692,19 @@ class _OrbitViewState extends State<OrbitView>
             _Sky(sizes: s, accent: colours.accent),
             CustomPaint(
                 painter: OrbitPainter(layout: at, accent: colours.accent, on: [
-              for (final p in at.planets)
-                _draft.isOn(device.slot, _data.profiles[p.index].id)
+              for (final p in at.planets) _tree.isOn(_root, p.index)
             ], moons: [
-              for (final p in at.planets)
-                p.near ? 0 : _countOf(_data.profiles[p.index]) ?? 0
+              for (final p in at.planets) p.near ? 0 : _countOf(p.index) ?? 0
             ])),
           ]),
         ),
       ),
       ..._sun(at, colours),
       if (at.before case final m?)
-        _more(m, _cursor.to(SyncMapZone.profiles, profile: m.index), s,
+        _more(m, _cursor.to(SyncMapZone.branches, branch: m.index), s,
             Icons.chevron_left),
       if (at.after case final m?)
-        _more(m, _cursor.to(SyncMapZone.profiles, profile: m.index), s,
+        _more(m, _cursor.to(SyncMapZone.branches, branch: m.index), s,
             Icons.chevron_right),
       for (final p in at.planets) _planet(p, s, colours),
       for (final m in at.moons) _moon(m, at, s, colours),
@@ -719,34 +715,28 @@ class _OrbitViewState extends State<OrbitView>
     ]);
   }
 
-  /// How many playlists [profile] uses; null = not known for this device.
-  int? _countOf(ViewerProfile profile) =>
-      _data.listsKnown(_view.device, profile.id)
-          ? _draft.listsOf(profile.id).length
-          : null;
+  /// How many playlists the profile of [branch] uses; null = not known for
+  /// its device.
+  int? _countOf(int branch) => _tree.listsKnown(_root, branch)
+      ? _draft.listsOf(_tree.profile(_root, branch).id).length
+      : null;
 
   SyncMapCursor _moonAt(OrbitLayout at, int list) =>
       _cursor.to(SyncMapZone.lists,
-          profile: at.planets.firstWhere((p) => p.near).index, list: list);
+          branch: at.planets.firstWhere((p) => p.near).index, list: list);
 
   List<Widget> _sun(OrbitLayout at, _OrbitColours colours) {
-    final s = at.sizes, d = _view.device;
-    final sub = [
-      if (d.you) tr('This device'),
-      if (d.mother) tr('Mother ship'),
-      if (!d.you && d.seen != null)
-        tr('Last sync: {time}', {'time': _age(d.seen!)}),
-    ].join(' · ');
+    final s = at.sizes;
+    final (String name, String sub, Widget face) = _tree.byProfile
+        ? _profileSun(_data.profiles[_root], s)
+        : _deviceSun(_data.devices[_root], s, colours);
     return [
       Positioned.fromRect(
         rect: Rect.fromCircle(center: s.sun, radius: s.sunRadius),
-        // The strip says the device already.
+        // The strip says it already.
         child: ExcludeSemantics(
-          child: _view.tap(_cursor.to(SyncMapZone.devices),
-              label: '',
-              child: Center(
-                  child: Icon(syncMapDeviceIcon(d),
-                      size: 34 * s.unit, color: colours.onAccent))),
+          child: _view.tap(_cursor.to(SyncMapZone.roots),
+              label: '', child: Center(child: face)),
         ),
       ),
       Positioned.fromRect(
@@ -755,7 +745,7 @@ class _OrbitViewState extends State<OrbitView>
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             _Plate(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(syncMapDeviceName(d),
+                Text(name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
@@ -781,24 +771,55 @@ class _OrbitViewState extends State<OrbitView>
     ];
   }
 
+  (String, String, Widget) _deviceSun(
+          SyncMapDevice d, OrbitSizes s, _OrbitColours colours) =>
+      (
+        syncMapDeviceName(d),
+        [
+          if (d.you) tr('This device'),
+          if (d.mother) tr('Mother ship'),
+          if (!d.you && d.seen != null)
+            tr('Last sync: {time}', {'time': _age(d.seen!)}),
+        ].join(' · '),
+        Icon(syncMapDeviceIcon(d), size: 34 * s.unit, color: colours.onAccent),
+      );
+
+  /// The profile's face in the sun, whose light stays around it.
+  (String, String, Widget) _profileSun(ViewerProfile p, OrbitSizes s) {
+    final size = 1.44 * s.sunRadius;
+    return (
+      p.displayName,
+      [
+        syncMapDeviceCount(_draft.devicesWith(p.id)),
+        syncMapListCount(_draft.listsOf(p.id).length),
+      ].join(' · '),
+      SizedBox.square(dimension: size, child: _Globe(profile: p, size: size)),
+    );
+  }
+
   Widget _planet(OrbitPlanet p, OrbitSizes s, _OrbitColours colours) {
-    final profile = _data.profiles[p.index];
-    final on = _draft.isOn(_view.device.slot, profile.id);
-    final lit = _view.focused && _cursor.zone == SyncMapZone.profiles && p.near;
-    final count = _countOf(profile);
+    final byProfile = _tree.byProfile;
+    final profile = _tree.profile(_root, p.index);
+    final device = _tree.device(_root, p.index);
+    final name = byProfile ? syncMapDeviceName(device) : profile.displayName;
+    final on = _tree.isOn(_root, p.index);
+    final lit = _view.focused && _cursor.zone == SyncMapZone.branches && p.near;
+    final count = _countOf(p.index);
     final sub = !on
-        ? tr('Not on this device')
-        : count == null
-            ? null
-            : tr(count == 1 ? '{n} playlist' : '{n} playlists', {'n': count});
+        ? (byProfile ? tr('Not shown') : tr('Not on this device'))
+        : byProfile && device.you
+            ? tr('This device')
+            : count == null
+                ? null
+                : syncMapListCount(count);
     final disc = Rect.fromCircle(center: p.at, radius: p.radius);
     final box = disc.expandToInclude(p.name);
     final body = disc.shift(-box.topLeft);
     return Positioned.fromRect(
       rect: box,
       child: _view.tap(
-        _cursor.to(SyncMapZone.profiles, profile: p.index),
-        label: profile.displayName,
+        _cursor.to(SyncMapZone.branches, branch: p.index),
+        label: name,
         checked: on,
         child: Stack(clipBehavior: Clip.none, children: [
           if (lit && !colours.quiet)
@@ -819,20 +840,28 @@ class _OrbitViewState extends State<OrbitView>
             ),
           Positioned.fromRect(
               rect: body,
-              child: on
-                  ? _Globe(profile: profile, size: body.width)
-                  : _Hollow(
-                      child: Text(
-                          profile.displayName.isEmpty
-                              ? '?'
-                              : profile.displayName.characters.first
-                                  .toUpperCase(),
-                          textScaler: TextScaler.noScaling,
-                          style: TextStyle(
-                              color: _OrbitColours.muted,
-                              fontSize: body.width * 0.42,
-                              height: 1,
-                              fontWeight: FontWeight.bold)))),
+              child: byProfile
+                  ? (on
+                      ? _DeviceGlobe(
+                          device: device, size: body.width, colours: colours)
+                      : _Hollow(
+                          child: Icon(syncMapDeviceIcon(device),
+                              size: body.width * 0.46,
+                              color: _OrbitColours.muted)))
+                  : on
+                      ? _Globe(profile: profile, size: body.width)
+                      : _Hollow(
+                          child: Text(
+                              profile.displayName.isEmpty
+                                  ? '?'
+                                  : profile.displayName.characters.first
+                                      .toUpperCase(),
+                              textScaler: TextScaler.noScaling,
+                              style: TextStyle(
+                                  color: _OrbitColours.muted,
+                                  fontSize: body.width * 0.42,
+                                  height: 1,
+                                  fontWeight: FontWeight.bold)))),
           if (lit)
             Positioned.fromRect(
               rect: body.inflate(colours.quiet ? 1.5 : 2),
@@ -852,7 +881,7 @@ class _OrbitViewState extends State<OrbitView>
               alignment: p.above ? Alignment.bottomCenter : Alignment.topCenter,
               child: _Plate(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(profile.displayName,
+                  Text(name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -881,7 +910,7 @@ class _OrbitViewState extends State<OrbitView>
       OrbitMoon m, OrbitLayout at, OrbitSizes s, _OrbitColours colours) {
     final list = _data.lists[m.index];
     final place = _moonAt(at, m.index);
-    final used = _draft.isUsed(_data.profiles[place.profile!].id, list.id);
+    final used = _draft.isUsed(_tree.profile(_root, place.branch!).id, list.id);
     final lit = _view.focused &&
         _cursor.zone == SyncMapZone.lists &&
         _cursor.list == m.index;
@@ -942,13 +971,13 @@ class _OrbitViewState extends State<OrbitView>
                   start: icon == Icons.keyboard_arrow_up ||
                       icon == Icons.keyboard_arrow_down)));
 
-  // ---- the devices ----
+  // ---- the strip: the devices, or the profiles ----
 
   Widget _strip(BuildContext context, double width, double height, double font,
       double text) {
     final colours = _OrbitColours(Theme.of(context).colorScheme.primary,
         quiet: FocusLook.of(context));
-    final n = _data.devices.length, gap = 10.0 * font, em = font * text;
+    final n = _tree.roots, gap = 10.0 * font, em = font * text;
     int fitIn(double w) => math.max(1, ((w + gap) / (160 * em + gap)).floor());
     var fit = fitIn(width), room = width;
     final more = 72 * em;
@@ -957,15 +986,15 @@ class _OrbitViewState extends State<OrbitView>
       fit = fitIn(room);
     }
     final shown = math.min(n, fit);
-    _firstDevice = orbitWindow(_firstDevice, _cursor.device, n, fit);
+    _firstRoot = orbitWindow(_firstRoot, _root, n, fit);
     final pill = math.min((room - (shown - 1) * gap) / shown, 230 * em);
     Widget mark(int count, int to, IconData icon) => SizedBox(
         width: more,
         height: height,
-        child: _view.tap(_cursor.to(SyncMapZone.devices, device: to),
+        child: _view.tap(_cursor.to(SyncMapZone.roots, root: to),
             label: tr('{n} more', {'n': count}),
             child: _MoreMark(count: count, icon: icon, font: font)));
-    final before = _firstDevice, after = n - _firstDevice - shown;
+    final before = _firstRoot, after = n - _firstRoot - shown;
     return Row(children: [
       if (before > 0) ...[
         mark(before, before - 1, Icons.chevron_left),
@@ -973,7 +1002,7 @@ class _OrbitViewState extends State<OrbitView>
       ],
       for (var i = before; i < before + shown; i++) ...[
         if (i > before) SizedBox(width: gap),
-        SizedBox(width: pill, height: height, child: _device(i, font, colours)),
+        SizedBox(width: pill, height: height, child: _pill(i, font, colours)),
       ],
       if (after > 0) ...[
         SizedBox(width: gap),
@@ -982,12 +1011,33 @@ class _OrbitViewState extends State<OrbitView>
     ]);
   }
 
-  Widget _device(int i, double font, _OrbitColours colours) {
-    final d = _data.devices[i], here = i == _cursor.device;
-    final lit = _view.focused && here && _cursor.zone == SyncMapZone.devices;
+  Widget _pill(int i, double font, _OrbitColours colours) {
+    final here = i == _root;
+    final lit = _view.focused && here && _cursor.zone == SyncMapZone.roots;
+    final String name;
+    final Widget face;
+    if (_tree.byProfile) {
+      final p = _data.profiles[i];
+      name = p.displayName;
+      face = SyncMapFace(profile: p, size: 25 * font);
+    } else {
+      final d = _data.devices[i];
+      name = syncMapDeviceName(d);
+      face = SizedBox.square(
+        dimension: 25 * font,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: here ? colours.accent : _OrbitColours.edge),
+          child: Icon(syncMapDeviceIcon(d),
+              size: 15 * font,
+              color: here ? colours.onAccent : _OrbitColours.muted),
+        ),
+      );
+    }
     return _view.tap(
-      _cursor.to(SyncMapZone.devices, device: i),
-      label: syncMapDeviceName(d),
+      _cursor.to(SyncMapZone.roots, root: i),
+      label: name,
       selected: here,
       child: DecoratedBox(
         decoration: colours.pill(
@@ -999,20 +1049,10 @@ class _OrbitViewState extends State<OrbitView>
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 11 * font),
           child: Row(children: [
-            SizedBox.square(
-              dimension: 25 * font,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: here ? colours.accent : _OrbitColours.edge),
-                child: Icon(syncMapDeviceIcon(d),
-                    size: 15 * font,
-                    color: here ? colours.onAccent : _OrbitColours.muted),
-              ),
-            ),
+            face,
             SizedBox(width: 9 * font),
             Flexible(
-                child: Text(syncMapDeviceName(d),
+                child: Text(name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1126,7 +1166,47 @@ class _MoreMark extends StatelessWidget {
   }
 }
 
-/// A profile on the device: its photo or letter, as a globe.
+/// A globe is lit from the sun's side, as in the drawing.
+const _sunlit = DecoratedBox(
+    decoration: BoxDecoration(
+        gradient: RadialGradient(
+            center: Alignment(-0.36, -0.44),
+            radius: 1.05,
+            colors: [
+      Color(0x4DFFFFFF),
+      Color(0x00FFFFFF),
+      Color(0x00000000),
+      Color(0x73000000),
+    ],
+            stops: [
+      0,
+      0.42,
+      0.55,
+      1
+    ])));
+
+/// A device that shows the profile: its icon on a globe.
+class _DeviceGlobe extends StatelessWidget {
+  const _DeviceGlobe(
+      {required this.device, required this.size, required this.colours});
+  final SyncMapDevice device;
+  final double size;
+  final _OrbitColours colours;
+
+  @override
+  Widget build(BuildContext context) => ClipOval(
+        child: Stack(fit: StackFit.expand, children: [
+          ColoredBox(
+              color: Color.alphaBlend(
+                  colours.accent.withValues(alpha: 0.3), _OrbitColours.edge)),
+          _sunlit,
+          Icon(syncMapDeviceIcon(device),
+              size: size * 0.5, color: colours.light),
+        ]),
+      );
+}
+
+/// A profile: its photo or letter, as a globe.
 class _Globe extends StatelessWidget {
   const _Globe({required this.profile, required this.size});
   final ViewerProfile profile;
@@ -1146,24 +1226,7 @@ class _Globe extends StatelessWidget {
                   photoVersion: profile.photoVersion),
               width: size,
               height: size),
-          // Lit from the sun's side, as in the drawing.
-          const DecoratedBox(
-              decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                      center: Alignment(-0.36, -0.44),
-                      radius: 1.05,
-                      colors: [
-                Color(0x4DFFFFFF),
-                Color(0x00FFFFFF),
-                Color(0x00000000),
-                Color(0x73000000),
-              ],
-                      stops: [
-                0,
-                0.42,
-                0.55,
-                1
-              ]))),
+          _sunlit,
         ]),
       );
 }

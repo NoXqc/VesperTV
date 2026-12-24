@@ -64,98 +64,95 @@ SyncMapData _data(
     );
 
 SyncMapCursor _at(SyncMapZone zone,
-        {int device = 0, int? profile = 0, int list = 0, int bar = 1}) =>
-    SyncMapCursor(
-        zone: zone, device: device, profile: profile, list: list, bar: bar);
+        {int root = 0, int? branch = 0, int list = 0, int bar = 1}) =>
+    SyncMapCursor(zone: zone, root: root, branch: branch, list: list, bar: bar);
 
 void main() {
   group('the remote', () {
-    const n = SyncMapCounts(devices: 3, profiles: 4, lists: 3, bar: true);
+    const n = SyncMapCounts(roots: 3, branches: 4, lists: 3, bar: true);
     const up = SyncMapKey.up, down = SyncMapKey.down;
     const left = SyncMapKey.left, right = SyncMapKey.right;
-    const devices = SyncMapZone.devices, profiles = SyncMapZone.profiles;
+    const roots = SyncMapZone.roots, branches = SyncMapZone.branches;
     const lists = SyncMapZone.lists, bar = SyncMapZone.bar;
     const top = SyncMapZone.top;
 
     test('devices: along the strip, up to the planet, down to Undo / Save', () {
-      final at = _at(devices, device: 1, profile: 2);
-      expect(orbitMove(at, left, n), _at(devices, device: 0, profile: 2));
-      expect(orbitMove(at, right, n), _at(devices, device: 2, profile: 2));
-      expect(orbitMove(at, up, n), _at(profiles, device: 1, profile: 2));
+      final at = _at(roots, root: 1, branch: 2);
+      expect(orbitMove(at, left, n), _at(roots, root: 0, branch: 2));
+      expect(orbitMove(at, right, n), _at(roots, root: 2, branch: 2));
+      expect(orbitMove(at, up, n), _at(branches, root: 1, branch: 2));
       expect(orbitMove(at, down, n).zone, bar);
       expect(orbitMove(at, down, n).bar, 1, reason: 'Save first');
       for (final (d, key) in [(0, left), (2, right)]) {
-        expect(orbitMove(_at(devices, device: d), key, n),
-            _at(devices, device: d));
+        expect(orbitMove(_at(roots, root: d), key, n), _at(roots, root: d));
       }
-      const none = SyncMapCounts(devices: 3, profiles: 4, lists: 3, bar: false);
+      const none = SyncMapCounts(roots: 3, branches: 4, lists: 3, bar: false);
       expect(orbitMove(at, down, none), at, reason: 'nothing to save');
     });
 
     test('planets: along them, up to the moons, down to the devices', () {
-      final at = _at(profiles, device: 1, profile: 2);
-      expect(orbitMove(at, left, n), _at(profiles, device: 1, profile: 1));
-      expect(orbitMove(at, right, n), _at(profiles, device: 1, profile: 3));
-      expect(orbitMove(at, down, n), _at(devices, device: 1, profile: 2));
-      expect(orbitMove(at, up, n), _at(lists, device: 1, profile: 2));
+      final at = _at(branches, root: 1, branch: 2);
+      expect(orbitMove(at, left, n), _at(branches, root: 1, branch: 1));
+      expect(orbitMove(at, right, n), _at(branches, root: 1, branch: 3));
+      expect(orbitMove(at, down, n), _at(roots, root: 1, branch: 2));
+      expect(orbitMove(at, up, n), _at(lists, root: 1, branch: 2));
       for (final (p, key) in [(0, left), (3, right)]) {
-        expect(orbitMove(_at(profiles, profile: p), key, n),
-            _at(profiles, profile: p));
+        expect(orbitMove(_at(branches, branch: p), key, n),
+            _at(branches, branch: p));
       }
-      const none = SyncMapCounts(devices: 3, profiles: 4, lists: 0, bar: true);
+      const none = SyncMapCounts(roots: 3, branches: 4, lists: 0, bar: true);
       expect(orbitMove(at, up, none).zone, top);
     });
 
     test('moons: up and down along them, sideways and past the last = planet',
         () {
-      final at = _at(lists, profile: 2, list: 1);
-      expect(orbitMove(at, up, n), _at(lists, profile: 2, list: 0));
-      expect(orbitMove(at, down, n), _at(lists, profile: 2, list: 2));
-      expect(orbitMove(at, left, n), _at(profiles, profile: 2, list: 1));
-      expect(orbitMove(at, right, n), _at(profiles, profile: 2, list: 1));
+      final at = _at(lists, branch: 2, list: 1);
+      expect(orbitMove(at, up, n), _at(lists, branch: 2, list: 0));
+      expect(orbitMove(at, down, n), _at(lists, branch: 2, list: 2));
+      expect(orbitMove(at, left, n), _at(branches, branch: 2, list: 1));
+      expect(orbitMove(at, right, n), _at(branches, branch: 2, list: 1));
       expect(orbitMove(_at(lists, list: 0), up, n).zone, top);
-      expect(orbitMove(_at(lists, list: 2), down, n).zone, profiles);
+      expect(orbitMove(_at(lists, list: 2), down, n).zone, branches);
     });
 
     test('the same moon on the next planet', () {
-      var at = _at(lists, profile: 1, list: 2);
+      var at = _at(lists, branch: 1, list: 2);
       for (final key in [left, right, up]) {
         at = orbitMove(at, key, n);
       }
-      expect(at, _at(lists, profile: 2, list: 2));
+      expect(at, _at(lists, branch: 2, list: 2));
     });
 
     test('Undo / Save and the page\'s top bar', () {
       expect(orbitMove(_at(bar), left, n).bar, 0);
       expect(orbitMove(_at(bar, bar: 0), right, n).bar, 1);
-      expect(orbitMove(_at(bar), up, n).zone, devices);
+      expect(orbitMove(_at(bar), up, n).zone, roots);
       expect(orbitMove(_at(bar), down, n), _at(bar));
-      expect(
-          orbitMove(_at(top, profile: 2), down, n), _at(profiles, profile: 2));
+      expect(orbitMove(_at(top, branch: 2), down, n), _at(branches, branch: 2));
       for (final key in [up, left, right]) {
         expect(orbitMove(_at(top), key, n), _at(top));
       }
     });
 
     test('no profile chosen yet = the one the device shows first', () {
-      final at = _at(devices, profile: null);
+      final at = _at(roots, branch: null);
       for (final key in [up, right]) {
-        expect(orbitMove(at, key, n, firstProfile: 2).profile, 2);
+        expect(orbitMove(at, key, n, firstBranch: 2).branch, 2);
       }
     });
 
     test('nowhere to go never throws or leaves the map\'s zones', () {
       for (final counts in [
-        const SyncMapCounts(devices: 1, profiles: 0, lists: 0, bar: false),
-        const SyncMapCounts(devices: 1, profiles: 0, lists: 5, bar: true),
-        const SyncMapCounts(devices: 1, profiles: 1, lists: 1, bar: false),
+        const SyncMapCounts(roots: 1, branches: 0, lists: 0, bar: false),
+        const SyncMapCounts(roots: 1, branches: 0, lists: 5, bar: true),
+        const SyncMapCounts(roots: 1, branches: 1, lists: 1, bar: false),
       ]) {
         for (final zone in SyncMapZone.values) {
           for (final key in SyncMapKey.values) {
-            final to = orbitMove(_at(zone, profile: null), key, counts);
-            expect(to.within(counts).device, 0);
-            if (counts.profiles == 0 && zone != profiles && zone != lists) {
-              expect(to.zone, isNot(anyOf(profiles, lists)),
+            final to = orbitMove(_at(zone, branch: null), key, counts);
+            expect(to.within(counts).root, 0);
+            if (counts.branches == 0 && zone != branches && zone != lists) {
+              expect(to.zone, isNot(anyOf(branches, lists)),
                   reason: '$zone $key');
             }
           }
@@ -198,7 +195,7 @@ void main() {
             final s = OrbitSizes(
                 sky: sky,
                 text: text,
-                profiles: profiles,
+                branches: profiles,
                 lists: lists,
                 longest: (profiles + lists).isEven ? 190 : 35);
             for (var chosen = 0; chosen < profiles; chosen++) {
@@ -221,15 +218,15 @@ void main() {
     final s = OrbitSizes(
         sky: const Size(928, 331),
         text: 1,
-        profiles: SyncMapLook.orbitProfiles,
+        branches: SyncMapLook.orbitPlanets,
         lists: SyncMapLook.orbitLists);
-    expect(s.planets, SyncMapLook.orbitProfiles);
+    expect(s.planets, SyncMapLook.orbitPlanets);
     expect(s.moons, SyncMapLook.orbitLists);
   });
 
   test('a big screen draws smaller planets before it leaves one out', () {
     OrbitSizes on(int profiles) => OrbitSizes(
-        sky: const Size(1900, 830), text: 1, profiles: profiles, lists: 7);
+        sky: const Size(1900, 830), text: 1, branches: profiles, lists: 7);
     expect(on(12).planets, 12);
     expect(on(4).unit, greaterThan(on(12).unit));
     expect(on(12).unit, greaterThanOrEqualTo(1), reason: 'as on a TV');
@@ -239,7 +236,7 @@ void main() {
       (t) async {
     Future<double> gap(SyncMapData data) async {
       await t.pumpWidget(const SizedBox());
-      await _pump(t, SyncMapDraft(data), _at(SyncMapZone.profiles));
+      await _pump(t, SyncMapDraft(data), _at(SyncMapZone.branches));
       final planets = _painter(t).layout.planets;
       return planets[1].at.dx - planets[0].at.dx;
     }
@@ -263,16 +260,34 @@ void main() {
       Size(648, 242)
     ]) {
       for (final text in [1.0, 1.3, 2.0]) {
-        for (final at in [
-          _at(SyncMapZone.devices, device: 7, profile: null),
-          _at(SyncMapZone.profiles, device: 4, profile: 6),
-          _at(SyncMapZone.lists, device: 1, profile: 11, list: 19),
-          _at(SyncMapZone.lists, device: 0, profile: 1, list: 9),
+        for (final (start, at) in [
+          (SyncMapStart.devices, _at(SyncMapZone.roots, root: 7, branch: null)),
+          (SyncMapStart.devices, _at(SyncMapZone.branches, root: 4, branch: 6)),
+          (
+            SyncMapStart.devices,
+            _at(SyncMapZone.lists, root: 1, branch: 11, list: 19)
+          ),
+          (
+            SyncMapStart.devices,
+            _at(SyncMapZone.lists, root: 0, branch: 1, list: 9)
+          ),
+          (
+            SyncMapStart.profiles,
+            _at(SyncMapZone.roots, root: 11, branch: null)
+          ),
+          (
+            SyncMapStart.profiles,
+            _at(SyncMapZone.branches, root: 3, branch: 0)
+          ),
+          (
+            SyncMapStart.profiles,
+            _at(SyncMapZone.lists, root: 6, branch: 7, list: 19)
+          ),
         ]) {
-          await _pump(t, draft, at, size: size, text: text);
+          await _pump(t, draft, at, size: size, text: text, start: start);
           await t.pumpAndSettle();
           expect(t.takeException(), isNull);
-          _texts(t, size, '$size x$text ${at.zone.name}');
+          _texts(t, size, '$size x$text ${start.name} ${at.zone.name}');
           expect(
               MediaQuery.textScalerOf(t.element(find.byType(Text).first))
                   .scale(10),
@@ -287,7 +302,7 @@ void main() {
       (t) async {
     final draft = SyncMapDraft(_data(devices: 8, profiles: 12, lists: 20));
     final did = await _pump(
-        t, draft, _at(SyncMapZone.lists, device: 5, profile: 6, list: 9));
+        t, draft, _at(SyncMapZone.lists, root: 5, branch: 6, list: 9));
     final marks = find.textContaining(' more');
     expect(marks, findsNWidgets(6), reason: 'both ends of all three');
     for (final icon in [
@@ -301,56 +316,112 @@ void main() {
     expect([
       for (final c in did) (c as SyncMapCursor).zone
     ], [
-      SyncMapZone.profiles,
-      SyncMapZone.profiles,
+      SyncMapZone.branches,
+      SyncMapZone.branches,
       SyncMapZone.lists,
       SyncMapZone.lists,
     ]);
     final to = did.cast<SyncMapCursor>();
-    expect(to[0].profile! < 6 && to[1].profile! > 6, isTrue);
+    expect(to[0].branch! < 6 && to[1].branch! > 6, isTrue);
     expect(to[2].list < 9 && to[3].list >= 9, isTrue);
-    expect(to[2].profile, 6);
+    expect(to[2].branch, 6);
   });
 
   testWidgets('a click points, a click on what the remote is on presses',
       (t) async {
     final draft = SyncMapDraft(_data());
     final did =
-        await _pump(t, draft, _at(SyncMapZone.profiles, device: 1, profile: 0));
+        await _pump(t, draft, _at(SyncMapZone.branches, root: 1, branch: 0));
     await t.tap(find.text('List 2'));
     await t.tap(find.text('Viewer 1'));
     await t.tap(find.text('Device 2'));
     await t.tap(find.text('Viewer 0'));
     expect(did, [
-      _at(SyncMapZone.lists, device: 1, profile: 0, list: 2),
-      _at(SyncMapZone.profiles, device: 1, profile: 1),
-      _at(SyncMapZone.devices, device: 2, profile: 0),
+      _at(SyncMapZone.lists, root: 1, branch: 0, list: 2),
+      _at(SyncMapZone.branches, root: 1, branch: 1),
+      _at(SyncMapZone.roots, root: 2, branch: 0),
       'press',
     ]);
   });
 
+  testWidgets('from a profile: its devices are the planets', (t) async {
+    final draft = SyncMapDraft(_data(own: true));
+    const start = SyncMapStart.profiles;
+    // Viewer 1, on all three devices.
+    final did = await _pump(
+        t, draft, _at(SyncMapZone.branches, root: 1, branch: 0),
+        start: start);
+    expect(find.text('3 devices · 2 playlists'), findsOneWidget);
+    expect(find.text('Device 0'), findsOneWidget);
+    expect(find.text('This device'), findsOneWidget);
+    expect(find.text('Not shown'), findsNothing);
+    // The strip has the profiles, the sun its own name again.
+    expect(find.text('Viewer 1'), findsNWidgets(2));
+    expect(find.text('Viewer 0'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsNWidgets(2));
+    await t.tap(find.text('Device 2'));
+    await t.tap(find.text('Viewer 2'));
+    await t.tap(find.text('List 1'));
+    await t.tap(find.text('Device 0'));
+    expect(did, [
+      _at(SyncMapZone.branches, root: 1, branch: 2),
+      _at(SyncMapZone.roots, root: 2, branch: 0),
+      _at(SyncMapZone.lists, root: 1, branch: 0, list: 1),
+      'press',
+    ]);
+    // Viewer 0 isn't on the last device.
+    await _pump(t, draft, _at(SyncMapZone.roots, root: 0, branch: 0),
+        start: start);
+    expect(find.text('2 devices · 2 playlists'), findsOneWidget);
+    expect(find.text('Not shown'), findsOneWidget);
+    // The device that keeps its own playlists: no moons on it.
+    await _pump(t, draft, _at(SyncMapZone.branches, root: 0, branch: 1),
+        start: start);
+    expect(find.text('List 0'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('from a profile: the planets slide, another sun does not',
+      (t) async {
+    final draft = SyncMapDraft(_data());
+    const start = SyncMapStart.profiles;
+    await _pump(t, draft, _at(SyncMapZone.branches, root: 1, branch: 0),
+        start: start);
+    await t.pumpAndSettle();
+    await _pump(t, draft, _at(SyncMapZone.branches, root: 1, branch: 1),
+        start: start);
+    expect(t.hasRunningAnimations, isTrue);
+    await t.pumpAndSettle();
+    await _pump(t, draft, _at(SyncMapZone.roots, root: 0, branch: 0),
+        start: start);
+    expect(t.hasRunningAnimations, isFalse);
+    // Nor does the map from its other end, whatever the places are.
+    await _pump(t, draft, _at(SyncMapZone.roots, root: 0, branch: 2));
+    expect(t.hasRunningAnimations, isFalse);
+  });
+
   testWidgets('on the device or not, and its playlists', (t) async {
     final draft = SyncMapDraft(_data());
-    await _pump(t, draft, _at(SyncMapZone.profiles, device: 1, profile: 0));
+    await _pump(t, draft, _at(SyncMapZone.branches, root: 1, branch: 0));
     expect(find.text('Not on this device'), findsOneWidget);
     expect(find.text('2 playlists'), findsNWidgets(3));
     expect(find.byIcon(Icons.check), findsNWidgets(2));
     // The last device: only the second profile, which is the one in front
     // when none was chosen.
-    final last = _at(SyncMapZone.devices, device: 2, profile: null);
+    final last = _at(SyncMapZone.roots, root: 2, branch: null);
     await _pump(t, draft, last);
     expect(find.text('Not on this device'), findsNWidgets(3));
     expect(_painter(t).layout.planets.singleWhere((p) => p.near).index, 1);
     draft.toggleProfile('s2', 'p0');
     draft.toggleList('p1', 'l0');
-    await _pump(t, draft, last.to(SyncMapZone.devices, profile: 1));
+    await _pump(t, draft, last.to(SyncMapZone.roots, branch: 1));
     expect(find.text('Not on this device'), findsNWidgets(2));
     expect(find.text('3 playlists'), findsOneWidget);
   });
 
   testWidgets('a device that keeps its own playlists has no moons', (t) async {
     final draft = SyncMapDraft(_data(own: true));
-    await _pump(t, draft, _at(SyncMapZone.profiles, device: 1));
+    await _pump(t, draft, _at(SyncMapZone.branches, root: 1));
     expect(find.textContaining('List '), findsNothing);
     expect(find.textContaining('playlist'), findsNothing);
     expect(_painter(t).moons, everyElement(0));
@@ -364,9 +435,13 @@ void main() {
       _data(devices: 1, profiles: 1, lists: 0),
       _data(devices: 1, profiles: 1, lists: 1),
       _data(devices: 0, profiles: 1, lists: 1),
+      _data(devices: 0, profiles: 0, lists: 1),
     ]) {
       for (final zone in SyncMapZone.values) {
-        await _pump(t, SyncMapDraft(data), _at(zone, profile: null));
+        for (final start in SyncMapStart.values) {
+          await _pump(t, SyncMapDraft(data), _at(zone, branch: null),
+              start: start);
+        }
         expect(t.takeException(), isNull);
       }
     }
@@ -374,12 +449,12 @@ void main() {
 
   testWidgets('one short slide for another planet, then it rests', (t) async {
     final draft = SyncMapDraft(_data());
-    await _pump(t, draft, _at(SyncMapZone.profiles, profile: 0));
+    await _pump(t, draft, _at(SyncMapZone.branches, branch: 0));
     // The test app's own first frame asks for one more.
     await t.pump();
     expect(t.binding.hasScheduledFrame, isFalse, reason: 'nothing moves');
     final before = _painter(t).layout.planets;
-    await _pump(t, draft, _at(SyncMapZone.profiles, profile: 1));
+    await _pump(t, draft, _at(SyncMapZone.branches, branch: 1));
     await t.pump(const Duration(milliseconds: 40));
     final during = _painter(t).layout.planets;
     await t.pump(const Duration(milliseconds: 160));
@@ -391,9 +466,9 @@ void main() {
     await t.pump();
     expect(t.binding.hasScheduledFrame, isFalse);
     // The moons and the devices: no slide.
-    await _pump(t, draft, _at(SyncMapZone.lists, profile: 1, list: 2));
+    await _pump(t, draft, _at(SyncMapZone.lists, branch: 1, list: 2));
     expect(t.binding.hasScheduledFrame, isFalse);
-    await _pump(t, draft, _at(SyncMapZone.devices, device: 1, profile: 1));
+    await _pump(t, draft, _at(SyncMapZone.roots, root: 1, branch: 1));
     expect(t.binding.hasScheduledFrame, isFalse);
   });
 
@@ -405,20 +480,20 @@ void main() {
         .whereType<BoxDecoration>()
         .where((b) => b.shape == BoxShape.circle && b.gradient != null)
         .length;
-    await _pump(t, draft, _at(SyncMapZone.profiles, profile: 0));
+    await _pump(t, draft, _at(SyncMapZone.branches, branch: 0));
     expect(glows(), 1);
-    await _pump(t, draft, _at(SyncMapZone.profiles, profile: 0), quiet: true);
+    await _pump(t, draft, _at(SyncMapZone.branches, branch: 0), quiet: true);
     // The app's theme fades over; only the map counts here.
     await t.pumpAndSettle();
     expect(glows(), 0);
-    await _pump(t, draft, _at(SyncMapZone.profiles, profile: 1), quiet: true);
+    await _pump(t, draft, _at(SyncMapZone.branches, branch: 1), quiet: true);
     expect(t.binding.hasScheduledFrame, isFalse);
     expect(_painter(t).layout.planets.singleWhere((p) => p.near).index, 1);
   });
 
   testWidgets('the orbits are painted again only when they change', (t) async {
     final draft = SyncMapDraft(_data());
-    await _pump(t, draft, _at(SyncMapZone.profiles, profile: 1));
+    await _pump(t, draft, _at(SyncMapZone.branches, branch: 1));
     await t.pumpAndSettle();
     var old = _painter(t);
     bool again() {
@@ -428,20 +503,20 @@ void main() {
     }
 
     for (final at in [
-      _at(SyncMapZone.lists, profile: 1),
-      _at(SyncMapZone.lists, profile: 1, list: 3),
-      _at(SyncMapZone.devices, profile: 1),
-      _at(SyncMapZone.bar, profile: 1),
+      _at(SyncMapZone.lists, branch: 1),
+      _at(SyncMapZone.lists, branch: 1, list: 3),
+      _at(SyncMapZone.roots, branch: 1),
+      _at(SyncMapZone.bar, branch: 1),
     ]) {
       await _pump(t, draft, at);
       expect(again(), isFalse, reason: at.zone.name);
     }
-    await _pump(t, draft, _at(SyncMapZone.devices, device: 2, profile: 1));
+    await _pump(t, draft, _at(SyncMapZone.roots, root: 2, branch: 1));
     expect(again(), isTrue, reason: 'another device shows other profiles');
     draft.toggleProfile('s2', 'p0');
-    await _pump(t, draft, _at(SyncMapZone.devices, device: 2, profile: 1));
+    await _pump(t, draft, _at(SyncMapZone.roots, root: 2, branch: 1));
     expect(again(), isTrue, reason: 'a connection');
-    await _pump(t, draft, _at(SyncMapZone.profiles, device: 2, profile: 2));
+    await _pump(t, draft, _at(SyncMapZone.branches, root: 2, branch: 2));
     await t.pumpAndSettle();
     expect(again(), isTrue, reason: 'another planet');
     // One picture of the sky for all of it, in the orbits' own layer.
@@ -458,7 +533,7 @@ void main() {
     final draft = SyncMapDraft(_data());
     final semantics = t.ensureSemantics();
     for (final focused in [true, false]) {
-      await _pump(t, draft, _at(SyncMapZone.lists, profile: 0, list: 1),
+      await _pump(t, draft, _at(SyncMapZone.lists, branch: 0, list: 1),
           focused: focused);
       expect(
           t.getSemantics(find.bySemanticsLabel('List 1')),
@@ -542,8 +617,8 @@ void _check(OrbitSizes s, int chosen, int first, String where) {
   ok(at.planets.where((p) => p.near).single.index == chosen, 'chosen shows');
   ok(
       (at.before?.count ?? 0) + at.planets.length + (at.after?.count ?? 0) ==
-          s.profiles,
-      'every profile shows or is counted');
+          s.branches,
+      'every planet shows or is counted');
   ok(
       (at.moreMoonsOver?.count ?? 0) +
               at.moons.length +
@@ -602,7 +677,8 @@ Future<List<Object>> _pump(
     {Size size = const Size(928, 385),
     double text = 1,
     bool quiet = false,
-    bool focused = true}) async {
+    bool focused = true,
+    SyncMapStart start = SyncMapStart.devices}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
@@ -618,6 +694,7 @@ Future<List<Object>> _pump(
         child: OrbitView(
             view: SyncMapView(
                 draft: draft,
+                start: start,
                 cursor: cursor,
                 focused: focused,
                 onPoint: did.add,

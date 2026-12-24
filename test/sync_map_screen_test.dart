@@ -120,6 +120,7 @@ void main() {
   Future<void> pump(WidgetTester tester,
       {Size size = const Size(960, 540),
       SyncMapLook? look = SyncMapLook.constellation,
+      SyncMapStart? start,
       bool offline = false,
       bool ship = true,
       int more = 0}) async {
@@ -133,6 +134,7 @@ void main() {
     prefs = AppPreferences(storage)..isTelevision = size.width > 700;
     await prefs.init();
     if (look != null) prefs.setSyncMapLook(look);
+    if (start != null) prefs.setSyncMapStart(start);
     PlaylistProfile list(String id, String name, int i, {String? owner}) =>
         PlaylistProfile(
             id: id,
@@ -297,7 +299,7 @@ void main() {
     SyncMapCursor at() =>
         tester.widget<OrbitView>(find.byType(OrbitView)).view.cursor;
     await press(tester, [up, right]);
-    expect(at().zone, SyncMapZone.profiles);
+    expect(at().zone, SyncMapZone.branches);
     await shot(tester, 'orbit-planet');
     await press(tester, [up]);
     expect(at().zone, SyncMapZone.lists);
@@ -307,13 +309,13 @@ void main() {
     // The phone keeps its own playlists: none are drawn, so Up from a planet
     // leaves the map instead of lighting nothing.
     await press(tester, [left, down, right, right]);
-    expect(at().zone, SyncMapZone.devices);
-    expect(at().device, 2);
+    expect(at().zone, SyncMapZone.roots);
+    expect(at().root, 2);
     await shot(tester, 'orbit-phone');
     await press(tester, [up]);
-    expect(at().zone, SyncMapZone.profiles);
+    expect(at().zone, SyncMapZone.branches);
     await press(tester, [up]);
-    expect(at().zone, SyncMapZone.profiles);
+    expect(at().zone, SyncMapZone.branches);
     await press(tester, [down, ok]);
     expect(at().zone, isNot(SyncMapZone.lists));
     // From a moon to a device that has none: on its planet's level or lower.
@@ -339,6 +341,125 @@ void main() {
     expect(prefs.syncMapLook, SyncMapLook.orbit);
     expect(storage.getSyncMapLook(), 'orbit');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('from the profiles: walked, changed and saved the same',
+      (tester) async {
+    await pump(tester, start: SyncMapStart.profiles);
+    // The profile in use first, its devices beside it, then its playlists.
+    expect(find.text('Devices showing Main'), findsOneWidget);
+    expect(find.text('Playlists of Main'), findsOneWidget);
+    expect(find.text('3 devices · 3 playlists'), findsNWidgets(3));
+    expect(hint(tester), 'Up / Down: another profile · Right: its devices');
+    await shot(tester, 'profiles-constellation-1');
+    // Bella off the bedroom.
+    await press(tester, [down, right]);
+    expect(find.text('Devices showing Bella'), findsOneWidget);
+    expect(hint(tester),
+        'OK: take Bella off Living room TV · Right: its playlists');
+    await press(tester, [down, ok]);
+    expect(find.text('Bedroom: without Bella'), findsOneWidget);
+    expect(find.text('2 devices · 3 playlists'), findsOneWidget);
+    // Home away from the kids: on the profile's playlists.
+    await press(tester, [left, down, right, right]);
+    expect(find.text('Playlists of Kids'), findsOneWidget);
+    await press(tester, [ok]);
+    expect(find.text('2 changes to save'), findsOneWidget);
+    await shot(tester, 'profiles-constellation-2');
+    await press(tester, [down, down, down, ok]);
+    expect(sync.saved, {
+      'bed': {id('Bella')}
+    });
+    expect(playlists.playlistViewers('home'),
+        {AppConstants.mainViewerId, id('Bella')});
+    expect(playlists.playlistViewers('sport'), hasLength(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('from the profiles: what can\'t change says why', (tester) async {
+    await pump(tester, start: SyncMapStart.profiles, ship: false);
+    await press(tester, [right, ok]);
+    expect(hint(tester), startsWith('The profile in use stays on this device'));
+    await press(tester, [down, ok]);
+    expect(hint(tester), startsWith('Only the mother ship can change'));
+    // The phone keeps its own playlists, whichever end the map starts from.
+    await press(tester, [down, right, ok]);
+    expect(hint(tester), 'Pixel keeps its own playlists.');
+    expect(find.byKey(const ValueKey('map-save')), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('from the profiles: Orbit', (tester) async {
+    await pump(tester, look: SyncMapLook.orbit, start: SyncMapStart.profiles);
+    SyncMapCursor at() =>
+        tester.widget<OrbitView>(find.byType(OrbitView)).view.cursor;
+    expect(at(), const SyncMapCursor(branch: 0));
+    expect(hint(tester), 'Left / Right: another profile · Up: its devices');
+    await shot(tester, 'profiles-orbit-1');
+    // Bella, then the bedroom, off.
+    await press(tester, [right, up, right]);
+    expect(hint(tester), 'OK: take Bella off Bedroom · Up: its playlists');
+    await press(tester, [ok]);
+    expect(find.text('Bedroom: without Bella'), findsOneWidget);
+    expect(find.text('Not shown'), findsOneWidget);
+    await shot(tester, 'profiles-orbit-2');
+    // The phone keeps its own playlists: no moons to go to.
+    await press(tester, [right, up]);
+    expect(at().zone, SyncMapZone.branches);
+    await press(tester, [down, left, left, up, ok]);
+    expect(at().zone, SyncMapZone.lists);
+    expect(find.text('2 changes to save'), findsOneWidget);
+    await shot(tester, 'profiles-orbit-3');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the start is a press away, keeps its place and is remembered',
+      (tester) async {
+    for (final look in SyncMapLook.values) {
+      await pump(tester, look: look);
+      SyncMapCursor at() => switch (look) {
+            SyncMapLook.orbit =>
+              tester.widget<OrbitView>(find.byType(OrbitView)).view.cursor,
+            SyncMapLook.constellation => tester
+                .widget<ConstellationView>(find.byType(ConstellationView))
+                .view
+                .cursor,
+          };
+      // The kids in the bedroom, changed and not saved.
+      final orbit = look == SyncMapLook.orbit;
+      await press(tester,
+          orbit ? [right, up, right, right] : [down, right, down, down]);
+      expect((at().root, at().branch), (1, 2));
+      await press(tester, [ok]);
+      expect(find.text('Bedroom: without Kids'), findsOneWidget);
+      // Up to the page's bar: Back, the start, the look, side by side.
+      while (hint(tester).isNotEmpty) {
+        await press(tester, [up]);
+      }
+      final button = find.byKey(const ValueKey('map-start'));
+      await press(tester, [left, left, left, right]);
+      expect(find.text('Start from profiles'), findsOneWidget);
+      await press(tester, [ok]);
+      expect(find.text('Start from devices'), findsOneWidget);
+      expect(prefs.syncMapStart, SyncMapStart.profiles);
+      expect(storage.getSyncMapStart(), 'profiles');
+      // The remote stays on the button; the change is still there.
+      expect(hint(tester), isEmpty);
+      expect(find.text('Bedroom: without Kids'), findsOneWidget);
+      expect(button, findsOneWidget);
+      await press(tester, [ok]);
+      expect(prefs.syncMapStart, SyncMapStart.devices);
+      await press(tester, [ok, down]);
+      expect(hint(tester), isNotEmpty);
+      expect(find.text('1 change to save'), findsOneWidget);
+      // Back asks before the change is lost; this one is dropped.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await press(tester, [down, ok]);
+      expect(find.byType(SyncMapScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('a long household: the part around the remote', (tester) async {
@@ -388,6 +509,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(sync.saved, {
       'bed': {id('Bella')}
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a phone, from the profiles: a card per profile', (tester) async {
+    await pump(tester, size: const Size(390, 844));
+    await tester.tap(find.byKey(const ValueKey('map-start-profiles')));
+    await tester.pumpAndSettle();
+    expect(prefs.syncMapStart, SyncMapStart.profiles);
+    // The profile in use is open, with its devices.
+    expect(find.byKey(const ValueKey('map-on-bed-main')), findsOneWidget);
+    await shot(tester, 'profiles-phone-1');
+    await tester.tap(find.byKey(ValueKey('map-card-${id('Kids')}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('map-on-bed-${id('Kids')}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('map-list-${id('Kids')}-toons')));
+    await tester.pumpAndSettle();
+    expect(find.text('2 changes to save'), findsOneWidget);
+    await shot(tester, 'profiles-phone-2');
+    // The other end shows the same changes.
+    await tester.tap(find.byKey(const ValueKey('map-start-devices')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('map-device-bed')), findsOneWidget);
+    expect(find.text('2 changes to save'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('map-save')));
+    await tester.pumpAndSettle();
+    expect(sync.saved, {
+      'bed': {id('Kids')}
     });
     expect(tester.takeException(), isNull);
   });

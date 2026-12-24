@@ -21,6 +21,7 @@ import '../../../../services/sync_map_cursor.dart';
 import '../../../../services/viewer_profile_service.dart';
 import '../../../../utils/focus_look.dart';
 import '../../../../utils/tv_theme.dart';
+import '../../../../widgets/mode_button.dart';
 import '../../../../widgets/glass_menu.dart';
 import '../../../../widgets/pin_pad.dart';
 import '../../../../widgets/settings_scaffold.dart';
@@ -36,13 +37,18 @@ import 'sync_map_view.dart';
 /// Settings > Sync > Sync map (owner, 2026-12-23): the devices, the profiles
 /// each one shows and the playlists each profile uses, as a picture the
 /// remote walks through; OK connects or disconnects, nothing changes until
-/// Save. Orbit or Constellation, the viewer's choice; cards where a map has
-/// no room.
+/// Save. Orbit or Constellation, started from the devices or from the
+/// profiles, the viewer's choice; cards where a map has no room.
 class SyncMapScreen extends StatefulWidget {
   const SyncMapScreen({super.key});
 
   static Future<void> open(BuildContext context) => Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => const SyncMapScreen()));
+
+  /// Room for a map: a TV, a computer's window, a tablet lying down. Cards
+  /// elsewhere.
+  static bool roomFor(Size page) =>
+      page.width >= 680 && page.height >= 400 && page.width > page.height;
 
   @override
   State<SyncMapScreen> createState() => _SyncMapScreenState();
@@ -56,6 +62,7 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
 
   final _map = FocusNode(debugLabel: 'sync map');
   final _back = FocusNode();
+  final _startNode = FocusNode();
   final _lookNode = FocusNode();
   final _retry = FocusNode();
 
@@ -69,6 +76,10 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
   String? _said;
   SyncMapDraft? _draft;
   SyncMapCursor _cursor = const SyncMapCursor();
+
+  /// What [_cursor] counts from. Only [_startFrom] changes it, with the
+  /// cursor: a place on one start's map means something else on the other's.
+  SyncMapStart _start = SyncMapStart.devices;
 
   @override
   void initState() {
@@ -86,7 +97,7 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     _viewers.removeListener(_changed);
     _playlists.removeListener(_changed);
     _draft?.dispose();
-    for (final n in [_map, _back, _lookNode, _retry]) {
+    for (final n in [_map, _back, _startNode, _lookNode, _retry]) {
       n.dispose();
     }
     super.dispose();
@@ -136,61 +147,74 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     if (mounted) setState(() => _cursor = _settled(_cursor));
   }
 
+  SyncMapTree get _tree => SyncMapTree(_draft!, _start);
+
+  /// The other end of the map: what was open on it is its start now.
+  void _startFrom(SyncMapStart start) {
+    if (start == _start) return;
+    final at = _cursor, from = _tree, to = SyncMapTree(_draft!, start);
+    // From this device without a profile open: the profile in use.
+    final here = !from.byProfile &&
+        at.root < from.roots &&
+        from.data.devices[at.root].you;
+    _start = start;
+    _cursor = _settled(SyncMapCursor(
+        root: at.branch ?? (here ? to.home : from.firstBranch(at.root)),
+        branch: at.root,
+        list: at.list));
+  }
+
   /// What the remote can move over from [at].
   SyncMapCounts _countsAt(SyncMapCursor at) {
-    final d = _draft!.data;
+    final tree = _tree;
     return SyncMapCounts(
-        devices: d.devices.length,
-        profiles: d.profiles.length,
-        lists: _moonless(at) ? 0 : d.lists.length,
+        roots: tree.roots,
+        branches: tree.branches,
+        lists: _moonless(at) ? 0 : tree.data.lists.length,
         bar: _draft!.hasChanges);
   }
 
   /// Orbit draws no moons for a profile whose playlists aren't known on the
   /// device: the remote must not go to one.
   bool _moonless(SyncMapCursor at) {
-    final d = _draft!.data;
-    if (_look != SyncMapLook.orbit || d.devices.isEmpty || d.profiles.isEmpty) {
+    final tree = _tree;
+    if (_look != SyncMapLook.orbit || tree.roots == 0 || tree.branches == 0) {
       return false;
     }
-    final device = d.devices[at.device.clamp(0, d.devices.length - 1)];
-    final profile = d.profiles[
-        (at.profile ?? _firstProfile(at)).clamp(0, d.profiles.length - 1)];
-    return !d.listsKnown(device, profile.id);
+    return !tree.listsKnown(at.root.clamp(0, tree.roots - 1),
+        (at.branch ?? _firstBranch(at)).clamp(0, tree.branches - 1));
   }
 
-  SyncMapLook get _look =>
-      _prefs.syncMapLook ?? SyncMapLook.automatic(_draft!.data);
+  SyncMapLook get _look => _prefs.syncMapLook ?? SyncMapLook.automatic(_tree);
 
-  /// The first profile the device under [at] shows.
-  int _firstProfile(SyncMapCursor at) {
-    final data = _draft!.data;
-    if (data.devices.isEmpty) return 0;
-    final slot = data.devices[at.device.clamp(0, data.devices.length - 1)].slot;
-    final i = data.profiles.indexWhere((p) => _draft!.isOn(slot, p.id));
-    return i < 0 ? 0 : i;
+  /// The first branch connected to the root under [at].
+  int _firstBranch(SyncMapCursor at) {
+    final tree = _tree;
+    return tree.roots == 0
+        ? 0
+        : tree.firstBranch(at.root.clamp(0, tree.roots - 1));
   }
 
   int _firstList(SyncMapCursor at) {
-    final data = _draft!.data, p = at.profile;
-    if (p == null) return 0;
-    final id = data.profiles[p].id;
+    final data = _draft!.data, b = at.branch;
+    if (b == null) return 0;
+    final id = _tree.profile(at.root, b).id;
     final i = data.lists.indexWhere((l) => _draft!.isUsed(id, l.id));
     return i < 0 ? 0 : i;
   }
 
-  /// [at] on something there is, with the profile its look needs: Orbit
-  /// always has one in front, Constellation shows them all from a device.
+  /// [at] on something there is, with the branch its look needs: Orbit
+  /// always has one in front, Constellation shows them all from a root.
   SyncMapCursor _settled(SyncMapCursor at) {
     if (_draft == null) return at;
     final counts = _countsAt(at);
     at = at.within(counts);
-    if (counts.profiles == 0) return at;
+    if (counts.roots == 0 || counts.branches == 0) return at;
     final one = _look == SyncMapLook.orbit ||
-        at.zone == SyncMapZone.profiles ||
+        at.zone == SyncMapZone.branches ||
         at.zone == SyncMapZone.lists;
     if (!one) return at.to(at.zone, all: true);
-    return at.profile == null ? at.to(at.zone, profile: _firstProfile(at)) : at;
+    return at.branch == null ? at.to(at.zone, branch: _firstBranch(at)) : at;
   }
 
   void _point(SyncMapCursor at) {
@@ -203,23 +227,25 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     final draft = _draft;
     if (draft == null || _saving || draft.data.devices.isEmpty) return;
     _said = null;
-    final at = _cursor, data = draft.data;
-    final device = data.devices[at.device];
-    final profile = at.profile == null ? null : data.profiles[at.profile!];
+    final at = _cursor, tree = _tree, b = at.branch;
     switch (at.zone) {
       case SyncMapZone.top:
         break;
-      case SyncMapZone.devices:
-        if (data.profiles.isEmpty) return;
+      case SyncMapZone.roots:
+        if (tree.branches == 0) return;
         setState(() => _cursor =
-            _settled(at.to(SyncMapZone.profiles, profile: _firstProfile(at))));
-      case SyncMapZone.profiles:
-        if (profile == null) return;
+            _settled(at.to(SyncMapZone.branches, branch: _firstBranch(at))));
+      case SyncMapZone.branches:
+        if (b == null) return;
+        final device = tree.device(at.root, b);
+        final profile = tree.profile(at.root, b);
         final why = draft.toggleProfile(device.slot, profile.id);
         if (why != null) _refused(why, device, profile: profile);
       case SyncMapZone.lists:
-        if (profile == null || data.lists.isEmpty) return;
-        final list = data.lists[at.list];
+        if (b == null || tree.data.lists.isEmpty) return;
+        final device = tree.device(at.root, b);
+        final profile = tree.profile(at.root, b);
+        final list = tree.data.lists[at.list];
         final why = draft.toggleList(profile.id, list.id, on: device.slot);
         if (why != null) _refused(why, device, profile: profile, list: list);
       case SyncMapZone.bar:
@@ -357,10 +383,9 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     if (event is KeyUpEvent) return KeyEventResult.handled;
     final next = _look == SyncMapLook.orbit
         ? orbitMove(_cursor, arrow, _countsAt(_cursor),
-            firstProfile: _firstProfile(_cursor))
+            firstBranch: _firstBranch(_cursor))
         : constellationMove(_cursor, arrow, _countsAt(_cursor),
-            firstProfile: _firstProfile(_cursor),
-            firstList: _firstList(_cursor));
+            firstBranch: _firstBranch(_cursor), firstList: _firstList(_cursor));
     if (next.zone == SyncMapZone.top) {
       if (event is KeyDownEvent) _lookNode.requestFocus();
       return KeyEventResult.handled;
@@ -374,17 +399,23 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     return KeyEventResult.handled;
   }
 
-  /// Back and the look's button: Left / Right between them, Down to the map.
+  /// Back and the map's two choices: Left / Right between them, Down to the
+  /// map.
   KeyEventResult _topKey(FocusNode _, KeyEvent event) {
-    if (!_back.hasFocus && !_lookNode.hasFocus) return KeyEventResult.ignored;
+    final row = [
+      for (final n in [_back, _startNode, _lookNode])
+        if (n.context?.mounted ?? false) n
+    ];
+    final here = row.indexWhere((n) => n.hasFocus);
+    if (here < 0) return KeyEventResult.ignored;
     final arrow = _arrows[event.logicalKey];
     if (arrow == null) return KeyEventResult.ignored;
     if (event is KeyUpEvent) return KeyEventResult.handled;
     switch (arrow) {
       case SyncMapKey.left:
-        _back.requestFocus();
+        if (here > 0) row[here - 1].requestFocus();
       case SyncMapKey.right:
-        if (_lookNode.context?.mounted ?? false) _lookNode.requestFocus();
+        if (here + 1 < row.length) row[here + 1].requestFocus();
       case SyncMapKey.down:
         final to = _error != null ? _retry : _map;
         // The cards (no map) have controls of their own.
@@ -403,15 +434,16 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
         SyncMapLook.constellation => tr('Constellation'),
       };
 
-  /// Room for a map: a TV, a computer's window, a tablet lying down.
-  static bool _roomFor(Size page) =>
-      page.width >= 680 && page.height >= 400 && page.width > page.height;
-
   @override
   Widget build(BuildContext context) {
     context.select<AppPreferences, SyncMapLook?>((p) => p.syncMapLook);
+    final wanted =
+        context.select<AppPreferences, SyncMapStart>((p) => p.syncMapStart);
     final draft = _draft;
-    final map = _roomFor(MediaQuery.sizeOf(context));
+    if (draft != null) {
+      _startFrom(draft.data.profiles.isEmpty ? SyncMapStart.devices : wanted);
+    }
+    final map = SyncMapScreen.roomFor(MediaQuery.sizeOf(context));
     final look = draft == null || !map ? null : _look;
     final other = look == SyncMapLook.orbit
         ? SyncMapLook.constellation
@@ -433,6 +465,21 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
             backFocusNode: _back,
             onBack: () => Navigator.of(context).maybePop(),
             actions: [
+              if (look != null && draft!.data.profiles.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: TvAppBarButton.label(
+                    key: const ValueKey('map-start'),
+                    label: _start == SyncMapStart.devices
+                        ? tr('Start from profiles')
+                        : tr('Start from devices'),
+                    focusNode: _startNode,
+                    onTap: () => _prefs.setSyncMapStart(
+                        _start == SyncMapStart.devices
+                            ? SyncMapStart.profiles
+                            : SyncMapStart.devices),
+                  ),
+                ),
               if (look != null)
                 Padding(
                   padding: const EdgeInsets.only(right: 16),
@@ -478,7 +525,10 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     }
     if (!map) {
       return Column(children: [
-        Expanded(child: SyncMapCards(draft: draft, onRefused: _refused)),
+        if (draft.data.profiles.isNotEmpty) _startChoice(),
+        Expanded(
+            child:
+                SyncMapCards(draft: draft, start: _start, onRefused: _refused)),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: _bar(context, draft, touch: true),
@@ -487,6 +537,7 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     }
     final view = SyncMapView(
         draft: draft,
+        start: _start,
         cursor: _cursor,
         focused: _map.hasFocus,
         onPoint: _point,
@@ -514,8 +565,11 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
                   heightFactor: 1,
                   child: _bar(context, draft))),
           const SizedBox(height: 6),
-          // Back and the other look, above the map, say it themselves.
-          Text(_lookNode.hasFocus || _back.hasFocus ? '' : _hint(draft),
+          // Back and the choices, above the map, say it themselves.
+          Text(
+              [_back, _startNode, _lookNode].any((n) => n.hasFocus)
+                  ? ''
+                  : _hint(),
               key: const ValueKey('map-hint'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -524,6 +578,28 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
       ),
     );
   }
+
+  /// Over the cards: what they start from.
+  Widget _startChoice() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
+        child: Row(children: [
+          Text(tr('Start from'),
+              style: const TextStyle(fontSize: 13, color: Colors.white70)),
+          for (final (start, label) in [
+            (SyncMapStart.devices, tr('Devices')),
+            (SyncMapStart.profiles, tr('Profiles')),
+          ]) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: ModeButton(
+                  key: ValueKey('map-start-${start.id}'),
+                  label: label,
+                  selected: _start == start,
+                  onTap: () => _prefs.setSyncMapStart(start)),
+            ),
+          ],
+        ]),
+      );
 
   String _changeText(SyncMapChange c) {
     final who = c.device != null
@@ -622,43 +698,49 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
   }
 
   /// What OK and the arrows do from here, or why OK does nothing.
-  String _hint(SyncMapDraft draft) {
-    final at = _cursor, data = draft.data;
+  String _hint() {
+    final at = _cursor, tree = _tree, draft = tree.draft, b = at.branch;
     final orbit = _look == SyncMapLook.orbit;
-    final device = data.devices[at.device];
-    final name = syncMapDeviceName(device);
-    final p = at.profile == null ? null : data.profiles[at.profile!];
-    switch (at.zone) {
-      case SyncMapZone.top:
-      case SyncMapZone.devices:
-        if (device.ownLists && !device.you) {
-          return tr('{device} keeps its own playlists.', {'device': name});
-        }
-        return orbit
-            ? tr('Left / Right: another device · Up: its profiles')
-            : tr('Up / Down: another device · Right: its profiles');
-      case SyncMapZone.profiles:
-        if (p == null) return '';
-        final why = draft.whyNotProfile(device.slot, p.id);
-        final words = {'name': p.displayName, 'device': name};
-        final ok = why != null
-            ? _whyText(why, device, profile: p)
-            : draft.isOn(device.slot, p.id)
-                ? tr('OK: take {name} off {device}', words)
-                : tr('OK: put {name} on {device}', words);
-        return '$ok · '
-            '${orbit ? tr('Up: its playlists') : tr('Right: its playlists')}';
-      case SyncMapZone.lists:
-        if (p == null || data.lists.isEmpty) return '';
-        final list = data.lists[at.list];
-        final why = draft.whyNotList(p.id, list.id, on: device.slot);
-        if (why != null) return _whyText(why, device, profile: p, list: list);
-        return tr(
-            'OK: connect or disconnect, on every device that shows {name}',
-            {'name': p.displayName});
-      case SyncMapZone.bar:
-        return tr('OK: confirm · Up: back to the map');
+    if (at.zone == SyncMapZone.bar) {
+      return tr('OK: confirm · Up: back to the map');
     }
+    if (at.zone == SyncMapZone.roots || at.zone == SyncMapZone.top) {
+      if (tree.byProfile) {
+        return orbit
+            ? tr('Left / Right: another profile · Up: its devices')
+            : tr('Up / Down: another profile · Right: its devices');
+      }
+      final device = tree.data.devices[at.root];
+      if (device.ownLists && !device.you) {
+        return tr('{device} keeps its own playlists.',
+            {'device': syncMapDeviceName(device)});
+      }
+      return orbit
+          ? tr('Left / Right: another device · Up: its profiles')
+          : tr('Up / Down: another device · Right: its profiles');
+    }
+    if (b == null) return '';
+    final device = tree.device(at.root, b), p = tree.profile(at.root, b);
+    if (at.zone == SyncMapZone.branches) {
+      final why = draft.whyNotProfile(device.slot, p.id);
+      final words = {
+        'name': p.displayName,
+        'device': syncMapDeviceName(device)
+      };
+      final ok = why != null
+          ? _whyText(why, device, profile: p)
+          : tree.isOn(at.root, b)
+              ? tr('OK: take {name} off {device}', words)
+              : tr('OK: put {name} on {device}', words);
+      return '$ok · '
+          '${orbit ? tr('Up: its playlists') : tr('Right: its playlists')}';
+    }
+    if (tree.data.lists.isEmpty) return '';
+    final list = tree.data.lists[at.list];
+    final why = draft.whyNotList(p.id, list.id, on: device.slot);
+    if (why != null) return _whyText(why, device, profile: p, list: list);
+    return tr('OK: connect or disconnect, on every device that shows {name}',
+        {'name': p.displayName});
   }
 }
 

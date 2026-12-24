@@ -25,7 +25,8 @@ import 'viewer_profile_service.dart';
 /// How the map is drawn (owner: "they can choose what they want: orbit or
 /// constellation").
 enum SyncMapLook {
-  /// The device is the sun, its profiles the planets, their playlists moons.
+  /// The device is the sun, its profiles the planets, their playlists moons
+  /// ([SyncMapStart.profiles]: the profile is the sun, its devices planets).
   orbit('orbit'),
 
   /// Three columns joined by lines of light.
@@ -38,14 +39,30 @@ enum SyncMapLook {
       values.where((l) => l.id == id).firstOrNull;
 
   /// Nothing chosen yet: Orbit, unless there is more than its orbits show at
-  /// once ([orbitProfiles], [orbitLists]).
-  static SyncMapLook automatic(SyncMapData data) =>
-      data.profiles.length > orbitProfiles || data.lists.length > orbitLists
+  /// once ([orbitPlanets], [orbitLists]).
+  static SyncMapLook automatic(SyncMapTree tree) =>
+      tree.branches > orbitPlanets || tree.data.lists.length > orbitLists
           ? constellation
           : orbit;
 
-  static const orbitProfiles = 6;
+  static const orbitPlanets = 6;
   static const orbitLists = 7;
+}
+
+/// What the map starts from (owner, 2026-12-24: "Some people prefer to
+/// organize their sync per profiles").
+enum SyncMapStart {
+  /// A device, the profiles it shows, the playlists those use.
+  devices('devices'),
+
+  /// A profile, the devices that show it, the playlists it uses.
+  profiles('profiles');
+
+  const SyncMapStart(this.id);
+  final String id;
+
+  static SyncMapStart byId(String? id) =>
+      values.where((s) => s.id == id).firstOrNull ?? devices;
 }
 
 @immutable
@@ -256,6 +273,59 @@ class SyncMapData {
     activeId,
     guests.toList()..sort(),
   ].join('\n');
+}
+
+/// The map read from one end: the roots are what it starts from, and every
+/// one of the other kind is a branch of each root, connected or not. The
+/// looks and the page ask here for the device and the profile a place on the
+/// map stands for, so nothing is written twice for the two starts.
+@immutable
+class SyncMapTree {
+  const SyncMapTree(this.draft, this.start);
+
+  final SyncMapDraft draft;
+  final SyncMapStart start;
+
+  SyncMapData get data => draft.data;
+  bool get byProfile => start == SyncMapStart.profiles;
+
+  int get roots => byProfile ? data.profiles.length : data.devices.length;
+  int get branches => byProfile ? data.devices.length : data.profiles.length;
+
+  SyncMapDevice device(int root, int branch) =>
+      data.devices[byProfile ? branch : root];
+  ViewerProfile profile(int root, int branch) =>
+      data.profiles[byProfile ? root : branch];
+
+  /// Which device or profile [root] is, whatever its place.
+  String rootId(int root) =>
+      byProfile ? data.profiles[root].id : data.devices[root].slot;
+
+  /// The device shows the profile.
+  bool isOn(int root, int branch) =>
+      draft.isOn(device(root, branch).slot, profile(root, branch).id);
+
+  bool listsKnown(int root, int branch) =>
+      data.listsKnown(device(root, branch), profile(root, branch).id);
+
+  bool reaches(int root, int branch, SyncMapList list) =>
+      draft.reaches(device(root, branch), profile(root, branch).id, list);
+
+  /// The first branch connected to [root]; the first of all when none is.
+  int firstBranch(int root) {
+    if (roots == 0) return 0;
+    for (var i = 0; i < branches; i++) {
+      if (isOn(root, i)) return i;
+    }
+    return 0;
+  }
+
+  /// The root the map opens on: this device, or the profile in use.
+  int get home {
+    if (!byProfile) return 0;
+    final i = data.profiles.indexWhere((p) => p.id == data.activeId);
+    return i < 0 ? 0 : i;
+  }
 }
 
 /// Why a connection can't be changed.

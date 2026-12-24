@@ -273,57 +273,130 @@ void main() {
   });
 
   group('the remote', () {
-    const n = SyncMapCounts(devices: 3, profiles: 4, lists: 5, bar: true);
-    const quiet = SyncMapCounts(devices: 3, profiles: 4, lists: 5, bar: false);
+    const n = SyncMapCounts(roots: 3, branches: 4, lists: 5, bar: true);
+    const quiet = SyncMapCounts(roots: 3, branches: 4, lists: 5, bar: false);
     SyncMapCursor go(SyncMapCursor at, List<SyncMapKey> keys,
             {SyncMapCounts counts = n}) =>
         keys.fold(
             at,
-            (at, k) => constellationMove(at, k, counts,
-                firstProfile: 1, firstList: 2));
+            (at, k) =>
+                constellationMove(at, k, counts, firstBranch: 1, firstList: 2));
 
     test('right to the first connected one, left back', () {
       const start = SyncMapCursor();
       final p = go(start, [SyncMapKey.right]);
-      expect((p.zone, p.profile), (SyncMapZone.profiles, 1));
+      expect((p.zone, p.branch), (SyncMapZone.branches, 1));
       final l = go(p, [SyncMapKey.right]);
-      expect((l.zone, l.profile, l.list), (SyncMapZone.lists, 1, 2));
+      expect((l.zone, l.branch, l.list), (SyncMapZone.lists, 1, 2));
       expect(go(l, [SyncMapKey.right]), l);
-      expect(go(l, [SyncMapKey.left]).zone, SyncMapZone.profiles);
+      expect(go(l, [SyncMapKey.left]).zone, SyncMapZone.branches);
       final back = go(l, [SyncMapKey.left, SyncMapKey.left]);
-      expect((back.zone, back.profile), (SyncMapZone.devices, null));
+      expect((back.zone, back.branch), (SyncMapZone.roots, null));
       expect(go(back, [SyncMapKey.left]), back);
     });
 
     test('up from the top = the page\'s bar, down from the end = Save', () {
       expect(go(const SyncMapCursor(), [SyncMapKey.up]).zone, SyncMapZone.top);
-      const last = SyncMapCursor(device: 2);
+      const last = SyncMapCursor(root: 2);
       final bar = go(last, [SyncMapKey.down]);
       expect((bar.zone, bar.bar), (SyncMapZone.bar, 1));
       expect(go(bar, [SyncMapKey.left]).bar, 0);
-      expect(go(bar, [SyncMapKey.up]).zone, SyncMapZone.devices);
+      expect(go(bar, [SyncMapKey.up]).zone, SyncMapZone.roots);
       expect(go(last, [SyncMapKey.down], counts: quiet), last);
     });
 
     test('lands on something there is after a playlist or device went', () {
-      const at = SyncMapCursor(
-          zone: SyncMapZone.lists, device: 2, profile: 3, list: 4);
+      const at =
+          SyncMapCursor(zone: SyncMapZone.lists, root: 2, branch: 3, list: 4);
       final now = at.within(
-          const SyncMapCounts(devices: 1, profiles: 2, lists: 0, bar: false));
-      expect((now.zone, now.device, now.profile, now.list),
-          (SyncMapZone.profiles, 0, 1, 0));
+          const SyncMapCounts(roots: 1, branches: 2, lists: 0, bar: false));
+      expect((now.zone, now.root, now.branch, now.list),
+          (SyncMapZone.branches, 0, 1, 0));
+    });
+  });
+
+  group('from the devices or from the profiles', () {
+    final data = _data(phoneKnown: false);
+    SyncMapTree tree(SyncMapStart start, {SyncMapData? of}) =>
+        SyncMapTree(SyncMapDraft(of ?? data), start);
+    final devices = tree(SyncMapStart.devices);
+    final profiles = tree(SyncMapStart.profiles);
+
+    test('the same facts from both ends', () {
+      expect((devices.roots, devices.branches), (3, 3));
+      expect(devices.rootId(1), 'bed');
+      expect(profiles.rootId(1), 'Sam');
+      for (var d = 0; d < 3; d++) {
+        for (var p = 0; p < 3; p++) {
+          expect(devices.device(d, p), profiles.device(p, d));
+          expect(devices.profile(d, p), profiles.profile(p, d));
+          expect(devices.isOn(d, p), profiles.isOn(p, d));
+          expect(devices.listsKnown(d, p), profiles.listsKnown(p, d));
+          for (final l in data.lists) {
+            expect(devices.reaches(d, p, l), profiles.reaches(p, d, l));
+          }
+        }
+      }
+      expect(devices.isOn(1, 1), isFalse, reason: 'Sam in the bedroom');
+      expect(profiles.isOn(1, 0), isTrue, reason: 'Sam on this device');
+    });
+
+    test('opens on this device, or on the profile in use', () {
+      expect(devices.home, 0);
+      expect(profiles.home, 0);
+      final sam = SyncMapData(
+          devices: data.devices,
+          profiles: data.profiles,
+          lists: data.lists,
+          shown: const {
+            'bed': {'Sam'}
+          },
+          uses: const {},
+          activeId: 'Sam');
+      expect(tree(SyncMapStart.profiles, of: sam).home, 1);
+      expect(tree(SyncMapStart.devices, of: sam).home, 0);
+      // The first one connected; the first of all when none is.
+      expect(tree(SyncMapStart.profiles, of: sam).firstBranch(1), 1);
+      expect(tree(SyncMapStart.profiles, of: sam).firstBranch(2), 0);
+      expect(tree(SyncMapStart.devices, of: sam).firstBranch(1), 1);
+    });
+
+    test('nothing there: no root, nothing thrown', () {
+      final none = SyncMapData(
+          devices: const [],
+          profiles: const [],
+          lists: const [],
+          shown: const {},
+          uses: const {});
+      for (final start in SyncMapStart.values) {
+        expect(tree(start, of: none).roots, 0);
+        expect(tree(start, of: none).home, 0);
+        expect(tree(start, of: none).firstBranch(0), 0);
+      }
+    });
+
+    test('the saved choice; anything else = the devices', () {
+      for (final s in SyncMapStart.values) {
+        expect(SyncMapStart.byId(s.id), s);
+      }
+      expect(SyncMapStart.byId(null), SyncMapStart.devices);
+      expect(SyncMapStart.byId('something newer'), SyncMapStart.devices);
     });
   });
 
   test('Orbit unless there is more than its orbits show', () {
-    expect(SyncMapLook.automatic(_data()), SyncMapLook.orbit);
+    SyncMapLook look(SyncMapData data, SyncMapStart start) =>
+        SyncMapLook.automatic(SyncMapTree(SyncMapDraft(data), start));
+    expect(look(_data(), SyncMapStart.devices), SyncMapLook.orbit);
     final many = SyncMapData(
         devices: _data().devices,
         profiles: [for (var i = 0; i < 9; i++) _viewer('$i')],
         lists: const [],
         shown: const {},
         uses: const {});
-    expect(SyncMapLook.automatic(many), SyncMapLook.constellation);
+    expect(look(many, SyncMapStart.devices), SyncMapLook.constellation);
+    // Nine suns, three planets each.
+    expect(look(many, SyncMapStart.profiles), SyncMapLook.orbit);
     expect(SyncMapLook.byId('orbit'), SyncMapLook.orbit);
     expect(SyncMapLook.byId('something newer'), isNull);
   });

@@ -1291,6 +1291,10 @@ class AppConstants {
   /// 'constellation' (`SyncMapLook`); none = whichever suits the sync.
   static const String keySyncMapLook = 'vesper_sync_map_look';
 
+  /// What the Sync map starts from (per viewer): 'devices' (default) or
+  /// 'profiles' (`SyncMapStart`).
+  static const String keySyncMapStart = 'vesper_sync_map_start';
+
   /// Settings > Appearance > Column lines (per viewer; owner, 2026-11-25:
   /// users want the lines between the TV home's columns in a colour, not
   /// background colours): '' = the theme's, 'accent' = the palette colour,

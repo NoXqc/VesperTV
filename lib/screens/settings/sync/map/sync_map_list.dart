@@ -11,11 +11,17 @@ import 'sync_map_view.dart';
 
 /// The sync map where there is no room for a map (a phone, a small window):
 /// a card per device, its profiles inside it, a profile's playlists under
-/// it, joined by one line of light.
+/// it, joined by one line of light. Started from the profiles: a card per
+/// profile with the devices it is on, then its playlists.
 class SyncMapCards extends StatefulWidget {
-  const SyncMapCards({super.key, required this.draft, required this.onRefused});
+  const SyncMapCards(
+      {super.key,
+      required this.draft,
+      this.start = SyncMapStart.devices,
+      required this.onRefused});
 
   final SyncMapDraft draft;
+  final SyncMapStart start;
   final void Function(SyncMapRefusal why, SyncMapDevice device,
       {ViewerProfile? profile, SyncMapList? list}) onRefused;
 
@@ -24,22 +30,175 @@ class SyncMapCards extends StatefulWidget {
 }
 
 class _SyncMapCardsState extends State<SyncMapCards> {
-  /// The open device's slot; '' = none.
-  late String _open = widget.draft.data.devices.firstOrNull?.slot ?? '';
+  /// The open card ([SyncMapTree.rootId]); '' = none.
+  late String _open = _first();
+
+  /// The open profile in a device's card.
   String? _profile;
+
+  String _first() {
+    final tree = SyncMapTree(widget.draft, widget.start);
+    return tree.roots == 0 ? '' : tree.rootId(tree.home);
+  }
+
+  @override
+  void didUpdateWidget(SyncMapCards old) {
+    super.didUpdateWidget(old);
+    if (old.start == widget.start) return;
+    _open = _first();
+    _profile = null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final data = widget.draft.data;
     return ListView(
+      // From the top again when the other cards come.
+      key: ValueKey(widget.start),
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
       children: [
-        for (final d in data.devices)
-          Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _card(context, d)),
+        for (final card in widget.start == SyncMapStart.profiles
+            ? [for (final p in data.profiles) _profileCard(context, p)]
+            : [for (final d in data.devices) _card(context, d)])
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: card),
       ],
     );
+  }
+
+  Widget _shell(Color accent,
+          {required bool open, required List<Widget> children}) =>
+      Material(
+        color: open
+            ? Color.alphaBlend(
+                accent.withValues(alpha: 0.07), const Color(0xF0101012))
+            : const Color(0xF0131316),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+                color: open ? accent : Colors.white12, width: open ? 1.5 : 1)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: children),
+      );
+
+  Widget _profileCard(BuildContext context, ViewerProfile p) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final draft = widget.draft, devices = draft.data.devices;
+    final open = p.id == _open;
+    return _shell(accent, open: open, children: [
+      Semantics(
+        expanded: open,
+        child: ListTile(
+          key: ValueKey('map-card-${p.id}'),
+          leading: SyncMapFace(profile: p, size: 34),
+          title:
+              Text(p.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+              [
+                syncMapDeviceCount(draft.devicesWith(p.id)),
+                syncMapListCount(draft.listsOf(p.id).length),
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+          onTap: () => setState(() => _open = open ? '' : p.id),
+        ),
+      ),
+      if (open) ...[
+        for (final (i, d) in devices.indexed)
+          _deviceRow(context, d, p,
+              more: devices.skip(i + 1).any((e) => draft.isOn(e.slot, p.id))),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+            child: Text(tr('Playlists'),
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white70)),
+          ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 12, 14),
+            child: _chips(p),
+          ),
+        ),
+      ],
+    ]);
+  }
+
+  Widget _deviceRow(BuildContext context, SyncMapDevice d, ViewerProfile p,
+      {required bool more}) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final draft = widget.draft;
+    final on = draft.isOn(d.slot, p.id);
+    void toggle() {
+      final why = draft.toggleProfile(d.slot, p.id);
+      if (why != null) widget.onRefused(why, d, profile: p);
+    }
+
+    return CustomPaint(
+      painter: _Branch(accent, on: on, more: more),
+      child: SizedBox(
+        height: _Branch.row,
+        child: Row(children: [
+          const SizedBox(width: _Branch.width),
+          Expanded(
+            // The row is a bigger place to touch than its box.
+            child: InkWell(
+              canRequestFocus: false,
+              excludeFromSemantics: true,
+              borderRadius: BorderRadius.circular(10),
+              onTap: toggle,
+              child: Row(children: [
+                Icon(syncMapDeviceIcon(d),
+                    size: 22, color: on ? accent : Colors.white54),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Text(syncMapDeviceName(d),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: on ? null : Colors.white60))),
+                if (d.you)
+                  Text(tr('This device'),
+                      style:
+                          const TextStyle(fontSize: 12, color: Colors.white70)),
+              ]),
+            ),
+          ),
+          Checkbox(
+              key: ValueKey('map-on-${d.slot}-${p.id}'),
+              value: on,
+              semanticLabel: syncMapDeviceName(d),
+              onChanged: (_) => toggle()),
+          const SizedBox(width: 4),
+        ]),
+      ),
+    );
+  }
+
+  /// [p]'s playlists; [on] = the device they are seen from, if any.
+  Widget _chips(ViewerProfile p, {SyncMapDevice? on}) {
+    final draft = widget.draft, data = draft.data;
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      if (data.lists.isEmpty) Text(tr('No playlist')),
+      for (final l in data.lists)
+        _ListChip(
+            key: ValueKey('map-list-${p.id}-${l.id}'),
+            name: l.name,
+            on: draft.isUsed(p.id, l.id) &&
+                (on == null || data.listsKnown(on, p.id)),
+            onTap: () {
+              final why = draft.toggleList(p.id, l.id, on: on?.slot);
+              if (why != null) {
+                widget.onRefused(why, on ?? data.devices.first,
+                    profile: p, list: l);
+              }
+            }),
+    ]);
   }
 
   Widget _card(BuildContext context, SyncMapDevice d) {
@@ -48,64 +207,52 @@ class _SyncMapCardsState extends State<SyncMapCards> {
     final open = d.slot == _open;
     final shown = draft.profilesOn(d.slot);
     final name = syncMapDeviceName(d);
-    return Material(
-      color: open
-          ? Color.alphaBlend(
-              accent.withValues(alpha: 0.07), const Color(0xF0101012))
-          : const Color(0xF0131316),
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-              color: open ? accent : Colors.white12, width: open ? 1.5 : 1)),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: [
-        Semantics(
-          expanded: open,
-          child: ListTile(
-            key: ValueKey('map-device-${d.slot}'),
-            leading: Icon(syncMapDeviceIcon(d), color: open ? accent : null),
-            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-                [
-                  if (d.you) tr('This device'),
-                  if (!d.known)
-                    tr('Not known yet')
-                  else if (shown.length == data.profiles.length &&
-                      shown.length > 1)
-                    tr('All profiles')
-                  else
-                    shown.map((p) => p.displayName).join(', '),
-                ].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis),
-            trailing: d.mother
-                ? Tooltip(
-                    message: tr('Mother ship'),
-                    child: Icon(Icons.auto_awesome, size: 18, color: accent))
-                : null,
-            onTap: () => setState(() {
-              _open = open ? '' : d.slot;
-              _profile = null;
-            }),
-          ),
+    return _shell(accent, open: open, children: [
+      Semantics(
+        expanded: open,
+        child: ListTile(
+          key: ValueKey('map-device-${d.slot}'),
+          leading: Icon(syncMapDeviceIcon(d), color: open ? accent : null),
+          title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+              [
+                if (d.you) tr('This device'),
+                if (!d.known)
+                  tr('Not known yet')
+                else if (shown.length == data.profiles.length &&
+                    shown.length > 1)
+                  tr('All profiles')
+                else
+                  shown.map((p) => p.displayName).join(', '),
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+          trailing: d.mother
+              ? Tooltip(
+                  message: tr('Mother ship'),
+                  child: Icon(Icons.auto_awesome, size: 18, color: accent))
+              : null,
+          onTap: () => setState(() {
+            _open = open ? '' : d.slot;
+            _profile = null;
+          }),
         ),
-        if (open)
-          for (final (i, p) in data.profiles.indexed)
-            _profileRow(context, d, p,
-                // The line goes on down while a connected profile follows.
-                more: data.profiles
-                    .skip(i + 1)
-                    .any((q) => draft.isOn(d.slot, q.id))),
-        if (open && d.ownLists && !d.you)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text(
-                tr('{device} keeps its own playlists.', {'device': name}),
-                style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
-          ),
-        if (open) const SizedBox(height: 6),
-      ]),
-    );
+      ),
+      if (open)
+        for (final (i, p) in data.profiles.indexed)
+          _profileRow(context, d, p,
+              // The line goes on down while a connected profile follows.
+              more: data.profiles
+                  .skip(i + 1)
+                  .any((q) => draft.isOn(d.slot, q.id))),
+      if (open && d.ownLists && !d.you)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Text(tr('{device} keeps its own playlists.', {'device': name}),
+              style: const TextStyle(fontSize: 12.5, color: Colors.white70)),
+        ),
+      if (open) const SizedBox(height: 6),
+    ]);
   }
 
   Widget _profileRow(BuildContext context, SyncMapDevice d, ViewerProfile p,
@@ -114,7 +261,6 @@ class _SyncMapCardsState extends State<SyncMapCards> {
     final draft = widget.draft;
     final on = draft.isOn(d.slot, p.id);
     final open = _profile == p.id;
-    final n = draft.listsOf(p.id).length;
     void toggle() {
       final why = draft.toggleProfile(d.slot, p.id);
       if (why != null) widget.onRefused(why, d, profile: p);
@@ -142,12 +288,7 @@ class _SyncMapCardsState extends State<SyncMapCards> {
                           style: TextStyle(
                               fontWeight: FontWeight.w600,
                               color: on ? null : Colors.white60))),
-                  Text(
-                      n == 0
-                          ? tr('No playlist')
-                          : n == 1
-                              ? tr('1 playlist')
-                              : tr('{n} playlists', {'n': n}),
+                  Text(syncMapListCount(draft.listsOf(p.id).length),
                       style:
                           const TextStyle(fontSize: 12, color: Colors.white70)),
                   Icon(open ? Icons.expand_less : Icons.expand_more,
@@ -166,21 +307,7 @@ class _SyncMapCardsState extends State<SyncMapCards> {
         if (open)
           Padding(
             padding: const EdgeInsets.fromLTRB(_Branch.width + 40, 0, 12, 8),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              if (draft.data.lists.isEmpty) Text(tr('No playlist')),
-              for (final l in draft.data.lists)
-                _ListChip(
-                    key: ValueKey('map-list-${p.id}-${l.id}'),
-                    name: l.name,
-                    on: draft.isUsed(p.id, l.id) &&
-                        draft.data.listsKnown(d, p.id),
-                    onTap: () {
-                      final why = draft.toggleList(p.id, l.id, on: d.slot);
-                      if (why != null) {
-                        widget.onRefused(why, d, profile: p, list: l);
-                      }
-                    }),
-            ]),
+            child: _chips(p, on: d),
           ),
       ]),
     );
@@ -230,8 +357,8 @@ class _ListChip extends StatelessWidget {
   }
 }
 
-/// The line down the left of an open device, with a branch to each profile
-/// that is on it.
+/// The line down the left of an open card, with a branch to each profile (or
+/// device) connected to it.
 class _Branch extends CustomPainter {
   const _Branch(this.color, {required this.on, required this.more});
   final Color color;

@@ -15,7 +15,7 @@ import '../utils/data_overlay_options.dart';
 import '../utils/hub_look.dart';
 import '../utils/page_opening.dart';
 import '../utils/poster_look.dart';
-import 'sync_map.dart' show SyncMapLook;
+import 'sync_map.dart' show SyncMapLook, SyncMapStart;
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
 import '../utils/video_fit.dart';
@@ -316,6 +316,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// Settings > Sync > Sync map: Orbit or Constellation (per viewer); null =
   /// not chosen, the map takes the one that suits the sync.
   SyncMapLook? syncMapLook;
+
+  /// What the Sync map starts from (per viewer): the devices or the profiles.
+  SyncMapStart syncMapStart = SyncMapStart.devices;
 
   /// Live list / Timeline guide: the channel the remote stops on plays in
   /// the preview (opt-in, per viewer like the other guide settings).
@@ -1071,6 +1074,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     mainTabs = _storage.getMainTabs();
     pageOpening = PageOpening.byId(_storage.getPageOpening());
     syncMapLook = SyncMapLook.byId(_storage.getSyncMapLook());
+    syncMapStart = SyncMapStart.byId(_storage.getSyncMapStart());
     columnLines = _storage.getColumnLines();
     oledBlack = _storage.getOledBlack();
     frostTheme = _storage.getFrostTheme();
@@ -1183,6 +1187,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     mainTabs = _storage.getMainTabs();
     pageOpening = PageOpening.byId(_storage.getPageOpening());
     syncMapLook = SyncMapLook.byId(_storage.getSyncMapLook());
+    syncMapStart = SyncMapStart.byId(_storage.getSyncMapStart());
     columnLines = _storage.getColumnLines();
     oledBlack = _storage.getOledBlack();
     frostTheme = _storage.getFrostTheme();
@@ -1321,6 +1326,12 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   void setMainTabs(String value) {
     mainTabs = value;
     _storage.setMainTabs(value);
+    notifyListeners();
+  }
+
+  void setSyncMapStart(SyncMapStart value) {
+    syncMapStart = value;
+    _storage.setSyncMapStart(value.id);
     notifyListeners();
   }
 

@@ -14,11 +14,11 @@ import '../../../../utils/refined_finish.dart';
 import '../../../../widgets/profile_card.dart';
 import 'sync_map_view.dart';
 
-/// The sync map as three columns (Devices, Profiles, Playlists) joined by
-/// lines of light with Vesper's star at each end. The lines of the device,
-/// profile or playlist the remote is on are lit; the profile's other
-/// neighbours stay faint. A column longer than the page shows the part
-/// around the remote.
+/// The sync map as three columns (Devices, Profiles, Playlists; or Profiles
+/// first, then the devices each one is on) joined by lines of light with
+/// Vesper's star at each end. The lines of what the remote is on are lit;
+/// the root's other branches stay faint. A column longer than the page shows
+/// the part around the remote.
 class ConstellationView extends StatelessWidget {
   const ConstellationView({super.key, required this.view});
 
@@ -29,8 +29,8 @@ class ConstellationView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final data = view.data;
-    if (data.devices.isEmpty) return const SizedBox.shrink();
+    final data = view.data, tree = view.tree;
+    if (tree.roots == 0) return const SizedBox.shrink();
     final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
     final row = 50.0 * scale.clamp(1.0, 1.4);
     return LayoutBuilder(builder: (context, box) {
@@ -39,40 +39,37 @@ class ConstellationView extends StatelessWidget {
       final wire = (box.maxWidth * 0.085).clamp(44.0, 120.0);
       final width = (box.maxWidth - 2 * wire) / 3;
       final at = view.cursor;
-      final devices = _Window(data.devices.length, fits, at.device);
-      final profiles = _Window(data.profiles.length, fits, at.profile ?? 0);
+      final roots = _Window(tree.roots, fits, at.root);
+      final branches = _Window(tree.branches, fits, at.branch ?? 0);
       final lists = _Window(
           data.lists.length, fits, at.zone == SyncMapZone.lists ? at.list : 0);
       double left(int column) => column * (width + wire);
       double top(int place) => _header * scale + place * (row + _gap);
 
-      final device = view.device;
-      final branch = at.profile == null ? null : data.profiles[at.profile!];
       final scheme = Theme.of(context).colorScheme;
 
       // The lines, between the rows that show.
       final hot = <_Wire>[], dim = <_Wire>[];
       double mid(int place) => top(place) + row / 2;
-      final from = Offset(left(0) + width, mid(devices.place(at.device)!));
-      for (final (i, p) in data.profiles.indexed) {
-        final y = profiles.place(i);
-        if (y == null) continue;
-        final on = view.draft.isOn(device.slot, p.id);
-        final lit = branch == null || branch.id == p.id;
+      final from = Offset(left(0) + width, mid(roots.place(at.root)!));
+      for (final i in branches.indexes) {
+        final y = branches.place(i)!;
+        final on = tree.isOn(at.root, i);
+        final lit = at.branch == null || at.branch == i;
         if (on) {
           (lit ? hot : dim)
               .add(_Wire(from, Offset(left(1), mid(y)), from.dx + wire * 0.5));
-        } else if (branch?.id != p.id) {
+        } else if (at.branch != i) {
           continue;
         }
         for (final (j, l) in data.lists.indexed) {
           final to = lists.place(j);
-          if (to == null || !view.draft.reaches(device, p.id, l)) continue;
-          // Each profile's lines turn at their own place, so two of them
+          if (to == null || !tree.reaches(at.root, i, l)) continue;
+          // Each branch's lines turn at their own place, so two of them
           // never run on top of each other.
           final turn = left(1) +
               width +
-              wire * (0.24 + 0.52 * (y + 0.5) / profiles.shown);
+              wire * (0.24 + 0.52 * (y + 0.5) / branches.shown);
           (lit && on ? hot : dim).add(_Wire(
               Offset(left(1) + width, mid(y)), Offset(left(2), mid(to)), turn));
         }
@@ -85,9 +82,24 @@ class ConstellationView extends StatelessWidget {
           height: row,
           child: child);
 
-      final everyone = branch == null
+      final who = tree.byProfile
+          ? data.profiles[at.root]
+          : at.branch == null
+              ? null
+              : data.profiles[at.branch!];
+      final playlists = who == null
           ? tr('Playlists')
-          : tr('Playlists of {name}', {'name': branch.displayName});
+          : tr('Playlists of {name}', {'name': who.displayName});
+      final (first, second) = tree.byProfile
+          ? (
+              tr('Profiles'),
+              tr('Devices showing {name}', {'name': who!.displayName})
+            )
+          : (
+              tr('Devices'),
+              tr('Profiles on {device}',
+                  {'device': syncMapDeviceName(data.devices[at.root])})
+            );
       return Stack(clipBehavior: Clip.none, children: [
         Positioned.fill(
           child: RepaintBoundary(
@@ -97,13 +109,9 @@ class ConstellationView extends StatelessWidget {
           ),
         ),
         for (final (c, title, w) in [
-          (0, tr('Devices'), devices),
-          (
-            1,
-            tr('Profiles on {device}', {'device': syncMapDeviceName(device)}),
-            profiles
-          ),
-          (2, everyone, lists),
+          (0, first, roots),
+          (1, second, branches),
+          (2, playlists, lists),
         ])
           Positioned(
               left: left(c),
@@ -111,19 +119,34 @@ class ConstellationView extends StatelessWidget {
               width: width,
               height: _header * scale - 4,
               child: _ColumnTitle(title, w)),
-        for (final i in devices.indexes)
-          place(0, devices.place(i)!, _device(context, i)),
-        for (final i in profiles.indexes)
-          place(1, profiles.place(i)!, _profile(context, i)),
+        for (final i in roots.indexes)
+          place(
+              0,
+              roots.place(i)!,
+              tree.byProfile
+                  ? _profile(i, root: true)
+                  : _device(context, i, root: true)),
+        for (final i in branches.indexes)
+          place(
+              1,
+              branches.place(i)!,
+              tree.byProfile
+                  ? _device(context, i, root: false)
+                  : _profile(i, root: false)),
         for (final i in lists.indexes)
           place(2, lists.place(i)!, _list(context, i)),
       ]);
     });
   }
 
-  Widget _device(BuildContext context, int i) {
+  SyncMapCursor _place(int i, {required bool root}) => root
+      ? view.cursor.to(SyncMapZone.roots, root: i, all: true)
+      : view.cursor.to(SyncMapZone.branches, branch: i);
+
+  Widget _device(BuildContext context, int i, {required bool root}) {
     final d = view.data.devices[i];
-    final here = view.cursor.to(SyncMapZone.devices, device: i, all: true);
+    final here = _place(i, root: root);
+    final on = root ? null : view.tree.isOn(view.cursor.root, i);
     final n = view.draft.profilesOn(d.slot).length;
     final sub = [
       if (d.you) tr('This device'),
@@ -138,9 +161,10 @@ class ConstellationView extends StatelessWidget {
     return view.tap(
       here,
       label: [name, sub, if (d.mother) tr('Mother ship')].join(', '),
-      selected: i == view.cursor.device,
+      checked: on,
+      selected: root && i == view.cursor.root,
       child: SyncMapBox(
-        lit: i == view.cursor.device,
+        lit: on ?? i == view.cursor.root,
         focused: view.focused && here == view.cursor,
         leading: Icon(syncMapDeviceIcon(d), size: 22),
         title: name,
@@ -152,28 +176,28 @@ class ConstellationView extends StatelessWidget {
                     size: const Size.square(14),
                     painter: _Star(Theme.of(context).colorScheme.primary)))
             : null,
+        checked: on,
       ),
     );
   }
 
-  Widget _profile(BuildContext context, int i) {
+  Widget _profile(int i, {required bool root}) {
     final p = view.data.profiles[i];
-    final here = view.cursor.to(SyncMapZone.profiles, profile: i);
-    final on = view.draft.isOn(view.device.slot, p.id);
-    final n = view.draft.listsOf(p.id).length;
-    final sub = n == 0
-        ? tr('No playlist')
-        : n == 1
-            ? tr('1 playlist')
-            : tr('{n} playlists', {'n': n});
+    final here = _place(i, root: root);
+    final on = root ? null : view.tree.isOn(view.cursor.root, i);
+    final sub = [
+      if (root) syncMapDeviceCount(view.draft.devicesWith(p.id)),
+      syncMapListCount(view.draft.listsOf(p.id).length),
+    ].join(' · ');
     return view.tap(
       here,
       label: '${p.displayName}, $sub',
       checked: on,
+      selected: root && i == view.cursor.root,
       child: SyncMapBox(
-        lit: on,
+        lit: on ?? i == view.cursor.root,
         focused: view.focused && here == view.cursor,
-        leading: SyncMapFace(profile: p, size: 28, dim: !on),
+        leading: SyncMapFace(profile: p, size: 28, dim: !(on ?? true)),
         title: p.displayName,
         subtitle: sub,
         checked: on,
@@ -184,13 +208,15 @@ class ConstellationView extends StatelessWidget {
   Widget _list(BuildContext context, int i) {
     final l = view.data.lists[i];
     final here = view.cursor.to(SyncMapZone.lists, list: i);
-    final branch = view.cursor.profile;
+    final tree = view.tree, root = view.cursor.root;
+    final branch = view.cursor.branch;
     final on = branch != null
-        ? view.draft.isUsed(view.data.profiles[branch].id, l.id) &&
-            view.data.listsKnown(view.device, view.data.profiles[branch].id)
-        : view.draft
-            .profilesOn(view.device.slot)
-            .any((p) => view.draft.reaches(view.device, p.id, l));
+        ? view.draft.isUsed(tree.profile(root, branch).id, l.id) &&
+            tree.listsKnown(root, branch)
+        : tree.byProfile
+            ? view.draft.isUsed(view.data.profiles[root].id, l.id)
+            : Iterable<int>.generate(tree.branches)
+                .any((b) => tree.isOn(root, b) && tree.reaches(root, b, l));
     final sub = syncMapListText(view, l);
     return view.tap(
       here,
@@ -284,14 +310,14 @@ class SyncMapBox extends StatelessWidget {
       this.checked,
       this.trailing});
 
-  /// On the lines of the device the remote is on.
+  /// On the lines of the root the remote is on.
   final bool lit;
   final bool focused;
   final Widget leading;
   final String title;
   final String subtitle;
 
-  /// Null = no tick box (a device).
+  /// Null = no tick box (a root).
   final bool? checked;
   final Widget? trailing;
 

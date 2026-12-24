@@ -7,8 +7,13 @@ import 'package:flutter/foundation.dart';
 enum SyncMapZone {
   /// The page's top bar (Back, the look): the map lets the remote go.
   top,
-  devices,
-  profiles,
+
+  /// What the map starts from: the devices, or the profiles
+  /// (`SyncMapStart`).
+  roots,
+
+  /// The other kind, as the root under the remote has them.
+  branches,
   lists,
 
   /// Undo / Save.
@@ -21,11 +26,11 @@ enum SyncMapKey { up, down, left, right }
 @immutable
 class SyncMapCounts {
   const SyncMapCounts(
-      {required this.devices,
-      required this.profiles,
+      {required this.roots,
+      required this.branches,
       required this.lists,
       required this.bar});
-  final int devices, profiles, lists;
+  final int roots, branches, lists;
 
   /// Undo / Save are there.
   final bool bar;
@@ -37,44 +42,44 @@ class SyncMapCounts {
 @immutable
 class SyncMapCursor {
   const SyncMapCursor(
-      {this.zone = SyncMapZone.devices,
-      this.device = 0,
-      this.profile,
+      {this.zone = SyncMapZone.roots,
+      this.root = 0,
+      this.branch,
       this.list = 0,
       this.bar = 1});
 
   final SyncMapZone zone;
-  final int device;
+  final int root;
 
-  /// The profile whose playlists show; null = every profile of the device
-  /// (Constellation, on the devices).
-  final int? profile;
+  /// The branch whose playlists show; null = every branch of the root
+  /// (Constellation, on the roots).
+  final int? branch;
   final int list;
 
   /// 0 = Undo, 1 = Save.
   final int bar;
 
   SyncMapCursor to(SyncMapZone zone,
-          {int? device, int? profile, int? list, int? bar, bool all = false}) =>
+          {int? root, int? branch, int? list, int? bar, bool all = false}) =>
       SyncMapCursor(
           zone: zone,
-          device: device ?? this.device,
-          profile: all ? null : profile ?? this.profile,
+          root: root ?? this.root,
+          branch: all ? null : branch ?? this.branch,
           list: list ?? this.list,
           bar: bar ?? this.bar);
 
   /// Still on something after a device, profile or playlist went away.
   SyncMapCursor within(SyncMapCounts n) {
     int at(int i, int count) => i.clamp(0, count < 1 ? 0 : count - 1);
-    final p = profile;
+    final b = branch;
     var z = zone;
-    if (z == SyncMapZone.bar && !n.bar) z = SyncMapZone.devices;
-    if (z == SyncMapZone.lists && n.lists == 0) z = SyncMapZone.profiles;
-    if (z == SyncMapZone.profiles && n.profiles == 0) z = SyncMapZone.devices;
+    if (z == SyncMapZone.bar && !n.bar) z = SyncMapZone.roots;
+    if (z == SyncMapZone.lists && n.lists == 0) z = SyncMapZone.branches;
+    if (z == SyncMapZone.branches && n.branches == 0) z = SyncMapZone.roots;
     return SyncMapCursor(
         zone: z,
-        device: at(device, n.devices),
-        profile: p == null || n.profiles == 0 ? null : at(p, n.profiles),
+        root: at(root, n.roots),
+        branch: b == null || n.branches == 0 ? null : at(b, n.branches),
         list: at(list, n.lists),
         bar: bar);
   }
@@ -83,21 +88,21 @@ class SyncMapCursor {
   bool operator ==(Object other) =>
       other is SyncMapCursor &&
       other.zone == zone &&
-      other.device == device &&
-      other.profile == profile &&
+      other.root == root &&
+      other.branch == branch &&
       other.list == list &&
       other.bar == bar;
 
   @override
-  int get hashCode => Object.hash(zone, device, profile, list, bar);
+  int get hashCode => Object.hash(zone, root, branch, list, bar);
 }
 
 /// Constellation: three columns. Up / Down in a column, Left / Right across
-/// them; Down from a column's end = the bar. [firstProfile] / [firstList]:
+/// them; Down from a column's end = the bar. [firstBranch] / [firstList]:
 /// where Right lands (the first one connected).
 SyncMapCursor constellationMove(
     SyncMapCursor at, SyncMapKey key, SyncMapCounts n,
-    {int firstProfile = 0, int firstList = 0}) {
+    {int firstBranch = 0, int firstList = 0}) {
   final up = key == SyncMapKey.up, down = key == SyncMapKey.down;
   final left = key == SyncMapKey.left, right = key == SyncMapKey.right;
   SyncMapCursor column(int i, int count, SyncMapCursor Function(int) go) {
@@ -108,30 +113,30 @@ SyncMapCursor constellationMove(
 
   switch (at.zone) {
     case SyncMapZone.top:
-      return down ? at.to(SyncMapZone.devices, all: true) : at;
-    case SyncMapZone.devices:
+      return down ? at.to(SyncMapZone.roots, all: true) : at;
+    case SyncMapZone.roots:
       if (up || down) {
-        return column(at.device, n.devices,
-            (i) => at.to(SyncMapZone.devices, device: i, all: true));
+        return column(at.root, n.roots,
+            (i) => at.to(SyncMapZone.roots, root: i, all: true));
       }
-      return right && n.profiles > 0
-          ? at.to(SyncMapZone.profiles, profile: firstProfile)
+      return right && n.branches > 0
+          ? at.to(SyncMapZone.branches, branch: firstBranch)
           : at;
-    case SyncMapZone.profiles:
+    case SyncMapZone.branches:
       if (up || down) {
-        return column(at.profile ?? 0, n.profiles,
-            (i) => at.to(SyncMapZone.profiles, profile: i));
+        return column(at.branch ?? 0, n.branches,
+            (i) => at.to(SyncMapZone.branches, branch: i));
       }
-      if (left) return at.to(SyncMapZone.devices, all: true);
+      if (left) return at.to(SyncMapZone.roots, all: true);
       return n.lists > 0 ? at.to(SyncMapZone.lists, list: firstList) : at;
     case SyncMapZone.lists:
       if (up || down) {
         return column(
             at.list, n.lists, (i) => at.to(SyncMapZone.lists, list: i));
       }
-      return left ? at.to(SyncMapZone.profiles) : at;
+      return left ? at.to(SyncMapZone.branches) : at;
     case SyncMapZone.bar:
-      if (up) return at.to(SyncMapZone.devices, all: true);
+      if (up) return at.to(SyncMapZone.roots, all: true);
       if (left) return at.to(SyncMapZone.bar, bar: 0);
       return right ? at.to(SyncMapZone.bar, bar: 1) : at;
   }

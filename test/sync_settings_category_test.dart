@@ -159,6 +159,7 @@ void main() {
     }
     // No Profiles tab without profiles; no old rows.
     expect(find.byKey(const ValueKey('sync-tab-profiles')), findsNothing);
+    expect(find.byKey(const ValueKey('sync-tab-map')), findsNothing);
     for (final old in ['In sync · 2 min ago', 'Add a device', 'Devices']) {
       expect(oldRows(old), 0, reason: old);
     }
@@ -207,6 +208,7 @@ void main() {
     await pump(tester, state: SyncStatus.on, slot: 'a', profiles: true);
     await highlightSync(tester);
     expect(find.byKey(const ValueKey('sync-tab-profiles')), findsOneWidget);
+    expect(find.byKey(const ValueKey('sync-tab-map')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -24,6 +24,7 @@ import '../../services/parental_pin.dart';
 import '../../services/profile_sync.dart' show SyncHouseholdFull;
 import '../../services/viewer_profile_service.dart';
 import '../../services/sync_link.dart';
+import '../../services/sync_map.dart' show SyncMapStart;
 import '../../utils/time_format.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/pin_pad.dart';
@@ -43,6 +44,7 @@ import '../../widgets/setting_row.dart';
 import '../../widgets/settings_panel.dart';
 import 'sync/sync_how_it_works.dart';
 import 'profiles_here_screen.dart';
+import 'sync/map/sync_map_preview.dart';
 import 'sync/map/sync_map_screen.dart';
 import 'sync/profile_sync_screens.dart';
 import 'transfer_screen.dart' show TransferCodeKey;
@@ -281,9 +283,9 @@ enum SyncHousehold { justMe, household }
 /// Settings category opens the others itself.
 enum SyncPage { home, start, thisDevice, advanced }
 
-/// The Sync page's tabs (owner, 2026-12-18): Devices / Profiles / Advanced
-/// only while the sync is on.
-enum SyncTab { overview, devices, profiles, advanced }
+/// The Sync page's tabs (owner, 2026-12-18): all but Overview only while the
+/// sync is on. The map beside them: owner, 2026-12-24.
+enum SyncTab { overview, map, devices, profiles, advanced }
 
 /// Settings > Sync. The app owns lifecycle and live apply; this route only
 /// observes the service and performs explicit user actions.
@@ -616,6 +618,8 @@ class _SyncScreenState extends State<SyncScreen> {
   List<SyncTab> _tabsFor(bool on, ViewerProfileService? viewers) => on
       ? [
           SyncTab.overview,
+          // Music only loads no playlists: the map would show none.
+          if (viewers != null && !AppPreferences.musicOnly) SyncTab.map,
           SyncTab.devices,
           if (viewers != null) SyncTab.profiles,
           SyncTab.advanced,
@@ -624,6 +628,7 @@ class _SyncScreenState extends State<SyncScreen> {
 
   String _tabLabel(SyncTab t) => switch (t) {
         SyncTab.overview => tr('Overview'),
+        SyncTab.map => tr('Sync map'),
         SyncTab.devices => tr('Devices'),
         SyncTab.profiles => tr('Profiles'),
         SyncTab.advanced => tr('Advanced'),
@@ -631,6 +636,7 @@ class _SyncScreenState extends State<SyncScreen> {
 
   IconData _tabIcon(SyncTab t) => switch (t) {
         SyncTab.overview => Icons.dashboard_outlined,
+        SyncTab.map => Icons.hub_outlined,
         SyncTab.devices => Icons.devices_other,
         SyncTab.profiles => Icons.people_alt_outlined,
         SyncTab.advanced => Icons.settings_outlined,
@@ -641,6 +647,31 @@ class _SyncScreenState extends State<SyncScreen> {
     setState(() => _tab = t);
     if (_bodyScroll.hasClients) _bodyScroll.jumpTo(0);
   }
+
+  /// OK or a click on a tab. The map's own tab, once it shows, opens the
+  /// map; where a map has no room (a phone) it opens at once.
+  void _pickTab(SyncTab t) {
+    if (t == SyncTab.map &&
+        (_tab == t || !SyncMapScreen.roomFor(MediaQuery.sizeOf(context)))) {
+      _openMap('#tab');
+    } else {
+      _showTab(t);
+    }
+  }
+
+  /// Only the map's tab does something on OK; the others leave the line as
+  /// it is.
+  void _tabHelp(SyncTab t) {
+    final ok = tr('OK: open the map');
+    if (t == SyncTab.map) {
+      _helpOut.value = ok;
+    } else if (_helpOut.value == ok) {
+      _helpOut.value = null;
+    }
+  }
+
+  void _openMap(String returnTo) =>
+      unawaited(_run(returnTo, () => SyncMapScreen.open(context)));
 
   /// The tab's controls that can take the remote now.
   List<FocusNode> _controls() => [
@@ -688,7 +719,8 @@ class _SyncScreenState extends State<SyncScreen> {
       final j = key == LogicalKeyboardKey.arrowRight ? i + 1 : i - 1;
       if (j >= 0 && j < tabs.length) {
         _showTab(tabs[j]);
-        _tabNodes[tabs[j]]!.requestFocus();
+        // Longer names run past the pane's edge: the tab comes into view.
+        _focusControl(_tabNodes[tabs[j]]!);
         return KeyEventResult.handled;
       }
       // Left on the first tab, in Settings: back to the categories.
@@ -1023,17 +1055,94 @@ class _SyncScreenState extends State<SyncScreen> {
           if (last != null && !status.title.contains(_syncAge(last)))
             _line(tr('Last sync: {time}', {'time': _syncAge(last)})),
           const SizedBox(height: 6),
-          // Music only loads no playlists: the map would show none.
-          if (viewers != null && !AppPreferences.musicOnly)
-            _tile('map', Icons.hub_outlined, tr('Sync map'),
-                subtitle: tr('Who watches what, on which device.'),
-                () => _run('map', () => SyncMapScreen.open(context))),
           _addDeviceTile(sync, 'link'),
           if (viewers != null) _addProfileTile(),
         ]),
       ],
     );
   }
+
+  // ------------------------------------------------------------- Sync map
+
+  /// [height]: the pane's, for the picture to fill.
+  Widget _mapTab(BuildContext context, double height) {
+    final start =
+        context.select<AppPreferences, SyncMapStart>((p) => p.syncMapStart);
+    final prefs = context.read<AppPreferences>();
+    final slots = _slots;
+    Widget chip(String id, String label, VoidCallback onSelect,
+            {IconData? icon, bool selected = false, String? help}) =>
+        Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (f) {
+            if (f) _helpOut.value = help;
+          },
+          child: GlassFilterChip(
+              key: ValueKey('sync-$id'),
+              focusNode: _node(id),
+              label: label,
+              icon: icon,
+              selected: selected,
+              onSelect: onSelect,
+              onKey: (_) => KeyEventResult.ignored),
+        );
+    final choices = Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          chip('map', tr('Open the map'), () => _openMap('map'),
+              icon: Icons.open_in_full,
+              help: tr('Who watches what, on which device.')),
+          const SizedBox(width: 4),
+          _line(tr('Start from')),
+          for (final (to, label) in [
+            (SyncMapStart.devices, tr('Devices')),
+            (SyncMapStart.profiles, tr('Profiles')),
+          ])
+            chip('map-from-${to.id}', label, () => prefs.setSyncMapStart(to),
+                selected: start == to,
+                help: to == SyncMapStart.devices
+                    ? tr(
+                        'A device first, then the profiles it shows and their playlists.')
+                    : tr(
+                        'A profile first, then the devices that show it and its playlists.')),
+        ]);
+    if (!SyncMapScreen.roomFor(MediaQuery.sizeOf(context))) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ..._slotsTrouble(),
+        choices,
+      ]);
+    }
+    return SizedBox(
+      height: height < 200 ? 200 : height,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ..._slotsTrouble(),
+        choices,
+        const SizedBox(height: 8),
+        if (slots != null)
+          Expanded(
+              child: SyncMapPreview(
+                  slots: slots.devices, onOpen: () => _openMap('map'))),
+      ]),
+    );
+  }
+
+  /// Over what needs the sync's devices: they are being asked for, or
+  /// couldn't be.
+  List<Widget> _slotsTrouble() => [
+        if (_slotsLoading && _slots == null) const LinearProgressIndicator(),
+        if (_slotsError != null)
+          _card([
+            _line(_slotsError!,
+                style:
+                    _dim.copyWith(color: Theme.of(context).colorScheme.error),
+                lines: 3),
+            _tile('devices-retry', Icons.refresh, tr('Try again'),
+                () => unawaited(_loadSlots())),
+          ]),
+      ];
 
   // -------------------------------------------------------------- Devices
 
@@ -1110,15 +1219,7 @@ class _SyncScreenState extends State<SyncScreen> {
             : 1;
     final slots = _slots;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (_slotsLoading && slots == null) const LinearProgressIndicator(),
-      if (_slotsError != null)
-        _card([
-          _line(_slotsError!,
-              style: _dim.copyWith(color: Theme.of(context).colorScheme.error),
-              lines: 3),
-          _tile('devices-retry', Icons.refresh, tr('Try again'),
-              () => unawaited(_loadSlots())),
-        ]),
+      ..._slotsTrouble(),
       _grid(cards, perRow),
       if (slots != null)
         Padding(
@@ -1369,14 +1470,21 @@ class _SyncScreenState extends State<SyncScreen> {
               for (final t in tabs)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: GlassFilterChip(
-                    key: ValueKey('sync-tab-${t.name}'),
-                    focusNode: _tabNodes[t]!,
-                    label: _tabLabel(t),
-                    icon: _tabIcon(t),
-                    selected: t == tab,
-                    onSelect: () => _showTab(t),
-                    onKey: (event) => _tabKey(event, t, tabs),
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onFocusChange: (f) {
+                      if (f) _tabHelp(t);
+                    },
+                    child: GlassFilterChip(
+                      key: ValueKey('sync-tab-${t.name}'),
+                      focusNode: _tabNodes[t]!,
+                      label: _tabLabel(t),
+                      icon: _tabIcon(t),
+                      selected: t == tab,
+                      onSelect: () => _pickTab(t),
+                      onKey: (event) => _tabKey(event, t, tabs),
+                    ),
                   ),
                 ),
             ]),
@@ -1405,6 +1513,9 @@ class _SyncScreenState extends State<SyncScreen> {
                         _overview(sync, viewers, restart, profilesHere);
                     return _columns(wide, l, r);
                   }(),
+                // The body's own padding is around it.
+                SyncTab.map => Builder(
+                    builder: (context) => _mapTab(context, c.maxHeight - 16)),
                 SyncTab.devices => _devicesTab(sync, width),
                 SyncTab.profiles => viewers == null
                     ? const SizedBox()

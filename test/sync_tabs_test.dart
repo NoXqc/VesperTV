@@ -5,6 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/l10n/l10n.dart';
 import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
+import 'package:nox_iptv/screens/settings/sync/map/constellation_view.dart';
+import 'package:nox_iptv/screens/settings/sync/map/orbit_view.dart';
+import 'package:nox_iptv/screens/settings/sync/map/sync_map_list.dart';
+import 'package:nox_iptv/screens/settings/sync/map/sync_map_preview.dart';
+import 'package:nox_iptv/screens/settings/sync/map/sync_map_screen.dart';
 import 'package:nox_iptv/screens/settings/sync/profile_sync_screens.dart';
 import 'package:nox_iptv/screens/settings/sync/sync_how_it_works.dart';
 import 'package:nox_iptv/screens/settings/sync_screen.dart';
@@ -18,6 +23,7 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/profile_sync.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/sync_device_choice.dart';
+import 'package:nox_iptv/services/sync_map.dart';
 import 'package:nox_iptv/services/sync_parts.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/widgets/glass_filter_chip.dart';
@@ -108,6 +114,7 @@ class _OwnersSync extends _Sync {
 void main() {
   late _Sync sync;
   late ViewerProfileService viewers;
+  late AppPreferences prefs;
 
   Future<void> pump(WidgetTester tester,
       {Size size = const Size(960, 540),
@@ -120,7 +127,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
-    final prefs = AppPreferences(storage)..isTelevision = size.width > 700;
+    prefs = AppPreferences(storage)..isTelevision = size.width > 700;
     await prefs.init();
     final playlists = PlaylistManager(storage, CatalogDatabase());
     viewers = ViewerProfileService(
@@ -135,6 +142,7 @@ void main() {
         ChangeNotifierProvider.value(value: prefs),
         ChangeNotifierProvider<CloudSyncService>.value(value: sync),
         ChangeNotifierProvider.value(value: viewers),
+        ChangeNotifierProvider.value(value: playlists),
         Provider.value(value: ParentalPin(storage)),
       ],
       // Opened over another page, as from Settings: Back is there.
@@ -256,7 +264,7 @@ void main() {
       // Left on the first tab stays; Right walks the tabs.
       await key(tester, LogicalKeyboardKey.arrowLeft);
       expect(tabNode(tester, 'overview').hasPrimaryFocus, isTrue);
-      for (final t in ['devices', 'profiles', 'advanced']) {
+      for (final t in ['map', 'devices', 'profiles', 'advanced']) {
         await key(tester, LogicalKeyboardKey.arrowRight);
         expect(tabNode(tester, t).hasPrimaryFocus, isTrue, reason: t);
       }
@@ -330,6 +338,88 @@ void main() {
     });
   }
 
+  // Owner, 2026-12-24: "move Sync Map to the top of the sync panel with
+  // overview devices profiles", started from the devices or the profiles.
+  testWidgets('Sync map tab: a still picture; OK opens the map',
+      (tester) async {
+    await pump(tester);
+    expect(tile('Sync map'), findsNothing, reason: 'no row in Overview');
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(tabNode(tester, 'map').hasPrimaryFocus, isTrue);
+    expect(find.text('OK: open the map'), findsOneWidget);
+    expect(find.byType(SyncMapPreview), findsOneWidget);
+    expect(find.byType(OrbitView), findsOneWidget);
+    // Down: Open the map, then what it starts from. The picture follows.
+    FocusNode chip(String id) => tester
+        .widget<GlassFilterChip>(find.byKey(ValueKey('sync-$id')))
+        .focusNode;
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(chip('map').hasPrimaryFocus, isTrue);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(chip('map-from-devices').hasPrimaryFocus, isTrue);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(chip('map-from-profiles').hasPrimaryFocus, isTrue);
+    await key(tester, LogicalKeyboardKey.select);
+    expect(prefs.syncMapStart, SyncMapStart.profiles);
+    expect(tester.widget<OrbitView>(find.byType(OrbitView)).view.start,
+        SyncMapStart.profiles);
+    expect(chip('map-from-profiles').hasPrimaryFocus, isTrue);
+    // Nothing in the picture takes the remote.
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(chip('map-from-profiles').hasPrimaryFocus, isTrue);
+    prefs.setSyncMapLook(SyncMapLook.constellation);
+    await tester.pumpAndSettle();
+    expect(find.byType(ConstellationView), findsOneWidget);
+    // OK on the tab opens the page; Back comes back to the tab.
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(tabNode(tester, 'map').hasPrimaryFocus, isTrue);
+    await key(tester, LogicalKeyboardKey.select);
+    expect(find.byType(SyncMapScreen), findsOneWidget);
+    expect(find.text('Start from devices'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(SyncMapScreen), findsNothing);
+    expect(tabNode(tester, 'map').hasPrimaryFocus, isTrue);
+    // So does Open the map, and a click on the picture.
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    await key(tester, LogicalKeyboardKey.select);
+    expect(find.byType(SyncMapScreen), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(chip('map').hasPrimaryFocus, isTrue);
+    await tester.tap(find.byKey(const ValueKey('sync-map-preview')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SyncMapScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Sync map on a phone: a tap opens the cards at once',
+      (tester) async {
+    await pump(tester, size: const Size(390, 844));
+    await tester.tap(find.byKey(const ValueKey('sync-tab-map')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SyncMapCards), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('3 devices · 2 profiles'), findsOneWidget,
+        reason: 'Overview still shows');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('longer names: the tab the remote is on comes into view',
+      (tester) async {
+    await pump(tester, size: const Size(420, 844));
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    for (final t in ['map', 'devices', 'profiles', 'advanced']) {
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(tabNode(tester, t).hasPrimaryFocus, isTrue, reason: t);
+      final box = tester.getRect(find.byKey(ValueKey('sync-tab-$t')));
+      expect(box.left >= 0 && box.right <= 420, isTrue, reason: '$t $box');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   // Box 1348 (owner: "the content is way too big"): in Settings' right pane
   // at 960x540 each tab fits whole with his real counts, 3 devices and 4
   // profiles.
@@ -363,6 +453,7 @@ void main() {
         ChangeNotifierProvider.value(value: prefs),
         ChangeNotifierProvider<CloudSyncService>.value(value: sync),
         ChangeNotifierProvider.value(value: viewers),
+        ChangeNotifierProvider.value(value: playlists),
         Provider.value(value: ParentalPin(storage)),
       ],
       child: MaterialApp(

@@ -657,8 +657,8 @@ isn't about cost. 6 for now, reassessed with growth: "its easier to giveaway to 
 ## Sync map: Orbit and Constellation (2026-12-23, `claude/sync-map`)
 Owner, from a picture of IPTV Deck's Account map (credited in README.md > Credits, owner's wish; keep it): "It's a cool way to organize sync for people that are visual like me. We'd
 have to create our own layout", "Orbit.... Is there a way to design that map that it would look like an actual solar system",
-"We can build both and they can chose what they want : orbit or constellation". Settings > Sync > **Sync map**, also the first
-row of Sync > Overview > Your sync.
+"We can build both and they can chose what they want : orbit or constellation". Settings > Sync > **Sync map**, a tab of its
+own beside Overview since 2026-12-24 (below).
 - **What it changes, nothing new:** which profiles a device shows (`setShownHere` / `setProfilesHiddenOn`, Part 1-2 above) and
   which playlists a profile uses (`setPlaylistProfiles`, as Playlist Manager's Profiles row). Nothing is written before Save.
 - **The facts and the rules** are in `lib/services/sync_map.dart`, no widgets: `SyncMapData.read` (one picture of the four
@@ -678,4 +678,17 @@ row of Sync > Overview > Your sync.
   waits at each side. A household larger than the orbits shows says "n more". A profile whose playlists aren't known on the
   device has no moons, and the remote has nowhere to go to there (`_moonless`).
 - Not in Music only (no playlists are loaded there).
-Tests: sync_map_test (17), sync_map_screen_test (10; `SYNC_MAP_SHOTS=<folder>` also saves pictures of the page), orbit_view_test.
+- **A tab, and a start from the devices or the profiles (2026-12-24, box build 1430).** Owner: "I would move Sync Map to the
+  top of the sync panel with overview devices profiles and also allow users to switch between devices and profiles to start
+  their Map. Some people prefer to organize their sync per profiles".
+  - `SyncMapTree(draft, start)` (sync_map.dart) is the only place that knows which end the map starts from: `roots`
+    (devices, or profiles) and `branches` (the others), with `isOn` / `reaches` / `listsKnown` by root and branch. The
+    cursor, both move functions and both looks speak of roots and branches; the draft, its rules and Save know nothing of
+    it. A look must ask the tree, never `data.devices[root]`.
+  - The switch keeps the place: root and branch change sides (`_startFrom`), unsaved changes stay. Saved per profile
+    (`vesper_sync_map_start`, synced), devices by default. Orbit / Constellation left on automatic counts the planets of
+    the chosen end.
+  - The tab (`SyncTab.map`, `sync_map_preview.dart`) shows the map as a still picture: a whole page drawn small in a
+    `FittedBox`, no focus, no clicks inside. Open the map, OK on the tab or a click on the picture opens the page (the map
+    needs the whole screen: 680 x 400 at least); a phone goes straight to its cards. Overview's row is gone.
+Tests: sync_map_test (23), sync_tabs_test (the tab), sync_map_screen_test (15; `SYNC_MAP_SHOTS=<folder>` also saves pictures of the page), orbit_view_test.

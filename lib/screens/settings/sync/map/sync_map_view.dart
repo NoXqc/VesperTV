@@ -14,12 +14,16 @@ import '../../../../services/sync_map_cursor.dart';
 class SyncMapView {
   const SyncMapView(
       {required this.draft,
+      this.start = SyncMapStart.devices,
       required this.cursor,
       required this.focused,
       required this.onPoint,
       required this.onPress});
 
   final SyncMapDraft draft;
+
+  /// What the map starts from; [tree] says what each place stands for.
+  final SyncMapStart start;
   final SyncMapCursor cursor;
 
   /// The remote is on the map (not on Back or the look's button): only then
@@ -30,12 +34,12 @@ class SyncMapView {
   final ValueChanged<SyncMapCursor> onPoint;
 
   /// OK, or a click on what the cursor is on: connect / disconnect (a
-  /// device: on to its profiles).
+  /// root: on to its branches).
   final VoidCallback onPress;
 
   SyncMapData get data => draft.data;
 
-  SyncMapDevice get device => data.devices[cursor.device];
+  SyncMapTree get tree => SyncMapTree(draft, start);
 
   /// A box of the map: the click rule above, and what a screen reader says.
   Widget tap(SyncMapCursor at,
@@ -67,6 +71,15 @@ class SyncMapView {
 /// A device's name on the map.
 String syncMapDeviceName(SyncMapDevice d) =>
     d.name.isEmpty ? tr('A device without a name') : d.name;
+
+String syncMapDeviceCount(int n) =>
+    n == 1 ? tr('1 device') : tr('{n} devices', {'n': n});
+
+String syncMapListCount(int n) => n == 0
+    ? tr('No playlist')
+    : n == 1
+        ? tr('1 playlist')
+        : tr('{n} playlists', {'n': n});
 
 IconData syncMapDeviceIcon(SyncMapDevice d) => switch (d.kind) {
       'tv' => Icons.tv,
