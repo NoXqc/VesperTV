@@ -290,6 +290,8 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
     resetSessionStalls();
     streamStats = asset.streamStats();
     if (streamStats != null) streamStats.allowReconnect = reconnectLiveStreams();
+    // A live channel: nothing to watch.
+    if (exoPlayerEventListener != null) exoPlayerEventListener.watchDolbyVision(null);
     frameRateProbe = new FrameRateProbe();
     exoPlayer.setVideoFrameMetadataListener(frameRateProbe);
     liveSourceFactory = asset.getMediaSourceFactory(context);
@@ -409,6 +411,9 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
     }
     streamStats = stats;
     if (stats != null) stats.allowReconnect = reconnectLiveStreams();
+    if (exoPlayerEventListener != null) {
+      exoPlayerEventListener.watchDolbyVision(stats == null ? null : stats.dolby);
+    }
   }
 
   /** Factory-only wiring; one policy instance per main player. */

@@ -247,6 +247,10 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
       if (dvProfile >= 0) {
         m.put("dvProfile", dvProfile);
         m.put("dvBase", dvBase(format));
+        // Which decoder has it (Dart's DolbyVision line): only this one tells what a box does.
+        if (player.nativeVideoDecoderName != null) {
+          m.put("videoDecoder", player.nativeVideoDecoderName);
+        }
       }
       m.put("frameRate", (double) format.frameRate);
       // Multiview's log line names the codec: a box's H.264 and HEVC
@@ -273,8 +277,22 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
     if (requests != null) {
       String opens = requests.opensText();
       if (!opens.isEmpty()) m.put("opens", opens);
+      addDolby7(m, requests.dolby);
     }
     result.success(m);
+  }
+
+  /** Blu-ray films in Dolby Vision (DolbyVisionProfile7): nothing for any other video. */
+  static void addDolby7(
+      @NonNull Map<String, Object> stats, @Nullable DolbyVisionProfile7.Status dolby) {
+    if (dolby == null || !dolby.isProfile7()) return;
+    stats.put("dolby7", dolby.isConverting() ? "converted" : "left");
+    String layer = dolby.layer();
+    if (layer != null) stats.put("dolby7Layer", layer);
+    String why = dolby.why();
+    if (why != null) stats.put("dolby7Why", why);
+    stats.put("dolby7Frames", dolby.frames());
+    stats.put("dolby7Repeated", dolby.repeated());
   }
 
   /** Dolby Vision profile from the codecs string (dvhe.08.06 -> 8), else -1. */

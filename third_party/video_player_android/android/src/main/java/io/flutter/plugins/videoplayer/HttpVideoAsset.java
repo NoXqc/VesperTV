@@ -53,6 +53,11 @@ final class HttpVideoAsset extends VideoAsset {
   // Where it starts (a resume), from the same header: one load there, not one at 0:00 first.
   private final long startMs;
 
+  // VesperTV patch: Blu-ray films in Dolby Vision (DolbyVisionProfile7): Dart asked for it, and
+  // what became of it once the player said it can show it (convertDolbyVision).
+  private final boolean dolbyWanted;
+  @Nullable private DolbyVisionProfile7.Status dolby;
+
   /** The header's value: the start position in ms ("0" = the beginning); else 0. */
   static long startOf(@Nullable String hint) {
     if (hint == null) return 0;
@@ -66,6 +71,13 @@ final class HttpVideoAsset extends VideoAsset {
   @Override
   public boolean isOnDemand() {
     return onDemand;
+  }
+
+  @Override
+  public void convertDolbyVision() {
+    if (!dolbyWanted || drm != null || !stats.isProgressive()) return;
+    dolby = new DolbyVisionProfile7.Status();
+    stats.dolby = dolby;
   }
 
   @Nullable
@@ -91,6 +103,7 @@ final class HttpVideoAsset extends VideoAsset {
     String onDemandHint = httpHeaders.remove(ON_DEMAND_HEADER);
     this.onDemand = onDemandHint != null;
     this.startMs = startOf(onDemandHint);
+    this.dolbyWanted = httpHeaders.remove(DolbyVisionProfile7.HEADER) != null;
     if (drm != null) android.util.Log.i("VesperDrm", "stream DRM: " + drm);
     this.httpHeaders = httpHeaders;
     this.userAgent = takeUserAgent(httpHeaders, userAgent);
@@ -219,7 +232,7 @@ final class HttpVideoAsset extends VideoAsset {
         new DefaultMediaSourceFactory(
             dataSourceFactory,
             // Live MPEG-TS through a splicing server: continuous times, a new program's PIDs.
-            TsSplice.wrap(MatroskaAtmos.wrap(liveCaptionExtractors()), stats));
+            TsSplice.wrap(fileExtractors(context), stats));
     if (drm != null) factory.setDrmSessionManagerProvider(drm.sessionManagers(base));
     return factory;
   }
@@ -237,6 +250,18 @@ final class HttpVideoAsset extends VideoAsset {
         .setTsSubtitleFormats(
             Collections.singletonList(
                 new Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_CEA608).build()));
+  }
+
+  /** Media3's readers with what we add for files. */
+  @VisibleForTesting
+  @OptIn(markerClass = UnstableApi.class)
+  ExtractorsFactory fileExtractors(@NonNull Context context) {
+    ExtractorsFactory extractors = MatroskaAtmos.wrap(liveCaptionExtractors());
+    DolbyVisionProfile7.Status status = dolby;
+    if (status == null) return extractors;
+    // Settings > Blu-ray films in Dolby Vision (off by default): profile 7 as profile 8.1.
+    return DolbyVisionProfile7.wrap(
+        extractors, status, () -> DolbyVisionProfile7.cannotShow(context));
   }
 
   // TODO: Migrate to stable API, see https://github.com/flutter/flutter/issues/147039.

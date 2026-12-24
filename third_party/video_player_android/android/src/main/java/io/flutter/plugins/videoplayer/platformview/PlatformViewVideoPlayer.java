@@ -64,6 +64,8 @@ public class PlatformViewVideoPlayer extends VideoPlayer {
       @NonNull VideoPlayerOptions options) {
     final boolean passthrough = AudioPassthrough.isEnabled();
     options.effectivePassthrough = passthrough;
+    // Its picture has a surface of its own (a texture can't switch the TV to Dolby Vision).
+    asset.convertDolbyVision();
     final OnDemandLoadControl[] policy = new OnDemandLoadControl[1];
     final PictureRest[] rest = new PictureRest[1];
     PlatformViewVideoPlayer player = new PlatformViewVideoPlayer(
