@@ -320,6 +320,9 @@ nothing: everyone gets the same app).
   VesperTV is not affiliated with or endorsed by ESPN, TheSportsDB, or any league or team shown.
 - Skip intro / credits timings come from [IntroDB](https://introdb.app); VesperTV is not
   affiliated with or endorsed by IntroDB.
+- The idea for the **Sync map** (which device shows which profile and playlist, on one page) comes from
+  the Account map in [IPTV Deck](https://iptv-deck.com). The two looks, Orbit and Constellation, and
+  the code are VesperTV's own. VesperTV is not affiliated with or endorsed by IPTV Deck.
 - The macOS build was contributed by [gmtherien](https://github.com/gmtherien).
 - Apple TV (tvOS) only: the full-screen player draws its picture the way
   [NuvioTVOS](https://github.com/bobsupra/NuvioTVOS) does (GPL-3.0; mpv drawing through MoltenVK

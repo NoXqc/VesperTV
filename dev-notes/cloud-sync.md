@@ -655,7 +655,7 @@ isn't about cost. 6 for now, reassessed with growth: "its easier to giveaway to 
   GET 200 / 304 + PUTs, totals only.
 
 ## Sync map: Orbit and Constellation (2026-12-23, `claude/sync-map`)
-Owner, from a picture of another app's account map: "It's a cool way to organize sync for people that are visual like me. We'd
+Owner, from a picture of IPTV Deck's Account map (credited in README.md > Credits, owner's wish; keep it): "It's a cool way to organize sync for people that are visual like me. We'd
 have to create our own layout", "Orbit.... Is there a way to design that map that it would look like an actual solar system",
 "We can build both and they can chose what they want : orbit or constellation". Settings > Sync > **Sync map**, also the first
 row of Sync > Overview > Your sync.
