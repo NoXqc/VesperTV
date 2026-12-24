@@ -818,7 +818,10 @@ class _Tile extends StatelessWidget {
                                 color: familyText,
                                 fontWeight: FontWeight.w500)),
                       ),
-                      Text(' · $day'),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: width * 0.8),
+                        child: Text(' · $day'),
+                      ),
                     ]),
                   ),
                 ),
