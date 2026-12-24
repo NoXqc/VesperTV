@@ -47,8 +47,8 @@ class _Feed extends SportsService {
   @override
   bool hasReliableSchedule(SportsLeague league, DateTime day) => true;
   @override
-  Future<List<SportsGame>> gamesForDay(
-          List<SportsLeague> leagues, DateTime day) async =>
+  Future<List<SportsGame>> gamesForDay(List<SportsLeague> leagues, DateTime day,
+          {Duration? slowWait}) async =>
       day.day == DateTime.now().day ? games : [];
   @override
   Future<SportsGameSummary?> gameSummary(SportsGame game,

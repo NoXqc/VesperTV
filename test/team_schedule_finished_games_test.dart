@@ -26,8 +26,8 @@ class _Schedule extends SportsService {
       schedule;
 
   @override
-  Future<List<SportsGame>> gamesForDay(
-      List<SportsLeague> leagues, DateTime day) async {
+  Future<List<SportsGame>> gamesForDay(List<SportsLeague> leagues, DateTime day,
+      {Duration? slowWait}) async {
     dayCalls++;
     return const [];
   }

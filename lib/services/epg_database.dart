@@ -488,18 +488,19 @@ class EpgDatabase {
       final apart =
           debugReadsApart ?? !identical(await _readDb, await _database);
       if (!apart) return false;
-      if (!_searchIndexReady) {
-        _searchIndexReady = (await _read(
-                "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
-                [_searchIndex]))
-            .isNotEmpty;
-      }
-      return _searchIndexReady;
+      return await _hasSearchIndex();
     } catch (e) {
       debugPrint('EpgDatabase: no search beside the update: $e');
       return false;
     }
   }
+
+  Future<bool> _hasSearchIndex() async =>
+      _searchIndexReady = _searchIndexReady ||
+          (await _read(
+                  "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+                  [_searchIndex]))
+              .isNotEmpty;
 
   /// Every programme for [channelIds] that hasn't ended before [minStopMs],
   /// ordered by channel then start. Chunked to stay under SQLite's bound
@@ -624,8 +625,14 @@ class EpgDatabase {
       final rows = await _sportsSlice(slice);
       // Literal terms, not SQL wildcards. Expensive title matching runs away
       // from both the UI isolate and sqflite's guide connection.
-      result.addAll(
-          await compute(filterSportsTitles, (rows, terms, fromMs, toMs)));
+      final hits =
+          await compute(filterSportsTitles, (rows, terms, fromMs, toMs));
+      // By start, then channel: the index hands a slice out by its stop.
+      hits.sort((a, b) {
+        final c = a.startMs.compareTo(b.startMs);
+        return c != 0 ? c : a.channelId.compareTo(b.channelId);
+      });
+      result.addAll(hits);
       scans++;
       await Future<void>.delayed(Duration.zero);
     }
@@ -741,7 +748,96 @@ class EpgDatabase {
   static final _sportsCueSql =
       sportsCues.map((c) => "title LIKE '%$c%'").join(' OR ');
 
+  /// A slice off the search index alone, then the descriptions of its cue
+  /// titles only ([sportsCues]). [_readSportsSliceOld] looks every programme
+  /// of the slice up in the table for a description most of them don't need:
+  /// ~18,000 scattered reads, 10-25 s on a SHIELD whose guide wasn't in
+  /// memory (LOG-TYR68L, 260k programmes), and Sports Trak said "Looking…"
+  /// all that time. A programme longer than [_longest] is left out.
   Future<List<EpgRow>> _readSportsSlice(int from) async {
+    try {
+      if (!await _hasSearchIndex()) return await _readSportsSliceOld(from);
+      final to = from + 6 * Duration.millisecondsPerHour;
+      final maxStop = to + _longest;
+      const page = 3000;
+      final rows = <Map<String, Object?>>[];
+      Map<String, Object?>? last;
+      while (true) {
+        final next = await _read(
+            'SELECT channel_id, start, stop, title FROM programme '
+            'INDEXED BY $_searchIndex '
+            'WHERE stop > ? AND stop < ? AND start >= ? AND start < ? '
+            '${last == null ? '' : 'AND (stop > ? OR (stop = ? AND (start > ? '
+                'OR (start = ? AND channel_id > ?)))) '}'
+            'ORDER BY stop, start, channel_id LIMIT $page',
+            [
+              last == null ? from : (last['stop'] as int) - 1,
+              maxStop,
+              from,
+              to,
+              if (last != null) ...[
+                last['stop'],
+                last['stop'],
+                last['start'],
+                last['start'],
+                last['channel_id'],
+              ],
+            ]);
+        rows.addAll(next);
+        if (next.length < page) break;
+        last = next.last;
+        await Future<void>.delayed(Duration.zero);
+      }
+      final described = <(String, int), String>{};
+      (String, int)? after;
+      while (true) {
+        final next = await _read(
+            'SELECT p.channel_id, p.start, substr(p.descr, 1, 300) AS descr '
+            'FROM (SELECT channel_id, start FROM programme '
+            'INDEXED BY $_searchIndex '
+            'WHERE stop > ? AND stop < ? AND start >= ? AND start < ? '
+            'AND ($_sportsCueSql) '
+            '${after == null ? '' : 'AND (channel_id > ? OR (channel_id = ? AND start > ?)) '}'
+            'ORDER BY channel_id, start LIMIT $page) k '
+            'JOIN programme p '
+            'ON p.channel_id = k.channel_id AND p.start = k.start '
+            'ORDER BY p.channel_id, p.start',
+            [
+              from,
+              maxStop,
+              from,
+              to,
+              if (after != null) ...[after.$1, after.$1, after.$2],
+            ]);
+        for (final r in next) {
+          if (r['descr'] case final String d) {
+            described[(r['channel_id'] as String, r['start'] as int)] = d;
+          }
+        }
+        if (next.length < page) break;
+        after = (next.last['channel_id'] as String, next.last['start'] as int);
+        await Future<void>.delayed(Duration.zero);
+      }
+      return [
+        for (final r in rows)
+          (
+            channelId: r['channel_id'] as String,
+            startMs: r['start'] as int,
+            stopMs: r['stop'] as int,
+            title: r['title'] as String,
+            image: null,
+            description:
+                described[(r['channel_id'] as String, r['start'] as int)],
+          )
+      ];
+    } catch (_) {
+      _sportsSlices.remove(from);
+      rethrow;
+    }
+  }
+
+  /// A guide saved before the search index, until [buildSearchIndex] ran.
+  Future<List<EpgRow>> _readSportsSliceOld(int from) async {
     try {
       final db = await _database;
       await (_sportsIndex ??= db.execute(

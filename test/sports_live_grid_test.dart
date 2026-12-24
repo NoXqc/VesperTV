@@ -18,8 +18,8 @@ class _Feed extends SportsService {
       : super.forTesting(MockClient((_) async => http.Response('{}', 200)));
   final List<SportsGame> games;
   @override
-  Future<List<SportsGame>> gamesForDay(
-          List<SportsLeague> leagues, DateTime day) async =>
+  Future<List<SportsGame>> gamesForDay(List<SportsLeague> leagues, DateTime day,
+          {Duration? slowWait}) async =>
       games;
   @override
   void prefetchSummary(SportsGame game) {}

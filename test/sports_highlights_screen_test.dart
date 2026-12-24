@@ -27,8 +27,8 @@ class _Feed extends SportsService {
   int scheduleCalls = 0;
 
   @override
-  Future<List<SportsGame>> gamesForDay(
-      List<SportsLeague> leagues, DateTime day) async {
+  Future<List<SportsGame>> gamesForDay(List<SportsLeague> leagues, DateTime day,
+      {Duration? slowWait}) async {
     final d = DateTime(day.year, day.month, day.day);
     asked.add(d);
     return byDay[d] ?? const [];
