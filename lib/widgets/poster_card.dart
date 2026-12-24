@@ -11,6 +11,7 @@ import '../utils/image_urls.dart';
 import '../utils/poster_look.dart';
 import '../utils/wide_art_queue.dart';
 import 'hd_network_image.dart';
+import 'highlight_marquee.dart';
 import 'wide_card_art.dart';
 import 'hold_to_activate.dart';
 import '../utils/desktop_platform.dart';
@@ -57,8 +58,13 @@ class PosterCard extends StatefulWidget {
     this.onSelect,
     this.look,
     this.showFocused = false,
+    this.scrollText = false,
   })  : _cardWidth = cardWidth,
         _cardPosterHeight = cardPosterHeight;
+
+  /// Search: a title or source line that is cut off slides past while this
+  /// card is the highlighted one ([HighlightMarquee]).
+  final bool scrollText;
 
   /// Another poster of the title for when [imageUrl] doesn't load (a saved
   /// title whose poster is gone).
@@ -785,10 +791,10 @@ class _PosterCardState extends State<PosterCard> {
                   height: titleHeight,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text(
+                    child: HighlightMarquee(
                       widget.title,
+                      active: widget.scrollText && _focused,
                       maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: focused
                             ? FocusLook.focusedText(context, scheme.primary)
@@ -804,10 +810,9 @@ class _PosterCardState extends State<PosterCard> {
                 if (widget.sourceLabel != null)
                   SizedBox(
                     height: sourceHeight,
-                    child: Text(
+                    child: HighlightMarquee(
                       widget.sourceLabel!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      active: widget.scrollText && _focused,
                       style: TextStyle(
                         color: Colors.white54,
                         fontSize: 9.5 * scale,

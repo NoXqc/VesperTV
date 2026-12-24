@@ -1077,13 +1077,15 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  Future<void> _programmeMenu(EpgProgram programme, Channel channel) {
+  Future<void> _programmeMenu(EpgProgram programme, Channel channel) async {
     _recordSearch(_query);
-    return openProgrammeActions(
+    await openProgrammeActions(
       context,
       channel: channel,
       programme: programme,
     );
+    // Its Add to Favourites stars the channel's own result.
+    if (mounted) setState(() {});
   }
 
   Future<void> _openChannel(Channel channel) async {
@@ -1809,6 +1811,7 @@ class _SearchScreenState extends State<SearchScreen> {
             [
               for (var i = 0; i < items.length; i++)
                 PosterCard(
+                  scrollText: true,
                   key: ValueKey('hubg_${items[i].$1.key}_${items[i].$2.id}'),
                   focusNode: nodes[i],
                   title: items[i].$2.name,
@@ -1855,6 +1858,7 @@ class _SearchScreenState extends State<SearchScreen> {
           [
             for (var i = 0; i < items.length; i++)
               PosterCard(
+                scrollText: true,
                 key: ValueKey(
                   'hub_${label}_${items[i].$1.key}_${items[i].$2.id}',
                 ),
@@ -1952,6 +1956,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final children = <Widget>[
       for (var i = 0; i < items.length; i++)
         PosterCard(
+          scrollText: true,
           key: ValueKey('${label}_${items[i].id}'),
           focusNode: i == 0 ? firstFocusNode : null,
           title: items[i].name,
@@ -2039,6 +2044,7 @@ class _SearchScreenState extends State<SearchScreen> {
       [
         for (var i = 0; i < shown.length; i++)
           PosterCard(
+            scrollText: true,
             key: ValueKey('prog_${idOf(shown[i])}'),
             focusNode: i == 0 ? firstFocusNode : null,
             title: shown[i].$1.title,
@@ -2102,6 +2108,7 @@ class _SearchScreenState extends State<SearchScreen> {
     // Add / Remove matches the card's star.
     final starred = group.copies.where(isStarred).firstOrNull;
     return PosterCard(
+      scrollText: true,
       key: key,
       focusNode: focusNode,
       title: many ? group.displayTitle : nameOf(group.first),

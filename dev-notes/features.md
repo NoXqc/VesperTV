@@ -3124,3 +3124,12 @@ Owner: "Can you match the others themes gold accent with the filaments gold. It 
 - Eclipse next to it: 33 apart in CIELAB (17 with the old gold), though the hues are closer; focus_style_test measures that.
 - Frost mixes its background from the theme colour with fixed brightness and capped strength: 6 degrees warmer, no brighter.
 - Shared Dart (every platform).
+
+## Search: long names slide, Add to Favourites on a programme (2026-12-24, `claude/search-marquee`)
+
+Discord (AlaskanAxeman, SHIELD): "Premier Lea..." can't be read, and a programme's hold menu can't favourite its channel. Owner: "Only the highlighted item should auto scroll".
+
+- `HighlightMarquee` (lib/widgets/highlight_marquee.dart): a plain `Text` with an ellipsis until its card has the highlight AND the text is cut. Then after 0.8 s the whole text slides by on one line, a second copy landing where the first started, 1.5 s of rest, again, for about 30 s; then the ellipsis until the next highlight. No frames while it rests or when nothing is cut (a moving frame costs a weak box a full redraw). It keeps its speed with the box's animations turned off (`AnimationBehavior.preserve`: Flutter would run it 20 times faster).
+- Search's cards (`PosterCard.scrollText`, title + line under it) and list lines (`SearchListTile`, all three lines), so Live TV > Search's programmes too. Every other `PosterCard` is as before: turning it on elsewhere is `scrollText: true`.
+- Programme menu (`openProgrammeActions`: Search and Live TV > Search): **Add to Favourites / Remove from Favourites** for the channel, its name under it, before Close. A programme on now opens on it (Remind me is off there). The player's Channel schedule doesn't get it. The menu doesn't wait for `toggleFavorite`'s last step (the catalog database, busy during a content update).
+- No new strings. Shared Dart (every platform). Tests: highlight_marquee_test, search_lists_test, programme_actions_test. Not on a box yet.
