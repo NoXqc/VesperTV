@@ -2698,7 +2698,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                       duration:
                                           const Duration(milliseconds: 200),
                                       child: FocusTraversalGroup(
-                                        child: FocusScope(
+                                        child: _TopBarScope(
                                           node: _topScope,
                                           // A fade, not a band (the iPhone
                                           // player's look, owner 2026-11-09).
@@ -3498,6 +3498,21 @@ class _PlayerScreenState extends State<PlayerScreen>
       child: player,
     );
   }
+}
+
+/// The touch top bar's [FocusScope], timed for the Send log (`Frames: ...
+/// parts(top=...)`): a TV builds this bar too, and never shows it. With
+/// `pane`, `card`, `bar`, `options` and the `PlayerBars:` line it says which
+/// part of a slow `player` build took the time.
+class _TopBarScope extends StatelessWidget {
+  const _TopBarScope({required this.node, required this.child});
+
+  final FocusScopeNode node;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      FocusScope(node: node, child: TimedSubtree('top', child: child));
 }
 
 /// Plain [IconButton]s gave no visible cue for which of the top bar's three

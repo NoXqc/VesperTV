@@ -1,4 +1,5 @@
 import 'focus_look.dart';
+import 'page_opening.dart';
 import 'phone_layout.dart';
 import 'refined_finish.dart';
 
@@ -246,27 +247,30 @@ Widget withTvThemeIfNeeded(BuildContext context, WidgetBuilder builder) {
   if (!isTv) return Builder(builder: builder);
   return Theme(
       data: tvThemeFor(prefs.palette, prefs.refinedFinish,
-          quiet: prefs.quietFocus),
+          quiet: prefs.quietFocus, opening: prefs.pageOpening),
       child: Builder(builder: builder));
 }
 
-/// One theme per palette + finish. The button styles below hold closures,
+/// One theme per palette + finish + focus style + [PageOpening] (the app's
+/// navigator reads the app theme's; this one is for a page opened inside).
+/// The button styles below hold closures,
 /// so a theme built in `build` never compared equal (RefinedFinish.apply's
 /// memo missed too) and `Theme` rebuilt everything under it on every
 /// setState of Sports Trak, the player, Search, title pages (CLAUDE.md §10
 /// "Frame cost on weak boxes" (2)).
 ThemeData tvThemeFor(CyberpunkPalette palette, bool refinedFinish,
-    {bool quiet = false}) {
-  final key = (palette, refinedFinish, quiet);
+    {bool quiet = false, PageOpening opening = PageOpening.standard}) {
+  final key = (palette, refinedFinish, quiet, opening);
   final cached = _tvThemes[key];
   if (cached != null) return cached;
   if (_tvThemes.length >= 16) _tvThemes.clear();
-  return _tvThemes[key] = _tvTheme(palette, refinedFinish, quiet);
+  return _tvThemes[key] = _tvTheme(palette, refinedFinish, quiet, opening);
 }
 
-final _tvThemes = <(CyberpunkPalette, bool, bool), ThemeData>{};
+final _tvThemes = <(CyberpunkPalette, bool, bool, PageOpening), ThemeData>{};
 
-ThemeData _tvTheme(CyberpunkPalette palette, bool refinedFinish, bool quiet) {
+ThemeData _tvTheme(CyberpunkPalette palette, bool refinedFinish, bool quiet,
+    PageOpening opening) {
   // The Minimalist palette deliberately does NOT seed the app's whole
   // ColorScheme from its own primary/secondary the way every other
   // palette does — those two colors are reserved for the wordmark alone
@@ -285,6 +289,7 @@ ThemeData _tvTheme(CyberpunkPalette palette, bool refinedFinish, bool quiet) {
         // Titles on the left on every TV (Flutter centres them in Apple's
         // style on Apple TV; owner's photos: Settings didn't look like Android).
         appBarTheme: const AppBarTheme(centerTitle: false),
+        pageTransitionsTheme: opening.transitions,
         // Stock Material widgets (ListTile, SwitchListTile, SegmentedButton,
         // plain InkWell) default to a barely-visible focus overlay — fine at
         // arm's length with a mouse, not from a couch with a D-pad. Reported

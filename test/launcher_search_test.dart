@@ -11,9 +11,11 @@ import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_cache.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/launcher_channels.dart';
 import 'package:nox_iptv/services/launcher_search.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/utils/adult_groups.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -92,6 +94,47 @@ void main() {
       final lines = index.text.split('\n').where((l) => l.isNotEmpty);
       expect(lines.first, ' one two three\ta\tOne Two Three\t\t');
       expect(lines.length, 2);
+    });
+
+    test('live channels: the same text as with every logo looked at first', () {
+      const logos = [
+        null,
+        '',
+        'http://logo.example/a.png',
+        'https://logo.example/b.png?w=300&h=20',
+        'http://u:p@logo.example/c.png',
+        'http://panel.example/d.png?username=me&password=x',
+        'http://panel.example/e.png?API_KEY=abc',
+        'https://plex.example/f?X-Plex-Token=abc',
+        '/data/user/0/g.png',
+        'file:///sdcard/h.png',
+        'http://[broken/i.png',
+        'not a link\twith a tab',
+        'http://logo.example/j k.png?q=é',
+      ];
+      final channels = [
+        for (var i = 0; i < 400; i++)
+          _row(
+              'p::$i',
+              i % 5 == 0
+                  ? '★'
+                  : 'Channel ${i % 90}${i % 7 == 0 ? ' xxx' : ' HD'}',
+              image: logos[i % logos.length]),
+      ];
+      final before = LauncherSearch.indexLines((
+        rows: [
+          for (final r in channels)
+            if (!isAdultGroupName(r.name))
+              _row(r.id, r.name, image: LauncherChannels.safeImage(r.image)),
+        ],
+        max: 60,
+      ));
+      final now = LauncherSearch.liveLines((rows: channels, max: 60));
+      expect(before.count, 60);
+      expect(now.count, before.count);
+      expect(now.text, before.text);
+      expect(now.text, contains('http://logo.example/a.png'));
+      expect(now.text, isNot(contains('xxx')));
     });
 
     test('a name with nothing to search is left out', () {
@@ -242,15 +285,20 @@ void main() {
         'http://x/1.ts',
         '#EXTINF:-1 tvg-id="tsn1b" group-title="SPORTS HD",TSN 1',
         'http://x/1b.ts',
-        '#EXTINF:-1 tvg-id="cnn" group-title="NEWS",CNN',
+        '#EXTINF:-1 tvg-id="cnn" tvg-logo="http://logo.example/cnn.png" '
+            'group-title="NEWS",CNN',
         'http://x/2.ts',
         '#EXTINF:-1 tvg-id="hot" group-title="XXX",Hot TV',
         'http://x/3.ts',
+        '#EXTINF:-1 tvg-id="night" group-title="NEWS",Night 18+ One',
+        'http://x/3b.ts',
         '#EXTINF:-1 tvg-id="vault" group-title="VAULT",Vault One',
         'http://x/4.ts',
         '#EXTINF:-1 tvg-id="gone" group-title="HIDDEN",Hidden One',
         'http://x/5.ts',
-        '#EXTINF:-1 tvg-id="kids" group-title="KIDS",Cartoon Club',
+        '#EXTINF:-1 tvg-id="kids" '
+            'tvg-logo="http://panel.example/k.png?username=me&password=secret" '
+            'group-title="KIDS",Cartoon Club',
         'http://x/6.ts',
         '',
       ].join('\n'));
@@ -316,6 +364,15 @@ void main() {
       manager.openGroupLock('p', 'VAULT');
       await LauncherSearch.instance.refresh(force: true);
       expect(liveTitles(), ['TSN 1', 'CNN', 'Cartoon Club']);
+      // Only public pictures: a logo link with the playlist's login stays.
+      expect([
+        for (final line in file('live.tsv').split('\n'))
+          if (line.isNotEmpty) line.split('\t')[3],
+      ], [
+        '',
+        'http://logo.example/cnn.png',
+        ''
+      ]);
       final scope = jsonDecode(file('scope.json')) as Map<String, Object?>;
       expect(scope['playlists'], ['p']);
       expect(scope['catalogDb'], '${temp.path}/catalog.db');

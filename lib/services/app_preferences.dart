@@ -13,6 +13,7 @@ import '../utils/build_safe_notifier.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/hub_look.dart';
+import '../utils/page_opening.dart';
 import '../utils/poster_look.dart';
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
@@ -307,6 +308,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
 
   /// The top pill slides away while the remote is below it.
   bool get topPillSlides => mainTabs == 'pill_auto';
+
+  /// How a page opens and closes (per viewer, Android).
+  PageOpening pageOpening = PageOpening.standard;
 
   /// Live list / Timeline guide: the channel the remote stops on plays in
   /// the preview (opt-in, per viewer like the other guide settings).
@@ -1048,6 +1052,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
+    pageOpening = PageOpening.byId(_storage.getPageOpening());
     columnLines = _storage.getColumnLines();
     oledBlack = _storage.getOledBlack();
     frostTheme = _storage.getFrostTheme();
@@ -1157,6 +1162,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     guideCompact = _storage.getGuideCompact();
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
+    pageOpening = PageOpening.byId(_storage.getPageOpening());
     columnLines = _storage.getColumnLines();
     oledBlack = _storage.getOledBlack();
     frostTheme = _storage.getFrostTheme();
@@ -1294,6 +1300,12 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   void setMainTabs(String value) {
     mainTabs = value;
     _storage.setMainTabs(value);
+    notifyListeners();
+  }
+
+  void setPageOpening(PageOpening value) {
+    pageOpening = value;
+    _storage.setPageOpening(value.id);
     notifyListeners();
   }
 

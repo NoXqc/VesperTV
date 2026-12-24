@@ -602,7 +602,15 @@ class LauncherChannels {
       'password',
       'pass',
     };
-    for (final k in uri.queryParameters.keys) {
+    final Iterable<String> asked;
+    try {
+      asked = uri.queryParameters.keys;
+    } catch (_) {
+      // Broken escapes (`?a=%FF`): it can't be checked, so it isn't shown.
+      // It threw here, and one such logo stopped the whole update.
+      return null;
+    }
+    for (final k in asked) {
       if (secret.contains(k.toLowerCase())) return null;
     }
     return url;

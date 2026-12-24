@@ -86,6 +86,9 @@ void main() {
       expect(LauncherChannels.safeImage(null), isNull);
       expect(LauncherChannels.safeImage(''), isNull);
       expect(LauncherChannels.safeImage('/data/user/0/x.png'), isNull);
+      // Broken escapes: threw, and the launcher's rows were never sent.
+      expect(LauncherChannels.safeImage('http://logo.example/x.png?a=%FF'),
+          isNull);
       expect(LauncherChannels.safeImage('file:///sdcard/x.png'), isNull);
     });
   });

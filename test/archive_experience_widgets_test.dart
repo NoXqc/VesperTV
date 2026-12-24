@@ -17,6 +17,7 @@ import 'package:nox_iptv/widgets/archive_playback_settings.dart';
 import 'package:nox_iptv/widgets/tv_menu_tile.dart';
 import 'package:nox_iptv/widgets/archive_discovery_panel.dart';
 import 'package:nox_iptv/widgets/archive_row_settings.dart';
+import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:nox_iptv/services/archive_discovery_service.dart';
 
 const _fast = ArchiveSource(
@@ -52,6 +53,40 @@ class _Discovery extends ArchiveDiscoveryService {
   Future<List<ArchiveMeta>> credits(
           ArchivePerson person, String key, String language) async =>
       titles;
+}
+
+/// TMDB without a list for the title (as with no key).
+class _NoDiscovery extends ArchiveDiscoveryService {
+  @override
+  Future<ArchiveDiscovery> discover(
+          ArchiveMeta meta, String key, String language) async =>
+      const ArchiveDiscovery();
+}
+
+/// Media Hub with one row, half of it dramas; counts how often its rows are
+/// worked out.
+class _CountedHub extends ArchiveService {
+  _CountedHub(super.storage);
+  int asked = 0;
+
+  late final _row = ArchiveRow(
+      source: _fast,
+      catalog: const ArchiveCatalog(
+          type: ArchiveType.movie, id: 'popular', name: 'Popular'),
+      items: [
+        for (var i = 0; i < 16; i++)
+          ArchiveMeta(
+              id: 'tt${20 + i}',
+              type: ArchiveType.movie,
+              name: i.isEven ? 'Drama ${i ~/ 2}' : 'Comedy ${i ~/ 2}',
+              genres: [i.isEven ? 'Drama' : 'Comedy'])
+      ]);
+
+  @override
+  List<ArchiveRow> rows(ArchiveType type, {bool includeHidden = false}) {
+    asked++;
+    return [_row];
+  }
 }
 
 Future<StorageService> _storage() async {
@@ -300,6 +335,66 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     entry.dispose();
     top.dispose();
+    hub.dispose();
+  });
+
+  testWidgets('Left / Right in the genre row works out no rows again',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final storage = await _storage();
+    final hub = _CountedHub(storage);
+    final entry = FocusNode(debugLabel: 'discovery-entry');
+    await tester.pumpWidget(MultiProvider(
+        providers: [
+          Provider.value(value: storage),
+          ChangeNotifierProvider<ArchiveService>.value(value: hub)
+        ],
+        child: MaterialApp(
+            theme: ThemeData.dark(),
+            home: Scaffold(
+                body: SingleChildScrollView(
+                    child: ArchiveDiscoveryPanel(
+                        source: _fast,
+                        meta: const ArchiveMeta(
+                            id: 'tt1',
+                            name: 'A journey beyond',
+                            type: ArchiveType.movie,
+                            genres: ['Drama']),
+                        discovery: _NoDiscovery(),
+                        entryNode: entry,
+                        onReturn: () {}))))));
+    await tester.pumpAndSettle();
+    // No list from TMDB: the titles of its genre in Media Hub's rows.
+    expect(find.text('Explore this genre'), findsOneWidget);
+
+    String focused() => tester
+        .widget<PosterCard>(find.ancestor(
+            of: find.byElementPredicate(
+                (e) => e == FocusManager.instance.primaryFocus!.context),
+            matching: find.byType(PosterCard)))
+        .title;
+    entry.requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(focused(), 'Drama 0');
+    final asked = hub.asked;
+    for (var i = 1; i <= 9; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      // The row's last card keeps the remote.
+      expect(focused(), 'Drama ${i > 7 ? 7 : i}');
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(focused(), 'Drama 6');
+    expect(hub.asked, asked, reason: 'only a build works the rows out');
+
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    entry.dispose();
     hub.dispose();
   });
 

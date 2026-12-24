@@ -678,8 +678,11 @@ class _SearchScreenState extends State<SearchScreen> {
     // query matches, in their own order, unless the query names a slot
     // ("TSN+ 05"): "TSN" lists TSN 1-5 first, not 300 slots (owner,
     // 2026-12-16). The list cap then keeps the real ones.
-    final found = rankSearchChannels(all, search,
-        slotsLast: slotsLast, named: (c) => (_named(c).$2, _named(c).$3));
+    final found =
+        rankSearchChannels(all, search, slotsLast: slotsLast, named: (c) {
+      final (_, folded, isSlot) = _named(c);
+      return (folded, isSlot);
+    });
     _localMatches[category] = (signature, found);
     return found;
   }
@@ -883,6 +886,9 @@ class _SearchScreenState extends State<SearchScreen> {
     // PlaylistManager.searchVisibleVod's doc comment for why a direct DB
     // search has no hidden-group awareness at all.
     final vod = await playlist.searchVisibleVod(query, playlistIds);
+    // Another word meanwhile: its own search waits for this one to end, and
+    // an old word's shows would only be thrown away below.
+    if (!mounted || _query.trim() != query) return;
     final series = await playlist.searchVisibleSeries(query, playlistIds);
     // The query field may have moved on to something else (or been
     // cleared) by the time this actually returns — a stale result
@@ -1899,13 +1905,12 @@ class _SearchScreenState extends State<SearchScreen> {
   /// building and scrolling are involved).
   /// A live result's source line: its playlist (2+ playlists), and "Hidden"
   /// in front when Search in hidden groups found it in a group the viewer
-  /// hid (the TV tab doesn't list it).
-  String? _liveSource(Channel c) {
+  /// hid (the TV tab doesn't list it). [hiddenGroups] =
+  /// [PlaylistManager.searchesHiddenGroups], read once for the whole row.
+  String? _liveSource(Channel c, PlaylistManager playlist,
+      {required bool hiddenGroups}) {
     final name = _sourceNames?[c.playlistId];
-    final playlist = context.read<PlaylistManager>();
-    if (!playlist.searchesHiddenGroups || !playlist.isInHiddenGroup(c)) {
-      return name;
-    }
+    if (!hiddenGroups || !playlist.isInHiddenGroup(c)) return name;
     return name == null ? tr('Hidden') : '${tr('Hidden')} · $name';
   }
 
@@ -1913,11 +1918,12 @@ class _SearchScreenState extends State<SearchScreen> {
   /// apart here; movies and shows group, [_buildTitleRow]).
   _ResultRow _buildChannelRow(int rowIndex, String label, List<Channel> items) {
     final rowKey = _rowKey('local_$label');
+    final playlist = context.read<PlaylistManager>();
+    final hiddenGroups = playlist.searchesHiddenGroups;
     if (_isList('live')) {
       final shown =
           items.length > _listMax ? items.sublist(0, _listMax) : items;
       final nodes = [for (final c in shown) _itemNode('live|${c.id}')];
-      final playlist = context.read<PlaylistManager>();
       return _ResultRow(
         label,
         rowKey,
@@ -1929,7 +1935,8 @@ class _SearchScreenState extends State<SearchScreen> {
               channel: shown[i],
               focusNode: nodes[i],
               scale: _scale,
-              source: _liveSource(shown[i]),
+              source:
+                  _liveSource(shown[i], playlist, hiddenGroups: hiddenGroups),
               starred: playlist.isChannelFavorited(shown[i].id),
               onTap: () => _openChannel(shown[i]),
               onHold: () => _toggleChannelFavorite(shown[i]),
@@ -1955,16 +1962,15 @@ class _SearchScreenState extends State<SearchScreen> {
           key: ValueKey('${label}_${items[i].id}'),
           focusNode: i == 0 ? firstFocusNode : null,
           title: items[i].name,
-          sourceLabel: _liveSource(items[i]),
+          sourceLabel:
+              _liveSource(items[i], playlist, hiddenGroups: hiddenGroups),
           imageUrl: items[i].logoUrl,
           // Logos: as wide as a poster (so the name gets the same size),
           // a short box.
           cardWidth: _cardWidth,
           cardPosterHeight: 64 * _scale,
           fit: BoxFit.contain,
-          isFavorite: context.read<PlaylistManager>().isChannelFavorited(
-                items[i].id,
-              ),
+          isFavorite: playlist.isChannelFavorited(items[i].id),
           onToggleFavorite: () => _toggleChannelFavorite(items[i]),
           onTap: () => _openChannel(items[i]),
           onFocusGained: () {

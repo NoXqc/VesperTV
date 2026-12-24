@@ -149,7 +149,19 @@ class NewsService extends ChangeNotifier {
   bool _bankLoaded = false;
   bool get bankLoaded => _bankLoaded;
 
-  NewsPrefs get prefs => NewsPrefs.parse(_storage.getNewsPrefs());
+  /// Read from the saved text once, and again when that text is another one
+  /// (a change here or from sync, another profile): one step in the News tab
+  /// reads it dozens of times.
+  NewsPrefs get prefs {
+    final raw = _storage.getNewsPrefs();
+    final kept = _prefsKept;
+    if (kept != null && kept.$1 == raw) return kept.$2;
+    final parsed = NewsPrefs.parse(raw);
+    _prefsKept = (raw, parsed);
+    return parsed;
+  }
+
+  (String?, NewsPrefs)? _prefsKept;
 
   Future<void> setPrefs(NewsPrefs value) async {
     await _storage.setNewsPrefs(value.encode());

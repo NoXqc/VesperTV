@@ -142,6 +142,7 @@ import 'services/viewer_profile_service.dart';
 import 'models/cyberpunk_palette.dart';
 import 'utils/app_store.dart';
 import 'utils/constants.dart';
+import 'utils/page_opening.dart';
 import 'utils/startup_routes.dart';
 import 'utils/route_observer.dart';
 import 'utils/splash_greeting.dart';
@@ -3013,7 +3014,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     if (_remoteOnly) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: _appTheme(_preferences.palette, false),
+        theme:
+            _appTheme(_preferences.palette, false, _preferences.pageOpening),
         home: const VesperRemoteScreen(fromShortcut: true),
       );
     }
@@ -3155,7 +3157,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             locale: L10n.locale,
             supportedLocales: L10n.supportedLocales,
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            theme: _appTheme(prefs.palette, prefs.isTelevision),
+            theme: _appTheme(
+                prefs.palette, prefs.isTelevision, prefs.pageOpening),
             // Play on TV's "pick a profile first" shows here too. A remote
             // assistance session goes on here (a Back at the root, a
             // relock): the helper still sees it, Mom still sees the bar.
@@ -3269,7 +3272,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           // remove the toggle". No `darkTheme`/`themeMode` at all, so
           // there's nothing for a system-level light-mode change to flip.
           theme: RefinedFinish.apply(
-              _appTheme(prefs.palette, prefs.isTelevision), prefs.refinedFinish,
+              _appTheme(prefs.palette, prefs.isTelevision, prefs.pageOpening),
+              prefs.refinedFinish,
               quiet: prefs.quietFocus,
               rim: prefs.palette.rimLight),
           routes: {Navigator.defaultRouteName: _buildTvRoot},
@@ -3281,10 +3285,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// The app's theme. On a TV box its filled buttons take the TV look
   /// (`tvFilledButtonStyle`): screens outside `withTvThemeIfNeeded` kept a
   /// solid pastel fill that looked focused when it wasn't. Cached per
-  /// palette: a theme built in `build` must come back equal (CLAUDE.md §10
+  /// palette and [PageOpening] (every page route reads this theme's): a
+  /// theme built in `build` must come back equal (CLAUDE.md §10
   /// "Frame cost on weak boxes" (2)).
-  static ThemeData _appTheme(CyberpunkPalette palette, bool tv) {
-    final key = (palette, tv);
+  static ThemeData _appTheme(
+      CyberpunkPalette palette, bool tv, PageOpening opening) {
+    final key = (palette, tv, opening);
     final cached = _appThemes[key];
     if (cached != null) return cached;
     if (_appThemes.length >= 16) _appThemes.clear();
@@ -3293,6 +3299,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       brightness: Brightness.dark,
       colorScheme: scheme,
       useMaterial3: true,
+      pageTransitionsTheme: opening.transitions,
       filledButtonTheme:
           tv ? FilledButtonThemeData(style: tvFilledButtonStyle(scheme)) : null,
       // TVs: titles on the left (Apple TV centred them, iPhone style).
@@ -3300,7 +3307,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     );
   }
 
-  static final _appThemes = <(CyberpunkPalette, bool), ThemeData>{};
+  static final _appThemes = <(CyberpunkPalette, bool, PageOpening), ThemeData>{};
 
   /// Same rule as TvHomeScreen's one-column phone layout (`_compact`).
   static bool _isPortraitPhone(BuildContext context) {

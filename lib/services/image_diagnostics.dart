@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
@@ -32,6 +34,13 @@ class ImageDiagnostics {
 }
 
 class DiagnosticImageFileService extends HttpFileService {
+  DiagnosticImageFileService(
+      {@visibleForTesting this.refusalLimit = const Duration(seconds: 10)});
+
+  /// How long a refusal's page may take to come in ([_drop]).
+  final Duration refusalLimit;
+  static const _refusalBytes = 64 * 1024;
+
   @override
   Future<FileServiceResponse> get(String url,
       {Map<String, String>? headers}) async {
@@ -40,11 +49,42 @@ class DiagnosticImageFileService extends HttpFileService {
       if (response.statusCode >= 400) {
         ImageDiagnostics.failure(url, const ImageHttpFailure(),
             status: response.statusCode);
+        _drop(response);
       }
       return response;
     } catch (error) {
       ImageDiagnostics.failure(url, error);
       rethrow;
+    }
+  }
+
+  /// Reads a refused picture's answer away. The cache throws on the status
+  /// alone and never reads the page behind it, and an answer nobody reads
+  /// keeps its connection open: each missing logo left one behind, and the
+  /// next one opened another. Never waited for; a long or slow page is cut,
+  /// which closes its connection.
+  void _drop(FileServiceResponse response) {
+    var bytes = 0;
+    Timer? limit;
+    late final StreamSubscription<List<int>> body;
+    void cut() {
+      limit?.cancel();
+      body.cancel().ignore();
+    }
+
+    body = response.content.listen(
+      (chunk) {
+        bytes += chunk.length;
+        if (bytes > _refusalBytes) cut();
+      },
+      onError: (_) => limit?.cancel(),
+      onDone: () => limit?.cancel(),
+      cancelOnError: true,
+    );
+    if ((response.contentLength ?? 0) > _refusalBytes) {
+      cut();
+    } else {
+      limit = Timer(refusalLimit, cut);
     }
   }
 }

@@ -1,5 +1,6 @@
 import 'poster_look_screen.dart';
 import '../../utils/hub_look.dart';
+import '../../utils/page_opening.dart';
 import '../../utils/phone_layout.dart';
 import 'dart:async';
 import 'dart:io';
@@ -839,6 +840,22 @@ class SettingsCatalog {
               ],
               selected: prefs.mainTabs,
               onPick: prefs.setMainTabs),
+          // Interface speed audit, 2026-12-23 (SHELL-2): a lighter way in
+          // for weak boxes, the owner's to compare. Android only.
+          if (PageOpening.supported)
+            SettingsChoice(
+                id: 'page_opening',
+                icon: Icons.animation,
+                title: tr('Page opening'),
+                help: tr(
+                    'How pages open and close. Standard: they slide and fade in. Short fade: a quick fade with no slide, lighter for a slow box. Instant: no animation. Just for this profile.'),
+                options: [
+                  SettingsOption(PageOpening.standard.id, tr('Standard')),
+                  SettingsOption(PageOpening.shortFade.id, tr('Short fade')),
+                  SettingsOption(PageOpening.instant.id, tr('Instant')),
+                ],
+                selected: prefs.pageOpening.id,
+                onPick: (v) => prefs.setPageOpening(PageOpening.byId(v))),
           // Owner, 2026-12-03 (a photo of a music app on an iPhone): "frosted
           // but see through ... an option in appearance". Phones only
           // (FrostedTabBar): a tablet's or a TV's layout has no tab pill.

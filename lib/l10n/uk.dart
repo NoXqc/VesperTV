@@ -1305,6 +1305,11 @@ const Map<String, String> kUk = {
   "Quiet": "Стриманий",
   "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
       "Як виглядає вибраний елемент. Стриманий: легке підняття з тонким контуром і світлим відтінком, без сяйва й золотої рамки, без Вишуканого оформлення. Лише для цього профілю.",
+  "Page opening": "Відкриття сторінок",
+  "Short fade": "Коротка плавна поява",
+  "Instant": "Миттєво",
+  "How pages open and close. Standard: they slide and fade in. Short fade: a quick fade with no slide, lighter for a slow box. Instant: no animation. Just for this profile.":
+      "Як відкриваються й закриваються сторінки. Стандартний: зсуваються й плавно з'являються. Коротка плавна поява: швидка поява без зсуву, легша для повільної приставки. Миттєво: без анімації. Лише для цього профілю.",
   "Cleared — TMDB sorting is now off": "Очищено — сортування TMDB вимкнено",
   "Saved — key verified with TMDB ✓": "Збережено — ключ перевірено в TMDB ✓",
   "Saved, but TMDB rejected this key — double-check it's correct":
