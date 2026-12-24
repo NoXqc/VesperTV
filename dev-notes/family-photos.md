@@ -73,7 +73,6 @@ backups (`StorageService._transferSkipPrefixes`). TV: `senders`, `removed`, `tak
 the card: it can still see whether the TV is open, its photos are refused. A phone of the home that never met the TV on the Wi-Fi can't
 send from elsewhere (the page shows it as off) until it did, or a code. The four digits are confirmed on the TV only: the phone shows them
 (`onCheck`) but takes the TV's yes without a question of its own, so somebody who controls the server could pass for the TV to a person who
-doesn't compare the numbers. Android's own cloud backup isn't turned off for the app's
-folder in the manifest (as before this feature): the album could be in it.
+doesn't compare the numbers.
 
 Tests: family_photos_wire_test, family_photos_transport_test (real loopback sockets + a made-up relay), tools/pair_relay/test_photo_link.py.

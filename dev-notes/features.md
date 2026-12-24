@@ -3159,3 +3159,30 @@ profile 8 decoder and none for 7, on a Dolby Vision TV. Anything unexpected = HD
 does it with AetherEngine; computers: no. How it works, what was checked and what only a box can show:
 dev-notes/dolby-vision-profile7.md. Tests: dolby_vision_7_test (Dart), DolbyVisionRpuTest,
 DolbyVisionProfile7Test, DolbyVisionPlaybackTest (native). Not run on a box yet.
+
+## Family photos (2026-12-23, `claude/family-photos`)
+
+Owner: "I like family photo we'd have to find a way to first, not store them on the Vps and two store them in the app so they can have an
+album and also use them as *screen saver* alongside the sleep timer", "a small pop-up when the *receiver* gets a photo", "Family photo could
+sit in More and have a row in home if wanted", "And a toggle : turn family photo off".
+
+- A phone (Android, iPhone) sends a photo with a few words to one or more TVs; it lands in an album in the app on the TV (TV boxes, Apple
+  TV, computers). How it travels, who may send, codes, limits: **dev-notes/family-photos.md**. On the same Wi-Fi without any server; from
+  elsewhere through the relay's memory, sealed (`tools/pair_relay/photo_link.py`: not deployed until the owner says so; without it the app
+  uses the Wi-Fi only).
+- **One switch** (`FamilyPhotos.on`, this device only; on to start, off on computers): off = nothing in or out, no pop-up, no show, no entry
+  in More, no row on Home. The photos stay. New parts ask `FamilyPhotos.instance.takes` (a TV) / `on` each time; `onSwitched` opens and
+  closes the door.
+- **Where it is:** More > Family photos (id `photos`, hold OK = Move to tabs, a badge "3 new"), the phone's menu; Settings > Backup & devices
+  > Family photos; Home row `HomeRowKind.familyPhotos` (hidden to start, per profile). `openFamilyPhotos` / `openFamilyPhoto` /
+  `lookAtNewPhotos` (screens/family_photos/family_photos_open.dart) open the pages: use them.
+- **The pop-up** (`FamilyHello`): over whatever plays, once the remote rested 3 s, never over a dialog, a PIN, typing or its own pages; its
+  buttons are deaf for 0.8 s (an OK already on its way answers nothing); it leaves after 20 s, the photo stays marked new.
+- **The show** (`FamilyShow`, `FamilyShowStarter`): after the Sleep timer, or when nothing plays and nobody touched the remote. The press that
+  ends it does nothing else: `ScreenSaver.owns(event)` is asked first by the handlers that act on keys from anywhere (a new one asks too).
+- The pictures are files: `HdNetworkImage` takes `file:` addresses (Home row, album), decoded at their box size like the others.
+- Android's own backup (the Google account, a new phone) leaves both photo folders out: res/xml/backup_rules.xml, data_extraction_rules.xml;
+  everything else goes as before.
+- Shared Dart, every platform. The pickers are native: Android's photo picker (`vespertv/family_photos`), iPhone's.
+- Tests: family_album, family_hello, family_photo_settings, family_album_screen, family_photo_view, family_photo_maker, family_show,
+  family_show_starter, family_photos_wire, family_photos_transport, home_rows, `tools/pair_relay/test_photo_link.py`.
