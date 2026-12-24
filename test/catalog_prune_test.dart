@@ -84,6 +84,70 @@ void main() {
         for (final c in await catalog.getVodCategory(playlist, category)) c.name
       ];
 
+  // Counted one playlist at a time, so what the viewer asks for never waits
+  // for a count of the whole catalog. The numbers are the whole count's.
+  test('counts per category, one playlist at a time', () async {
+    await catalog.upsertVodCategory('p', 'Action',
+        [_movie('p', '1', 'War', 'Action'), _movie('p', '2', 'Up', 'Action')]);
+    await catalog
+        .upsertVodCategory('p', 'Kids', [_movie('p', '3', 'Cars', 'Kids')]);
+    await catalog
+        .upsertVodCategory('q', 'Action', [_movie('q', '1', 'War', 'Action')]);
+    await catalog
+        .upsertSeriesCategory('q', 'Drama', [_show('q', 1, 'Lost', 'Drama')]);
+
+    expect(await catalog.categoryCounts('vod_channels', ['p', 'q', 'none']), {
+      'p\u0000Action': 2,
+      'p\u0000Kids': 1,
+      'q\u0000Action': 1,
+    });
+    expect(await catalog.categoryCounts('vod_channels', {'q'}),
+        {'q\u0000Action': 1});
+    expect(await catalog.categoryCounts('series_items', ['p', 'q']),
+        {'q\u0000Drama': 1});
+    expect(await catalog.rowCounts('p'), (3, 0));
+    expect(await catalog.rowCounts('q'), (1, 1));
+    expect(await catalog.rowCounts('none'), (0, 0));
+  });
+
+  test('the groups column counts turned-off and newly added playlists too',
+      () async {
+    await catalog
+        .upsertVodCategory('p', 'Action', [_movie('p', '1', 'War', 'Action')]);
+    await catalog
+        .upsertVodCategory('late', 'New', [_movie('late', '1', 'Up', 'New')]);
+    SharedPreferences.setMockInitialValues({});
+    final storage = _DirStorage(temp);
+    await storage.init();
+    PlaylistProfile playlist(String id, {bool enabled = true}) =>
+        PlaylistProfile(
+            id: id,
+            name: id,
+            mode: 'xtream',
+            enabled: enabled,
+            sortOrder: 0,
+            createdAt: DateTime(2026));
+    await storage.setPlaylists([playlist('p', enabled: false)]);
+    final manager = PlaylistManager(storage, catalog);
+    addTearDown(manager.dispose);
+    await manager.init();
+
+    Future<int?> settled(String id, String group) async {
+      for (var i = 0; i < 100; i++) {
+        final n = manager.browseGroupCount('vod', id, group);
+        if (n != null) return n;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      return null;
+    }
+
+    expect(await settled('p', 'Action'), 1);
+    // Its rows are already there: nothing is written when it comes.
+    expect(manager.browseGroupCount('vod', 'late', 'New'), isNull);
+    await manager.addPlaylist(playlist('late', enabled: false));
+    expect(await settled('late', 'New'), 1);
+  });
+
   group('pruneUnlistedCategories', () {
     setUp(() async {
       await catalog.upsertVodCategory(

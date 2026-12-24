@@ -775,21 +775,17 @@ class CatalogDatabase {
     }
   }
 
-  /// Rows per playlist: `vod_channels` / `series_items` (Send log only).
-  Future<Map<String, (int, int)>> rowCounts() async {
+  /// Rows of one playlist: `vod_channels`, `series_items` (Send log only).
+  Future<(int, int)> rowCounts(String playlistId) async {
     final db = await _database;
-    final out = <String, (int, int)>{};
-    for (final (i, table) in ['vod_channels', 'series_items'].indexed) {
+    Future<int> of(String table) async {
       final rows = await db.rawQuery(
-          'SELECT playlist_id, COUNT(*) AS cnt FROM $table GROUP BY playlist_id');
-      for (final r in rows) {
-        final id = r['playlist_id'] as String;
-        final n = r['cnt'] as int? ?? 0;
-        final old = out[id] ?? (0, 0);
-        out[id] = i == 0 ? (n, old.$2) : (old.$1, n);
-      }
+          'SELECT COUNT(*) AS cnt FROM $table WHERE playlist_id = ?',
+          [playlistId]);
+      return rows.first['cnt'] as int? ?? 0;
     }
-    return out;
+
+    return (await of('vod_channels'), await of('series_items'));
   }
 
   /// `ALTER TABLE ... ADD COLUMN` has no `IF NOT EXISTS` in SQLite, and
@@ -1167,22 +1163,30 @@ class CatalogDatabase {
   /// re-read.
   int writeGeneration = 0;
 
-  /// Items per category of every playlist, keyed `playlistId` + `\u0000` +
-  /// category name — [table] is `vod_channels` or `series_items`. One
-  /// grouped query (group counts in the Movies/TV Shows groups column).
-  Future<Map<String, int>> categoryCounts(String table) =>
-      PerfDiagnostics.timed(
-          'categoryCounts $table', () => _categoryCounts(table));
-
-  Future<Map<String, int>> _categoryCounts(String table) async {
+  /// Items per category of [playlistIds], keyed `playlistId` + `\u0000` +
+  /// category name — [table] is `vod_channels` or `series_items` (group
+  /// counts in the Movies/TV Shows groups column).
+  ///
+  /// One read per playlist: the catalog answers one read at a time, and one
+  /// count over every playlist (~742k movies) kept everything the viewer
+  /// asked for waiting 4.8 s on a Homatics.
+  Future<Map<String, int>> categoryCounts(
+      String table, Iterable<String> playlistIds) async {
     assert(table == 'vod_channels' || table == 'series_items');
     final db = await _database;
-    final rows = await db.rawQuery(
-        'SELECT playlist_id, category_name, COUNT(*) AS cnt FROM $table GROUP BY playlist_id, category_name');
-    return {
-      for (final r in rows)
-        '${r['playlist_id']}\u0000${r['category_name']}': r['cnt'] as int? ?? 0
-    };
+    final out = <String, int>{};
+    for (final id in playlistIds.toSet()) {
+      final rows = await PerfDiagnostics.timed(
+          'categoryCounts $table',
+          () => db.rawQuery(
+              'SELECT category_name, COUNT(*) AS cnt FROM $table '
+              'WHERE playlist_id = ? GROUP BY category_name',
+              [id]));
+      for (final r in rows) {
+        out['$id\u0000${r['category_name']}'] = r['cnt'] as int? ?? 0;
+      }
+    }
+    return out;
   }
 
   /// Replaces one category's movies. [sig]: what they were made from; when

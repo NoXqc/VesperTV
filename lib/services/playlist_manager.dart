@@ -5069,6 +5069,9 @@ class PlaylistManager extends ChangeNotifier {
   Map<String, int> _vodCounts = const {};
   Map<String, int> _seriesCounts = const {};
   int _catalogCountsGen = -1;
+
+  /// The playlists [_vodCounts] / [_seriesCounts] were read for.
+  Set<String> _catalogCountsOf = const {};
   bool _catalogCountsLoading = false;
   DateTime _catalogCountsAt = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -5094,15 +5097,24 @@ class PlaylistManager extends ChangeNotifier {
   /// writes category after category).
   void _refreshCatalogCounts() {
     final gen = _catalogDb.writeGeneration;
-    if (_catalogCountsLoading || gen == _catalogCountsGen) return;
+    if (_catalogCountsLoading ||
+        (gen == _catalogCountsGen &&
+            _sessions.every((s) => _catalogCountsOf.contains(s.profile.id)))) {
+      return;
+    }
     final wait = const Duration(seconds: 3) -
         DateTime.now().difference(_catalogCountsAt);
     _catalogCountsLoading = true;
     Future.delayed(wait.isNegative ? Duration.zero : wait, () async {
       final gen = _catalogDb.writeGeneration;
       try {
-        _vodCounts = await _catalogDb.categoryCounts('vod_channels');
-        _seriesCounts = await _catalogDb.categoryCounts('series_items');
+        // Turned-off ones too: turning one on writes nothing, so nothing
+        // would count it then.
+        final playlists = {for (final s in _sessions) s.profile.id};
+        _catalogCountsOf = playlists;
+        _vodCounts = await _catalogDb.categoryCounts('vod_channels', playlists);
+        _seriesCounts =
+            await _catalogDb.categoryCounts('series_items', playlists);
       } catch (e) {
         debugPrint('PlaylistManager: group counts failed: $e');
       }
@@ -5895,10 +5907,9 @@ class PlaylistManager extends ChangeNotifier {
 
   /// Send log, once: how big each playlist is (`CatalogSize:`).
   Future<void> logCatalogSize() async {
-    final rows =
-        await PerfDiagnostics.timed('rowCounts', () => _catalogDb.rowCounts());
-    for (final s in _sessions) {
-      final (vod, series) = rows[s.profile.id] ?? (0, 0);
+    for (final s in [..._sessions]) {
+      final (vod, series) = await PerfDiagnostics.timed(
+          'rowCounts', () => _catalogDb.rowCounts(s.profile.id));
       debugPrint('CatalogSize: playlist=${s.profile.id} '
           'enabled=${s.profile.enabled} xtream=${s.isXtream} '
           'live=${s.liveChannels.length} all=${s.channels.length} '

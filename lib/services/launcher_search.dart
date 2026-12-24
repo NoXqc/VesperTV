@@ -257,7 +257,8 @@ class LauncherSearch {
   /// Rows of [table] the launcher may list (the catalog's category counts).
   Future<int> _catalogCount(String table, LauncherSearchScope scope) async {
     try {
-      final counts = await _catalog?.categoryCounts(table) ?? const {};
+      final counts =
+          await _catalog?.categoryCounts(table, scope.playlists) ?? const {};
       var total = 0;
       counts.forEach((key, count) {
         final cut = key.indexOf('\u0000');
