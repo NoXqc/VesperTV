@@ -691,4 +691,10 @@ own beside Overview since 2026-12-24 (below).
   - The tab (`SyncTab.map`, `sync_map_preview.dart`) shows the map as a still picture: a whole page drawn small in a
     `FittedBox`, no focus, no clicks inside. Open the map, OK on the tab or a click on the picture opens the page (the map
     needs the whole screen: 680 x 400 at least); a phone goes straight to its cards. Overview's row is gone.
-Tests: sync_map_test (23), sync_tabs_test (the tab), sync_map_screen_test (15; `SYNC_MAP_SHOTS=<folder>` also saves pictures of the page), orbit_view_test.
+- **Orbit: OK on a planet goes to its playlists (2026-12-24, box build 1432).** Owner: "it's not easy to access the playlist.
+  Clicking OK on a planet should move focus into the playlist". OK used to take the profile off. Now OK goes in
+  (`_toPlaylists`: the moon the remote was on last, or a notice why there are none), **Back** on a moon goes back to its
+  planet (the page's own Back button always leaves), and a **held OK** or a long press puts the planet on / takes it off
+  (`_okKey`: 550 ms and the remote's repeats, as `HoldToActivate`). Constellation keeps OK = its check box, Right = the
+  playlists.
+Tests: sync_map_test (23), sync_tabs_test (the tab), sync_map_screen_test (17; `SYNC_MAP_SHOTS=<folder>` also saves pictures of the page), orbit_view_test.

@@ -210,6 +210,17 @@ void main() {
     }
   }
 
+  Future<void> hold(WidgetTester tester) async {
+    const key = LogicalKeyboardKey.select;
+    await tester.sendKeyDownEvent(key);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.sendKeyRepeatEvent(key);
+    }
+    await tester.sendKeyUpEvent(key);
+    await tester.pumpAndSettle();
+  }
+
   const up = LogicalKeyboardKey.arrowUp, down = LogicalKeyboardKey.arrowDown;
   const left = LogicalKeyboardKey.arrowLeft;
   const right = LogicalKeyboardKey.arrowRight, ok = LogicalKeyboardKey.select;
@@ -316,6 +327,13 @@ void main() {
     expect(at().zone, SyncMapZone.branches);
     await press(tester, [up]);
     expect(at().zone, SyncMapZone.branches);
+    // Nor OK, which says why.
+    await press(tester, [down]);
+    expect(hint(tester), startsWith('Pixel keeps its own playlists. · '));
+    await press(tester, [ok]);
+    expect(at().zone, SyncMapZone.branches);
+    expect(find.text('1 change to save'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
     await press(tester, [down, ok]);
     expect(at().zone, isNot(SyncMapZone.lists));
     // From a moon to a device that has none: on its planet's level or lower.
@@ -390,6 +408,75 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Owner, 2026-12-24: "Clicking OK on a planet should move focus into the
+  // playlist".
+  testWidgets('Orbit: OK goes in to the playlists, Back comes out',
+      (tester) async {
+    await pump(tester, look: SyncMapLook.orbit);
+    SyncMapCursor at() =>
+        tester.widget<OrbitView>(find.byType(OrbitView)).view.cursor;
+    // The device, its first profile, that profile's playlists.
+    await press(tester, [ok]);
+    expect(at().zone, SyncMapZone.branches);
+    await press(tester, [right, ok]);
+    expect((at().zone, at().branch, at().list), (SyncMapZone.lists, 1, 0));
+    expect(find.byKey(const ValueKey('map-save')), findsNothing,
+        reason: 'the profile stays on the device');
+    await press(tester, [down, ok]);
+    expect(find.text('1 change to save'), findsOneWidget);
+    // Back: its planet, then the page's question.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect((at().zone, at().branch), (SyncMapZone.branches, 1));
+    expect(find.text('Save your changes?'), findsNothing);
+    // The same playlist again, and off.
+    await press(tester, [ok]);
+    expect((at().zone, at().list), (SyncMapZone.lists, 1));
+    await press(tester, [ok]);
+    expect(find.byKey(const ValueKey('map-save')), findsNothing);
+    // The page's own button leaves from a moon too.
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.byType(SyncMapScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Orbit: a held OK, or a long press, puts on and takes off',
+      (tester) async {
+    await pump(tester, look: SyncMapLook.orbit);
+    SyncMapCursor at() =>
+        tester.widget<OrbitView>(find.byType(OrbitView)).view.cursor;
+    await press(tester, [right, up, right]);
+    await hold(tester);
+    expect(find.text('Bedroom: without Bella'), findsOneWidget);
+    expect(at().zone, SyncMapZone.branches, reason: 'letting go does nothing');
+    await hold(tester);
+    expect(find.byKey(const ValueKey('map-save')), findsNothing);
+    // A press a busy box hands over late: no repeats, so not a hold.
+    await tester.sendKeyDownEvent(ok);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.sendKeyUpEvent(ok);
+    await tester.pumpAndSettle();
+    expect(at().zone, SyncMapZone.lists);
+    expect(find.byKey(const ValueKey('map-save')), findsNothing);
+    // OK held on the device: on its planet, and no further.
+    await press(tester, [left, down]);
+    expect(at().zone, SyncMapZone.roots);
+    await hold(tester);
+    expect(at().zone, SyncMapZone.branches);
+    expect(find.byKey(const ValueKey('map-save')), findsNothing);
+    // A long press on another planet goes there and takes it off.
+    await tester.longPress(find.text('Kids'));
+    await tester.pumpAndSettle();
+    expect((at().zone, at().branch), (SyncMapZone.branches, 2));
+    expect(find.text('Bedroom: without Kids'), findsOneWidget);
+    // A click goes in.
+    await tester.tap(find.text('Kids'));
+    await tester.pumpAndSettle();
+    expect(at().zone, SyncMapZone.lists);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('from the profiles: Orbit', (tester) async {
     await pump(tester, look: SyncMapLook.orbit, start: SyncMapStart.profiles);
     SyncMapCursor at() =>
@@ -399,10 +486,11 @@ void main() {
     await shot(tester, 'profiles-orbit-1');
     // Bella, then the bedroom, off.
     await press(tester, [right, up, right]);
-    expect(hint(tester), 'OK: take Bella off Bedroom · Up: its playlists');
-    await press(tester, [ok]);
+    expect(hint(tester), 'OK: its playlists · Hold OK: take Bella off Bedroom');
+    await hold(tester);
     expect(find.text('Bedroom: without Bella'), findsOneWidget);
     expect(find.text('Not shown'), findsOneWidget);
+    expect(hint(tester), 'OK: its playlists · Hold OK: put Bella on Bedroom');
     await shot(tester, 'profiles-orbit-2');
     // The phone keeps its own playlists: no moons to go to.
     await press(tester, [right, up]);
@@ -431,7 +519,7 @@ void main() {
       await press(tester,
           orbit ? [right, up, right, right] : [down, right, down, down]);
       expect((at().root, at().branch), (1, 2));
-      await press(tester, [ok]);
+      orbit ? await hold(tester) : await press(tester, [ok]);
       expect(find.text('Bedroom: without Kids'), findsOneWidget);
       // Up to the page's bar: Back, the start, the look, side by side.
       while (hint(tester).isNotEmpty) {

@@ -18,7 +18,8 @@ class SyncMapView {
       required this.cursor,
       required this.focused,
       required this.onPoint,
-      required this.onPress});
+      required this.onPress,
+      this.onHold});
 
   final SyncMapDraft draft;
 
@@ -34,8 +35,12 @@ class SyncMapView {
   final ValueChanged<SyncMapCursor> onPoint;
 
   /// OK, or a click on what the cursor is on: connect / disconnect (a
-  /// root: on to its branches).
+  /// root: on to its branches; a planet of Orbit: on to its playlists).
   final VoidCallback onPress;
+
+  /// A long press on a box that OK goes on from ([tap]'s `holds`): connect /
+  /// disconnect it, as a held OK does.
+  final ValueChanged<SyncMapCursor>? onHold;
 
   SyncMapData get data => draft.data;
 
@@ -46,6 +51,7 @@ class SyncMapView {
           {required String label,
           bool? checked,
           bool selected = false,
+          bool holds = false,
           required Widget child}) =>
       Semantics(
         button: true,
@@ -56,11 +62,13 @@ class SyncMapView {
         focused: focused && at == cursor,
         excludeSemantics: true,
         onTap: () => _press(at),
+        onLongPress: holds ? () => onHold?.call(at) : null,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => _press(at),
+              onLongPress: holds ? () => onHold?.call(at) : null,
               child: child),
         ),
       );

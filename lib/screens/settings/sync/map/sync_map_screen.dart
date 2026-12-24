@@ -81,6 +81,12 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
   /// cursor: a place on one start's map means something else on the other's.
   SyncMapStart _start = SyncMapStart.devices;
 
+  /// OK is down on a planet of Orbit: let go = its playlists, held = on or
+  /// off. As HoldToActivate, a hold needs the remote's repeats too: a busy
+  /// box hands a quick press over late.
+  bool _okDown = false, _okRepeats = false;
+  Timer? _okHeld;
+
   @override
   void initState() {
     super.initState();
@@ -97,6 +103,7 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     _viewers.removeListener(_changed);
     _playlists.removeListener(_changed);
     _draft?.dispose();
+    _okHeld?.cancel();
     for (final n in [_map, _back, _startNode, _lookNode, _retry]) {
       n.dispose();
     }
@@ -236,11 +243,7 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
         setState(() => _cursor =
             _settled(at.to(SyncMapZone.branches, branch: _firstBranch(at))));
       case SyncMapZone.branches:
-        if (b == null) return;
-        final device = tree.device(at.root, b);
-        final profile = tree.profile(at.root, b);
-        final why = draft.toggleProfile(device.slot, profile.id);
-        if (why != null) _refused(why, device, profile: profile);
+        _look == SyncMapLook.orbit ? _toPlaylists() : _toggleBranch();
       case SyncMapZone.lists:
         if (b == null || tree.data.lists.isEmpty) return;
         final device = tree.device(at.root, b);
@@ -252,6 +255,61 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
         at.bar == 0 ? _undo() : unawaited(_save());
     }
   }
+
+  /// Puts the profile on the device, or takes it off.
+  void _toggleBranch() {
+    final draft = _draft, at = _cursor, b = at.branch;
+    if (draft == null || _saving || b == null) return;
+    _said = null;
+    final device = _tree.device(at.root, b), p = _tree.profile(at.root, b);
+    final why = draft.toggleProfile(device.slot, p.id);
+    if (why != null) _refused(why, device, profile: p);
+  }
+
+  /// OK on a planet (owner, 2026-12-24: "Clicking OK on a planet should move
+  /// focus into the playlist"): the moon the remote was on last, or why
+  /// there are none.
+  void _toPlaylists() {
+    final none = _noPlaylists(_cursor);
+    if (none != null) return TopNotice.show(none);
+    setState(() => _cursor = _settled(orbitMove(
+        _cursor, SyncMapKey.up, _countsAt(_cursor),
+        firstBranch: _firstBranch(_cursor))));
+  }
+
+  /// Why the planet under [at] has no moons to go to; null when it has.
+  String? _noPlaylists(SyncMapCursor at) {
+    final tree = _tree, b = at.branch;
+    if (tree.data.lists.isEmpty || b == null) return tr('No playlist');
+    if (!_moonless(at)) return null;
+    // The device itself, or this one, keeps its own.
+    final device = tree.device(at.root, b), p = tree.profile(at.root, b);
+    return _whyText(
+        SyncMapRefusal.ownLists,
+        device.keepsLists(p.id)
+            ? device
+            : tree.data.devices.firstWhere((d) => d.you));
+  }
+
+  /// The remote is on a moon: Back goes to its planet, as OK came from it.
+  bool get _onMoon =>
+      _draft != null &&
+      _map.hasFocus &&
+      _cursor.zone == SyncMapZone.lists &&
+      _look == SyncMapLook.orbit &&
+      SyncMapScreen.roomFor(MediaQuery.sizeOf(context));
+
+  void _backPressed() {
+    if (_onMoon && !_saving) {
+      return setState(() => _cursor = _cursor.to(SyncMapZone.branches));
+    }
+    unawaited(_askOnBack());
+  }
+
+  /// The page's own Back button always leaves.
+  void _leave() => _saving || (_draft?.hasChanges ?? false)
+      ? unawaited(_askOnBack())
+      : Navigator.of(context).pop();
 
   void _refused(SyncMapRefusal why, SyncMapDevice device,
           {ViewerProfile? profile, SyncMapList? list}) =>
@@ -376,11 +434,11 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
     final arrow = _arrows[event.logicalKey];
     if (arrow == null) {
       if (!_ok.contains(event.logicalKey)) return KeyEventResult.ignored;
-      // A held OK (the one that opened the page too) presses once.
-      if (event is KeyDownEvent) _press();
+      _okKey(event);
       return KeyEventResult.handled;
     }
     if (event is KeyUpEvent) return KeyEventResult.handled;
+    _okDown = false;
     final next = _look == SyncMapLook.orbit
         ? orbitMove(_cursor, arrow, _countsAt(_cursor),
             firstBranch: _firstBranch(_cursor))
@@ -397,6 +455,33 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
       });
     }
     return KeyEventResult.handled;
+  }
+
+  /// A held OK (the one that opened the page too) presses once; on a planet
+  /// it waits to see whether it is held.
+  void _okKey(KeyEvent event) {
+    if (event is KeyDownEvent) {
+      _okHeld?.cancel();
+      _okDown = _look == SyncMapLook.orbit &&
+          _cursor.zone == SyncMapZone.branches &&
+          !_saving;
+      _okRepeats = false;
+      if (!_okDown) return _press();
+      _okHeld = Timer(const Duration(milliseconds: 550), _holdOk);
+    } else if (event is KeyRepeatEvent) {
+      _okRepeats = true;
+      if (!(_okHeld?.isActive ?? true)) _holdOk();
+    } else if (_okDown) {
+      _okDown = false;
+      _okHeld?.cancel();
+      _press();
+    }
+  }
+
+  void _holdOk() {
+    if (!mounted || !_okDown || !_okRepeats) return;
+    _okDown = false;
+    _toggleBranch();
   }
 
   /// Back and the map's two choices: Left / Right between them, Down to the
@@ -449,9 +534,9 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
         ? SyncMapLook.constellation
         : SyncMapLook.orbit;
     return PopScope(
-      canPop: !(draft?.hasChanges ?? false) && !_saving,
+      canPop: !(draft?.hasChanges ?? false) && !_saving && !_onMoon,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_askOnBack());
+        if (!didPop) _backPressed();
       },
       child: withTvThemeIfNeeded(
         context,
@@ -463,7 +548,7 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
             title: look == null ? tr('Sync map') : _lookName(look),
             wide: true,
             backFocusNode: _back,
-            onBack: () => Navigator.of(context).maybePop(),
+            onBack: _leave,
             actions: [
               if (look != null && draft!.data.profiles.isNotEmpty)
                 Padding(
@@ -541,7 +626,11 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
         cursor: _cursor,
         focused: _map.hasFocus,
         onPoint: _point,
-        onPress: _press);
+        onPress: _press,
+        onHold: (at) {
+          _point(at);
+          _toggleBranch();
+        });
     return Focus(
       focusNode: _map,
       autofocus: true,
@@ -727,13 +816,20 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
         'name': p.displayName,
         'device': syncMapDeviceName(device)
       };
+      if (orbit) {
+        final hold = why != null
+            ? _whyText(why, device, profile: p)
+            : tree.isOn(at.root, b)
+                ? tr('Hold OK: take {name} off {device}', words)
+                : tr('Hold OK: put {name} on {device}', words);
+        return '${_noPlaylists(at) ?? tr('OK: its playlists')} · $hold';
+      }
       final ok = why != null
           ? _whyText(why, device, profile: p)
           : tree.isOn(at.root, b)
               ? tr('OK: take {name} off {device}', words)
               : tr('OK: put {name} on {device}', words);
-      return '$ok · '
-          '${orbit ? tr('Up: its playlists') : tr('Right: its playlists')}';
+      return '$ok · ${tr('Right: its playlists')}';
     }
     if (tree.data.lists.isEmpty) return '';
     final list = tree.data.lists[at.list];

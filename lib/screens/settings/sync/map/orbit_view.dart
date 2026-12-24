@@ -821,6 +821,7 @@ class _OrbitViewState extends State<OrbitView>
         _cursor.to(SyncMapZone.branches, branch: p.index),
         label: name,
         checked: on,
+        holds: true,
         child: Stack(clipBehavior: Clip.none, children: [
           if (lit && !colours.quiet)
             Positioned.fromRect(
