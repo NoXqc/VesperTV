@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -102,6 +103,25 @@ void main() {
       await again.ensureLiveChannelsLoaded();
       expect(again.liveChannels.single.name, 'News');
       expect(downloads, 1);
+    });
+  }
+
+  // A big list is written by an isolate, a small one here.
+  for (final (size, lines) in [('small', 40), ('big', 12000)]) {
+    test('a $size list is saved byte for byte', () async {
+      final text = [
+        for (var i = 0; i < lines; i++)
+          '{"id":"p::$i","name":"Canal Été $i ᴴᴰ 日本 📺"}'
+      ].join(',\n');
+      await storage.writeCacheFile(cache, text);
+      final file = File((await storage.cacheFilePath(cache))!);
+      expect(await file.readAsBytes(), utf8.encode(text));
+      expect(file.parent.listSync(), hasLength(1), reason: 'nothing beside it');
+
+      // Android can clear the folder while the app runs.
+      await file.parent.delete(recursive: true);
+      await storage.writeCacheFile(cache, text);
+      expect(await file.readAsString(), text);
     });
   }
 

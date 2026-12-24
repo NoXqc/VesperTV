@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart'
     show debugPrint, setEquals, visibleForTesting;
@@ -388,13 +389,33 @@ class StorageService {
     final file = File('${dir.path}/$name.json');
     final part = File('${dir.path}/~${DateTime.now().microsecondsSinceEpoch}'
         '-${_cacheWrites++}.part');
-    await part.writeAsString(content, flush: true);
+    if (content.length < _bigFile) {
+      await part.writeAsString(content, flush: true);
+    } else {
+      await _writeBig(part.path, content);
+    }
     try {
       await part.rename(file.path);
     } on FileSystemException {
       // Windows refuses while a reader holds the old file open.
       await file.writeAsString(content);
       await part.delete();
+    }
+  }
+
+  /// From this many characters on, a file is written by [_writeBig].
+  static const _bigFile = 256 * 1024;
+
+  /// `writeAsString` turns the whole text into bytes where it is called: a
+  /// saved live list held the UI thread for 0.5 to 0.9 s on a Homatics. A
+  /// text is handed to an isolate without being copied.
+  static Future<void> _writeBig(String path, String content) async {
+    try {
+      await Isolate.run(
+          () => File(path).writeAsStringSync(content, flush: true),
+          debugName: 'cache file');
+    } on IsolateSpawnException {
+      await File(path).writeAsString(content, flush: true);
     }
   }
 
