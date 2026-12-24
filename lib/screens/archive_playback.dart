@@ -321,16 +321,15 @@ Future<void> playArchiveTitle(
           return null;
         }
         final prefs = ArchivePlaybackPreferences.read(storage);
+        late final ranked = prefs.ranked(usable);
         // Largest file before Auto-play: the narrower choice wins, as in
         // hubBestStream (an AI app's "best").
         return savedChoice!.picked ??
             (storage.getArchiveAutoLargest()
-                ? largestArchiveStream(prefs.bestLanguage(prefs.ranked(usable)))
+                ? largestArchiveStream(prefs.bestLanguage(ranked))
                 : null) ??
-            (prefs.autoPlay ? prefs.ranked(usable).firstOrNull : null) ??
-            (usable.length == 1 && prefs.ranked(usable).isNotEmpty
-                ? usable.single
-                : null);
+            (prefs.autoPlay ? ranked.firstOrNull : null) ??
+            (usable.length == 1 && ranked.isNotEmpty ? usable.single : null);
       });
   notice.dispose();
   if (picked == null || !context.mounted || !resumeSource.isCurrent) return;
