@@ -130,9 +130,19 @@ show HDR video as black.
 
 Which discs have it: Sony's three Spider-Man films do (the two played are MEL); Avengers: Infinity War and Endgame are HDR10 only on disc.
 
+**The owner's eye (2026-12-24, Gladiator II, FEL, switch on): "Picture looks good".**
+
+**Stays off by default** (owner, 2026-12-24, after I had suggested turning it on: "Leave it off for now less risky this way").
+If it is ever turned on for everybody: ask `cannotShow` before the readers are wrapped, so that a box without the decoder keeps
+exactly the readers it has now (today every film gets the wrapper once the switch is on), and do 4 below first.
+
+**Data pool, "Decoder HDR: HDR10" on such a film is no fault:** it is the colour label of the decoded picture (PQ), which any
+Dolby Vision 8.1 film has; users' Shield logs say the same for unconverted profile 8 films (`OMX.Nvidia.DOVI.decode`). "Video HDR"
+is the line to read. Idea, not built: say Dolby Vision there when a Dolby Vision decoder plays profile 5 or 8.
+
 ## Still to see on a box
 
-1. **By eye:** the picture looks right (dark scenes, skin), one FEL film and one MEL film.
+1. **By eye:** a MEL film (the FEL one is fine).
 2. TrueHD passthrough and subtitles on such a film; one played for its whole length.
 3. A 100 Mbit/s remux (32-bit ARM; 78 was the most so far).
 4. A profile 5 film and an HDR10 one look as before with the switch on.
