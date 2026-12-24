@@ -306,7 +306,9 @@ void main() {
       // ignore: avoid_print
       print('SameShow 60k: first ${first.elapsedMilliseconds} ms, '
           'again ${again.elapsedMilliseconds} ms');
-      expect(first.elapsedMilliseconds, lessThan(1500));
+      // ~0.4 s here; GitHub's shared machines took 1.53 s (2026-12-24). A
+      // search that goes through every channel per showing takes minutes.
+      expect(first.elapsedMilliseconds, lessThan(6000));
       expect(again.elapsedMilliseconds, lessThan(first.elapsedMilliseconds));
     });
   });

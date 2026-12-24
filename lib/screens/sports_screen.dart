@@ -1124,7 +1124,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _lastMatches = {..._lastMatches, ...matches};
     if (!_matching &&
         redZone?.id == _redZone?.id &&
-        _matchesSig(matches) == _matchesSig(_matches)) {
+        _sigOf(matches) == _sigOf(_matches)) {
       _matches = matches;
       _redZoneChoices = redZones;
       return;
@@ -1136,6 +1136,20 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       _matching = false;
     });
   }
+
+  /// [_matchesSig], kept for the last two sets it was asked about (the one on
+  /// screen and the new one): each 30 s poll wrote both out again. Tied to
+  /// the very map, which is always replaced, never changed.
+  String _sigOf(Map<String, List<ChannelMatch>> matches) {
+    for (final (of, sig) in _sigs) {
+      if (identical(of, matches)) return sig;
+    }
+    final sig = _matchesSig(matches);
+    _sigs = [if (_sigs.isNotEmpty) _sigs.last, (matches, sig)];
+    return sig;
+  }
+
+  List<(Map<String, List<ChannelMatch>>, String)> _sigs = const [];
 
   static String _matchesSig(Map<String, List<ChannelMatch>> matches) => [
         for (final e in matches.entries)
@@ -3521,8 +3535,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   static bool _leagueLineBefore(List<SportsGame> games, int i) =>
       i == 0 || games[i].league.id != games[i - 1].league.id;
 
-  SportsGame? get _guideGame {
-    final games = _guideGames;
+  SportsGame? get _guideGame => _guideGameIn(_guideGames);
+
+  /// The selected row of [games] (all the guide's rows).
+  SportsGame? _guideGameIn(List<SportsGame> games) {
     if (games.isEmpty) return null;
     return games.where((g) => _gameKey(g) == _guideKey).firstOrNull ??
         games.first;
@@ -3544,11 +3560,13 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
 
   /// Selects a row: the hero shows that game (like focusing a card), and
   /// the row is kept on screen with jumpTo (never animateTo, CLAUDE.md 10).
-  void _selectGuide(String key) {
-    final sections = _sections;
+  /// [sections]: the ones the caller just worked out.
+  void _selectGuide(String key, [List<_Section>? sections]) {
+    sections ??= _sections;
     final r =
         sections.indexWhere((s) => s.games.any((g) => _gameKey(g) == key));
     if (r < 0) return;
+    final shown = sections;
     final game = sections[r].games.firstWhere((g) => _gameKey(g) == key);
     _zone = _firstRowZone + r;
     _lastCardInRow[sections[r].id] = key;
@@ -3559,7 +3577,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_guideScroll.hasClients) {
-        _guideKeepVisible(sections, key);
+        _guideKeepVisible(shown, key);
       } else {
         // In-page list (phones / short screens): the page scrolls.
         final ctx = _guideRowKeys[key]?.currentContext;
@@ -3624,8 +3642,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   }
 
   KeyEventResult _onGuideKey(FocusNode _, KeyEvent event) {
-    final games = _guideGames;
-    final selected = _guideGame;
+    // Once per press: they were worked out three times for one step.
+    final sections = _sections;
+    final games = [for (final s in sections) ...s.games];
+    final selected = _guideGameIn(games);
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.enter ||
@@ -3671,14 +3691,16 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         : games.indexWhere((g) => _gameKey(g) == _gameKey(selected));
     if (key == LogicalKeyboardKey.arrowUp) {
       if (i > 0) {
-        _selectGuide(_gameKey(games[i - 1]));
+        _selectGuide(_gameKey(games[i - 1]), sections);
       } else if (!_backToFeed(-1, _firstRowZone)) {
         _focusZone(2, _sections);
       }
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowDown) {
-      if (i >= 0 && i < games.length - 1) _selectGuide(_gameKey(games[i + 1]));
+      if (i >= 0 && i < games.length - 1) {
+        _selectGuide(_gameKey(games[i + 1]), sections);
+      }
       return KeyEventResult.handled;
     }
     // CH+/CH- and page keys: a page of rows at a time.
@@ -3688,7 +3710,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         key == LogicalKeyboardKey.pageDown;
     if ((pageUp || pageDown) && i >= 0) {
       final t = (i + (pageUp ? -6 : 6)).clamp(0, games.length - 1);
-      _selectGuide(_gameKey(games[t]));
+      _selectGuide(_gameKey(games[t]), sections);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowLeft) {

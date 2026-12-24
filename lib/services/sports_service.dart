@@ -113,6 +113,9 @@ class SportsService {
   final Map<String, Future<List<SportsGame>>> _inFlight = {};
   final Set<String> _failedScheduleKeys = {};
 
+  /// The end of the ESPN pause whose failure line is in the log.
+  DateTime? _pauseLogged;
+
   /// Times a league's scoreboard fetch failed and an older cached copy (of
   /// any age: a copy is kept for the session) was handed back instead.
   /// Goal alerts compare it around a poll: a copy a poll old would show a
@@ -1013,7 +1016,14 @@ class SportsService {
       lastRefused = false;
       return games;
     } catch (e) {
-      debugPrint('SportsService: ${league.id} ${_espnDate(date)} failed: $e');
+      // While ESPN refuses this device nothing is asked and every league and
+      // date fails the same way, every 30 s: one line per pause, or they
+      // push everything else out of the Send log.
+      final pause = e is EspnBackoffException ? e.until : null;
+      if (pause == null || pause != _pauseLogged) {
+        debugPrint('SportsService: ${league.id} ${_espnDate(date)} failed: $e');
+      }
+      if (pause != null) _pauseLogged = pause;
       _failedScheduleKeys.add(key);
       lastError = _failureText(e);
       lastRefused = e is EspnBackoffException && e.refused;

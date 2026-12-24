@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -205,6 +206,33 @@ void main() {
       final now = requests;
       await service.gamesForDay([nhl], DateTime(2026, 11, 16));
       expect(requests, greaterThan(now), reason: 'back to normal');
+    });
+
+    test('one failure line per pause, not one per league, day and poll',
+        () async {
+      reply = () => http.Response('', 403, headers: {'retry-after': '600'});
+      final service = SportsService.forTesting(client, backoff: backoff);
+      final lines = <String>[];
+      final print = debugPrint;
+      debugPrint = (m, {wrapWidth}) => lines.add('$m');
+      addTearDown(() => debugPrint = print);
+      int failures() => lines.where((l) => l.contains(' failed: ')).length;
+
+      for (var poll = 0; poll < 5; poll++) {
+        await service.gamesForDay([nhl], DateTime(2026, 11, 11));
+        expect(service.lastError, isNotNull);
+      }
+      expect(failures(), 1);
+
+      // The next pause says it again; any other failure always does.
+      clock = epoch.add(const Duration(minutes: 11));
+      await service.gamesForDay([nhl], DateTime(2026, 11, 11));
+      expect(failures(), 2);
+      clock = epoch.add(const Duration(minutes: 22));
+      reply = () => http.Response('', 500);
+      await service.gamesForDay([nhl], DateTime(2026, 11, 11));
+      expect(failures(), greaterThan(3));
+      debugPrint = print;
     });
 
     test('a 429 pause is never shortened by reopening', () async {
