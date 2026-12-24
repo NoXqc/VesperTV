@@ -331,7 +331,9 @@ void main() {
     prefs.setSyncMapLook(SyncMapLook.constellation);
     await tester.pumpAndSettle();
     expect(find.byType(ConstellationView), findsOneWidget);
+    expect(hint(tester), isNotEmpty);
     await press(tester, [up]);
+    expect(hint(tester), isEmpty, reason: 'OK changes the look up here');
     await press(tester, [ok]);
     expect(find.byType(OrbitView), findsOneWidget);
     expect(prefs.syncMapLook, SyncMapLook.orbit);

@@ -514,7 +514,8 @@ class _SyncMapScreenState extends State<SyncMapScreen> {
                   heightFactor: 1,
                   child: _bar(context, draft))),
           const SizedBox(height: 6),
-          Text(_hint(draft),
+          // Back and the other look, above the map, say it themselves.
+          Text(_lookNode.hasFocus || _back.hasFocus ? '' : _hint(draft),
               key: const ValueKey('map-hint'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

@@ -35,6 +35,7 @@ import 'screens/music/music_settings_screen.dart';
 import 'screens/catalog_sync_prompt_screen.dart';
 import 'screens/catalog_sync_screen.dart';
 import 'screens/desktop_player_screen.dart';
+import 'screens/family_photos/family_film_wait.dart';
 import 'screens/family_photos/family_hello.dart';
 import 'screens/family_photos/family_photos_open.dart';
 import 'screens/family_photos/family_show_starter.dart';
@@ -1050,7 +1051,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       allowed: () => photos.takes && photos.popUp && someoneIn(),
       lookNow: (photo) {
         final nav = _navigatorKey.currentState;
-        if (nav != null) lookAtNewPhotos(nav, photo);
+        if (nav == null) return;
+        unawaited(filmWaits(_filmPlaying, () => lookAtNewPhotos(nav, photo)));
       },
     )..attach();
     _familyShow = FamilyShowStarter.begin(
@@ -1061,6 +1063,33 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       blocked: () => !someoneIn(),
     );
     await FamilyAlbum.instance.load();
+  }
+
+  /// What plays, on whichever player this device uses.
+  FamilyFilm? _filmPlaying() {
+    if (usesMediaKit) {
+      final p = DesktopPlayerControl.current;
+      if (p == null) return null;
+      return (
+        player: p.player,
+        id: p.playingId,
+        waits: !p.channel.isLive || p.inCatchup,
+        playing: p.player.state.playing,
+        pause: p.pause,
+        resume: p.resume,
+      );
+    }
+    final c = _playbackService.controller;
+    final channel = _playbackService.currentChannel;
+    if (c == null || channel == null) return null;
+    return (
+      player: c,
+      id: channel.id,
+      waits: !channel.isLive || _playbackService.catchup != null,
+      playing: c.value.isPlaying,
+      pause: _playbackService.togglePlayPause,
+      resume: _playbackService.togglePlayPause,
+    );
   }
 
   void _onSleepWarning() {

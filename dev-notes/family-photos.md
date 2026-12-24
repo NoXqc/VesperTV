@@ -19,11 +19,13 @@ to main).
 ## Where what is
 - `lib/services/family_photos/family_photo.dart`: one photo, a delivery, the answers.
 - `family_album.dart`: the album on the TV: files, list, limit, hearts, `arrived`.
+- `lib/screens/family_photos/family_film_wait.dart`: Look now over a movie, an episode, a recording or catch-up pauses it until the
+  viewer is back from the photos (the album too); a live channel goes on. Both players (`_filmPlaying` in main.dart).
 - `family_post.dart`: what the pages ask of the transport (`FamilyPhotoDoor` = the TV's side, `FamilyPhotoPost` = the phone's).
 
 ## How a photo travels (`claude/family-photos-post`)
-Files: `lib/services/family_photos/transport/`. `FamilyDoor` = the TV (`FamilyPhotoDoor`), `FamilyPost` = the phone or a computer
-(`FamilyPhotoPost`; a TV never sends), `family_wire.dart` = what they say, `family_relay.dart` = the server in between,
+Files: `lib/services/family_photos/transport/`. `FamilyDoor` = the TV (`FamilyPhotoDoor`), `FamilyPost` = the phone
+(`FamilyPhotoPost`; TVs and computers only receive), `family_wire.dart` = what they say, `family_relay.dart` = the server in between,
 `family_invite_host.dart` = the code, `family_outbox.dart` = what waits on the phone, `family_notes.dart` = the device's own notes.
 
 **One photo, one request.** `FamilyEnvelope`: a few open words (Wi-Fi only), the letter (who, words, photo id, the photo's own key; AES-GCM),

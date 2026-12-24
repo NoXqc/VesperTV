@@ -52,13 +52,17 @@ Future<void> openFamilyPhoto(BuildContext context, FamilyPhoto photo) {
       onAlbum: () => nav.pushReplacement(_album(context))));
 }
 
-/// The pop-up's Look now: the new photos, [photo] first.
-void lookAtNewPhotos(NavigatorState nav, FamilyPhoto photo) {
+/// The pop-up's Look now: the new photos, [photo] first. Done when the
+/// viewer is back, from the album too when they went on to it.
+Future<void> lookAtNewPhotos(NavigatorState nav, FamilyPhoto photo) async {
+  Future<void>? album;
   final route = FamilyPhotoView.newOnes(FamilyAlbum.instance,
       at: photo.id,
       kids: _kids(nav.context),
-      onAlbum: () => nav.pushReplacement(_album(nav.context)));
-  if (route != null) nav.push(route);
+      onAlbum: () => album = nav.pushReplacement(_album(nav.context)));
+  if (route == null) return;
+  await nav.push(route);
+  await album;
 }
 
 /// "3 new" at the end of the entry in More; nothing when all were seen.
