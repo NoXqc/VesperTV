@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/box_in_use.dart';
 import '../../services/family_photos/family_album.dart';
+import '../../services/screen_saver_art.dart';
 import '../../services/screen_saver_state.dart';
 import '../../services/sleep_timer.dart';
 import '../../services/user_activity.dart';
@@ -34,7 +35,7 @@ class FamilyShowRules {
   /// Settings: "When nothing plays", 0 = off.
   final int idleMinutes;
 
-  /// The album has at least one.
+  /// The album has at least one, or there are pictures of films to show.
   final bool photos;
   final bool foreground;
 
@@ -84,12 +85,15 @@ class FamilyShowRules {
 /// and when nothing plays and nobody touches the remote.
 ///
 /// Nothing runs for a viewer who doesn't use it: no timer while "When
-/// nothing plays" is off or the album is empty.
+/// nothing plays" is off or there is nothing to show.
 class FamilyShowStarter with WidgetsBindingObserver {
   FamilyShowStarter({
     required this.navigatorKey,
     required this.afterSleepMinutes,
     required this.idleMinutes,
+    this.photosOn,
+    this.art,
+    this.onOpen,
     this.changes,
     this.blocked,
     FamilyAlbum? album,
@@ -107,7 +111,13 @@ class FamilyShowStarter with WidgetsBindingObserver {
   final int Function() afterSleepMinutes;
   final int Function() idleMinutes;
 
-  /// Says that one of them may have changed (AppPreferences).
+  /// What it shows: the album (null = yes), and the pictures of films and
+  /// shows while this gives somebody to get them from.
+  final bool Function()? photosOn;
+  final ScreenSaverArt? Function()? art;
+  final void Function(NavigatorState navigator, SaverTitle title)? onOpen;
+
+  /// Says that one of them may have changed.
   final Listenable? changes;
 
   /// Something else in the app must stay on screen (Who's watching).
@@ -123,13 +133,16 @@ class FamilyShowStarter with WidgetsBindingObserver {
   Timer? _timer;
   late DateTime _since = _now();
   DateTime? _sleptAt;
-  bool _shown = false, _looking = false, _over = false;
+  bool _shown = false, _looking = false, _over = false, _getting = false;
 
   /// Once, at the app root, after the Sleep timer has its `onExpire`.
   static FamilyShowStarter begin({
     required GlobalKey<NavigatorState> navigatorKey,
     required int Function() afterSleepMinutes,
     required int Function() idleMinutes,
+    bool Function()? photosOn,
+    ScreenSaverArt? Function()? art,
+    void Function(NavigatorState navigator, SaverTitle title)? onOpen,
     Listenable? changes,
     bool Function()? blocked,
   }) =>
@@ -137,6 +150,9 @@ class FamilyShowStarter with WidgetsBindingObserver {
         navigatorKey: navigatorKey,
         afterSleepMinutes: afterSleepMinutes,
         idleMinutes: idleMinutes,
+        photosOn: photosOn,
+        art: art,
+        onOpen: onOpen,
         changes: changes,
         blocked: blocked,
       )..attach();
@@ -167,11 +183,17 @@ class FamilyShowStarter with WidgetsBindingObserver {
     return state == null || state == AppLifecycleState.resumed;
   }
 
+  bool get _photos => (photosOn?.call() ?? true) && !_album.isEmpty;
+
+  /// There is something to show.
+  bool get _has => _photos || (art?.call()?.mayHave ?? false);
+
   /// The timer runs only while it can lead to something.
   void _arm() {
     if (_over) return;
     if (idleMinutes() > 0 && !_album.loaded) unawaited(_album.load());
-    final wanted = idleMinutes() > 0 && !_album.isEmpty && _foreground;
+    final wanted =
+        idleMinutes() > 0 && (_photos || art?.call() != null) && _foreground;
     if (!wanted) {
       _timer?.cancel();
       _timer = null;
@@ -200,13 +222,15 @@ class FamilyShowStarter with WidgetsBindingObserver {
     final minutes = afterSleepMinutes();
     if (minutes <= 0 || _over) return;
     await _album.load();
-    if (_album.isEmpty || !_foreground || _blocked || _showing) return;
-    await _start(Duration(minutes: minutes));
+    // Somebody is there again: no.
+    bool still() => !rules().playing && _sleptAt != null;
+    if (!_has || !_foreground || _blocked || _showing) return;
+    await _start(Duration(minutes: minutes), still);
   }
 
   // ------------------------------------------------------------ nothing plays
 
-  bool get _showing => _shown || ScreenSaver.up;
+  bool get _showing => _shown || _getting || ScreenSaver.up;
 
   FamilyShowRules rules() {
     final now = _now();
@@ -230,7 +254,7 @@ class FamilyShowStarter with WidgetsBindingObserver {
     if (playing) _since = now;
     return FamilyShowRules(
       idleMinutes: idleMinutes(),
-      photos: !_album.isEmpty,
+      photos: _has,
       foreground: _foreground,
       playing: playing,
       blocked: _blocked,
@@ -260,7 +284,7 @@ class FamilyShowStarter with WidgetsBindingObserver {
         debugPrint('FamilyPhotos: nothing played for '
             '${r.quiet.inMinutes} min');
         // Not waited for: it ends when somebody comes.
-        unawaited(_start(limit));
+        unawaited(_start(limit, () => rules().start));
       } else if (r.keepAwake) {
         _awake.hold(this);
       } else {
@@ -271,8 +295,34 @@ class FamilyShowStarter with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _start(Duration limit) async {
+  /// [still]: asked again once the pictures are there (they may come from
+  /// the network, and somebody may have taken the remote meanwhile).
+  Future<void> _start(Duration limit, bool Function() still) async {
     if (_showing) return;
+    final from = art?.call();
+    var titles = const <SaverTitle>[];
+    if (from != null) {
+      _getting = true;
+      // After the Sleep timer nothing else keeps the TV on while the
+      // pictures come.
+      _awake.hold(this);
+      try {
+        titles = await from.gather();
+      } finally {
+        _getting = false;
+      }
+      final nothing = titles.isEmpty && !_photos;
+      if (nothing) _since = _now(); // not again in 15 seconds
+      if (nothing ||
+          _over ||
+          !_foreground ||
+          _blocked ||
+          ScreenSaver.up ||
+          !still()) {
+        _awake.release(this);
+        return;
+      }
+    }
     _shown = true;
     try {
       final show = _show;
@@ -281,7 +331,13 @@ class FamilyShowStarter with WidgetsBindingObserver {
       } else {
         final nav = navigatorKey.currentState;
         if (nav != null) {
-          final shown = FamilyShow.start(nav, album: _album, limit: limit);
+          final shown = FamilyShow.start(nav,
+              album: _album,
+              photos: photosOn?.call() ?? true ? null : const [],
+              titles: titles,
+              art: from,
+              onOpen: onOpen,
+              limit: limit);
           // The show holds the screen on itself from its first moment: let
           // go of ours once it does.
           Timer(const Duration(seconds: 2), () => _awake.release(this));

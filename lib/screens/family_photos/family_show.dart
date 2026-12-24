@@ -3,27 +3,34 @@
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/device_memory_service.dart' show DeviceTypeService;
 import '../../services/family_photos/family_album.dart';
 import '../../services/family_photos/family_photo.dart';
 import '../../services/held_key_swallow.dart';
+import '../../services/screen_saver_art.dart';
 import '../../services/screen_saver_state.dart';
+import '../../utils/desktop_platform.dart' show isAppleTv;
 import '../../utils/time_format.dart';
 import '../../widgets/baked_backdrop.dart';
+import '../../widgets/hold_to_activate.dart' show isActivateKey;
 import '../../widgets/live_resume_hint.dart';
 import 'family_awake.dart';
 import 'family_picture.dart';
 import 'family_ui.dart';
 
-/// The photos as a screen saver (ScreenSaver.html): one every [each], a soft
-/// crossfade, a slow drift, the clock, the date and who sent it.
+/// The screen saver (ScreenSaver.html): family photos, pictures of films and
+/// shows ([titles]), or both taking turns. One every [each], a soft crossfade,
+/// a slow drift, the clock, the date and who sent it, or the title's logo.
 ///
-/// - Any key or touch ends it and does nothing else ([ScreenSaver]).
+/// - Any key or touch ends it and does nothing else ([ScreenSaver]); OK on a
+///   title also opens its page ([onOpen]).
 /// - The screen is kept on only while photos show. After [limit] they fade to
 ///   black and the TV is let go: its own standby takes over, and a key still
 ///   ends the show.
@@ -37,6 +44,9 @@ class FamilyShow extends StatefulWidget {
     super.key,
     required this.album,
     this.photos,
+    this.titles = const [],
+    this.art,
+    this.onOpen,
     this.limit,
     this.awake,
     this.now,
@@ -47,6 +57,12 @@ class FamilyShow extends StatefulWidget {
 
   /// Only these (the album's filter), or the whole album when null.
   final List<String>? photos;
+
+  /// Films and shows, with [art] to get their pictures; OK on one is
+  /// [onOpen]'s once the show is closed.
+  final List<SaverTitle> titles;
+  final ScreenSaverArt? art;
+  final void Function(NavigatorState navigator, SaverTitle title)? onOpen;
 
   /// How long before it goes dark. Null (started from the album): until
   /// somebody ends it.
@@ -60,19 +76,28 @@ class FamilyShow extends StatefulWidget {
   static const fade = Duration(milliseconds: 1400);
   static const frame = Duration(milliseconds: 33);
 
+  /// The narrowest picture of a title worth a whole TV.
+  static const leastWidth = 780;
+
   /// Starts it over whatever is on screen; nothing when it runs already or
-  /// the album is empty.
+  /// there is nothing to show.
   static Future<void> start(
     NavigatorState navigator, {
     FamilyAlbum? album,
     List<String>? photos,
+    List<SaverTitle> titles = const [],
+    ScreenSaverArt? art,
+    void Function(NavigatorState navigator, SaverTitle title)? onOpen,
     Duration? limit,
   }) async {
     final from = album ?? FamilyAlbum.instance;
     await from.load();
-    if (ScreenSaver.up || from.isEmpty || !navigator.mounted) return;
+    final count = photos?.length ?? from.photos.length;
+    if (ScreenSaver.up || !navigator.mounted) return;
+    if ((from.isEmpty || count == 0) && titles.isEmpty) return;
     debugPrint('FamilyPhotos: screen saver starts '
-        '(${photos?.length ?? from.photos.length} photos'
+        '($count photos'
+        '${titles.isEmpty ? '' : ', ${titles.length} titles'}'
         '${limit == null ? '' : ', ${limit.inMinutes} min'})');
     // At once, not when its first frame is built: a second start in the same
     // moment finds it.
@@ -83,8 +108,13 @@ class FamilyShow extends StatefulWidget {
       reverseTransitionDuration: const Duration(milliseconds: 200),
       transitionsBuilder: (_, animation, __, child) =>
           FadeTransition(opacity: animation, child: child),
-      pageBuilder: (_, __, ___) =>
-          FamilyShow(album: from, photos: photos, limit: limit),
+      pageBuilder: (_, __, ___) => FamilyShow(
+          album: from,
+          photos: photos,
+          titles: titles,
+          art: art,
+          onOpen: onOpen,
+          limit: limit),
     ));
     // Taken away before it was ever built: the keys belong to the app again.
     if (ScreenSaver.up) ScreenSaver.ended();
@@ -95,17 +125,30 @@ class FamilyShow extends StatefulWidget {
   static Offset nudge(int nth) =>
       Offset((nth * 13 % 31).toDouble(), -(nth * 9 % 23).toDouble());
 
+  static bool get hasRemote => DeviceTypeService.television || isAppleTv;
+
   @override
   State<FamilyShow> createState() => _FamilyShowState();
 }
 
 /// A picture on screen and the way it drifts.
 class _Slide {
-  _Slide(this.photo, this.picture, math.Random random)
+  _Slide(this.picture, math.Random random, {this.photo, this.title, this.logo})
       : closer = random.nextBool(),
         from = Offset(random.nextDouble() * 2 - 1, random.nextDouble() * 2 - 1);
-  final FamilyPhoto photo;
   final FamilyPicture picture;
+
+  /// One of the two: whose photo, or which film; [logo] = its name drawn.
+  final FamilyPhoto? photo;
+  final SaverTitle? title;
+  final ui.Image? logo;
+
+  Object get key => photo?.id ?? title!;
+
+  void dispose() {
+    picture.dispose();
+    logo?.dispose();
+  }
 
   /// Slowly nearer, or slowly away; from one side to the other.
   final bool closer;
@@ -140,12 +183,18 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
   late final _random = widget.random ?? math.Random();
   late final VoidCallback _hidden = LiveResumeHint.hideWhileMounted();
   late final StreamSubscription<FamilyPhoto> _arrivals;
-  final _queue = <String>[];
+
+  /// What comes next: photos by their id, titles.
+  final _queue = <Object>[];
+  late final _titles = List.of(widget.titles);
   final _born = Stopwatch();
 
   _Slide? _now, _before;
   Timer? _drawing, _watch, _empty;
   Duration _fading = Duration.zero, _run = Duration.zero;
+
+  /// How long the one on screen stays; longer when no other could be read.
+  Duration _stay = FamilyShow.each;
   int _count = 0;
   String _minute = '';
   bool _reading = false, _dark = false, _over = false, _still = false;
@@ -186,8 +235,8 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     if (!_over) ScreenSaver.ended();
     _quiet();
-    _now?.picture.dispose();
-    _before?.picture.dispose();
+    _now?.dispose();
+    _before?.dispose();
     unawaited(_arrivals.cancel());
     _hidden();
     _node.dispose();
@@ -229,12 +278,19 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
     _quiet();
     // Its repeats and its release: the page under the show never sees them.
     if (by != null) HeldKeySwallow.restOfPress(by.logicalKey);
+    final title = _dark ? null : _now?.title;
+    final open = widget.onOpen;
     final route = _route;
     if (route == null || !route.isActive) return;
+    final navigator = Navigator.of(context);
     if (route.isCurrent) {
-      Navigator.of(context).pop();
+      navigator.pop();
     } else {
-      Navigator.of(context).removeRoute(route);
+      navigator.removeRoute(route);
+      return;
+    }
+    if (by != null && title != null && isActivateKey(by.logicalKey)) {
+      open?.call(navigator, title);
     }
   }
 
@@ -246,37 +302,51 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
     }
   }
 
-  // ------------------------------------------------------------------- photos
+  // ----------------------------------------------------------------- pictures
 
-  /// The next photo that can be read: new ones first, then the album in a
-  /// different order each time around.
+  /// The next picture that can be read: new photos first, then everything in
+  /// a different order each time around.
   Future<void> _next() async {
     if (_reading || _over || _dark) return;
     _reading = true;
     final box = View.of(context).physicalSize;
     try {
-      for (var tries = 0; tries < 2 * widget.album.photos.length + 2; tries++) {
+      // Titles come from the network: a few that fail are enough for now.
+      var failed = 0;
+      for (var tries = 0;
+          tries < 2 * (widget.album.photos.length + _titles.length) + 2 &&
+              failed < 4;
+          tries++) {
         if (_queue.isEmpty) _fill();
         if (_queue.isEmpty) break;
-        final p = widget.album.byId(_queue.removeAt(0));
-        if (p == null) continue;
-        final picture = await FamilyPicture.load(widget.album.file(p),
-            // A wide photo fills the screen; a tall one is shown whole.
-            box: box,
-            crop: 0.3);
+        final next = _queue.removeAt(0);
+        final slide = switch (next) {
+          final SaverTitle t => await _titleSlide(t, box),
+          final String id => await _photoSlide(id, box),
+          _ => null,
+        };
         if (!mounted || _over || _dark) {
-          picture?.dispose();
+          slide?.dispose();
           return;
         }
-        if (picture == null) continue;
-        _before?.picture.dispose();
+        if (slide == null) {
+          if (next is SaverTitle) {
+            failed++;
+            _titles.remove(next);
+          }
+          continue;
+        }
+        _before?.dispose();
         _before = _now;
-        _now = _Slide(p, picture, _random);
+        _now = slide;
         _fading = Duration.zero;
+        _stay = FamilyShow.each;
         _count++;
         _text.value++;
         return;
       }
+      // The one on screen stays its time once more.
+      _stay = (_now?.shown ?? Duration.zero) + FamilyShow.each;
     } finally {
       _reading = false;
     }
@@ -284,7 +354,55 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
     if (_now == null && mounted) _end();
   }
 
+  Future<_Slide?> _photoSlide(String id, Size box) async {
+    final p = widget.album.byId(id);
+    if (p == null) return null;
+    final picture = await FamilyPicture.load(widget.album.file(p),
+        // A wide photo fills the screen; a tall one is shown whole.
+        box: box,
+        crop: 0.3);
+    return picture == null ? null : _Slide(picture, _random, photo: p);
+  }
+
+  Future<_Slide?> _titleSlide(SaverTitle t, Size box) async {
+    final art = widget.art;
+    if (art == null) return null;
+    final file = await art.picture(t, width: box.width.round());
+    if (file == null || _over || _dark) return null;
+    final picture = await FamilyPicture.load(file,
+        box: box, crop: 0.3, least: FamilyShow.leastWidth);
+    if (picture == null) return null;
+    final written = await art.logo(t);
+    // As large as it is drawn, for the screen's real pixels.
+    final by = mounted ? MediaQuery.devicePixelRatioOf(context) : 1.0;
+    final logo = written == null
+        ? null
+        : await FamilyPicture.logo(
+            written, _logoSize.width * by, _logoSize.height * by);
+    return _Slide(picture, _random, title: t, logo: logo);
+  }
+
+  static const _logoSize = Size(250, 84);
+
   void _fill() {
+    final photos = _photosNow();
+    if (_titles.isEmpty) return _queue.addAll(photos);
+    final titles = List.of(_titles)..shuffle(_random);
+    if (titles.length > 1 && titles.first == _now?.title) {
+      titles.add(titles.removeAt(0));
+    }
+    if (photos.isEmpty) return _queue.addAll(titles);
+    // Taking turns; a few photos among many titles come twice, not all the
+    // time.
+    final every = math.max(1, titles.length ~/ (2 * photos.length));
+    var p = 0;
+    for (var i = 0; i < titles.length; i++) {
+      if (i % every == 0) _queue.add(photos[p++ % photos.length]);
+      _queue.add(titles[i]);
+    }
+  }
+
+  List<String> _photosNow() {
     final only = widget.photos?.toSet();
     final all = [
       for (final p in widget.album.photos)
@@ -301,10 +419,10 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
         if (!first || !p.fresh) p.id,
     ]..shuffle(_random);
     // Around again: not the one that is on screen.
-    if (rest.length > 1 && rest.first == _now?.photo.id) {
+    if (rest.length > 1 && rest.first == _now?.key) {
       rest.add(rest.removeAt(0));
     }
-    _queue.addAll([...fresh, ...rest]);
+    return [...fresh, ...rest];
   }
 
   // --------------------------------------------------------------------- time
@@ -319,11 +437,11 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
     if (fading) {
       _fading += FamilyShow.frame;
       if (_fading >= FamilyShow.fade) {
-        _before?.picture.dispose();
+        _before?.dispose();
         _before = null;
       }
     }
-    if (now.shown >= FamilyShow.each && !_reading && !fading) {
+    if (now.shown >= _stay && !_reading && !fading) {
       unawaited(_next());
     }
     // A still show (the system asks for no motion) draws only its fades.
@@ -354,8 +472,8 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
     // Once the fade to black is over nothing is left in memory.
     _empty = Timer(const Duration(seconds: 3), () {
       if (!mounted) return;
-      _now?.picture.dispose();
-      _before?.picture.dispose();
+      _now?.dispose();
+      _before?.dispose();
       setState(() => _now = _before = null);
     });
   }
@@ -444,8 +562,11 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
             style: const TextStyle(fontSize: 16, color: familySoft)),
       ],
     );
+    final title = _now?.title;
     final from = p == null
-        ? const SizedBox()
+        ? title == null
+            ? const SizedBox()
+            : _name(title, _now?.logo, upright)
         : Text(
             '${tr('From {name}', {'name': p.senderName})} · ${_when(p, now)}',
             maxLines: 2,
@@ -487,6 +608,49 @@ class _FamilyShowState extends State<FamilyShow> with WidgetsBindingObserver {
       ),
     );
   }
+
+  /// A title's logo (or its name), what it is, and that OK opens it.
+  Widget _name(SaverTitle title, ui.Image? logo, bool upright) => Column(
+        crossAxisAlignment:
+            upright ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (logo != null)
+            ConstrainedBox(
+              constraints: BoxConstraints.loose(_logoSize),
+              child: RawImage(
+                image: logo,
+                fit: BoxFit.scaleDown,
+                filterQuality: FilterQuality.medium,
+              ),
+            )
+          else
+            Text(
+              title.meta.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: upright ? TextAlign.start : TextAlign.end,
+              style: const TextStyle(
+                  fontSize: 24,
+                  height: 1.15,
+                  fontWeight: FontWeight.w600,
+                  color: familyText),
+            ),
+          const SizedBox(height: 8),
+          Text(
+            [
+              if (title.facts.isNotEmpty) title.facts,
+              // A click or a touch only closes it.
+              if (widget.onOpen != null && FamilyShow.hasRemote)
+                tr('OK opens it'),
+            ].join('  ·  '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: upright ? TextAlign.start : TextAlign.end,
+            style: const TextStyle(fontSize: 16, color: familySoft),
+          ),
+        ],
+      );
 
   /// "today", "Sunday", then the month: "August 2026".
   static String _when(FamilyPhoto p, DateTime now) {

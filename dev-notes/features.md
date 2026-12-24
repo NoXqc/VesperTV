@@ -3196,3 +3196,29 @@ Discord (AlaskanAxeman, SHIELD): "Premier Lea..." can't be read, and a programme
 - Search's cards (`PosterCard.scrollText`, title + line under it) and list lines (`SearchListTile`, all three lines), so Live TV > Search's programmes too. Every other `PosterCard` is as before: turning it on elsewhere is `scrollText: true`.
 - Programme menu (`openProgrammeActions`: Search and Live TV > Search): **Add to Favourites / Remove from Favourites** for the channel, its name under it, before Close. A programme on now opens on it (Remind me is off there). The player's Channel schedule doesn't get it. The menu doesn't wait for `toggleFavorite`'s last step (the catalog database, busy during a content update).
 - No new strings. Shared Dart (every platform). Tests: highlight_marquee_test, search_lists_test, programme_actions_test. Not on a box yet.
+
+## Screen saver: movie and show art, family photos (2026-12-24, `claude/family-photos`, build 1436)
+
+Owner: "we have sleep timer and now photo but I don't see a specific *screen saver*. Something that could be nice is using media hub artwork as
+an option for the screen saver too", "Or TMDB", "was requested by a Mod few days ago".
+
+- **Settings > Appearance > Screen saver** (`screenSaverSection`, screens/family_photos/screen_saver_items.dart; the same rows on the Family photos
+  page): Off / Family photos / Movie & show art / Photos and art, When nothing plays, After the Sleep timer, Start it now. TV boxes, Apple TV,
+  computers; this device only.
+- **Nothing changes by itself:** nothing picked = the photos, as before, so Off while Family photos is off (`ScreenSaverSettings`). The times keep
+  the keys they had as Family photos' own (`family_photos_dev_idle` / `_after_sleep`); the choice is `_show`. Family photos turned off: "photos"
+  counts as off, "both" as art; turned on again it is what was picked.
+- **One show, not two:** `FamilyShow` draws photos and titles (`SaverTitle`), `FamilyShowStarter` starts it. The album's own Start the show stays
+  photos only. A few photos among many titles come round twice per round.
+- **`ScreenSaverArt`** (lib/services/screen_saver_art.dart): `ArchiveService.loadedTitles` = the shown catalogs as loaded, whatever genre is picked
+  in the Media Hub; the Media Hub's saved rows are read first when it wasn't opened in this run. **Never:** a source under Other, a type of its
+  own, adult words in the source / catalog / title / genre, a hidden row, anything while the Media Hub tab is hidden. With the viewer's TMDB key:
+  `trending/all/week` (12 of the 40, all 40 without a Media Hub), a backdrop without words and a logo in their language, asked when a title's turn
+  comes; never on a kids profile. 40 titles a show; their pictures in a cache of their own (`screen_saver_art`, 90 files, 30 days, cleared by
+  Storage > Clear posters & pictures), so an evening goes round the same files.
+- Asked for only once it is due (a cold Media Hub takes seconds): the TV is held on meanwhile, and it stays away if somebody came back or something
+  plays by then. No picture at all = not asked again for an hour (another profile / source / key asks at once), so a TV is never kept on for nothing.
+- **OK opens the title** (`openSaverTitle`), any other key only closes; a click or touch only closes. A popular title nothing in the Media Hub can
+  play opens Search with its name.
+- A picture narrower than 780 px isn't shown. Shared Dart (every platform). Tests: screen_saver_art_test, screen_saver_test, family_show_test,
+  family_show_starter_test, family_photo_settings_test.

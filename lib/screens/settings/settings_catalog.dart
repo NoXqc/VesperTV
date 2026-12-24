@@ -40,7 +40,9 @@ import '../../services/play_on_tv/play_on_tv.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/family_photos/family_photo_settings.dart';
 import '../../services/home_rows.dart';
+import '../../services/screen_saver_settings.dart';
 import '../family_photos/family_photo_settings_screen.dart';
+import '../family_photos/screen_saver_items.dart';
 import '../../services/recording_service.dart';
 import '../../services/tuliprox.dart';
 import '../../services/dispatcharr.dart';
@@ -959,6 +961,9 @@ class SettingsCatalog {
               selected: prefs.layoutMode,
               onPick: prefs.setLayoutMode),
         ]),
+        // Owner, 2026-12-24: "we have sleep timer and now photo but I don't
+        // see a specific *screen saver*".
+        if (ScreenSaverSettings.supported) screenSaverSection(refresh),
         SettingsSection(title: tr('Language and clock'), [
           _languageChoice('language', prefs),
           SettingsToggle(

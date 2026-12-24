@@ -39,6 +39,7 @@ import 'screens/family_photos/family_film_wait.dart';
 import 'screens/family_photos/family_hello.dart';
 import 'screens/family_photos/family_photos_open.dart';
 import 'screens/family_photos/family_show_starter.dart';
+import 'screens/family_photos/screen_saver_open.dart';
 import 'services/family_photos/family_album.dart';
 import 'services/family_photos/family_photo_settings.dart';
 import 'services/family_photos/transport/family_door.dart';
@@ -173,6 +174,8 @@ import 'services/desktop_audio.dart';
 import 'services/desktop_player_control.dart';
 import 'services/desktop_back_key.dart';
 import 'services/desktop_stream_setup.dart';
+import 'services/screen_saver_art.dart';
+import 'services/screen_saver_settings.dart';
 import 'services/screen_saver_state.dart';
 import 'services/subtitle_delay.dart';
 import 'services/vesper_ai/mcp_bridge.dart';
@@ -1044,9 +1047,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     follow();
   }
 
-  /// A TV / computer with an album: the pop-up for a new photo and the
-  /// photos as a screen saver. Both ask the switches each time, so turning
-  /// Family photos off needs no restart.
+  /// A TV / computer: the pop-up for a new family photo, and the screen
+  /// saver (photos, pictures of films and shows). Both ask the switches each
+  /// time, so changing one needs no restart.
   Future<void> _beginFamilyPhotos() async {
     if (!mounted || _familyHello != null) return;
     final photos = FamilyPhotos.instance;
@@ -1060,11 +1063,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         unawaited(filmWaits(_filmPlaying, () => lookAtNewPhotos(nav, photo)));
       },
     )..attach();
+    final saver = ScreenSaverSettings.instance;
     _familyShow = FamilyShowStarter.begin(
       navigatorKey: _navigatorKey,
-      afterSleepMinutes: () => photos.takes ? photos.afterSleepMinutes : 0,
-      idleMinutes: () => photos.takes ? photos.idleMinutes : 0,
-      changes: photos,
+      afterSleepMinutes: () => saver.on ? saver.afterSleepMinutes : 0,
+      idleMinutes: () => saver.on ? saver.idleMinutes : 0,
+      photosOn: () => saver.photos,
+      art: () => saver.art ? ScreenSaverArt.instance : null,
+      onOpen: openSaverTitle,
+      changes: Listenable.merge([photos, saver]),
       blocked: () => !someoneIn(),
     );
     await FamilyAlbum.instance.load();
@@ -2057,6 +2064,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // Family photos (services/family_photos/): its switches; the album is
       // read once the launch is over ([_beginFamilyPhotos]).
       FamilyPhotos.instance.attach(_storage);
+      if (ScreenSaverSettings.supported && !AppPreferences.musicOnly) {
+        ScreenSaverSettings.instance.attach(_storage);
+        ScreenSaverArt.instance = ScreenSaverArt(
+            hub: _archiveService,
+            tmdbKey: _storage.getTmdbApiKey,
+            hubShown: () => !_preferences.hideArchive);
+      }
 
       // Play on TV (services/play_on_tv/): a TV / computer listens for
       // phones while VesperTV is in front; a phone sends from its menus.

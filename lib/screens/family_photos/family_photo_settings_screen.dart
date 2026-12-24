@@ -15,14 +15,14 @@ import '../../services/storage_service.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/settings_scaffold.dart';
-import '../../widgets/sleep_timer_picker.dart';
 import '../../widgets/tv_dialog_option.dart';
 import '../settings/settings_catalog.dart';
 import '../settings/settings_menu_screen.dart';
 import 'family_invite_dialog.dart';
+import 'screen_saver_items.dart';
 
-/// Family photos' settings: the one switch, when the show starts, the
-/// pop-up, who can send, the row on Home and the room photos take. Opened
+/// Family photos' settings: the one switch, the screen saver, the pop-up,
+/// who can send, the row on Home and the room photos take. Opened
 /// from the album and from Settings > Backup & devices.
 class FamilyPhotoSettingsScreen extends StatefulWidget {
   const FamilyPhotoSettingsScreen({super.key});
@@ -56,9 +56,6 @@ class _FamilyPhotoSettingsScreenState extends State<FamilyPhotoSettingsScreen> {
     if (mounted) setState(() {});
   }
 
-  static String _off(int minutes, String Function(int) on) =>
-      minutes == 0 ? tr('Off') : on(minutes);
-
   List<SettingsSection> _sections() {
     final photos = FamilyPhotos.instance;
     final album = FamilyAlbum.instance;
@@ -78,38 +75,8 @@ class _FamilyPhotoSettingsScreenState extends State<FamilyPhotoSettingsScreen> {
             onChanged: (v) => unawaited(photos.setOn(v))),
       ]),
       if (photos.takes) ...[
-        SettingsSection(title: tr('The show'), [
-          SettingsChoice(
-              id: 'family_photos_after_sleep',
-              icon: Icons.bedtime_outlined,
-              title: tr('After the Sleep timer'),
-              help: tr(
-                  'When the Sleep timer stops the picture, your photos play for this long. Then the TV may go to sleep.'),
-              options: [
-                for (final m in FamilyPhotos.afterSleepChoices)
-                  SettingsOption('$m', _off(m, sleepTimerMinutesLabel)),
-              ],
-              selected: '${photos.afterSleepMinutes}',
-              onPick: (v) =>
-                  unawaited(photos.setAfterSleepMinutes(int.parse(v)))),
-          SettingsChoice(
-              id: 'family_photos_idle',
-              icon: Icons.slideshow_outlined,
-              title: tr('When nothing plays'),
-              help: tr(
-                  'Your photos start when nothing plays and nobody touched the remote for this long. Any button ends them.'),
-              options: [
-                for (final m in FamilyPhotos.idleChoices)
-                  SettingsOption(
-                      '$m',
-                      _off(
-                          m,
-                          (m) => tr('After {time}',
-                              {'time': sleepTimerMinutesLabel(m)}))),
-              ],
-              selected: '${photos.idleMinutes}',
-              onPick: (v) => unawaited(photos.setIdleMinutes(int.parse(v)))),
-        ]),
+        // The same rows as Settings > Appearance > Screen saver.
+        screenSaverSection(_refresh),
         SettingsSection(title: tr('New photos'), [
           SettingsToggle(
               id: 'family_photos_popup',

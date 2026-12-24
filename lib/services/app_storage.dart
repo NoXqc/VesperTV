@@ -20,6 +20,8 @@ import 'epg_service.dart';
 import 'playlist_manager.dart';
 import 'persistent_image_cache.dart';
 import 'poster_cache_care.dart';
+import 'screen_saver_art.dart';
+import 'screen_saver_settings.dart';
 import 'startup_jobs.dart';
 import 'storage_service.dart';
 import '../utils/constants.dart';
@@ -316,6 +318,9 @@ class AppStorage {
     try {
       await MusicCovers.clear();
     } catch (_) {}
+    try {
+      if (ScreenSaverSettings.instance.art) await ScreenSaverArt.clearCache();
+    } catch (_) {}
     debugPrint('Storage: posters and pictures cleared');
   }
 
@@ -436,6 +441,7 @@ class AppStorage {
     if (lower.startsWith('vesper_epg.db')) return StoragePart.guide;
     if (p.contains('/noxplayer_posters') ||
         p.contains('/vmusik_covers') ||
+        p.contains('/${ScreenSaverArt.cacheName}') ||
         p.contains('/libCachedImageData') ||
         p.contains('/launcher_logos') ||
         p.contains('/vmusik_car_art')) {

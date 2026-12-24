@@ -2247,6 +2247,20 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
     ];
   }
 
+  /// The titles of every shown catalog as loaded, whatever genre or Newest
+  /// is picked in the Media Hub; never a source under Other (the screen
+  /// saver's pictures, ScreenSaverArt).
+  List<(ArchiveSource, ArchiveCatalog, List<ArchiveMeta>)> loadedTitles(
+      ArchiveType type) {
+    _ensureViewerState();
+    final hidden = rowPreferences['hidden'] as List? ?? const [];
+    return [
+      for (final (s, c) in _catalogs(type, filtered: false, underOther: false))
+        if (_items[_rowKey(s, c)] case final items? when items.isNotEmpty)
+          if (!hidden.contains(_rowKey(s, c))) (s, c, items),
+    ];
+  }
+
   // ---- rows on Home ------------------------------------------------------
 
   /// Media Hub rows shown on Home, in the order they were added (owner,

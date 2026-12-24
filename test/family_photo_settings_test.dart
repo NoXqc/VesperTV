@@ -16,6 +16,7 @@ import 'package:nox_iptv/services/family_photos/family_album.dart';
 import 'package:nox_iptv/services/family_photos/family_photo_settings.dart';
 import 'package:nox_iptv/services/family_photos/family_post.dart';
 import 'package:nox_iptv/services/home_rows.dart';
+import 'package:nox_iptv/services/screen_saver_settings.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:provider/provider.dart';
@@ -65,6 +66,7 @@ void main() {
   late Directory folder;
   late _Door door;
   final photos = FamilyPhotos.instance;
+  final saver = ScreenSaverSettings.instance;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({'layout_mode': 'tv'});
@@ -75,6 +77,7 @@ void main() {
     FamilyPhotos.debugKeepsAlbum = true;
     debugDefaultTargetPlatformOverride = null;
     photos.attach(storage);
+    saver.attach(storage);
     await photos.setOn(true);
     folder = await Directory.systemTemp.createTemp('family_settings');
     FamilyAlbum.instance = FamilyAlbum(directory: folder);
@@ -121,9 +124,10 @@ void main() {
 
   testWidgets('the one switch comes first; off = the rest is gone, kept as set',
       (tester) async {
-    await photos.setIdleMinutes(20);
+    await saver.setIdleMinutes(20);
     await pump(tester);
-    expect(row('family_photos_idle'), findsOneWidget);
+    expect(row('screen_saver'), findsOneWidget);
+    expect(row('screen_saver_idle'), findsOneWidget);
     var told = 0;
     photos.onSwitched = () => told++;
     addTearDown(() => photos.onSwitched = null);
@@ -134,7 +138,7 @@ void main() {
     expect(find.byType(SettingsItemTile), findsOneWidget);
     await ok(tester);
     expect(photos.on, isTrue);
-    expect(photos.idleMinutes, 20);
+    expect(saver.idleMinutes, 20);
     expect(row('family_photos_popup'), findsOneWidget);
   });
 
@@ -265,8 +269,8 @@ void main() {
 
   test('a value from another version acts as the standard one', () async {
     await storage.setFamilyPhotosInt('idle', 7);
-    expect(photos.idleMinutes, 10);
-    expect(photos.afterSleepMinutes, 30);
+    expect(saver.idleMinutes, 10);
+    expect(saver.afterSleepMinutes, 30);
     expect(photos.keep, FamilyAlbum.defaultKeep);
     expect(photos.popUp, isTrue);
   });

@@ -2624,6 +2624,14 @@
     "url": "https://vespertv.app/remote.html#Settings"
   },
   {
+    "id": "f686df271df8fdea",
+    "category": "Settings",
+    "title": "Screen saver: movie and show art, or your family photos",
+    "answer": "Off to start. Movie & show art fills the screen with the big pictures of titles from your Media Hub, one every 12 seconds, with the title's logo and a clock; with your own TMDB key it also shows this week's popular titles. OK opens the title on screen, any other button only closes it. Family photos plays your family's album (once Family photos is on), and Photos and art takes turns. When nothing plays: starts after 5 to 30 minutes without a button press, never over something that plays or records. After the Sleep timer: runs for a while once the timer stopped the picture, then lets the TV sleep. Start it now shows how it looks. A kids profile only gets titles from the sources a parent turned on for it.",
+    "controls": "Settings > Appearance > Screen saver TV BOXES · APPLE TV · COMPUTERS",
+    "url": "https://vespertv.app/remote.html#Settings"
+  },
+  {
     "id": "0e2f6bd54dce4806",
     "category": "Settings",
     "title": "Minimalist",
@@ -2779,7 +2787,7 @@
     "id": "872b7d6cd078b3a0",
     "category": "Sync",
     "title": "Family photos: the album on your TV",
-    "answer": "Off to start: turn on Settings > Backup & devices > Family photos. Photos your family sends land here. A small note says who sent one: look now, or later in the album. In the album: one person's photos, the ones with a heart, or all of them; OK opens a photo, where you can send a heart back or delete it. Start the show plays them full screen with a big clock. They also play by themselves when nothing plays for 10 minutes, and for a while after the Sleep timer (both can be changed or turned off). Settings also has who can send, a row on Home (off to start), how many photos this TV keeps (the oldest without a heart leave first), and one switch that turns all of Family photos off.",
+    "answer": "Off to start: turn on Settings > Backup & devices > Family photos. Photos your family sends land here. A small note says who sent one: look now, or later in the album. In the album: one person's photos, the ones with a heart, or all of them; OK opens a photo, where you can send a heart back or delete it. Start the show plays them full screen with a big clock. They also play by themselves when nothing plays for 10 minutes, and for a while after the Sleep timer (both can be changed or turned off here and in Settings > Appearance > Screen saver). Settings also has who can send, a row on Home (off to start), how many photos this TV keeps (the oldest without a heart leave first), and one switch that turns all of Family photos off.",
     "controls": "TV: More > Family photos · hold OK on it to move it to the tabs · Settings > Backup & devices > Family photos TV BOXES · APPLE TV · COMPUTERS",
     "url": "https://vespertv.app/remote.html#Sync"
   },

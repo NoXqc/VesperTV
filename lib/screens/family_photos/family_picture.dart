@@ -8,7 +8,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 
-/// A family photo read for a full screen: decoded at the screen's size and
+/// A picture of the screen saver (a family photo, a film's wide picture) or
+/// of the photo page, read for a full screen: decoded at the screen's size and
 /// never larger, outside Flutter's image cache, so whoever shows it knows
 /// what is in memory and lets it go ([dispose]).
 ///
@@ -42,17 +43,20 @@ class FamilyPicture {
     return 1 - math.min(photo / screen, screen / photo) <= crop;
   }
 
-  /// Null: the file is gone or not a picture. [box] in real pixels.
+  /// Null: the file is gone, not a picture, or narrower than [least] (a
+  /// small one drawn over a whole TV is a blur). [box] in real pixels.
   static Future<FamilyPicture?> load(
     File file, {
     required ui.Size box,
     required double crop,
+    int least = 0,
   }) async {
     ui.ImmutableBuffer? buffer;
     ui.ImageDescriptor? photo;
     try {
       buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
       photo = await ui.ImageDescriptor.encoded(buffer);
+      if (photo.width < least) return null;
       final w = photo.width.toDouble(), h = photo.height.toDouble();
       final full = fills(w, h, box, crop);
       final scale = full
@@ -67,6 +71,23 @@ class FamilyPicture {
       return null;
     } finally {
       photo?.dispose();
+      buffer?.dispose();
+    }
+  }
+
+  /// A title's logo, [width] x [height] at most; null = no picture.
+  static Future<ui.Image?> logo(File file, double width, double height) async {
+    ui.ImmutableBuffer? buffer;
+    ui.ImageDescriptor? logo;
+    try {
+      buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
+      logo = await ui.ImageDescriptor.encoded(buffer);
+      return await _decode(logo,
+          math.min(1, math.min(width / logo.width, height / logo.height)));
+    } catch (_) {
+      return null;
+    } finally {
+      logo?.dispose();
       buffer?.dispose();
     }
   }

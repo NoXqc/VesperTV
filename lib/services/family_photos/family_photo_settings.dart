@@ -84,29 +84,6 @@ class FamilyPhotos extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
-  /// The show once the Sleep timer has stopped the picture, in minutes; 0 =
-  /// off.
-  static const afterSleepChoices = [0, 15, 30, 60, 120];
-  int get afterSleepMinutes => _minutes('after_sleep', afterSleepChoices, 30);
-  Future<void> setAfterSleepMinutes(int minutes) =>
-      _setMinutes('after_sleep', minutes);
-
-  /// The show when nothing plays and nobody touched the remote for that
-  /// many minutes; 0 = off.
-  static const idleChoices = [0, 5, 10, 20, 30];
-  int get idleMinutes => _minutes('idle', idleChoices, 10);
-  Future<void> setIdleMinutes(int minutes) => _setMinutes('idle', minutes);
-
-  int _minutes(String key, List<int> choices, int standard) {
-    final saved = _storage?.getFamilyPhotosInt(key);
-    return choices.contains(saved) ? saved! : standard;
-  }
-
-  Future<void> _setMinutes(String key, int minutes) async {
-    await _storage?.setFamilyPhotosInt(key, minutes);
-    notifyListeners();
-  }
-
   /// There is something to see or somebody to hear from: the tabs column
   /// has no More, so its row only comes then.
   bool get inUse =>

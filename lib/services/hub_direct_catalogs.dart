@@ -507,7 +507,6 @@ class HubDirectCatalogs {
 
   /// Converts a TMDB discover / list / collection summary object into an
   /// [ArchiveMeta] with TMDB poster/backdrop art and `tmdb:<id>` identity.
-  @visibleForTesting
   static ArchiveMeta? tmdbSummaryToMeta(
       Map<String, dynamic> d, ArchiveType type) {
     final id = d['id'];
