@@ -18,6 +18,14 @@ on:
         description: Attach the DMG to this release (its tag must be the commit built); empty = artifact only
         type: string
         default: ''
+      build_name:
+        description: Version shown by a test build (empty = pubspec's)
+        type: string
+        default: ''
+      build_number:
+        description: Build number of a test build (empty = pubspec's)
+        type: string
+        default: ''
   push:
     branches: [main]
 
@@ -36,10 +44,37 @@ jobs:
       - run: flutter pub get
       - name: Build macOS (release, unsigned)
         # CocoaPods is preinstalled on the runner; flutter runs pod install.
-        run: flutter build macos --release 2>&1 | tee build-macos.log; exit ${PIPESTATUS[0]}
+        run: |
+          args=()
+          [ -n "$BUILD_NAME" ] && args+=("--build-name=$BUILD_NAME")
+          [ -n "$BUILD_NUMBER" ] && args+=("--build-number=$BUILD_NUMBER")
+          flutter build macos --release ${args[@]+"${args[@]}"} 2>&1 | tee build-macos.log; exit ${PIPESTATUS[0]}
         shell: bash
         env:
           LANG: en_US.UTF-8
+          BUILD_NAME: ${{ inputs.build_name }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+      - name: Start it, both halves
+        # A Mac app nobody here can open: the Apple half as it is, the Intel
+        # half through Rosetta. Says which engine draws ("Using the Skia ..." /
+        # "DesktopWindow: ... drawn by"), warns when one ends by itself.
+        continue-on-error: true
+        shell: bash
+        run: |
+          app=build/macos/Build/Products/Release/VesperTV.app/Contents/MacOS/VesperTV
+          lipo -archs "$app"
+          for half in arm64 x86_64; do
+            echo "== $half"
+            arch -$half "$app" > "start-$half.log" 2>&1 &
+            pid=$!
+            for i in $(seq 1 60); do grep -q "drawn by" "start-$half.log" && break; sleep 1; done
+            if ! kill -0 $pid 2>/dev/null; then echo "::error::the $half half ended by itself"
+            elif grep -q "drawn by" "start-$half.log"; then echo "on screen after ${i} s"
+            else echo "::error::the $half half runs but shows nothing"; fi
+            kill $pid 2>/dev/null; wait $pid 2>/dev/null || true
+            grep -iE "rendering backend|drawn by|fatal|crash|exception|dyld|failed to" "start-$half.log" | head -12 || true
+            /usr/bin/log show --last 40s --style compact --predicate 'process == "VesperTV"' 2>/dev/null | grep -iE "rendering backend|drawn by" | head -4 || true
+          done
       - name: Zip VesperTV.app
         run: |
           cd build/macos/Build/Products/Release
@@ -68,7 +103,9 @@ jobs:
         if: always()
         with:
           name: build-macos-log
-          path: build-macos.log
+          path: |
+            build-macos.log
+            start-*.log
 
   attach:
     name: Attach to the release
