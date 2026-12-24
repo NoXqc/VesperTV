@@ -180,7 +180,7 @@ class _FamilyPhotoSettingsScreenState extends State<FamilyPhotoSettingsScreen> {
               icon: Icons.person_outline,
               title: s.name,
               subtitle:
-                  s.own ? tr('Your own device') : tr('Let in with a code'),
+                  s.own ? tr('Your own device') : tr('Allowed on this TV'),
               help: tr(
                   'OK stops the photos of {name}. The ones already here stay.',
                   {'name': s.name}),
