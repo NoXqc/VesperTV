@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/epg_program.dart';
+import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/programme_reminders.dart';
 import 'package:nox_iptv/services/recording_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -96,6 +98,13 @@ class _Recorder extends RecordingService {
   }
 }
 
+/// A content update has the database: a favourite's last step never ends.
+class _BusyDb extends CatalogDatabase {
+  @override
+  Future<void> setVodFavorite(String id, bool value) =>
+      Completer<void>().future;
+}
+
 void main() {
   late ProgrammeReminders reminders;
   late StorageService storage;
@@ -112,7 +121,8 @@ void main() {
   Future<void> pump(WidgetTester tester,
       {double width = 960,
       double scale = 1,
-      Future<List<EpgProgram>> Function()? upcoming}) async {
+      Future<List<EpgProgram>> Function()? upcoming,
+      PlaylistManager? favourites}) async {
     reminders = ProgrammeReminders(storage);
     tester.view.physicalSize = Size(width, 540);
     tester.view.devicePixelRatio = 1;
@@ -131,7 +141,8 @@ void main() {
                             programme: show,
                             reminders: reminders,
                             recordings: recordings,
-                            upcoming: upcoming)))))));
+                            upcoming: upcoming,
+                            favourites: favourites)))))));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
   }
@@ -202,6 +213,45 @@ void main() {
   testWidgets('no guide lookup given: no Record series', (tester) async {
     await pump(tester);
     expect(find.text('Record series…'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets("Add to Favourites: the programme's channel, and out again",
+      (tester) async {
+    final playlists = PlaylistManager(storage, _BusyDb());
+    await pump(tester, favourites: playlists);
+    // To come: Remind me first as before, then Record, then this.
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(playlists.isChannelFavorited(programmeChannel.id), isTrue);
+    expect(storage.getFavorites(), {programmeChannel.id});
+    expect(find.byType(Dialog), findsNothing,
+        reason: 'the menu never waits for the database');
+    expect(find.text('Added to Favorites'), findsOneWidget);
+    expect(recordings.requests, 0);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add to Favourites'), findsNothing);
+    await tester.tap(find.text('Remove from Favourites'));
+    await tester.pumpAndSettle();
+    expect(playlists.isChannelFavorited(programmeChannel.id), isFalse);
+    await tester.pumpWidget(const SizedBox());
+    playlists.dispose();
+  });
+  testWidgets('a programme on now: the remote starts on Add to Favourites',
+      (tester) async {
+    show = programme(DateTime.now().subtract(const Duration(minutes: 5)));
+    final playlists = PlaylistManager(storage, _BusyDb());
+    await pump(tester, favourites: playlists);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(playlists.isChannelFavorited(programmeChannel.id), isTrue);
+    await tester.pumpWidget(const SizedBox());
+    playlists.dispose();
+  });
+  testWidgets('the channel schedule passes no favourites: no such row',
+      (tester) async {
+    await pump(tester);
+    expect(find.text('Add to Favourites'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(

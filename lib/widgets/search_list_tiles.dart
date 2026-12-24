@@ -14,6 +14,7 @@ import '../services/epg_service.dart';
 import '../services/programme_search.dart';
 import '../utils/time_format.dart';
 import 'guide_updating_cue.dart';
+import 'highlight_marquee.dart';
 import 'hold_to_activate.dart';
 import 'ink_layer.dart';
 
@@ -22,7 +23,8 @@ import 'ink_layer.dart';
 /// show the EPG similar to the Live view guide"): a result per line, the
 /// channel's programme now (with its progress) and next, like the Live
 /// view's rows. OK opens, hold OK = the card's hold action (favourite /
-/// title menu), Left = the category's Row / List switch.
+/// title menu), Left = the category's Row / List switch. A line that is cut
+/// off slides past while the tile is highlighted ([HighlightMarquee]).
 class SearchListTile extends StatefulWidget {
   const SearchListTile({
     super.key,
@@ -132,9 +134,8 @@ class _SearchListTileState extends State<SearchListTile> {
                     children: [
                       Row(children: [
                         Expanded(
-                          child: Text(widget.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          child: HighlightMarquee(widget.title,
+                              active: _focused,
                               style: TextStyle(
                                   fontSize: 15 * scale,
                                   fontWeight: FontWeight.w700,
@@ -160,9 +161,8 @@ class _SearchListTileState extends State<SearchListTile> {
                       ]),
                       if (widget.subtitle != null) ...[
                         SizedBox(height: 2 * scale),
-                        Text(widget.subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        HighlightMarquee(widget.subtitle!,
+                            active: _focused,
                             style: TextStyle(
                                 fontSize: 12.5 * scale,
                                 color: Colors.white.withValues(alpha: 0.8))),
@@ -181,9 +181,8 @@ class _SearchListTileState extends State<SearchListTile> {
                         ),
                       if (widget.detail != null) ...[
                         SizedBox(height: 3 * scale),
-                        Text(widget.detail!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        HighlightMarquee(widget.detail!,
+                            active: _focused,
                             style: TextStyle(
                                 fontSize: 11.5 * scale, color: Colors.white54)),
                       ],

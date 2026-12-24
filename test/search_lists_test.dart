@@ -824,6 +824,44 @@ void main() {
     await done(tester);
   });
 
+  testWidgets('a cut name slides past on the highlighted card only',
+      (tester) async {
+    await pump(tester, programmes: true);
+    // Every programme card's lines are cut: nothing moves without the remote.
+    Finder card(String title) => find.byWidgetPredicate(
+        (w) => w is PosterCard && w.title == title && w.imageUrl == null);
+    int copies(String title) => find
+        .descendant(of: card(title), matching: find.text(title))
+        .evaluate()
+        .length;
+    await tester.pump(const Duration(seconds: 3));
+    expect(copies('TSN Hockey'), 1);
+    expect(copies('TSN SportsCentre'), 1);
+    Future<void> highlight(String title) async {
+      Focus.of(tester.element(find
+              .descendant(of: card(title), matching: find.text(title))
+              .first))
+          .requestFocus();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await highlight('TSN SportsCentre');
+    expect(focused(), 'TSN SportsCentre');
+    expect(copies('TSN SportsCentre'), 2);
+    expect(copies('TSN Hockey'), 1);
+    // The channel's name under it too ("... · TSN 2").
+    expect(
+        find.descendant(
+            of: card('TSN SportsCentre'),
+            matching: find.textContaining('TSN 2')),
+        findsNWidgets(2));
+    await highlight('TSN 1');
+    expect(copies('TSN SportsCentre'), 1, reason: 'the ellipsis is back');
+    await done(tester);
+  });
+
   testWidgets('TV: the search field shows a ring while the remote is on it',
       (tester) async {
     await pump(tester, tv: true);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +20,8 @@ import 'tv_dialog_option.dart';
 import 'tv_menu_tile.dart';
 
 /// [upcoming]: the channel's programmes to come (`EpgService
-/// .upcomingPrograms`), for Record series; null hides it.
+/// .upcomingPrograms`), for Record series; null hides it. [favourites]: adds
+/// the channel to (or takes it out of) them; null hides that too.
 Future<void> showProgrammeActions(
   BuildContext context, {
   required Channel channel,
@@ -27,6 +30,7 @@ Future<void> showProgrammeActions(
   required RecordingService recordings,
   int maxConnections = 1,
   Future<List<EpgProgram>> Function()? upcoming,
+  PlaylistManager? favourites,
 }) =>
     showDialog<void>(
         context: context,
@@ -36,22 +40,22 @@ Future<void> showProgrammeActions(
             reminders: reminders,
             recordings: recordings,
             maxConnections: maxConnections,
-            upcoming: upcoming));
+            upcoming: upcoming,
+            favourites: favourites));
 
 /// [showProgrammeActions] from anywhere (Search's programmes): what it needs
 /// read as the channel schedule panel reads it (the playlist's connections,
 /// the channel's programmes to come, the Dispatcharr DVR warmed for at most
-/// 0.9 s).
+/// 0.9 s). Also offers the channel for Favourites: here the viewer found a
+/// show, not the channel (Discord, AlaskanAxeman, 2026-12-24).
 Future<void> openProgrammeActions(BuildContext context,
     {required Channel channel, required EpgProgram programme}) async {
   final recordings = RecordingService.instance;
   final epg = context.read<EpgService>();
   final reminders = context.read<ProgrammeReminders>();
-  final profile = context
-      .read<PlaylistManager>()
-      .profiles
-      .where((p) => p.id == channel.playlistId)
-      .firstOrNull;
+  final playlist = context.read<PlaylistManager>();
+  final profile =
+      playlist.profiles.where((p) => p.id == channel.playlistId).firstOrNull;
   await recordings.init();
   if (DispatcharrDvr.instance.needsWarm(channel)) {
     try {
@@ -69,7 +73,8 @@ Future<void> openProgrammeActions(BuildContext context,
       reminders: reminders,
       recordings: recordings,
       maxConnections: profile?.maxConnections ?? 1,
-      upcoming: () => epg.upcomingPrograms(channel.epgId));
+      upcoming: () => epg.upcomingPrograms(channel.epgId),
+      favourites: playlist);
 }
 
 /// Schedules one show to come; returns what to tell the viewer (also when
@@ -202,13 +207,15 @@ class _ProgrammeActions extends StatefulWidget {
       required this.reminders,
       required this.recordings,
       required this.maxConnections,
-      this.upcoming});
+      this.upcoming,
+      this.favourites});
   final Channel channel;
   final EpgProgram programme;
   final ProgrammeReminders reminders;
   final RecordingService recordings;
   final int maxConnections;
   final Future<List<EpgProgram>> Function()? upcoming;
+  final PlaylistManager? favourites;
   @override
   State<_ProgrammeActions> createState() => _ProgrammeActionsState();
 }
@@ -238,6 +245,15 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
     }
   }
 
+  /// The star is set and saved at once. Its last step, the catalog
+  /// database, can wait behind a content update: the menu doesn't.
+  Future<String> _toggleFavourite(PlaylistManager favourites) async {
+    unawaited(favourites.toggleFavorite(widget.channel));
+    return favourites.isChannelFavorited(widget.channel.id)
+        ? tr('Added to Favorites')
+        : tr('Removed from Favorites');
+  }
+
   @override
   Widget build(BuildContext context) => SwallowHeldActivate(
         child: Dialog(
@@ -265,6 +281,10 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
                           final series = widget.recordings
                               .seriesFor(widget.channel, p.title);
                           final upcomingOf = widget.upcoming;
+                          final favourites = widget.favourites;
+                          final starred = favourites
+                                  ?.isChannelFavorited(widget.channel.id) ??
+                              false;
                           return Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -508,6 +528,24 @@ class _ProgrammeActionsState extends State<_ProgrammeActions> {
                                 if (DispatcharrDvr.instance
                                     .recordNeedsAccess(widget.channel))
                                   const DispatcharrNeedsManage(),
+                                if (favourites != null)
+                                  TvMenuTile(
+                                      key:
+                                          const ValueKey('programme-favourite'),
+                                      // On now: Remind me is off, so the
+                                      // remote starts here.
+                                      autofocus: !upcoming && !reminded,
+                                      enabled: !_busy,
+                                      icon: starred
+                                          ? Icons.star
+                                          : Icons.star_border,
+                                      title: starred
+                                          ? tr('Remove from Favourites')
+                                          : tr('Add to Favourites'),
+                                      subtitle: widget.channel.name,
+                                      onTap: () => _run(
+                                          () => _toggleFavourite(favourites),
+                                          '')),
                                 if (_error != null)
                                   Padding(
                                       padding: const EdgeInsets.all(8),
