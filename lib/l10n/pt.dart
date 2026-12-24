@@ -1369,6 +1369,11 @@ const Map<String, String> kPt = {
   "Quiet": "Discreto",
   "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
       "Como o elemento selecionado aparece. Discreto: um ligeiro relevo com um contorno fino e um tom suave, sem brilho nem anel dourado, e sem Acabamento refinado. Só para este perfil.",
+  "Page opening": "Abertura das páginas",
+  "Short fade": "Esbatimento curto",
+  "Instant": "Instantânea",
+  "How pages open and close. Standard: they slide and fade in. Short fade: a quick fade with no slide, lighter for a slow box. Instant: no animation. Just for this profile.":
+      "Como as páginas abrem e fecham. Padrão: deslizam com um esbatimento. Esbatimento curto: um esbatimento rápido sem deslizar, mais leve para uma box lenta. Instantânea: sem animação. Só para este perfil.",
 
   // ── TMDB ─────────────────────────────────────────────────────────────
   'Cleared — TMDB sorting is now off':

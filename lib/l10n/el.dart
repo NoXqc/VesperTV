@@ -1337,6 +1337,11 @@ const Map<String, String> kEl = {
   "Quiet": "Διακριτικό",
   "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
       "Πώς εμφανίζεται το επιλεγμένο στοιχείο. Διακριτικό: ελαφριά ανύψωση με λεπτό περίγραμμα και ανοιχτή απόχρωση, χωρίς λάμψη ή χρυσό δαχτυλίδι και χωρίς Εκλεπτυσμένο φινίρισμα. Μόνο για αυτό το προφίλ.",
+  "Page opening": "Άνοιγμα σελίδων",
+  "Short fade": "Σύντομο ξεθώριασμα",
+  "Instant": "Άμεσο",
+  "How pages open and close. Standard: they slide and fade in. Short fade: a quick fade with no slide, lighter for a slow box. Instant: no animation. Just for this profile.":
+      "Πώς ανοίγουν και κλείνουν οι σελίδες. Κανονικό: γλιστρούν με ξεθώριασμα. Σύντομο ξεθώριασμα: γρήγορο ξεθώριασμα χωρίς γλίστρημα, ελαφρύτερο για μια αργή συσκευή. Άμεσο: χωρίς κίνηση. Μόνο για αυτό το προφίλ.",
   "Cleared — TMDB sorting is now off":
       "Καθαρίστηκε — η ταξινόμηση TMDB είναι πλέον ανενεργή",
   "Saved — key verified with TMDB ✓":

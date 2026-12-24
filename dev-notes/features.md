@@ -1789,6 +1789,24 @@ Owner-approved ("less flashy"; some users want less glow). Settings > Appearance
 - Contrast checked in tests (focus_style_test): outline vs page 6.7:1 on Dark / Gold, 6.1:1 on Graphite; white text
   on the tint > 10:1. Not checked on a TV from 3 m yet.
 
+## Page opening (2026-12-23, `claude/speed-misc`; interface speed audit, SHELL-2)
+Settings > Appearance > Look > **Page opening**, Android: Standard (default) / Short fade (120 ms, no slide) / Instant. Per
+viewer and synced like the look settings around it (`vesper_page_opening`; copied with a profile's Home and look).
+- **One place:** `PageOpening.transitions` (lib/utils/page_opening.dart) goes into `_appTheme` (main.dart), where every
+  `MaterialPageRoute` reads it (`navigator.context`), and into `tvThemeFor` (its cache key too). Standard passes null: Flutter's
+  default theme, so today's `PredictiveBackPageTransitionsBuilder` (450 ms). Only the Android builder is replaced: a choice
+  synced to Apple or a computer changes nothing there, and the row isn't shown.
+- Routes with a transition of their own never read it: `PlayerGlideRoute`, `openSettingsPage`'s panels, Vesper AI's panel,
+  menus, drawers, dialogs. `PlayerPageRoute(instant: true)` still opens at once. A plain `PlayerPageRoute` follows the choice, and so
+  does the way back from an instant one.
+- Short fade / Instant have no peek during an Android back swipe (the gesture detector lives in Flutter's own builder): the
+  swipe is a plain Back when the finger lets go. Standard keeps it.
+- Checked with the real screens: the 148 test files that build one, with each choice forced on their theme. Short fade: all pass.
+  Instant: same focus everywhere. Two differences, both of code that ran on after its page had closed: Sports Trak's
+  `_focusZone` scrolls to a chip in a post-frame callback without `ctx.mounted` (a debug assert, nothing in a release), and
+  update_popup_focus_test changes its fake lists without telling the home, counting on the slide's frames to rebuild it.
+- Tests: test/page_opening_test.dart. Not compared on a box yet: `Frames:` around Settings / Search / Sports Trak, open + Back.
+
 ## TV and On Demand tabs (2026-12-08, `claude/watch-tabs`)
 Owner-approved; replaces the old tab list in both Main tabs styles (no setting). Main tabs: Home · Search · Multiview ·
 Sports Trak · **TV** · **On Demand** · Media Hub · V-Musik · **More**. (A first version had one Watch tab holding TV too;

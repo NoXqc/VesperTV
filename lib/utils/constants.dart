@@ -1263,6 +1263,10 @@ class AppConstants {
   /// slides away while the remote is below it).
   static const String keyMainTabs = 'vesper_main_tabs';
 
+  /// Settings > Appearance > Look > Page opening (per viewer, Android):
+  /// 'standard', 'short_fade' or 'instant' (`PageOpening`).
+  static const String keyPageOpening = 'vesper_page_opening';
+
   /// Settings > Appearance > Column lines (per viewer; owner, 2026-11-25:
   /// users want the lines between the TV home's columns in a colour, not
   /// background colours): '' = the theme's, 'accent' = the palette colour,

@@ -2358,6 +2358,12 @@ class StorageService {
   Future<void> setMainTabs(String value) =>
       _prefs.setString(_vk(AppConstants.keyMainTabs), value);
 
+  /// See [AppConstants.keyPageOpening]; null unless chosen.
+  String? getPageOpening() =>
+      _prefs.getString(_vk(AppConstants.keyPageOpening));
+  Future<void> setPageOpening(String value) =>
+      _prefs.setString(_vk(AppConstants.keyPageOpening), value);
+
   /// See [AppConstants.keyColumnLines]; '' = the theme's lines.
   String getColumnLines() =>
       _prefs.getString(_vk(AppConstants.keyColumnLines)) ??

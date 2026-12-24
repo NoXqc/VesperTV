@@ -121,6 +121,7 @@ const Set<String> profileKeyNames = {
   AppConstants.keyOledBeforeFrost,
   AppConstants.keyOledBlack,
   AppConstants.keyOnDemandDefault,
+  AppConstants.keyPageOpening,
   'vesper_phone_game_reminders',
   'vesper_phone_goal_alerts',
   AppConstants.keyPlayedAt,
