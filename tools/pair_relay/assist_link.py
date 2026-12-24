@@ -15,6 +15,10 @@ session when it ends. Nothing is written anywhere.
     POST /api/assist/<sid>/frame     sealed bytes (host) -> 204
     GET  /api/assist/<sid>/frame?after=S   (helper) -> 200 bytes | 204
     POST /api/assist/<sid>/end       -> 204
+
+Family photos' codes (photo_link.py) are sessions of the same kind under
+/api/photo/, without frames: a code only opens the kind it was made for, and
+each kind has its own number of sessions.
 """
 import base64
 import binascii
@@ -27,6 +31,11 @@ import time
 
 ASSIST_ERROR = "X-Assist-Error"
 PATH_RE = re.compile(r"^/api/assist/([0-9a-f]{32})/(poll|send|frame|end)$")
+# kind -> (where its sessions live, their paths)
+ROUTES = {
+    "assist": ("/api/assist/", PATH_RE),
+    "photo": ("/api/photo/", re.compile(r"^/api/photo/([0-9a-f]{32})/(poll|send|end)$")),
+}
 
 CODE_LIFE = 600          # an unjoined code lives 10 min
 MAX_LIFE = 3600          # a session lives at most 1 h
@@ -37,7 +46,7 @@ MAX_MSG = 64 * 1024
 MAX_FRAME = 768 * 1024
 QUEUE = 200              # messages kept per direction
 FRAMES_PER_SEC = 5
-MAX_SESSIONS = 60
+MAX_SESSIONS = 60        # of each kind
 MAX_WAITERS = 200
 OPENS_PER_HOUR = 20      # per IP
 FAILED_JOINS_PER_HOUR = 20
@@ -50,11 +59,12 @@ _ip_hits = {}            # (kind, ip) -> (hour, count)
 
 
 class _Session:
-    __slots__ = ("sid", "code", "host_pk", "helper_pk", "host_token", "helper_token",
+    __slots__ = ("kind", "sid", "code", "host_pk", "helper_pk", "host_token", "helper_token",
                  "opened", "joined", "seen", "ended", "queues", "next", "frame",
                  "frame_seq", "frame_times", "cond")
 
-    def __init__(self, sid, code, host_pk, now):
+    def __init__(self, sid, code, host_pk, now, kind="assist"):
+        self.kind = kind
         self.sid = sid
         self.code = code
         self.host_pk = host_pk
@@ -205,17 +215,18 @@ def _read_json(h):
     return obj if isinstance(obj, dict) else None
 
 
-def open_session(h, clock=time.time):
+def open_session(h, clock=time.time, kind="assist"):
     obj = _read_json(h)
     pk = _unb64(obj.get("pk")) if obj else None
     if pk is None or len(pk) != 32:
         return _error(h, 400, "bad-key")
-    if not _count("open", _ip(h), OPENS_PER_HOUR, clock=clock):
+    if not _count("open" if kind == "assist" else kind + "-open", _ip(h),
+                  OPENS_PER_HOUR, clock=clock):
         return _error(h, 429, "too-many", 600)
     with _lock:
         now = clock()
         _expire(now)
-        if len(_sessions) >= MAX_SESSIONS:
+        if sum(s.kind == kind for s in _sessions.values()) >= MAX_SESSIONS:
             full = True
         else:
             full = False
@@ -224,7 +235,7 @@ def open_session(h, clock=time.time):
                 if code not in _codes:
                     break
             sid = secrets.token_hex(16)
-            s = _Session(sid, code, pk, now)
+            s = _Session(sid, code, pk, now, kind)
             _sessions[sid] = s
             _codes[code] = sid
     if full:
@@ -232,7 +243,7 @@ def open_session(h, clock=time.time):
     _json(h, 200, {"code": code, "sid": sid, "token": s.host_token})
 
 
-def join(h, clock=time.time):
+def join(h, clock=time.time, kind="assist"):
     ip = _ip(h)
     if not _count("join-fail", ip, FAILED_JOINS_PER_HOUR, add=False, clock=clock):
         return _error(h, 429, "too-many", 600)
@@ -244,8 +255,11 @@ def join(h, clock=time.time):
     with _lock:
         now = clock()
         _expire(now)
-        sid = _codes.pop(code, None)
-        s = _sessions.get(sid) if sid else None
+        s = _sessions.get(_codes.get(code))
+        if s is not None and s.kind != kind:
+            s = None  # a code of the other kind stays open
+        else:
+            _codes.pop(code, None)
         if s is not None and not s.ended and s.joined is None:
             s.helper_pk = pk
             s.helper_token = secrets.token_urlsafe(32)
@@ -419,9 +433,9 @@ def end(h, sid, clock=time.time):
     _send(h, 204)
 
 
-def route_get(h, path):
+def route_get(h, path, kind="assist"):
     """True when [path] was an assist GET (answered)."""
-    m = PATH_RE.match(path)
+    m = ROUTES[kind][1].match(path)
     if not m:
         return False
     if m.group(2) == "poll":
@@ -433,23 +447,24 @@ def route_get(h, path):
     return True
 
 
-def route_post(h, path):
+def route_post(h, path, kind="assist"):
     """True when [path] was an assist POST (answered)."""
-    if path == "/api/assist/open":
-        open_session(h)
+    root, paths = ROUTES[kind]
+    if path == root + "open":
+        open_session(h, kind=kind)
         return True
-    if path == "/api/assist/join":
-        join(h)
+    if path == root + "join":
+        join(h, kind=kind)
         return True
-    m = PATH_RE.match(path)
+    m = paths.match(path)
     if not m:
         return False
-    kind = m.group(2)
-    if kind == "send":
+    what = m.group(2)
+    if what == "send":
         send(h, m.group(1))
-    elif kind == "frame":
+    elif what == "frame":
         frame_post(h, m.group(1))
-    elif kind == "end":
+    elif what == "end":
         end(h, m.group(1))
     else:
         _error(h, 405, "method")

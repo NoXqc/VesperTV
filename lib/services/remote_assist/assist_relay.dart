@@ -83,12 +83,19 @@ class AssistFrame {
 }
 
 class AssistRelay {
-  AssistRelay({http.Client? client, String base = kPairRelayBase})
+  AssistRelay(
+      {http.Client? client,
+      String base = kPairRelayBase,
+      this.root = '/api/assist'})
       : _client = client ?? http.Client(),
         _base = base;
 
   final http.Client _client;
   final String _base;
+
+  /// Where the sessions live: Family photos' codes (`/api/photo`) are kept
+  /// apart from Remote assistance's, one never opens the other.
+  final String root;
 
   Uri _u(String path, [Map<String, String>? query]) =>
       Uri.parse('$_base$path').replace(queryParameters: query);
@@ -126,7 +133,7 @@ class AssistRelay {
   /// Mom's box: opens a session and gets its code.
   Future<AssistOpened> open(List<int> publicKey) async {
     final r = await _call(
-        () => _client.post(_u('/api/assist/open'),
+        () => _client.post(_u('$root/open'),
             headers: {..._h(), 'content-type': 'application/json'},
             body: jsonEncode({'pk': assistB64(publicKey)})),
         const Duration(seconds: 15));
@@ -139,7 +146,7 @@ class AssistRelay {
   /// The helper: joins with Mom's code.
   Future<AssistJoined> join(String code, List<int> publicKey) async {
     final r = await _call(
-        () => _client.post(_u('/api/assist/join'),
+        () => _client.post(_u('$root/join'),
             headers: {..._h(), 'content-type': 'application/json'},
             body: jsonEncode({'code': code, 'pk': assistB64(publicKey)})),
         const Duration(seconds: 15));
@@ -152,7 +159,7 @@ class AssistRelay {
   /// Waits (up to ~25 s) for messages from the other side.
   Future<AssistPollResult> poll(String sid, String token, int after) async {
     final r = await _call(
-        () => _client.get(_u('/api/assist/$sid/poll', {'after': '$after'}),
+        () => _client.get(_u('$root/$sid/poll', {'after': '$after'}),
             headers: _h(token)),
         const Duration(seconds: 40));
     if (r.statusCode != 200) _fail(r);
@@ -170,7 +177,7 @@ class AssistRelay {
   /// One sealed message to the other side.
   Future<void> send(String sid, String token, Uint8List sealed) async {
     final r = await _call(
-        () => _client.post(_u('/api/assist/$sid/send'),
+        () => _client.post(_u('$root/$sid/send'),
             headers: {..._h(token), 'content-type': 'application/octet-stream'},
             body: sealed),
         const Duration(seconds: 15));
@@ -180,7 +187,7 @@ class AssistRelay {
   /// Mom's box: the newest screen. False = too fast, skip this one.
   Future<bool> postFrame(String sid, String token, Uint8List sealed) async {
     final r = await _call(
-        () => _client.post(_u('/api/assist/$sid/frame'),
+        () => _client.post(_u('$root/$sid/frame'),
             headers: {..._h(token), 'content-type': 'application/octet-stream'},
             body: sealed),
         const Duration(seconds: 20));
@@ -193,7 +200,7 @@ class AssistRelay {
   /// when none came.
   Future<AssistFrame?> frame(String sid, String token, int after) async {
     final r = await _call(
-        () => _client.get(_u('/api/assist/$sid/frame', {'after': '$after'}),
+        () => _client.get(_u('$root/$sid/frame', {'after': '$after'}),
             headers: _h(token)),
         const Duration(seconds: 35));
     if (r.statusCode == 204) return null;
@@ -207,7 +214,7 @@ class AssistRelay {
   Future<void> end(String sid, String token) async {
     try {
       await _client
-          .post(_u('/api/assist/$sid/end'), headers: _h(token))
+          .post(_u('$root/$sid/end'), headers: _h(token))
           .timeout(const Duration(seconds: 5));
     } catch (_) {}
   }

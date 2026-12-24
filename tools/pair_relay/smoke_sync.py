@@ -90,8 +90,9 @@ def smoke(base):
             raise RuntimeError("test blob cleanup failed")
     if request("GET")[0] != 404:
         raise RuntimeError("deleted test blob did not return 404")
+    smoke_photo(base)
     print("Sync smoke passed: >8 KB, 304/412, device limit/leave, devices list/remove, "
-          "Play on TV poll/send/answer, reset/410, cleanup/404.")
+          "Play on TV poll/send/answer, Family photos 1.5 MB, reset/410, cleanup/404.")
 
 
 def smoke_play(request, *, tv, phone):
@@ -136,6 +137,58 @@ def smoke_play(request, *, tv, phone):
     sender.join(40)
     if sent.get("send", (0, None, b""))[0] != 200 or sent["send"][2] != answer:
         raise RuntimeError("Play on TV: the phone did not get the answer")
+
+
+def smoke_photo(base):
+    """Family photos (photo_link.py): random bytes the size of the largest
+    photo to a made-up TV's long-poll, and its answer back. A 413 here means
+    the nginx location for /api/photo/ is missing."""
+    root = base.rstrip("/") + "/api/photo/"
+    token = secrets.token_urlsafe(32)
+    place = hashlib.sha256(token.encode("ascii")).hexdigest()[:32]
+    message = secrets.token_urlsafe(16)
+    photo = secrets.token_bytes(1536 * 1024)
+    answer = secrets.token_bytes(400)
+
+    def call(method, path, data=None, **headers):
+        req = urllib.request.Request(root + path, data=data, method=method, headers={
+            "X-VesperTV-App": "VesperTV", "Content-Type": "application/octet-stream",
+            **headers})
+        try:
+            response = urllib.request.urlopen(req, timeout=100)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            return response.code, response.headers, response.read()
+
+    status, headers, _ = call("POST", "to/" + place, photo, **{"X-Photo-Message": message})
+    if status != 409 or headers.get("X-Photo-Error") != "offline":
+        raise RuntimeError(f"Family photos: a TV not polling should be offline, got {status}")
+    got = {}
+    poll = threading.Thread(target=lambda: got.setdefault(
+        "poll", call("GET", "take", **{"X-Photo-Token": token})))
+    poll.start()
+    asked = json.dumps({"p": [place]}).encode()
+    for _ in range(20):
+        if json.loads(call("POST", "on", asked)[2]).get("on") == [place]:
+            break
+        threading.Event().wait(0.5)
+    else:
+        raise RuntimeError("Family photos: the TV's poll was never seen")
+    sent = {}
+    sender = threading.Thread(target=lambda: sent.setdefault(
+        "send", call("POST", "to/" + place, photo, **{"X-Photo-Message": message})))
+    sender.start()
+    poll.join(90)
+    status, headers, body = got.get("poll", (0, {}, b""))
+    if status != 200 or headers.get("X-Photo-Message") != message or body != photo:
+        raise RuntimeError(f"Family photos: the TV got {status}, not the photo")
+    if call("POST", "answer", answer,
+            **{"X-Photo-Token": token, "X-Photo-Message": message})[0] != 204:
+        raise RuntimeError("Family photos: the answer was refused")
+    sender.join(60)
+    if sent.get("send", (0, None, b""))[0] != 200 or sent["send"][2] != answer:
+        raise RuntimeError("Family photos: the phone did not get the answer")
 
 
 if __name__ == "__main__":

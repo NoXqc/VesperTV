@@ -20,3 +20,60 @@ to main).
 - `lib/services/family_photos/family_photo.dart`: one photo, a delivery, the answers.
 - `family_album.dart`: the album on the TV: files, list, limit, hearts, `arrived`.
 - `family_post.dart`: what the pages ask of the transport (`FamilyPhotoDoor` = the TV's side, `FamilyPhotoPost` = the phone's).
+
+## How a photo travels (`claude/family-photos-post`)
+Files: `lib/services/family_photos/transport/`. `FamilyDoor` = the TV (`FamilyPhotoDoor`), `FamilyPost` = the phone or a computer
+(`FamilyPhotoPost`; a TV never sends), `family_wire.dart` = what they say, `family_relay.dart` = the server in between,
+`family_invite_host.dart` = the code, `family_outbox.dart` = what waits on the phone, `family_notes.dart` = the device's own notes.
+
+**One photo, one request.** `FamilyEnvelope`: a few open words (Wi-Fi only), the letter (who, words, photo id, the photo's own key; AES-GCM),
+the photo (ChaCha20-Poly1305 with that key, in an isolate: a box takes ~3 times as long for AES in Dart). The TV reads the letter first and
+opens the photo only for a phone that may send. The answer goes back sealed. A letter is bound to its TV and the TV's one-time challenge
+(Wi-Fi) or to its place and message id (relay): copied elsewhere, or again, it opens nothing. The TV also keeps the ids of the last 400
+photos: one that comes twice, or one deleted meanwhile, doesn't come back.
+
+**The Wi-Fi first.** Play on TV's own server (port 47632) and search (UDP 47631), with their own routes and words: `/vtv-photo/hello`,
+`/vtv-photo/send`, probe `photo?`. The server runs while Play on TV **or** Family photos is on; with Play on TV off its routes, its probe,
+the remote and the phone setup answer as if they weren't there. `PlayOnTvPhotos` is all Play on TV knows about it.
+
+**From elsewhere: the relay's memory.** A TV with VesperTV open, Family photos on and somebody let in holds one poll at its *place*
+= sha256(token)[:32]; the token never leaves the TV and proves the place, so the relay (tools/pair_relay/photo_link.py) has nothing to
+register or remember. A photo waits there at most 30 s, sealed. The phone asks "who is on?" first: nothing is uploaded for a TV that is
+off, it waits on the phone. A server without this part (404 / 405 / 413 without `X-Photo-Error`) = the Wi-Fi only, asked again on the
+next start.
+
+**Who may send.** The sender = the phone's public key, the same over every way.
+- A phone on one of the TV's syncs (household or profile): at once, sealed with the sync's keys (`own`).
+- Anyone else on the Wi-Fi: "Let {name} send photos to this TV?", once. One question at a time (Play on TV's count too), 5 in 10 minutes, a
+  no = nothing asked for 10 minutes, none before a profile is chosen. Allowed to *play* is not allowed to send photos.
+- Through the relay nobody is ever asked about: the letter must open with a known sender's key.
+- With a code: below.
+- Taken off the list: refused, an own phone too, until a code lets it in again.
+
+**The card.** Every answer to a phone that is let in brings the TV's card (id, public key, place, name): with it that phone can send from
+elsewhere. A phone of the home gets it by opening its Family photos page once on the home Wi-Fi (no photo needed).
+
+**A code** (somebody who was never on the Wi-Fi): six digits, 10 minutes, one use, on Remote assistance's sessions (`AssistRelay`,
+`/api/photo/`, their own kind: a photo code opens no Remote assistance and the other way round). Keys are exchanged, both screens show the
+same four digits: made of the shared key and a random number of each side, the phone's promised (hashed) before it sees the TV's, so a
+server in between can't try keys until the digits match. The viewer says yes, the card goes over.
+
+**What waits.** `<app support>/family_photos_out/`: one file per photo, `post.json` with a line per TV. Tried again when VesperTV comes to
+the front, when the page opens, and each minute while in front and something waits (every fifth time the network is searched again). No
+timer otherwise. 30 days, then "failed" (Try again starts over). Arrived ones stay on the list 30 days, 100 at most, for their hearts.
+
+**Hearts.** The phone asks a TV (`news`) when the page opens or VesperTV comes to the front, at most every 10 minutes: the answer names that
+phone's own photos only.
+
+**On the device only:** every key starts with `family_photos_dev_` (`AppConstants.keyFamilyPhotosPrefix`), left out of sync, Transfer and
+backups (`StorageService._transferSkipPrefixes`). TV: `senders`, `removed`, `taken`, `place`. Phone: `tvs`, `name`. The log
+(`FamilyPhotos:`) has counts, sizes and answers, never names, words, codes, keys, places or addresses.
+
+**Known limits.** The server sees that a place is open and how large a sealed photo is, not who sends. A phone that was taken off keeps
+the card: it can still see whether the TV is open, its photos are refused. A phone of the home that never met the TV on the Wi-Fi can't
+send from elsewhere (the page shows it as off) until it did, or a code. The four digits are confirmed on the TV only: the phone shows them
+(`onCheck`) but takes the TV's yes without a question of its own, so somebody who controls the server could pass for the TV to a person who
+doesn't compare the numbers. Android's own cloud backup isn't turned off for the app's
+folder in the manifest (as before this feature): the album could be in it.
+
+Tests: family_photos_wire_test, family_photos_transport_test (real loopback sockets + a made-up relay), tools/pair_relay/test_photo_link.py.

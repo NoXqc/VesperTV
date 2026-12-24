@@ -198,6 +198,55 @@ the page on every request: no restart, nginx untouched. Backup `/opt/pair-relay/
 `test_assist_page.mjs` 12 passed first; https `/help` 200 and the served page's sha256 = the repo file (LF).
 Rollback: the backup back in place.
 
+## Family photos deploy (not deployed yet; needs the owner's yes)
+
+What it adds: a phone away from home sends a photo to a TV that has VesperTV open (`photo_link.py`; the design is in
+dev-notes/family-photos.md "How a photo travels"). Photos are sealed on the phone, wait in memory at most 30 s and are
+written nowhere. Until this is deployed the app uses the Wi-Fi only, by itself, and says nothing.
+
+Files: the new `photo_link.py` next to `relay.py`, `relay.py` (its routes and a `photo` traffic line), `assist_link.py`
+(code sessions of a second kind; Remote assistance's own routes answer as before) and `smoke_sync.py`. No unit or env
+change: at most 40 photos / 32 MB in memory, under the unit's `MemoryMax=128M`.
+
+nginx: both parts are in `nginx-pair.conf`. A zone next to `pairlog`,
+`limit_req_zone $binary_remote_addr zone=pairphoto:1m rate=10r/s;`, and in the pair server after `/api/sync/`:
+
+```nginx
+location /api/photo/ {
+    client_max_body_size 2m;          # the relay takes 1.6 MB
+    client_body_buffer_size 2m;       # a whole photo stays in memory...
+    proxy_max_temp_file_size 0;       # ...on its way out too: never on disk
+    limit_req zone=pairphoto burst=30 nodelay;
+    limit_req_status 429;
+    proxy_pass http://127.0.0.1:8930;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_send_timeout 60s;
+    proxy_read_timeout 90s;           # the TV's poll is held 50 s, a phone waits up to 75 s
+}
+```
+
+```sh
+set -eu
+: "${PAIR_STAGED:?directory with the reviewed relay.py, assist_link.py, photo_link.py, smoke_sync.py}"
+stamp=$(date +%Y%m%d-%H%M%S)
+python3 -m py_compile "$PAIR_STAGED"/relay.py "$PAIR_STAGED"/assist_link.py "$PAIR_STAGED"/photo_link.py "$PAIR_STAGED"/smoke_sync.py
+nginx -t
+cp /opt/pair-relay/relay.py /opt/pair-relay/relay.py.bak.$stamp
+cp /opt/pair-relay/assist_link.py /opt/pair-relay/assist_link.py.bak.$stamp
+cp "$PAIR_STAGED"/photo_link.py "$PAIR_STAGED"/assist_link.py "$PAIR_STAGED"/relay.py /opt/pair-relay/
+systemctl restart pair-relay && systemctl is-active pair-relay
+python3 "$PAIR_STAGED"/smoke_sync.py http://127.0.0.1:8930
+# then nginx.conf: back it up, add the zone and the location above
+nginx -t && systemctl reload nginx        # never restart: the streams share this nginx
+python3 "$PAIR_STAGED"/smoke_sync.py https://pair.vespertv.app
+```
+
+The restart ends a Remote assistance session that is running. The public smoke sends 1.5 MB: a 413 means the location is
+missing. Rollback: the two `.bak` files back in place, restart pair-relay; the nginx backup, `nginx -t`, reload.
+Watch the service's memory after a day: every TV with VesperTV open and somebody let in holds one thread
+(`MAX_POLLERS` 400).
+
 ## Fresh install (VPS)
 
 ```sh

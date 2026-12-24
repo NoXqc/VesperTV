@@ -137,7 +137,8 @@ class PlayOnTvSender {
   /// try / finally version returned (cause unproven: memory went bad
   /// between the return and the resume; this keeps the code simple).
   Future<List<PlayOnTvTv>> discover(
-      {Duration wait = const Duration(milliseconds: 1500)}) async {
+      {Duration wait = const Duration(milliseconds: 1500),
+      String probe = PlayOnTvBeacon.playProbe}) async {
     final RawDatagramSocket socket;
     try {
       socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
@@ -186,7 +187,7 @@ class PlayOnTvSender {
     } catch (_) {
       targets = <InternetAddress>[];
     }
-    await _sendProbes(socket, targets);
+    await _sendProbes(socket, targets, PlayOnTvBeacon.probe(probe));
     await Future<void>.delayed(wait);
     await sub.cancel();
     socket.close();
@@ -197,9 +198,8 @@ class PlayOnTvSender {
 
   /// One probe to each of [targets], a short breath every 32 packets so
   /// the send buffer stays free.
-  Future<void> _sendProbes(
-      RawDatagramSocket socket, List<InternetAddress> targets) async {
-    final probe = PlayOnTvBeacon.probe();
+  Future<void> _sendProbes(RawDatagramSocket socket,
+      List<InternetAddress> targets, List<int> probe) async {
     var sent = 0;
     for (final t in targets) {
       try {

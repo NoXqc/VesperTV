@@ -40,6 +40,8 @@ import 'screens/family_photos/family_photos_open.dart';
 import 'screens/family_photos/family_show_starter.dart';
 import 'services/family_photos/family_album.dart';
 import 'services/family_photos/family_photo_settings.dart';
+import 'services/family_photos/transport/family_door.dart';
+import 'services/family_photos/transport/family_post_service.dart';
 import 'services/aether/hdr_streams.dart' show AtmosTitles, HdrChannels;
 import 'services/aether/player_engine.dart';
 import 'services/desktop_mini_player.dart';
@@ -173,6 +175,7 @@ import 'services/desktop_stream_setup.dart';
 import 'services/subtitle_delay.dart';
 import 'services/vesper_ai/mcp_bridge.dart';
 import 'services/play_on_tv/play_on_tv.dart';
+import 'screens/play_on_tv/play_on_tv_allow.dart';
 import 'screens/play_on_tv/play_on_tv_host.dart';
 import 'screens/vesper_remote/remote_tv_host.dart';
 import 'screens/vesper_remote/remote_launch.dart';
@@ -994,6 +997,41 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     // its end stops playback ([_sleepNow]).
     SleepTimer.instance.onExpire = _sleepNow;
     SleepTimer.instance.warning.addListener(_onSleepWarning);
+  }
+
+  /// Where photos come in (a TV / computer: on Play on TV's own server) or
+  /// go out (a phone). Off: neither.
+  void _openFamilyPhotos() {
+    final photos = FamilyPhotos.instance;
+    if (FamilyPhotos.keepsAlbum) {
+      final door = FamilyDoor.instance;
+      photos
+        ..door = door
+        ..onSwitched = () => unawaited(door.enabledChanged());
+      door
+        ..ready = PlayOnTv.instance.ready
+        ..askAllow = (name) async {
+          await DesktopWindow.raise();
+          final context = _navigatorKey.currentContext;
+          if (context == null || !context.mounted) return null;
+          return showPlayOnTvAllow(context, name, photos: true);
+        }
+        ..attach(_storage, _cloudSync, FamilyAlbum.instance,
+            enabled: () => photos.takes);
+      return;
+    }
+    final post = FamilyPost.instance;
+    photos.post = post;
+    var there = false;
+    void follow() {
+      if (!photos.on) return post.hidden();
+      if (there) return post.resume();
+      there = true;
+      post.attach(_storage, _cloudSync);
+    }
+
+    photos.onSwitched = follow;
+    follow();
   }
 
   /// A TV / computer with an album: the pop-up for a new photo and the
@@ -2056,9 +2094,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               }));
         }
         ..attach(_storage, _cloudSync);
+      if (!AppPreferences.musicOnly) _openFamilyPhotos();
       _playOnTvLifecycle = AppLifecycleListener(
-        onHide: PlayOnTv.instance.hidden,
-        onShow: PlayOnTv.instance.resume,
+        onHide: () {
+          PlayOnTv.instance.hidden();
+          FamilyPost.instance.hidden();
+        },
+        onShow: () {
+          PlayOnTv.instance.resume();
+          if (FamilyPhotos.instance.on) FamilyPost.instance.resume();
+        },
       );
 
       // Sync > Link a device's QR scanned with this phone's camera: Sync

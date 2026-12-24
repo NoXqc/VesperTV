@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/screens/family_photos/family_photo_settings_screen.dart';
+import 'package:nox_iptv/screens/play_on_tv/play_on_tv_allow.dart';
 import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/family_photos/family_album.dart';
@@ -168,6 +169,32 @@ void main() {
     await ok(tester);
     expect(find.text('Aunt Sue can send photos now'), findsNothing);
     expect(door.calls.last, 'close');
+  });
+
+  testWidgets('a new phone on the Wi-Fi: an OK on its way is not a yes',
+      (tester) async {
+    await pump(tester);
+    final context = tester.element(find.byType(FamilyPhotoSettingsScreen));
+    bool? answer;
+    var over = false;
+    void ask() => showPlayOnTvAllow(context, 'Aunt Sue', photos: true)
+        .then((v) => (answer, over) = (v, true));
+    ask();
+    await tester.pumpAndSettle();
+    expect(find.text('Let Aunt Sue send photos to this TV?'), findsOneWidget);
+    await ok(tester);
+    expect(over, isFalse);
+    await tester.pump(const Duration(milliseconds: 1200));
+    await ok(tester);
+    expect((answer, over), (true, true));
+    // Nobody there: it leaves by itself, before the TV stops waiting (75 s).
+    over = false;
+    ask();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pumpAndSettle();
+    expect((answer, over), (null, true));
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   testWidgets('a phone: the switch, nothing of the album', (tester) async {
