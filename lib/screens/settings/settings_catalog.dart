@@ -3074,6 +3074,7 @@ class SettingsCatalog {
                   icon: Icons.hub_outlined,
                   title: tr('Sync map'),
                   subtitle: tr('Who watches what, on which device.'),
+                  keywords: 'orbit constellation',
                   page: (_) => const SyncMapScreen()),
             if (syncThisDeviceOffered(sync, viewers))
               SettingsLink(

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/app_preferences.dart';
 import '../../services/app_restart.dart';
 import '../../services/cloud_sync_service.dart';
 import '../../services/cloud_sync.dart'
@@ -1018,10 +1019,12 @@ class _SyncScreenState extends State<SyncScreen> {
                 ].join(' · '),
                 style: _title),
           _line(_whereKept(home), lines: 2),
-          if (last != null)
+          // In sync, the page's header says how long ago.
+          if (last != null && !status.title.contains(_syncAge(last)))
             _line(tr('Last sync: {time}', {'time': _syncAge(last)})),
           const SizedBox(height: 6),
-          if (viewers != null)
+          // Music only loads no playlists: the map would show none.
+          if (viewers != null && !AppPreferences.musicOnly)
             _tile('map', Icons.hub_outlined, tr('Sync map'),
                 subtitle: tr('Who watches what, on which device.'),
                 () => _run('map', () => SyncMapScreen.open(context))),

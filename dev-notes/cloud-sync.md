@@ -653,3 +653,26 @@ isn't about cost. 6 for now, reassessed with growth: "its easier to giveaway to 
 - "This sync already has {max} devices" and "That profile is already on {max} devices" now take the server's `max`.
 - Relay hourly traffic line beside "app calls last hour" (tools/pair_relay/README.md): bytes in / out by kind and sync
   GET 200 / 304 + PUTs, totals only.
+
+## Sync map: Orbit and Constellation (2026-12-23, `claude/sync-map`)
+Owner, from a picture of another app's account map: "It's a cool way to organize sync for people that are visual like me. We'd
+have to create our own layout", "Orbit.... Is there a way to design that map that it would look like an actual solar system",
+"We can build both and they can chose what they want : orbit or constellation". Settings > Sync > **Sync map**, also the first
+row of Sync > Overview > Your sync.
+- **What it changes, nothing new:** which profiles a device shows (`setShownHere` / `setProfilesHiddenOn`, Part 1-2 above) and
+  which playlists a profile uses (`setPlaylistProfiles`, as Playlist Manager's Profiles row). Nothing is written before Save.
+- **The facts and the rules** are in `lib/services/sync_map.dart`, no widgets: `SyncMapData.read` (one picture of the four
+  services), `SyncMapDraft` (what was changed since; a sync that arrives meanwhile is taken in, a change that came true by itself
+  drops out), `SyncMapRefusal` (why something can't change: another device without being the mother ship, a locked one, one that
+  never said which profiles it hides, the profile in use, the last profile, one shared from another home, somebody's own playlist,
+  a device that keeps its own playlists). A look must ask the draft, never the services.
+- **Save** writes the playlists first, then each device, and checks the rules again: a device locked meanwhile is left alone and
+  said. The parental PIN is asked when a Kids profile is in use or gets a playlist. A channel of a playlist this profile just
+  lost stops.
+- **One focus node for the whole map** (`sync_map_screen.dart`): the remote moves a `SyncMapCursor`; each look has its own pure
+  function for where a key goes (`constellationMove`, `orbitMove`), tested without widgets.
+- **The look** is per profile (`vesper_sync_map_look`, synced). Not chosen: Orbit, but Constellation for a household with more
+  than its orbits show (6 profiles, 7 playlists). Below 680 x 400 (phones) neither fits: `SyncMapCards`, a card per device.
+- Constellation shows the rows around the remote with "n more" arrows, never half a row.
+- Not in Music only (no playlists are loaded there).
+Tests: sync_map_test (17), sync_map_screen_test (9; `SYNC_MAP_SHOTS=<folder>` also saves pictures of the page).

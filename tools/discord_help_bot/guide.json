@@ -2680,6 +2680,14 @@
     "url": "https://vespertv.app/remote.html#Sync"
   },
   {
+    "id": "293c060e37d33cc9",
+    "category": "Sync",
+    "title": "See your whole sync as a picture: Orbit or Constellation",
+    "answer": "Your devices, the profiles each one shows and the playlists each profile uses, joined by lines. Constellation is three columns: Up / Down picks a device, Right goes to its profiles, Right again to that profile's playlists. Orbit is a solar system: the device is the sun, its profiles are the planets and a profile's playlists are its moons. Show as Orbit / Show as Constellation at the top changes the look, and each profile keeps its own. OK connects or disconnects: a profile on that device, or a playlist for that profile (on every device that shows it). Nothing changes until you choose Save; Undo takes it all back. The same rules as on the other Sync pages: only the mother ship changes another device, the profile in use stays, and a Kids profile gets a playlist only with the parental PIN. On a phone it is a card per device: tap one to open it.",
+    "controls": "Settings > Sync > Sync map (also Sync > Overview)",
+    "url": "https://vespertv.app/remote.html#Sync"
+  },
+  {
     "id": "6f16c535afa49a8d",
     "category": "Sync",
     "title": "See which devices sync and free a place",
