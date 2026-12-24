@@ -61,6 +61,7 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
   void initState() {
     super.initState();
     _post.addListener(_changed);
+    _post.watched = true;
     unawaited(_post.lookForTvs());
     // Whatever waited on this phone gets another try while it is in hand.
     if (_post.posted.any((p) => p.state == FamilyPostState.waiting)) {
@@ -71,6 +72,7 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
   @override
   void dispose() {
     _gone = true;
+    _post.watched = false;
     _post.removeListener(_changed);
     for (final c in _chosen) {
       unawaited(c.file.done());
@@ -606,7 +608,12 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
               _post.looking
                   ? tr('Looking for your TVs…')
                   : tr(
-                      'No TV found. Open VesperTV on the TV, on the same Wi-Fi as this phone.'),
+                      'No TV found. On the TV, turn on {where} and leave VesperTV open, on the same Wi-Fi as this phone.',
+                      {
+                          'where': '${tr('Settings')} > '
+                              '${tr('Backup & devices')} > '
+                              '${tr('Family photos')}'
+                        }),
               style:
                   const TextStyle(fontSize: 15, height: 1.4, color: familySoft),
             ),

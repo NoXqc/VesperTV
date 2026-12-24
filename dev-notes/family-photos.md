@@ -63,8 +63,16 @@ server in between can't try keys until the digits match. The viewer says yes, th
 the front, when the page opens, and each minute while in front and something waits (every fifth time the network is searched again). No
 timer otherwise. 30 days, then "failed" (Try again starts over). Arrived ones stay on the list 30 days, 100 at most, for their hearts.
 
-**Hearts.** The phone asks a TV (`news`) when the page opens or VesperTV comes to the front, at most every 10 minutes: the answer names that
-phone's own photos only.
+**Hearts.** The phone asks a TV (`news`); the answer names that phone's own photos only. It asked when the page opened or VesperTV came to
+the front, 10 minutes apart: too slow (owner, 2026-12-24: "I can't see on my phone the heart I sent back from the box"). Now also by itself
+while VesperTV is in front (`_newsGap`, `_armNews`): the page open (`FamilyPhotoPost.watched`) = every 10 s on the Wi-Fi, every minute through
+the relay; for 15 minutes after a photo arrived = every 30 s / 2 minutes; a TV that didn't answer = a minute. Otherwise no timer. A heart that
+comes back = a note at the top wherever the viewer is (`onHearts` -> `TopNotice`). With VesperTV closed on the phone nothing is asked: the
+note comes when it is opened.
+
+**Off to start (owner, 2026-12-24: "family photo should be off by default"), on phones, TVs and computers** (1429-1432: on, except computers).
+A phone lists a TV of its sync only when that TV says it takes photos (`kFamilyPhotosFeature`), or was sent to before; none found = the page
+says where to turn it on.
 
 **On the device only:** every key starts with `family_photos_dev_` (`AppConstants.keyFamilyPhotosPrefix`), left out of sync, Transfer and
 backups (`StorageService._transferSkipPrefixes`). TV: `senders`, `removed`, `taken`, `place`. Phone: `tvs`, `name`. The log

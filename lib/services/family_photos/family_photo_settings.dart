@@ -48,10 +48,9 @@ class FamilyPhotos extends ChangeNotifier with BuildSafeNotifier {
 
   /// The one switch (owner, 2026-12-23: "And a toggle : turn family photo
   /// off"). Off: nothing comes in or goes out, no pop-up, no show, no entry
-  /// in More, no row on Home; the photos already here stay. On to start, but
-  /// off on a computer (a listening app there brings up the firewall's
-  /// question).
-  bool get on => _storage?.getFamilyPhotosOn() ?? !isDesktop;
+  /// in More, no row on Home; the photos already here stay. Off to start
+  /// everywhere (owner, 2026-12-24: "family photo should be off by default").
+  bool get on => _storage?.getFamilyPhotosOn() ?? false;
 
   /// Photos can come in here.
   bool get takes => keepsAlbum && on;

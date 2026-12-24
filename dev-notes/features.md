@@ -3171,7 +3171,7 @@ sit in More and have a row in home if wanted", "And a toggle : turn family photo
   TV, computers). How it travels, who may send, codes, limits: **dev-notes/family-photos.md**. On the same Wi-Fi without any server; from
   elsewhere through the relay's memory, sealed (`tools/pair_relay/photo_link.py`, on the server since 2026-12-24; without it the app
   uses the Wi-Fi only).
-- **One switch** (`FamilyPhotos.on`, this device only; on to start, off on computers): off = nothing in or out, no pop-up, no show, no entry
+- **One switch** (`FamilyPhotos.on`, this device only; off to start since 2026-12-24): off = nothing in or out, no pop-up, no show, no entry
   in More, no row on Home. The photos stay. New parts ask `FamilyPhotos.instance.takes` (a TV) / `on` each time; `onSwitched` opens and
   closes the door.
 - **Where it is:** More > Family photos (id `photos`, hold OK = Move to tabs, a badge "3 new"), the phone's menu; Settings > Backup & devices

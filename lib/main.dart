@@ -1027,6 +1027,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     }
     final post = FamilyPost.instance;
     photos.post = post;
+    post.onHearts = (tv, hearts) => TopNotice.show(
+        hearts == 1
+            ? tr('{tv} sent you a heart', {'tv': tv})
+            : tr('{tv} sent you {n} hearts', {'tv': tv, 'n': hearts}),
+        icon: Icons.favorite);
     var there = false;
     void follow() {
       if (!photos.on) return post.hidden();

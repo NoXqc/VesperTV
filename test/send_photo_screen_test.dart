@@ -105,6 +105,7 @@ void main() {
     ]);
     await show(tester, post);
     expect(post.calls, ['look']);
+    expect(post.watched, isTrue, reason: 'hearts come while it is open');
     expect(canSend(tester), isFalse);
     await shot(tester, 'send_empty');
     await tap(tester, find.text('Choose photos'));

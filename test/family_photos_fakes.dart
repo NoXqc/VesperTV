@@ -110,6 +110,8 @@ class FakePost extends ChangeNotifier implements FamilyPhotoPost {
   List<FamilyPosted> posted;
   @override
   bool looking = false;
+  @override
+  bool watched = false;
   final sent = <({int bytes, String words, Set<String> to})>[];
   final calls = <String>[];
   Object? failWith;

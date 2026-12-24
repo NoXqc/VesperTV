@@ -6,10 +6,13 @@ import '../utils/refined_finish.dart';
 
 /// One message for [TopNoticeOverlay].
 class TopNoticeMessage {
-  const TopNoticeMessage(this.id, this.text, this.duration);
+  const TopNoticeMessage(this.id, this.text, this.duration, {this.icon});
   final int id;
   final String text;
   final Duration duration;
+
+  /// Before the text, in the theme's colour.
+  final IconData? icon;
 }
 
 /// A short message that rolls down from the top of the screen: the
@@ -23,8 +26,8 @@ class TopNotice {
 
   /// Shows [text] for [duration]; a newer message replaces it.
   static void show(String text,
-      {Duration duration = const Duration(seconds: 5)}) {
-    current.value = TopNoticeMessage(++_next, text, duration);
+      {Duration duration = const Duration(seconds: 5), IconData? icon}) {
+    current.value = TopNoticeMessage(++_next, text, duration, icon: icon);
   }
 
   /// Takes [text] down at once when it is still the message showing (a
@@ -110,6 +113,10 @@ class _TopNoticeOverlayState extends State<TopNoticeOverlay> {
     final m = _shown;
     if (m == null) return const SizedBox.shrink();
     final accent = Theme.of(context).colorScheme.primary;
+    final text = Text(m.text,
+        textAlign: TextAlign.center,
+        style:
+            const TextStyle(color: Colors.white, fontSize: 15, height: 1.35));
     // Always on its own dark pill: Transparent popups is for reminders and
     // goal alerts (its help says so). Without a fill this notice's text ran
     // into the page under it: "Couldn't play ..." over V-Musik's search
@@ -146,12 +153,13 @@ class _TopNoticeOverlayState extends State<TopNoticeOverlay> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 14),
-                        child: Text(m.text,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                height: 1.35)),
+                        child: m.icon == null
+                            ? text
+                            : Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(m.icon, size: 18, color: accent),
+                                const SizedBox(width: 10),
+                                Flexible(child: text),
+                              ]),
                       ),
                     ),
                   ),

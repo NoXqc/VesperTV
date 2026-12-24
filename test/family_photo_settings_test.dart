@@ -106,6 +106,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  test('off until somebody turns it on, on a TV and on a phone', () async {
+    SharedPreferences.setMockInitialValues({});
+    final fresh = StorageService();
+    await fresh.init();
+    for (final album in [true, false]) {
+      FamilyPhotos.debugKeepsAlbum = album;
+      final here = FamilyPhotos()..attach(fresh);
+      expect((here.on, here.takes), (false, false));
+    }
+    await FamilyPhotos.instance.setOn(true);
+    expect(FamilyPhotos.instance.on, isTrue);
+  });
+
   testWidgets('the one switch comes first; off = the rest is gone, kept as set',
       (tester) async {
     await photos.setIdleMinutes(20);

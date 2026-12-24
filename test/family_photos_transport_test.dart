@@ -369,7 +369,14 @@ void main() {
       ], devices: const [
         PlayOnTvSyncedDevice(slot: 's1', name: 'Living room', kind: 'tv'),
         PlayOnTvSyncedDevice(
-            slot: 's2', name: 'Bedroom', kind: 'tv', receiverId: 'tv-2'),
+            slot: 's2',
+            name: 'Bedroom',
+            kind: 'tv',
+            receiverId: 'tv-2',
+            features: [kFamilyPhotosFeature]),
+        // Family photos is off there (off to start): nothing would arrive.
+        PlayOnTvSyncedDevice(
+            slot: 's6', name: 'Kitchen', kind: 'tv', receiverId: 'tv-6'),
         PlayOnTvSyncedDevice(slot: 's3', name: 'Old PC', kind: 'computer'),
         PlayOnTvSyncedDevice(slot: 's4', name: 'Pixel', kind: 'phone'),
         PlayOnTvSyncedDevice(
@@ -389,6 +396,74 @@ void main() {
       // The one on the Wi-Fi and its place on the sync are one TV.
       await p.post.lookForTvs();
       expect(p.post.tvs, hasLength(2));
+    });
+  });
+
+  // Owner, 2026-12-24: "I can't see on my phone the heart I sent back from
+  // the box": it was asked for every 10 minutes at most.
+  group('hearts by themselves', () {
+    Future<(_Tv, _Phone, List<(String, int)>)> sent() async {
+      final t = await tv();
+      final p = phone(near: [t]);
+      final told = <(String, int)>[];
+      p.post
+        ..fast = true
+        ..onHearts = (tv, n) => told.add((tv, n));
+      t.answer = true;
+      await p.post.lookForTvs();
+      for (var i = 0; i < 2; i++) {
+        await p.post.send(_photo(), to: [p.post.tvs.single.key]);
+      }
+      await p.settled();
+      return (t, p, told);
+    }
+
+    Future<void> pass(Duration time) async {
+      now = now.add(time);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+
+    test('a photo has just arrived: its heart comes, told once', () async {
+      final (t, p, told) = await sent();
+      await t.album.setHeart(t.album.photos.first.id, true);
+      now = now.add(const Duration(seconds: 1));
+      await _until(() => told.isNotEmpty);
+      expect(told, [('Living room', 1)]);
+      expect(p.post.posted.where((e) => e.heart), hasLength(1));
+      await pass(const Duration(seconds: 1));
+      expect(told, hasLength(1));
+      expect(log.where((l) => l.contains('news')), isEmpty,
+          reason: 'a question every few seconds would fill the log');
+    });
+
+    test('later only while the page is open, never behind another app',
+        () async {
+      final (t, p, told) = await sent();
+      now = now.add(const Duration(minutes: 16));
+      await pass(const Duration(seconds: 1));
+      for (final photo in [...t.album.photos]) {
+        await t.album.setHeart(photo.id, true);
+      }
+      await pass(const Duration(seconds: 1));
+      expect(told, isEmpty);
+      p.post.hidden();
+      p.post.watched = true;
+      await pass(const Duration(seconds: 1));
+      expect(told, isEmpty);
+      p.post.watched = false;
+      p.post.watched = true;
+      p.post.resume();
+      await _until(() => told.isNotEmpty);
+      expect(told, [('Living room', 2)]);
+      // Taken back while the page is open: gone, and nothing said.
+      await t.album.setHeart(t.album.photos.first.id, false);
+      now = now.add(const Duration(seconds: 1));
+      await _until(() => p.post.posted.where((e) => e.heart).length == 1);
+      expect(told, hasLength(1));
+      p.post.watched = false;
+      await t.album.setHeart(t.album.photos.first.id, true);
+      await pass(const Duration(seconds: 1));
+      expect(told, hasLength(1));
     });
   });
 
@@ -600,7 +675,7 @@ void main() {
       await _until(() => p.post.posted.first.state == FamilyPostState.arrived);
     });
 
-    test('hearts come back, for the sender only, every 10 minutes at most',
+    test('hearts come back, for the sender only, not asked for in a row',
         () async {
       final (t, p) = await away();
       final bo = phone(name: 'Bo', seed: 11, near: [t]);
@@ -610,6 +685,7 @@ void main() {
       for (final photo in t.album.photos) {
         await t.album.setHeart(photo.id, true);
       }
+      now = now.add(const Duration(minutes: 3));
       p.post.resume();
       await _until(() => p.post.posted.single.heart);
       expect(relay.passed.last.length, lessThan(2000));
@@ -620,7 +696,7 @@ void main() {
       expect(relay.passed, hasLength(asked));
       expect(bo.post.posted.single.heart, isFalse, reason: 'it hasn\'t asked');
       await t.album.setHeart(p.post.posted.single.photoId, false);
-      now = now.add(const Duration(minutes: 11));
+      now = now.add(const Duration(minutes: 3));
       p.post.resume();
       await _until(() => !p.post.posted.single.heart);
     });
@@ -857,6 +933,9 @@ class _Post extends FamilyPost {
   @override
   Duration get retryEvery =>
       fast ? const Duration(milliseconds: 40) : const Duration(minutes: 1);
+  @override
+  Duration get heartsEvery =>
+      fast ? const Duration(milliseconds: 40) : const Duration(seconds: 10);
 }
 
 class _Phone {

@@ -9,6 +9,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The player's Sources / Tuliprox messages roll down from the top instead
 /// of a snackbar over the player bar and Sources (owner, 2026-11-23).
 void main() {
+  testWidgets('an icon before the text, a long text still fits',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: TopNoticeOverlay()));
+    TopNotice.show('The big TV in the living room downstairs sent you a heart',
+        icon: Icons.favorite);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    TopNotice.show('Saved.');
+    await tester.pumpAndSettle();
+    expect(find.byType(Icon), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+  });
+
   // Transparent popups is for reminders and goal alerts: without its fill
   // the notice's text ran into V-Musik's search field under it on a phone
   // (owner's screenshot, 2026-12-06).

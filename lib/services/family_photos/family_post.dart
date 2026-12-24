@@ -185,6 +185,9 @@ abstract interface class FamilyPhotoPost implements Listenable {
 
   /// Newest first: everything on its way, and what arrived in 30 days.
   List<FamilyPosted> get posted;
+
+  /// The page with [posted] is open: hearts are asked for every few seconds.
+  set watched(bool value);
   Future<void> retry();
 
   /// Takes one off the list (still waiting: it won't be sent).

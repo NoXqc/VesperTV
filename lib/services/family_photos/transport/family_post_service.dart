@@ -71,11 +71,15 @@ class FamilyPostNeeds {
 ///
 /// Nothing runs for someone who never sent a photo. With photos waiting:
 /// tried when VesperTV comes to the front, when the page opens, and every
-/// minute while in front.
+/// minute while in front. Hearts are asked for then too, and by themselves
+/// only while the page is open or a photo has just arrived ([_newsGap]).
 class FamilyPost extends ChangeNotifier
     with BuildSafeNotifier
     implements FamilyPhotoPost {
-  FamilyPost({DateTime Function()? now, this.retryEvery = _minute})
+  FamilyPost(
+      {DateTime Function()? now,
+      this.retryEvery = _minute,
+      this.heartsEvery = const Duration(seconds: 10)})
       : _now = now ?? DateTime.now;
 
   static final FamilyPost instance = FamilyPost();
@@ -83,6 +87,12 @@ class FamilyPost extends ChangeNotifier
 
   final DateTime Function() _now;
   final Duration retryEvery;
+
+  /// How soon a heart shows on the open page, from a TV on the Wi-Fi.
+  final Duration heartsEvery;
+
+  /// Hearts came back from a TV: its name, how many.
+  void Function(String tvName, int hearts)? onHearts;
 
   FamilyPostNeeds? _needs;
   late http.Client _client;
@@ -315,10 +325,8 @@ class FamilyPost extends ChangeNotifier
     var tv = (id == null ? null : _tvs.where((t) => t.id == id).firstOrNull) ??
         _tvs.where((t) => t.slots.contains(d.slot)).firstOrNull ??
         _sameName(d.name, id);
-    // A computer takes photos only once that is turned on there.
-    if (tv == null &&
-        d.kind == 'computer' &&
-        !(d.features?.contains(kFamilyPhotosFeature) ?? false)) {
+    // It takes photos only once that is turned on there (off to start).
+    if (tv == null && !(d.features?.contains(kFamilyPhotosFeature) ?? false)) {
       return;
     }
     if (tv == null) {
@@ -593,6 +601,8 @@ class FamilyPost extends ChangeNotifier
     _front = false;
     _tick?.cancel();
     _tick = null;
+    _newsTick?.cancel();
+    _newsTick = null;
   }
 
   /// Quietly: only when something waits, or hearts may have come.
@@ -719,6 +729,11 @@ class FamilyPost extends ChangeNotifier
           // Nobody looked at the question: not again and again.
           tv.quietUntil = _now().add(const Duration(minutes: 15));
         }
+        if (e.state == FamilyPostState.arrived) {
+          tv.arrivedAt = tv.newsAt = _now();
+          tv.newsHold = null;
+          _armNews();
+        }
         await _box.save();
         if (e.state == FamilyPostState.waiting) break;
       }
@@ -728,21 +743,88 @@ class FamilyPost extends ChangeNotifier
     }
   }
 
-  /// Hearts on photos of the last 30 days, at most every 10 minutes a TV.
-  Future<void> _news() async {
+  bool _watched = false;
+  Timer? _newsTick;
+
+  @override
+  set watched(bool value) {
+    if (_watched == value) return;
+    _watched = value;
+    _armNews();
+  }
+
+  /// Somebody who has just got a photo sends the heart within minutes.
+  static const _heartLikely = Duration(minutes: 15);
+
+  /// How long [tv] is left alone after it was asked for hearts. On the
+  /// Wi-Fi it is a small question; elsewhere the relay counts them (240 an
+  /// hour for one TV).
+  Duration _newsGap(_Tv tv) =>
+      tv.newsHold ??
+      heartsEvery *
+          (_watched
+              ? tv.wifi
+                  ? 1
+                  : 6
+              : tv.wifi
+                  ? 3
+                  : 12);
+
+  Duration _newsWait(_Tv tv, DateTime now) => tv.newsAt == null
+      ? Duration.zero
+      : _newsGap(tv) - now.difference(tv.newsAt!);
+
+  /// The next question for hearts, while one may come: the page is open, or
+  /// a photo has just arrived.
+  void _armNews() {
+    _newsTick?.cancel();
+    _newsTick = null;
+    if (!_front) return;
     final now = _now();
+    Duration? next;
+    for (final tv in _tvs) {
+      final fresh =
+          tv.arrivedAt != null && now.difference(tv.arrivedAt!) < _heartLikely;
+      if (!(_watched || fresh) ||
+          !_canReach(tv) ||
+          !_box.entries.any(
+              (e) => e.tvKey == tv.key && e.state == FamilyPostState.arrived)) {
+        continue;
+      }
+      final wait = _newsWait(tv, now);
+      if (next == null || wait < next) next = wait;
+    }
+    if (next == null) return;
+    final least = heartsEvery ~/ 10;
+    _newsTick = Timer(next < least ? least : next, () => unawaited(_news()));
+  }
+
+  /// Hearts on photos of the last 30 days, [_newsGap] apart for each TV.
+  Future<void> _news() async {
+    try {
+      await _askHearts();
+    } finally {
+      _armNews();
+    }
+  }
+
+  Future<void> _askHearts() async {
     for (final tv in [..._tvs]) {
+      if (!_front) return;
+      final now = _now();
       final mine = [
         for (final e in _box.entries)
           if (e.tvKey == tv.key && e.state == FamilyPostState.arrived) e,
       ];
       if (mine.isEmpty ||
           !_canReach(tv) ||
-          (tv.newsAt != null &&
-              now.difference(tv.newsAt!) < const Duration(minutes: 10))) {
+          _newsWait(tv, now) > Duration.zero) {
         continue;
       }
-      tv.newsAt = now;
+      tv
+        ..newsAt = now
+        // Until it answers: not on right now, tried again in a while.
+        ..newsHold = heartsEvery * 6;
       final FamilyReply? reply;
       try {
         reply = await _deliver(tv, FamilyLetterKind.news);
@@ -751,20 +833,24 @@ class FamilyPost extends ChangeNotifier
       }
       final hearts = reply?.hearts;
       if (hearts == null) {
-        // Not on right now: the next look may ask again.
-        if (reply == null) tv.newsAt = null;
+        // It doesn't want to hear from this phone.
+        if (reply != null) tv.newsHold = heartsEvery * 60;
         continue;
       }
-      var changed = false;
+      tv.newsHold = null;
+      var changed = false, came = 0;
       for (final e in mine) {
         final heart = hearts.contains(e.photoId);
         if (e.heart == heart) continue;
         e.heart = heart;
         changed = true;
+        if (heart) came++;
       }
       if (changed) {
+        debugPrint('FamilyPhotos: $came heart(s) came back');
         notifyListeners();
         await _box.save();
+        if (came > 0) onHearts?.call(tv.name, came);
       }
     }
   }
@@ -810,8 +896,7 @@ class FamilyPost extends ChangeNotifier
         final (reply, again) =
             await _overWifi(tv, hello, me, letter, photo, asking);
         if (reply != null) {
-          debugPrint('FamilyPhotos: ${kind.name} over the Wi-Fi: '
-              '${reply.verdict.name}');
+          _logged(kind, 'over the Wi-Fi', reply);
           await _learn(tv, reply);
           return reply;
         }
@@ -828,11 +913,19 @@ class FamilyPost extends ChangeNotifier
     if (!tv.away) return null;
     final reply = await _throughRelay(tv, me, letter, photo);
     if (reply != null) {
-      debugPrint('FamilyPhotos: ${kind.name} through the relay: '
-          '${reply.verdict.name}');
+      _logged(kind, 'through the relay', reply);
       await _learn(tv, reply);
     }
     return reply;
+  }
+
+  /// Hearts are asked for every few seconds on the open page: only what
+  /// went wrong is worth a line.
+  static void _logged(FamilyLetterKind kind, String via, FamilyReply reply) {
+    if (kind == FamilyLetterKind.news && reply.verdict == FamilyVerdict.ok) {
+      return;
+    }
+    debugPrint('FamilyPhotos: ${kind.name} $via: ${reply.verdict.name}');
   }
 
   Future<void> _learn(_Tv tv, FamilyReply reply) async {
@@ -1017,7 +1110,13 @@ class _Tv {
 
   /// Seen on a sync by the look going on.
   bool met = false;
-  DateTime? askedAt, newsAt, quietUntil;
+  DateTime? askedAt, quietUntil;
+
+  /// Asked for hearts; a photo arrived there.
+  DateTime? newsAt, arrivedAt;
+
+  /// It gave no hearts: left alone this long instead of the usual.
+  Duration? newsHold;
 
   /// When its address last gave no answer.
   DateTime? missedAt;
