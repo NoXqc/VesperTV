@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own backup up to Android 11 (Android 12+: data_extraction_rules.xml): as
+     without this file, except Family photos. The album is only on this TV,
+     and what a phone still has to send only on that phone. -->
+<full-backup-content>
+    <exclude domain="file" path="family_photos/" />
+    <exclude domain="file" path="family_photos_out/" />
+</full-backup-content>

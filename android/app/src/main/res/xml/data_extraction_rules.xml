@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own backup (the Google account, the copy to a new phone): as
+     without this file, except Family photos. The album is only on this TV,
+     and what a phone still has to send only on that phone. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="family_photos/" />
+        <exclude domain="file" path="family_photos_out/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="family_photos/" />
+        <exclude domain="file" path="family_photos_out/" />
+    </device-transfer>
+</data-extraction-rules>
