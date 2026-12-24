@@ -18472,6 +18472,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   /// still for 0.5-1.3 s (timeline trace, 2026-11-13). The row's callbacks
   /// read `widget` when called, so a kept row never calls an old guide.
   final Map<int, (_RowInputs, Widget)> _rowCache = {};
+  static const _rowsKept = 200;
 
   Widget _cachedRow(int i, bool epgLoading, _TimelineRow Function() build) {
     final channel = widget.channels[i];
@@ -18492,9 +18493,16 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
       minute: DateTime.now().millisecondsSinceEpoch ~/ 60000,
       language: L10n.code,
     );
-    final kept = _rowCache[i];
-    if (kept != null && kept.$1 == inputs) return kept.$2;
-    if (_rowCache.length > 200) _rowCache.clear();
+    // Taken out and put back last: the oldest rows go when it is full, never
+    // the ones on screen (they were all built again every 200 rows).
+    final kept = _rowCache.remove(i);
+    if (kept != null && kept.$1 == inputs) {
+      _rowCache[i] = kept;
+      return kept.$2;
+    }
+    while (_rowCache.length >= _rowsKept) {
+      _rowCache.remove(_rowCache.keys.first);
+    }
     final row = build();
     _rowCache[i] = (inputs, row);
     return row;
