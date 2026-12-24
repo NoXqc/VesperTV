@@ -30,6 +30,13 @@ dev-notes/interface-speed-audit/).
 | A picture the server refuses | its connection stayed open | the answer is read away and the connection used again | SHELL-1 (1) |
 | Vesper AI listening | the whole panel built for each voice level | the orb alone | OTHER-TABS-7 (a) |
 
+Also in it: **Page opening** (Settings > Appearance > Look, Android; SHELL-2; dev-notes/features.md), so the owner can compare
+Standard, Short fade and Instant on one build; the player's touch top bar is timed in `Frames: ... parts(top=...)`
+(PLAYER-5); the EPG matching page reads one guide name instead of copying the directory per row (SETTINGS-SEARCH-10).
+
+Two older bugs found on the way, fixed: a logo link with broken escapes (`?a=%FF`) made `LauncherChannels.safeImage` throw
+and stopped the whole launcher update; Sports Trak scrolled to a chip of a page already closed (debug builds only).
+
 ## Left out on purpose
 
 - **DATA-1-8** (group colours and channel order "changed" after a settings read-back): the playlist edits beside them still

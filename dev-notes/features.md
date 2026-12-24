@@ -1803,7 +1803,8 @@ viewer and synced like the look settings around it (`vesper_page_opening`; copie
   swipe is a plain Back when the finger lets go. Standard keeps it.
 - Checked with the real screens: the 148 test files that build one, with each choice forced on their theme. Short fade: all pass.
   Instant: same focus everywhere. Two differences, both of code that ran on after its page had closed: Sports Trak's
-  `_focusZone` scrolls to a chip in a post-frame callback without `ctx.mounted` (a debug assert, nothing in a release), and
+  `_focusZone` scrolled to a chip in a post-frame callback without `ctx.mounted` (a debug assert, nothing in a release; fixed
+  with the merge), and
   update_popup_focus_test changes its fake lists without telling the home, counting on the slide's frames to rebuild it.
 - Tests: test/page_opening_test.dart. Not compared on a box yet: `Frames:` around Settings / Search / Sports Trak, open + Back.
 

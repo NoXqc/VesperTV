@@ -1451,7 +1451,9 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       node.requestFocus();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final ctx = node.context;
-        if (ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.5);
+        if (ctx != null && ctx.mounted) {
+          Scrollable.ensureVisible(ctx, alignment: 0.5);
+        }
       });
     } else if (zone == 1 || zone == 2) {
       // One tools row led by the day menu (zone 1 folds into it).
