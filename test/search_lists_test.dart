@@ -42,6 +42,15 @@ class _Playlists extends PlaylistManager {
   /// Movie names with these years ("TSN Film A (1984)"; null = none).
   final List<int?> years;
 
+  /// Times "Search in hidden groups" was read.
+  int hiddenGroupsRead = 0;
+
+  @override
+  bool get searchesHiddenGroups {
+    hiddenGroupsRead++;
+    return super.searchesHiddenGroups;
+  }
+
   /// With [vodNames], the same channels each time (as the real lists are).
   final _kept = <String, List<Channel>>{};
 
@@ -246,6 +255,20 @@ void main() {
             .map((p) => p.title),
         ['TSN 1', 'TSN 2', 'TSN 3', 'TSN Story vod', 'TSN Story series']);
     await done(tester);
+  });
+
+  testWidgets('"Search in hidden groups" is read per row, not per channel',
+      (tester) async {
+    Future<int> reads(int live, Map<String, String> views) async {
+      await pump(tester, live: live, views: views);
+      final read = playlists.hiddenGroupsRead;
+      await done(tester);
+      return read;
+    }
+
+    expect(await reads(40, const {}), await reads(3, const {}));
+    expect(await reads(40, const {'live': 'list'}),
+        await reads(3, const {'live': 'list'}));
   });
 
   testWidgets('channels as a guide list: now with its progress, next',
