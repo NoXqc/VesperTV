@@ -119,7 +119,7 @@ class _FamilyCodeScreenState extends State<FamilyCodeScreen> {
                     const SizedBox(height: 18),
                     if (check == null) ...[
                       Text(
-                        tr('On their TV: Family photos > Settings > Who can send. Type the six digits it shows.'),
+                        tr('On their TV: Family photos > Settings > Let someone send photos. Type the six digits it shows.'),
                         style: text,
                       ),
                       const SizedBox(height: 18),

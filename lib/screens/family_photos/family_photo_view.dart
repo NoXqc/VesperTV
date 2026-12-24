@@ -500,7 +500,8 @@ class _FamilyPhotoViewState extends State<FamilyPhotoView>
         if (p.words.isNotEmpty) ...[words, gap],
         from,
         const SizedBox(height: 14),
-        _bar(p, narrow),
+        // A long "Send a heart" at large text: a little smaller, never cut.
+        FittedBox(fit: BoxFit.scaleDown, child: _bar(p, narrow)),
       ]);
     }
     final over = p.words.isNotEmpty &&

@@ -166,8 +166,11 @@ class FakePost extends ChangeNotifier implements FamilyPhotoPost {
 }
 
 Future<void> loadShotFonts() async {
-  if (shots == null) return;
-  const fonts = 'C:/src/flutter/bin/cache/artifacts/material_fonts';
+  // The test font's letters are twice as wide as any real one's: nothing
+  // would fit where everything does.
+  final fonts = '${Platform.environment['FLUTTER_ROOT']}'
+      '/bin/cache/artifacts/material_fonts';
+  if (!Directory(fonts).existsSync()) return;
   for (final (family, files) in [
     (
       'Roboto',
@@ -195,6 +198,7 @@ Future<AppPreferences> showPage(
   Widget page, {
   Size size = const Size(960, 540),
   double text = 1,
+  String language = 'en',
   bool tv = true,
   bool still = false,
   FutureOr<void> Function(AppPreferences prefs)? set,
@@ -210,7 +214,7 @@ Future<AppPreferences> showPage(
         left: padding.left,
         right: padding.right);
   addTearDown(tester.view.reset);
-  L10n.code = 'en';
+  L10n.code = language;
   TimeFormat.use24h = true;
   SharedPreferences.setMockInitialValues({});
   final storage = StorageService();
