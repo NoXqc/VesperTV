@@ -172,6 +172,7 @@ import 'services/desktop_audio.dart';
 import 'services/desktop_player_control.dart';
 import 'services/desktop_back_key.dart';
 import 'services/desktop_stream_setup.dart';
+import 'services/screen_saver_state.dart';
 import 'services/subtitle_delay.dart';
 import 'services/vesper_ai/mcp_bridge.dart';
 import 'services/play_on_tv/play_on_tv.dart';
@@ -560,6 +561,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// Vesper AI (Settings > Vesper AI): the remote's voice button when it is
   /// on, and Settings' "teach the button" listener first ([VoiceKey]).
   bool _onVoiceKey(KeyEvent event) {
+    // Family photos' screen saver: this press only ends it.
+    if (ScreenSaver.owns(event)) return false;
     if (event is! KeyDownEvent) return false;
     // A learned remote button (Remote buttons) wins, and Settings' learn
     // mode there takes every key.
@@ -586,6 +589,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   /// The remote's Guide button, anywhere in the app ([GuideKey]).
   bool _onGuideKey(KeyEvent event) {
+    if (ScreenSaver.owns(event)) return false;
     // Music only: no live guide to open.
     if (AppPreferences.musicOnly) return false;
     final buttons = RemoteButtons.instance;

@@ -11,6 +11,7 @@ import '../../l10n/l10n.dart';
 import '../../models/cyberpunk_palette.dart' show vesperGold;
 import '../../services/family_photos/family_album.dart';
 import '../../services/family_photos/family_photo.dart';
+import '../../utils/refined_finish.dart';
 import '../../utils/desktop_platform.dart';
 import '../../utils/eclipse_glow.dart';
 import '../../utils/focus_look.dart';
@@ -789,15 +790,15 @@ class _Tile extends StatelessWidget {
                         if (photo.fresh)
                           Positioned(left: 8, top: 8, child: _tag(tr('NEW'))),
                         if (photo.heart)
-                          const Positioned(
+                          Positioned(
                             right: 8,
                             top: 8,
                             child: Icon(Icons.favorite,
                                 size: 18,
                                 color: vesperGold,
-                                shadows: [
+                                shadows: GlassBlur.shadows(const [
                                   Shadow(color: Colors.black, blurRadius: 3)
-                                ]),
+                                ])),
                           ),
                       ]),
                     ),

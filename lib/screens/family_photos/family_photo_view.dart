@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../../l10n/l10n.dart';
 import '../../services/family_photos/family_album.dart';
 import '../../services/family_photos/family_photo.dart';
+import '../../utils/refined_finish.dart';
 import '../../utils/desktop_platform.dart';
 import '../../utils/focus_look.dart';
 import '../../utils/tv_theme.dart';
@@ -457,7 +458,8 @@ class _FamilyPhotoViewState extends State<FamilyPhotoView>
                   by < 0 ? Icons.chevron_left : Icons.chevron_right,
                   size: 30,
                   color: const Color(0xB3F5F1E8),
-                  shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
+                  shadows: GlassBlur.shadows(
+                      const [Shadow(color: Colors.black, blurRadius: 4)]),
                 ),
               ),
             ),
