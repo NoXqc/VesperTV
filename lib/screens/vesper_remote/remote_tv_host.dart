@@ -15,6 +15,7 @@ import '../../services/desktop_mini_player.dart';
 import '../../services/desktop_tray.dart';
 import '../../services/desktop_window.dart';
 import '../../services/epg_service.dart';
+import '../../services/family_photos/family_photo_settings.dart';
 import '../../services/guide_key.dart';
 import '../../services/music/music_player.dart';
 import '../../services/play_on_tv/play_on_tv.dart';
@@ -451,6 +452,8 @@ class AppRemoteTvHost implements RemoteTvHost {
         'news' => !prefs.newsTabHidden,
         'recordings' =>
           !prefs.hideRecordings && RecordingService.downloadsSupported,
+        'photos' =>
+          !prefs.hideFamilyPhotos && FamilyPhotos.instance.takes,
         _ => false,
       };
 
@@ -465,6 +468,7 @@ class AppRemoteTvHost implements RemoteTvHost {
         'music' => 'V-Musik',
         'news' => 'News',
         'recordings' => RecordingService.supported ? 'Recordings' : 'Downloads',
+        'photos' => 'Family photos',
         _ => id,
       };
 

@@ -587,6 +587,7 @@ class AppConstants {
   // News (per viewer): the tab, and the country / region / outlets / topics /
   // Breaking news choices (lib/services/news/news_prefs.dart).
   static const String keyShowNewsTab = 'vesper_show_news_tab';
+  static const String keyHideFamilyPhotos = 'vesper_hide_family_photos';
   static const String keyNewsPrefs = 'vesper_news';
   // News, this device only: the site's feed list and when it was fetched,
   // and the Breaking news stories already shown.
@@ -734,6 +735,10 @@ class AppConstants {
   /// The phones the viewer allowed on this TV (PlayOnTvAllowed list).
   static const String keyPlayOnTvAllowed = 'play_on_tv_dev_allowed';
 
+  /// Family photos (services/family_photos/): this device's switches, never
+  /// transferred, synced or backed up like every `family_photos_dev_` key.
+  static const String keyFamilyPhotosOn = 'family_photos_dev_on';
+
   /// Vesper Remote (a phone): the TV it drove last (its Play on TV id).
   /// Device-only like every `play_on_tv_dev_` key.
   static const String keyRemoteTv = 'play_on_tv_dev_remote_tv';
@@ -742,6 +747,11 @@ class AppConstants {
   /// (`{kid, key, at}`, 24 h at most; dev-notes/phone-setup.md).
   /// Device-only like every `play_on_tv_dev_` key.
   static const String keyPhoneSetup = 'play_on_tv_dev_setup';
+
+  /// Family photos (services/family_photos/): who may send here, the TVs
+  /// this phone sends to, its switches. This device's own, never
+  /// transferred, synced or backed up (StorageService._transferSkipPrefixes).
+  static const String keyFamilyPhotosPrefix = 'family_photos_dev_';
 
   /// What AI apps / Vesper changed in the playlist editor, for undo
   /// (`AiEditLog`, per viewer). Device-only: the edits themselves sync.

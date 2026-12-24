@@ -195,10 +195,38 @@ class SyncMapData {
     return SyncMapData(
         devices: devices,
         profiles: profiles,
-        lists: lists,
+        lists: usedFirst(lists, uses),
         shown: shown,
         uses: uses,
         activeId: viewers.active.id,
+        guests: guests);
+  }
+
+  /// The playlists somebody uses before the ones nobody does, each in the
+  /// Playlist Manager's order: a TV shows a few at a time, and a long tail of
+  /// unused ones hid a used one below the edge.
+  static List<SyncMapList> usedFirst(
+      List<SyncMapList> lists, Map<String, Set<String>> uses) {
+    bool used(SyncMapList l) => uses.values.any((ids) => ids.contains(l.id));
+    return [...lists.where(used), ...lists.where((l) => !used(l))];
+  }
+
+  /// These facts with the playlists where [before] had them, new ones last:
+  /// the remote's place is a number, so a tick that is saved (or a sync that
+  /// arrives) must not move the row it is on.
+  SyncMapData inOrderOf(SyncMapData before) {
+    final place = {for (final (i, l) in before.lists.indexed) l.id: i};
+    return SyncMapData(
+        devices: devices,
+        profiles: profiles,
+        lists: [
+          ...lists.where((l) => place.containsKey(l.id)).toList()
+            ..sort((a, b) => place[a.id]!.compareTo(place[b.id]!)),
+          ...lists.where((l) => !place.containsKey(l.id)),
+        ],
+        shown: shown,
+        uses: uses,
+        activeId: activeId,
         guests: guests);
   }
 
@@ -337,6 +365,7 @@ class SyncMapDraft extends ChangeNotifier {
   /// Newer facts under the same changes; one that came true, or whose
   /// device / profile / playlist is gone, isn't a change any more.
   void update(SyncMapData data) {
+    data = data.inOrderOf(_data);
     if (data.signature == _data.signature) return;
     _data = data;
     final slots = {for (final d in data.devices) d.slot};

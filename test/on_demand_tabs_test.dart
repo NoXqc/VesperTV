@@ -994,7 +994,7 @@ void main() {
     await prefs.init();
     expect(prefs.onDemandDefault, 'Movies');
     expect(prefs.tabLayoutIsDefault, isTrue);
-    expect(prefs.moreTabs, ['recordings']);
+    expect(prefs.moreTabs, ['recordings', 'photos']);
     prefs.setOnDemandDefault('TV Shows');
     prefs.setTabLayout(['TV', 'search', 'ondemand'], ['Home']);
     await storage.setActiveViewerId('kid');
@@ -1008,7 +1008,7 @@ void main() {
     expect(prefs.tabOrder.take(3).toList(), ['TV', 'search', 'ondemand']);
     expect(
         prefs.tabOrder, containsAll(['multiview', 'sports', 'hub', 'music']));
-    expect(prefs.moreTabs, ['Home', 'recordings']);
+    expect(prefs.moreTabs, ['Home', 'recordings', 'photos']);
     prefs.resetTabLayout();
     expect(prefs.tabLayoutIsDefault, isTrue);
     expect(storage.getTabOrder(), isNull);
@@ -1021,7 +1021,7 @@ void main() {
     final (tabs, more) = AppPreferences.parseTabLayout(
         '{"tabs": ["TV", "bogus", "TV", "ondemand"], "more": ["TV", "hub"]}');
     expect(tabs.take(2).toList(), ['TV', 'ondemand']);
-    expect(more, ['hub', 'recordings']);
+    expect(more, ['hub', 'recordings', 'photos']);
     expect(tabs, isNot(contains('hub')));
     expect(tabs.toSet().length, tabs.length);
   });

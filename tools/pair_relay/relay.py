@@ -71,7 +71,7 @@ send it yet. The phone's browser PUT /api/s/<id> is never checked.
 
 **Traffic** (2026-12-18): every request's bytes in (request line, headers,
 body) and out (status, headers, body) are counted by kind (sync, vault,
-logs, assist, ai+mcp, play, other) and printed once an hour on stderr
+logs, assist, ai+mcp, play, photo, other) and printed once an hour on stderr
 next to the app-calls line, with the sync GETs answered 200 / 304 and the
 sync PUTs. Totals only: no ids, tokens or addresses.
 
@@ -102,6 +102,13 @@ devices and kept in memory only (at most 30 s).
     GET  /api/sync/<id>/play, POST /api/sync/<id>/play/<slot>,
     POST /api/sync/<id>/play/reply   (see play_link.py)
 
+**Family photos** (photo_link.py): a phone away from home leaves a sealed
+photo for a TV that has VesperTV open; it waits in memory until the TV took
+it (at most 30 s) and is never written anywhere.
+
+    GET /api/photo/take, POST /api/photo/answer, /api/photo/to/<place>,
+    /api/photo/on, and the code sessions   (see photo_link.py)
+
 **Vesper AI link** (ai_link.py): an AI app's MCP requests and the phone
 page reach the viewer's TV through a long-poll; nothing is stored.
 
@@ -125,6 +132,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import ai_link
 import assist_link
+import photo_link
 import play_link
 
 HOST = os.environ.get("PAIR_HOST", "127.0.0.1")
@@ -209,7 +217,8 @@ _app_lock = threading.Lock()
 _app_counts = {"app": 0, "other": 0}
 
 # Traffic per hour (totals only: never ids, tokens or addresses).
-TRAFFIC_KINDS = ("sync", "vault", "logs", "assist", "ai+mcp", "play", "other")
+TRAFFIC_KINDS = ("sync", "vault", "logs", "assist", "ai+mcp", "play", "photo",
+                 "other")
 _traffic_lock = threading.Lock()
 
 
@@ -232,6 +241,8 @@ def _traffic_kind(path):
         return "logs"
     if path.startswith("/api/assist/") or path in ("/help", "/help/"):
         return "assist"
+    if path.startswith("/api/photo/"):
+        return "photo"
     if (path.startswith("/api/ai/") or path.startswith("/mcp/")
             or path.startswith("/oauth/") or path.startswith("/.well-known/oauth")
             or path in ("/ai", "/ai/", "/hub", "/hub/")):
@@ -575,6 +586,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if assist_link.route_get(self, path):
                 return
+        if path.startswith("/api/photo/"):
+            if not self._app_ok():
+                return
+            return photo_link.route_get(self, path)
         if path in ("/sync", "/sync/"):
             try:
                 with open(SYNC_PAGE, "rb") as f:
@@ -685,6 +700,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if assist_link.route_post(self, path):
                 return
+        if path.startswith("/api/photo/"):
+            if not self._app_ok():
+                return
+            return photo_link.route_post(self, path)
         sp = SYNC_PLAY_RE.match(path)
         if sp and sp.group(2):
             if not self._app_ok() or not self._sync_rate_ok():

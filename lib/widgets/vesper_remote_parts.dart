@@ -622,6 +622,7 @@ class RemoteSectionTile extends StatefulWidget {
         'music' => Icons.graphic_eq,
         'news' => Icons.newspaper,
         'recordings' => Icons.fiber_smart_record_outlined,
+        'photos' => Icons.photo_library_outlined,
         _ => Icons.apps,
       };
 

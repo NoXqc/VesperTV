@@ -46,6 +46,9 @@ const int kPlayOnTvVersion = 1;
 /// never sends a kind the TV doesn't list.
 const String kPlayOnTvMusicFeature = 'music';
 
+/// The TV takes Family photos (services/family_photos/).
+const String kFamilyPhotosFeature = 'photos';
+
 /// A feature list as sent ([kPlayOnTvMusicFeature]); null = none sent.
 List<String>? playOnTvFeatures(Object? json) => json is List
     ? [
@@ -472,13 +475,17 @@ class PlayOnTvBeacon {
   /// See [kPlayOnTvMusicFeature].
   final List<String>? features;
 
-  static List<int> probe() =>
-      utf8.encode(jsonEncode({'vtv': 'play?', 'v': kPlayOnTvVersion}));
+  /// What a probe asks for: Play on TV, or Family photos (a TV that only
+  /// takes photos stays out of Play on TV's list).
+  static const playProbe = 'play?', photoProbe = 'photo?';
 
-  static bool isProbe(List<int> data) {
+  static List<int> probe([String what = playProbe]) =>
+      utf8.encode(jsonEncode({'vtv': what, 'v': kPlayOnTvVersion}));
+
+  static bool isProbe(List<int> data, [String what = playProbe]) {
     try {
       final m = jsonDecode(utf8.decode(data));
-      return m is Map && m['vtv'] == 'play?';
+      return m is Map && m['vtv'] == what;
     } catch (_) {
       return false;
     }

@@ -49,8 +49,10 @@ class AssistKeys {
     return AssistKeys._(pair, Uint8List.fromList(pub.bytes));
   }
 
-  /// The session key shared with the other side's [peerPublicKey].
-  Future<AssistSeal> shared(String sid, List<int> peerPublicKey) async {
+  /// The session key shared with the other side's [peerPublicKey]. [label]:
+  /// what it is for (Family photos' codes have their own).
+  Future<AssistSeal> shared(String sid, List<int> peerPublicKey,
+      {String label = 'vespertv-assist-v1'}) async {
     final secret = await X25519().sharedSecretKey(
       keyPair: _pair,
       remotePublicKey: SimplePublicKey(peerPublicKey, type: KeyPairType.x25519),
@@ -58,7 +60,7 @@ class AssistKeys {
     final key = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
       secretKey: secret,
       nonce: _hex(sid),
-      info: utf8.encode('vespertv-assist-v1'),
+      info: utf8.encode(label),
     );
     return AssistSeal(sid, Uint8List.fromList(await key.extractBytes()));
   }

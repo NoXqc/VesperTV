@@ -403,6 +403,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// shows. Off by default, per viewer like the other Tabs switches.
   late bool showFavouritesTab;
 
+  /// Family photos hidden from More / the tabs (per viewer, shown).
+  late bool hideFamilyPhotos;
+
   /// The opt-in News tab (per viewer, off; never on App Store builds, never
   /// on a Kids profile).
   late bool showNewsTab;
@@ -1090,6 +1093,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     hideHome = _storage.getHideHome();
     showFavouritesTab = _storage.getShowFavouritesTab();
     showNewsTab = _storage.getShowNewsTab();
+    hideFamilyPhotos = _storage.getHideFamilyPhotos();
     onDemandDefault = _tabOfOnDemandId(_storage.getOnDemandDefault());
     _readTabLayout();
     _readColumnTabOrder();
@@ -1197,6 +1201,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     hideHome = _storage.getHideHome();
     showFavouritesTab = _storage.getShowFavouritesTab();
     showNewsTab = _storage.getShowNewsTab();
+    hideFamilyPhotos = _storage.getHideFamilyPhotos();
     onDemandDefault = _tabOfOnDemandId(_storage.getOnDemandDefault());
     _readTabLayout();
     _readColumnTabOrder();
@@ -1635,6 +1640,12 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
+  void setHideFamilyPhotos(bool value) {
+    hideFamilyPhotos = value;
+    _storage.setHideFamilyPhotos(value);
+    notifyListeners();
+  }
+
   void setShowNewsTab(bool value) {
     showNewsTab = value;
     _storage.setShowNewsTab(value);
@@ -1687,10 +1698,11 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     'news',
     'music',
     'recordings',
+    'photos',
   ];
 
   /// In More by default.
-  static const defaultMoreTabs = ['recordings'];
+  static const defaultMoreTabs = ['recordings', 'photos'];
 
   /// The tabs in the pill / column, in order (hidden ones keep their place).
   List<String> tabOrder = [
@@ -1798,6 +1810,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     'news',
     'music',
     'recordings',
+    'photos',
   ];
 
   /// The column's rows in order (hidden ones keep their place). Apart from

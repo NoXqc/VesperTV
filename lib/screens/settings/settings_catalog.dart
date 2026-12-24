@@ -38,7 +38,9 @@ import '../../services/app_restart.dart';
 import '../../services/viewer_profile_service.dart';
 import '../../services/play_on_tv/play_on_tv.dart';
 import '../../services/playlist_manager.dart';
+import '../../services/family_photos/family_photo_settings.dart';
 import '../../services/home_rows.dart';
+import '../family_photos/family_photo_settings_screen.dart';
 import '../../services/recording_service.dart';
 import '../../services/tuliprox.dart';
 import '../../services/dispatcharr.dart';
@@ -1055,6 +1057,23 @@ class SettingsCatalog {
                   HomeRows.editedElsewhere.value++;
                   refresh();
                 }),
+          if (FamilyPhotos.instance.takes)
+            SettingsToggle(
+                id: 'home_family_photos',
+                icon: Icons.photo_library_outlined,
+                title: tr('Family photos'),
+                help: tr(
+                    'The latest photos in a row on Home. Just for this profile.'),
+                value: !HomeRows.load(_storage)
+                    .hidden
+                    .contains(HomeRowKind.familyPhotos),
+                onChanged: (v) async {
+                  final rows = HomeRows.load(_storage)
+                    ..setHidden(HomeRowKind.familyPhotos, !v);
+                  await rows.save(_storage);
+                  HomeRows.editedElsewhere.value++;
+                  refresh();
+                }),
           SettingsToggle(
               id: 'home_profiles',
               icon: Icons.groups_outlined,
@@ -1175,6 +1194,14 @@ class SettingsCatalog {
                     : tr('Removes the Downloads tab.'),
                 !prefs.hideRecordings,
                 (v) => prefs.setHideRecordings(!v)),
+          if (FamilyPhotos.instance.on)
+            _tab(
+                'tab_photos',
+                Icons.photo_library_outlined,
+                tr('Family photos'),
+                tr('Removes Family photos from the menu of this profile. Photos still come in.'),
+                !prefs.hideFamilyPhotos,
+                (v) => prefs.setHideFamilyPhotos(!v)),
           _tab(
               'tab_multiview',
               Icons.grid_view,
@@ -3224,6 +3251,18 @@ class SettingsCatalog {
                   page: (_) => const ReleaseNotesScreen()),
           ]),
           if (PlayOnTv.canReceive) _playOnTv(),
+          SettingsSection(title: tr('Family photos'), [
+            SettingsLink(
+                id: 'family_photos',
+                floating: true,
+                icon: Icons.photo_library_outlined,
+                title: tr('Family photos'),
+                subtitle: FamilyPhotos.keepsAlbum
+                    ? tr(
+                        'Photos from family on this TV: an album, a screen saver, a pop-up')
+                    : tr('Send photos from this phone to a TV'),
+                page: (_) => const FamilyPhotoSettingsScreen()),
+          ]),
           // A phone: Vesper Remote drives VesperTV on a TV on the Wi-Fi.
           if (VesperRemoteScreen.available)
             SettingsSection(title: 'Vesper Remote', [

@@ -120,7 +120,9 @@ class PlayOnTv extends ChangeNotifier {
   /// key). Null when nothing listens or there's no home-network address.
   Future<String?> newSetupLink({bool fresh = false}) async {
     final receiver = _receiver;
-    if (!setupHere || receiver == null || !receiver.running) return null;
+    if (!setupHere || !enabled || receiver == null || !receiver.running) {
+      return null;
+    }
     final host = await _localAddress() ?? _lanHost;
     final port = receiver.port;
     if (host == null || port == null) return null;
@@ -183,24 +185,51 @@ class PlayOnTv extends ChangeNotifier {
   List<PlayOnTvAllowed> get allowed =>
       PlayOnTvAllowed.listFrom(_storage?.getPlayOnTvAllowed());
 
+  /// Family photos (FamilyDoor), which listens on the same server: it runs
+  /// while either is on.
+  PlayOnTvPhotos? photos;
+
+  bool get _wanted => canReceive && (enabled || (photos?.taking ?? false));
+
+  /// Family photos was set up, turned on or off: the server follows.
+  Future<void> photosChanged() async {
+    if (_storage == null) return;
+    if (!_wanted) {
+      await _receiver?.stop();
+      return;
+    }
+    await _start();
+    if (_receiver?.running ?? false) photos?.listening(true);
+  }
+
+  /// This device's Play on TV id and keys, for Family photos.
+  Future<PlayOnTvIdentity> identity() => _identity();
+
+  /// The viewer is being asked whether a phone may play here.
+  bool get asking => _receiver?.asking ?? false;
+
   void attach(StorageService storage, CloudSyncService sync) {
     _storage = storage;
     _sync = sync;
     CloudSyncService.playOnTvLabel = _label;
     sync.addListener(_syncChanged);
     unawaited(sync.deviceName().then((n) => _name = n ?? _name));
-    if (canReceive && enabled) unawaited(_start());
+    if (_wanted) unawaited(_start());
   }
 
   Future<void> setEnabled(bool on) async {
     final storage = _storage;
     if (storage == null) return;
+    final was = enabled;
     await storage.setPlayOnTvOn(on);
     debugPrint('PlayOnTv: receiver turned ${on ? 'on' : 'off'}');
     if (on) {
+      // Listening for Family photos alone until now: from the start again.
+      if (!was) await _receiver?.stop();
       await _start();
     } else {
       await _receiver?.stop();
+      if (_wanted) await _start();
     }
     notifyListeners();
   }
@@ -231,7 +260,7 @@ class PlayOnTv extends ChangeNotifier {
 
   void resume() {
     _foreground = true;
-    if (canReceive && enabled) unawaited(_start());
+    if (_wanted) unawaited(_start());
   }
 
   Future<void> _start() async {
@@ -264,6 +293,9 @@ class PlayOnTv extends ChangeNotifier {
       onNotReady: (phone) => onNotReady?.call(phone),
       appHeaders: kRelayAppHeaders,
     );
+    receiver
+      ..photos = photos
+      ..playing = () => enabled;
     // The remote's server (Vesper Remote, and the setup through a phone,
     // which every receiver offers).
     if ((remoteHere || setupHere) && receiver.remote == null) {
@@ -322,9 +354,11 @@ class PlayOnTv extends ChangeNotifier {
 
   /// Music only where V-Musik is, and only while its tab is shown.
   List<String> _features() => [
-        if (playOnTvMusicHere(hidden: _storage?.getHideMusic() ?? false))
+        if (enabled &&
+            playOnTvMusicHere(hidden: _storage?.getHideMusic() ?? false))
           kPlayOnTvMusicFeature,
-        if (remoteHere && remoteHost != null) kRemoteFeature,
+        if (enabled && remoteHere && remoteHost != null) kRemoteFeature,
+        if (photos?.taking ?? false) kFamilyPhotosFeature,
       ];
 
   ({String id, String? host, int? port, List<String> features})? _label() {
@@ -364,7 +398,9 @@ class PlayOnTv extends ChangeNotifier {
   /// has no address on a home network.
   Future<String?> newWebRemoteLink() async {
     final receiver = _receiver;
-    if (!remoteHere || receiver == null || !receiver.running) return null;
+    if (!remoteHere || !enabled || receiver == null || !receiver.running) {
+      return null;
+    }
     // Looked up again: the box may have moved to another network.
     final host = await _localAddress() ?? _lanHost;
     final port = receiver.port;
