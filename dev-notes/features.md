@@ -3212,7 +3212,7 @@ an option for the screen saver too", "Or TMDB", "was requested by a Mod few days
   photos only. A few photos among many titles come round twice per round.
 - **`ScreenSaverArt`** (lib/services/screen_saver_art.dart): `ArchiveService.loadedTitles` = the shown catalogs as loaded, whatever genre is picked
   in the Media Hub; the Media Hub's saved rows are read first when it wasn't opened in this run. **Never:** a source under Other, a type of its
-  own, adult words in the source / catalog / title / genre, a hidden row, anything while the Media Hub tab is hidden. With the viewer's TMDB key:
+  own, adult words in the source / catalog / title / genre, horror (it comes up unasked in a living room), a hidden row, anything while the Media Hub tab is hidden. With the viewer's TMDB key:
   `trending/all/week` (12 of the 40, all 40 without a Media Hub), a backdrop without words and a logo in their language, asked when a title's turn
   comes; never on a kids profile. 40 titles a show; their pictures in a cache of their own (`screen_saver_art`, 90 files, 30 days, cleared by
   Storage > Clear posters & pictures), so an evening goes round the same files.

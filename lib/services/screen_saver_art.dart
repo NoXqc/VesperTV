@@ -46,7 +46,7 @@ class SaverTitle {
 /// they saved a key of their own.
 ///
 /// - Never a title from an add-on under Other, of an adult category or with a
-///   type of its own; TMDB never on a kids profile.
+///   type of its own, nor a horror film; TMDB never on a kids profile.
 /// - Nothing is read before the screen saver is about to start, and a show
 ///   goes around the same [most] titles: their pictures are kept on the
 ///   device ([_cache]), so an evening of it costs a few MB once.
@@ -202,10 +202,7 @@ class ScreenSaverArt {
         for (final meta in items) {
           if (here >= _pool ~/ 2) break;
           final picture = _wide(meta);
-          if (picture == null ||
-              meta.wireType != null ||
-              isAdultGroupName(meta.name) ||
-              meta.genres.any(_adultGenre)) {
+          if (picture == null || meta.wireType != null || _unfit(meta)) {
             continue;
           }
           if (!seen.add('${meta.wire}:${meta.id}')) continue;
@@ -217,9 +214,15 @@ class ScreenSaverArt {
     return out;
   }
 
-  static final _adult = RegExp('erotic|hentai', caseSensitive: false);
-  static bool _adultGenre(String genre) =>
-      isAdultGroupName(genre) || _adult.hasMatch(genre);
+  static final _notHere = RegExp(
+      'erotic|hentai|horror|horreur|terror|τρόμου|жах',
+      caseSensitive: false);
+
+  /// Not for a living room where nobody asked for a picture: adult titles,
+  /// and horror (children walk past).
+  static bool _unfit(ArchiveMeta meta) =>
+      isAdultGroupName(meta.name) ||
+      meta.genres.any((g) => isAdultGroupName(g) || _notHere.hasMatch(g));
 
   /// The title's wide picture, else MetaHub's by IMDb id (where Cinemeta's
   /// come from).
@@ -274,10 +277,11 @@ class ScreenSaverArt {
               if (HubDirectCatalogs.tmdbSummaryToMeta(raw, type)
                   case final meta?)
                 if (meta.backgroundUrl case final picture?)
-                  SaverTitle(
-                      source: HubDirectCatalogs.source,
-                      meta: meta,
-                      picture: picture),
+                  if (!_unfit(meta))
+                    SaverTitle(
+                        source: HubDirectCatalogs.source,
+                        meta: meta,
+                        picture: picture),
     ];
   }
 

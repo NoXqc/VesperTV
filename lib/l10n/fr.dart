@@ -7536,6 +7536,7 @@ const Map<String, String> kFr = {
   "After the Sleep timer": "Après la minuterie de veille",
   "Screen saver": "Économiseur d'écran",
   "Pictures over the whole screen while VesperTV is open and nothing plays: movie and show art from your Media Hub, or your family's photos. OK opens the title on screen, any other button closes it.": "Des images en plein écran quand VesperTV est ouvert et que rien n'est en lecture : films et séries de votre Media Hub, ou les photos de votre famille. OK ouvre le titre affiché, tout autre bouton le ferme.",
+  "What it shows": "Ce qu'il affiche",
   "Movie & show art": "Images de films et séries",
   "Photos and art": "Photos et images de films",
   "Starts when nothing plays and nobody touched the remote for this long. Any button ends it.": "Démarre quand rien n'est en lecture et que personne n'a touché la télécommande pendant cette durée. N'importe quel bouton l'arrête.",

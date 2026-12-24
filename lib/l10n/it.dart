@@ -7525,6 +7525,7 @@ const Map<String, String> kIt = {
   "After the Sleep timer": "Dopo il timer di spegnimento",
   "Screen saver": "Salvaschermo",
   "Pictures over the whole screen while VesperTV is open and nothing plays: movie and show art from your Media Hub, or your family's photos. OK opens the title on screen, any other button closes it.": "Immagini a tutto schermo mentre VesperTV è aperto e non c'è nulla in riproduzione: film e serie dal tuo Media Hub, o le foto della tua famiglia. OK apre il titolo sullo schermo, qualsiasi altro tasto lo chiude.",
+  "What it shows": "Cosa mostra",
   "Movie & show art": "Immagini di film e serie",
   "Photos and art": "Foto e immagini di film",
   "Starts when nothing plays and nobody touched the remote for this long. Any button ends it.": "Parte quando non c'è nulla in riproduzione e nessuno tocca il telecomando per questo tempo. Qualsiasi tasto lo ferma.",

@@ -7488,6 +7488,7 @@ const Map<String, String> kEl = {
   "After the Sleep timer": "Μετά τον χρονοδιακόπτη ύπνου",
   "Screen saver": "Προφύλαξη οθόνης",
   "Pictures over the whole screen while VesperTV is open and nothing plays: movie and show art from your Media Hub, or your family's photos. OK opens the title on screen, any other button closes it.": "Εικόνες σε όλη την οθόνη όσο το VesperTV είναι ανοιχτό και δεν παίζει τίποτα: εικόνες ταινιών και σειρών από το Media Hub σας ή οι φωτογραφίες της οικογένειάς σας. Το OK ανοίγει τον τίτλο που φαίνεται, κάθε άλλο κουμπί την κλείνει.",
+  "What it shows": "Τι δείχνει",
   "Movie & show art": "Εικόνες ταινιών και σειρών",
   "Photos and art": "Φωτογραφίες και εικόνες ταινιών",
   "Starts when nothing plays and nobody touched the remote for this long. Any button ends it.": "Ξεκινά όταν δεν παίζει τίποτα και κανείς δεν έχει αγγίξει το τηλεχειριστήριο για τόση ώρα. Οποιοδήποτε κουμπί τη σταματά.",

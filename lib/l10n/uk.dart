@@ -7343,6 +7343,7 @@ const Map<String, String> kUk = {
   "After the Sleep timer": "Після таймера сну",
   "Screen saver": "Екранна заставка",
   "Pictures over the whole screen while VesperTV is open and nothing plays: movie and show art from your Media Hub, or your family's photos. OK opens the title on screen, any other button closes it.": "Зображення на весь екран, поки VesperTV відкрито й нічого не відтворюється: з фільмів і серіалів вашого Media Hub або фото вашої родини. OK відкриває показану назву, будь-яка інша кнопка закриває заставку.",
+  "What it shows": "Що показує",
   "Movie & show art": "Зображення фільмів і серіалів",
   "Photos and art": "Фото й зображення фільмів",
   "Starts when nothing plays and nobody touched the remote for this long. Any button ends it.": "Починається, коли нічого не відтворюється і стільки часу ніхто не торкався пульта. Будь-яка кнопка її зупиняє.",

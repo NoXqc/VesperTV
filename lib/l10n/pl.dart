@@ -7357,6 +7357,7 @@ const Map<String, String> kPl = {
   "After the Sleep timer": "Po wyłączniku czasowym",
   "Screen saver": "Wygaszacz ekranu",
   "Pictures over the whole screen while VesperTV is open and nothing plays: movie and show art from your Media Hub, or your family's photos. OK opens the title on screen, any other button closes it.": "Obrazy na całym ekranie, gdy VesperTV jest otwarte i nic nie jest odtwarzane: z filmów i seriali w Twoim Media Hub albo zdjęcia Twojej rodziny. OK otwiera widoczny tytuł, każdy inny przycisk zamyka wygaszacz.",
+  "What it shows": "Co pokazuje",
   "Movie & show art": "Obrazy z filmów i seriali",
   "Photos and art": "Zdjęcia i obrazy z filmów",
   "Starts when nothing plays and nobody touched the remote for this long. Any button ends it.": "Startuje, gdy nic nie jest odtwarzane i nikt przez ten czas nie dotykał pilota. Każdy przycisk go zatrzymuje.",

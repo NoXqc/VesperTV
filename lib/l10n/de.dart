@@ -7419,6 +7419,7 @@ const Map<String, String> kDe = {
   "After the Sleep timer": "Nach dem Einschlaf-Timer",
   "Screen saver": "Bildschirmschoner",
   "Pictures over the whole screen while VesperTV is open and nothing plays: movie and show art from your Media Hub, or your family's photos. OK opens the title on screen, any other button closes it.": "Bilder auf dem ganzen Bildschirm, während VesperTV offen ist und nichts läuft: Film- und Serienbilder aus deinem Media Hub oder die Fotos deiner Familie. OK öffnet den gezeigten Titel, jede andere Taste beendet ihn.",
+  "What it shows": "Was er zeigt",
   "Movie & show art": "Film- und Serienbilder",
   "Photos and art": "Fotos und Filmbilder",
   "Starts when nothing plays and nobody touched the remote for this long. Any button ends it.": "Startet, wenn nichts läuft und so lange niemand die Fernbedienung berührt hat. Jede Taste beendet ihn.",

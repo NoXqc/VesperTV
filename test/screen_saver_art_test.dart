@@ -137,6 +137,7 @@ void main() {
         _film('five', 'XXX Five'),
         _film('six', 'Six', genres: const ['Erotic']),
         _film('seven', 'Seven', wire: 'porn'),
+        _film('scary', 'Scary', genres: const ['Sci-Fi', 'Horror']),
         _film('tt0000001', 'One'),
       ],
       'XXX nights': [_film('eight', 'Eight')],
@@ -195,7 +196,7 @@ void main() {
 
   group('TMDB', () {
     Map<String, Object?> title(int id, String type, String name,
-            {bool adult = false}) =>
+            {bool adult = false, List<int> genres = const []}) =>
         {
           'id': id,
           'media_type': type,
@@ -205,6 +206,7 @@ void main() {
           'backdrop_path': '/$id.jpg',
           'poster_path': '/p$id.jpg',
           'vote_average': 8.1,
+          'genre_ids': genres,
         };
 
     Map<String, Object?>? answer(Uri u) {
@@ -216,6 +218,7 @@ void main() {
                 title(2, 'tv', 'Show'),
                 title(3, 'person', 'Somebody'),
                 title(4, 'movie', 'Late', adult: true),
+                title(5, 'movie', 'Scary', genres: const [27]),
               ]
             : const [],
       };

@@ -7526,6 +7526,7 @@ const Map<String, String> kPt = {
   "After the Sleep timer": "Depois do temporizador",
   "Screen saver": "Protetor de ecrã",
   "Pictures over the whole screen while VesperTV is open and nothing plays: movie and show art from your Media Hub, or your family's photos. OK opens the title on screen, any other button closes it.": "Imagens em ecrã inteiro enquanto o VesperTV está aberto e nada está a tocar: filmes e séries do teu Media Hub, ou as fotos da tua família. OK abre o título no ecrã, qualquer outro botão fecha-o.",
+  "What it shows": "O que mostra",
   "Movie & show art": "Imagens de filmes e séries",
   "Photos and art": "Fotos e imagens de filmes",
   "Starts when nothing plays and nobody touched the remote for this long. Any button ends it.": "Começa quando nada está a tocar e ninguém mexe no comando durante este tempo. Qualquer botão o pára.",

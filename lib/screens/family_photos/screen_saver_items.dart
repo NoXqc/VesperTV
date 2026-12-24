@@ -22,7 +22,7 @@ SettingsSection screenSaverSection(VoidCallback refresh) {
     SettingsChoice(
         id: 'screen_saver',
         icon: Icons.wallpaper,
-        title: tr('Screen saver'),
+        title: tr('What it shows'),
         help: tr(
             'Pictures over the whole screen while VesperTV is open and nothing plays: movie and show art from your Media Hub, or your family\'s photos. OK opens the title on screen, any other button closes it.'),
         options: [

@@ -7512,6 +7512,7 @@ const Map<String, String> kEs = {
   "After the Sleep timer": "Después del temporizador de apagado",
   "Screen saver": "Salvapantallas",
   "Pictures over the whole screen while VesperTV is open and nothing plays: movie and show art from your Media Hub, or your family's photos. OK opens the title on screen, any other button closes it.": "Imágenes a pantalla completa mientras VesperTV está abierto y no se reproduce nada: películas y series de tu Media Hub, o las fotos de tu familia. OK abre el título en pantalla, cualquier otro botón lo cierra.",
+  "What it shows": "Qué muestra",
   "Movie & show art": "Imágenes de películas y series",
   "Photos and art": "Fotos e imágenes de películas",
   "Starts when nothing plays and nobody touched the remote for this long. Any button ends it.": "Empieza cuando no se reproduce nada y nadie ha tocado el mando durante este tiempo. Cualquier botón lo detiene.",
