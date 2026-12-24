@@ -1,0 +1,91 @@
+// Copyright (C) 2026 VesperTV contributors
+// SPDX-License-Identifier: GPL-3.0-only
+
+import 'package:flutter/material.dart';
+
+import '../../../../l10n/l10n.dart';
+import '../../../../services/sync_map.dart';
+import '../../../../services/sync_map_cursor.dart';
+
+/// What the page hands a look of the sync map (constellation_view.dart,
+/// orbit_view.dart). A look draws [draft] with the remote at [cursor]; it
+/// holds no focus and takes no key itself: the page has the one focus node,
+/// moves the cursor and shows Undo / Save and the hint under the look.
+class SyncMapView {
+  const SyncMapView(
+      {required this.draft,
+      required this.cursor,
+      required this.focused,
+      required this.onPoint,
+      required this.onPress});
+
+  final SyncMapDraft draft;
+  final SyncMapCursor cursor;
+
+  /// The remote is on the map (not on Back or the look's button): only then
+  /// is the cursor's box lit.
+  final bool focused;
+
+  /// A click or tap on something the cursor isn't on: the cursor goes there.
+  final ValueChanged<SyncMapCursor> onPoint;
+
+  /// OK, or a click on what the cursor is on: connect / disconnect (a
+  /// device: on to its profiles).
+  final VoidCallback onPress;
+
+  SyncMapData get data => draft.data;
+
+  SyncMapDevice get device => data.devices[cursor.device];
+
+  /// A box of the map: the click rule above, and what a screen reader says.
+  Widget tap(SyncMapCursor at,
+          {required String label,
+          bool? checked,
+          bool selected = false,
+          required Widget child}) =>
+      Semantics(
+        button: true,
+        label: label,
+        checked: checked,
+        selected: selected,
+        focusable: true,
+        focused: focused && at == cursor,
+        excludeSemantics: true,
+        onTap: () => _press(at),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _press(at),
+              child: child),
+        ),
+      );
+
+  void _press(SyncMapCursor at) => at == cursor ? onPress() : onPoint(at);
+}
+
+/// A device's name on the map.
+String syncMapDeviceName(SyncMapDevice d) =>
+    d.name.isEmpty ? tr('A device without a name') : d.name;
+
+IconData syncMapDeviceIcon(SyncMapDevice d) => switch (d.kind) {
+      'tv' => Icons.tv,
+      'phone' => Icons.smartphone,
+      'computer' => Icons.computer,
+      _ => Icons.devices_other,
+    };
+
+/// Vesper's four-point star around [c], [r] to a point.
+void addVesperStar(Path path, Offset c, double r) {
+  final w = r * 0.24;
+  path
+    ..moveTo(c.dx, c.dy - r)
+    ..lineTo(c.dx + w, c.dy - w)
+    ..lineTo(c.dx + r, c.dy)
+    ..lineTo(c.dx + w, c.dy + w)
+    ..lineTo(c.dx, c.dy + r)
+    ..lineTo(c.dx - w, c.dy + w)
+    ..lineTo(c.dx - r, c.dy)
+    ..lineTo(c.dx - w, c.dy - w)
+    ..close();
+}
