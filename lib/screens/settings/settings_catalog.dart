@@ -849,10 +849,10 @@ class SettingsCatalog {
                 icon: Icons.animation,
                 title: tr('Page opening'),
                 help: tr(
-                    'How pages open and close. Standard: they slide and fade in. Short fade: a quick fade with no slide, lighter for a slow box. Instant: no animation. Just for this profile.'),
+                    'How pages open and close. Standard: they slide and fade in. Slide: the new page slides in over the one before it, and back out on Back. Instant: no animation. Just for this profile.'),
                 options: [
                   SettingsOption(PageOpening.standard.id, tr('Standard')),
-                  SettingsOption(PageOpening.shortFade.id, tr('Short fade')),
+                  SettingsOption(PageOpening.slide.id, tr('Slide')),
                   SettingsOption(PageOpening.instant.id, tr('Instant')),
                 ],
                 selected: prefs.pageOpening.id,

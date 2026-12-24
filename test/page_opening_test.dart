@@ -1,8 +1,8 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Settings > Appearance > Look > Page opening: Standard / Short fade /
-// Instant (interface speed audit, SHELL-2).
+// Settings > Appearance > Look > Page opening: Standard / Slide / Instant
+// (interface speed audit, SHELL-2).
 
 import 'dart:io';
 
@@ -127,7 +127,7 @@ void main() {
 
     test('only Android\'s transition changes', () {
       final usual = const PageTransitionsTheme().builders;
-      for (final opening in [PageOpening.shortFade, PageOpening.instant]) {
+      for (final opening in [PageOpening.slide, PageOpening.instant]) {
         final builders = opening.transitions!.builders;
         expect(builders.keys.toSet(), usual.keys.toSet());
         for (final platform in usual.keys) {
@@ -187,7 +187,7 @@ void main() {
       await storage.setActiveViewerId('kid');
       prefs.reloadPaletteForViewer();
       expect(prefs.pageOpening, PageOpening.standard);
-      prefs.setPageOpening(PageOpening.shortFade);
+      prefs.setPageOpening(PageOpening.slide);
       await storage.setActiveViewerId(AppConstants.mainViewerId);
       prefs.reloadPaletteForViewer();
       expect(prefs.pageOpening, PageOpening.instant);
@@ -216,31 +216,90 @@ void main() {
       expect(_onStage('b'), isTrue);
     });
 
-    testWidgets('Short fade: 120 ms, no slide, the old page stays still',
+    testWidgets('Slide: in over the old page, which stays still, and back out',
         (tester) async {
-      await _pumpApp(tester, PageOpening.shortFade);
-      final x = tester.getTopLeft(find.text('page home'));
+      await _pumpApp(tester, PageOpening.slide);
+      final width =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      final home = tester.getTopLeft(find.text('page home'));
+      // How far to the right page b is; the old one never moves or fades.
+      double at() {
+        expect(tester.getTopLeft(find.text('page home')), home);
+        expect(_opacity(tester, 'home'), 1);
+        expect(_opacity(tester, 'b'), 1);
+        expect(tester.getTopLeft(find.text('page b')).dy, home.dy);
+        return tester.getTopLeft(find.text('page b')).dx - home.dx;
+      }
+
       _open('b');
       await tester.pump();
-      await tester.pump(_ms * 60);
-      expect(tester.getTopLeft(find.text('page b')).dy, x.dy);
-      expect(tester.getTopLeft(find.text('page home')), x);
-      expect(_opacity(tester, 'b'), closeTo(0.5, 0.02));
-      expect(_opacity(tester, 'home'), 1);
-      await tester.pump(_ms * 61);
+      expect(_onStage('b'), isFalse);
+      // A page that took 300 ms to build still slides, from the edge.
+      await tester.pump(_ms * 300);
+      expect(at(), closeTo(width, 0.5));
+      final steps = <double>[];
+      for (var i = 0; i < 7; i++) {
+        await tester.pump(_ms * 40);
+        steps.add(at());
+      }
+      expect(steps.first, inExclusiveRange(width * 0.5, width * 0.75));
+      for (var i = 1; i < steps.length; i++) {
+        expect(steps[i], lessThan(steps[i - 1]));
+      }
+      expect(steps.last, closeTo(0, 0.5));
+      await tester.pump(_ms * 30);
       await tester.pump();
       expect(_onStage('home'), isFalse);
-      expect(_opacity(tester, 'b'), 1);
+      expect(tester.hasRunningAnimations, isFalse);
 
+      // Back: the page underneath took 150 ms to come up again.
       _nav.currentState!.pop();
       await tester.pump();
-      await tester.pump(_ms * 60);
-      expect(_opacity(tester, 'b'), closeTo(0.5, 0.02));
-      expect(_opacity(tester, 'home'), 1);
-      await tester.pump(_ms * 61);
+      expect(at(), closeTo(0, 0.5));
+      await tester.pump(_ms * 150);
+      expect(at(), closeTo(0, 0.5));
+      await tester.pump(_ms * 40);
+      expect(at(), inExclusiveRange(width * 0.25, width * 0.5));
+      await tester.pump(_ms * 240);
+      expect(at(), closeTo(width, 0.5));
+      await tester.pump(_ms * 30);
       await tester.pump();
       expect(find.text('page b', skipOffstage: false), findsNothing);
       expect(_onStage('home'), isTrue);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('Slide: Back in the middle turns it round where it is',
+        (tester) async {
+      await _pumpApp(tester, PageOpening.slide);
+      double at() => tester.getTopLeft(find.text('page b')).dx;
+      _open('b');
+      await tester.pump();
+      await tester.pump(_ms * 16);
+      await tester.pump(_ms * 100);
+      final there = at();
+      expect(there, inExclusiveRange(100, 400));
+      _nav.currentState!.pop();
+      await tester.pump();
+      expect(at(), there);
+      await tester.pump(_ms * 16);
+      expect(at(), there);
+      await tester.pump(_ms * 30);
+      expect(at(), greaterThan(there));
+      await tester.pumpAndSettle();
+      expect(find.text('page b', skipOffstage: false), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Slide: a page that takes longer than all of it is just there',
+        (tester) async {
+      await _pumpApp(tester, PageOpening.slide);
+      _open('b');
+      await tester.pump();
+      await tester.pump(_ms * 900);
+      await tester.pump();
+      expect(tester.getTopLeft(find.text('page b')).dx, lessThan(400));
+      expect(_onStage('home'), isFalse);
     });
 
     testWidgets('Instant: there in its first frame, gone at once on Back',
@@ -322,7 +381,7 @@ void main() {
       expect(standard.last, 'home.second');
       expect(standard, isNot(contains(null)));
       expect(standard, containsAllInOrder(['b.first', 'c.first', 'b.second']));
-      for (final opening in [PageOpening.shortFade, PageOpening.instant]) {
+      for (final opening in [PageOpening.slide, PageOpening.instant]) {
         await tester.pumpWidget(const SizedBox());
         expect(await focusSteps(tester, opening), standard, reason: opening.id);
       }
@@ -338,7 +397,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final opening in [
         PageOpening.instant,
-        PageOpening.shortFade,
+        PageOpening.slide,
         PageOpening.standard,
         PageOpening.instant,
       ]) {
@@ -379,7 +438,7 @@ void main() {
       }
     });
 
-    for (final opening in [PageOpening.shortFade, PageOpening.instant]) {
+    for (final opening in [PageOpening.slide, PageOpening.instant]) {
       testWidgets('${opening.id}: a plain Back when the finger lets go',
           (tester) async {
         await _pumpApp(tester, opening);
@@ -459,7 +518,7 @@ void main() {
       expect(_focused(), 'Page opening');
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpAndSettle();
-      expect(find.text('Short fade'), findsOneWidget);
+      expect(find.text('Slide'), findsOneWidget);
       while (_focused() != 'Instant') {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pump();

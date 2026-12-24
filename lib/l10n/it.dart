@@ -1370,10 +1370,10 @@ const Map<String, String> kIt = {
   "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
       "Come appare l'elemento selezionato. Discreto: si solleva appena con un contorno sottile e una tinta leggera, senza bagliore né anello dorato, e senza Finitura raffinata. Solo per questo profilo.",
   "Page opening": "Apertura delle pagine",
-  "Short fade": "Dissolvenza breve",
+  "Slide": "Scorrimento",
   "Instant": "Immediata",
-  "How pages open and close. Standard: they slide and fade in. Short fade: a quick fade with no slide, lighter for a slow box. Instant: no animation. Just for this profile.":
-      "Come si aprono e si chiudono le pagine. Standard: scorrono con una dissolvenza. Dissolvenza breve: una dissolvenza rapida senza scorrimento, più leggera per un box lento. Immediata: nessuna animazione. Solo per questo profilo.",
+  "How pages open and close. Standard: they slide and fade in. Slide: the new page slides in over the one before it, and back out on Back. Instant: no animation. Just for this profile.":
+      "Come si aprono e si chiudono le pagine. Standard: scorrono con una dissolvenza. Scorrimento: la nuova pagina scorre sopra la precedente e torna fuori con Indietro. Immediata: nessuna animazione. Solo per questo profilo.",
 
   // ── TMDB ─────────────────────────────────────────────────────────────
   'Cleared — TMDB sorting is now off':

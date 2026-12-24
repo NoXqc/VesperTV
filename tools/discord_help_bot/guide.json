@@ -339,7 +339,7 @@
     "id": "423539aa23d1dceb",
     "category": "Live TV",
     "title": "Make pages open faster, or with less movement",
-    "answer": "Standard: a page slides and fades in, about half a second. Short fade: the new page fades in quickly over the one before it, with no slide, which is lighter for a slow box. Instant: the page is just there, and Back closes it at once. The video growing to full screen from the guide keeps its own movement. On a phone with a recent Android, Standard also shows the page behind while you swipe back; with the other two the page closes when you let go. Just for this profile.",
+    "answer": "Standard: a page slides and fades in, about half a second. Slide: the new page slides in from the right over the one before it, and back out when you press Back. Instant: the page is just there, and Back closes it at once. The video growing to full screen from the guide keeps its own movement. On a phone with a recent Android, Standard also shows the page behind while you swipe back; with the other two the page closes when you let go. Just for this profile.",
     "controls": "Settings → Appearance → Look → Page opening ANDROID",
     "url": "https://vespertv.app/remote.html#Live%20TV"
   },

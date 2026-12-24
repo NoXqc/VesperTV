@@ -1790,7 +1790,7 @@ Owner-approved ("less flashy"; some users want less glow). Settings > Appearance
   on the tint > 10:1. Not checked on a TV from 3 m yet.
 
 ## Page opening (2026-12-23, `claude/speed-misc`; interface speed audit, SHELL-2)
-Settings > Appearance > Look > **Page opening**, Android: Standard (default) / Short fade (120 ms, no slide) / Instant. Per
+Settings > Appearance > Look > **Page opening**, Android: Standard (default) / Slide / Instant. Per
 viewer and synced like the look settings around it (`vesper_page_opening`; copied with a profile's Home and look).
 - **One place:** `PageOpening.transitions` (lib/utils/page_opening.dart) goes into `_appTheme` (main.dart), where every
   `MaterialPageRoute` reads it (`navigator.context`), and into `tvThemeFor` (its cache key too). Standard passes null: Flutter's
@@ -1799,9 +1799,16 @@ viewer and synced like the look settings around it (`vesper_page_opening`; copie
 - Routes with a transition of their own never read it: `PlayerGlideRoute`, `openSettingsPage`'s panels, Vesper AI's panel,
   menus, drawers, dialogs. `PlayerPageRoute(instant: true)` still opens at once. A plain `PlayerPageRoute` follows the choice, and so
   does the way back from an instant one.
-- Short fade / Instant have no peek during an Android back swipe (the gesture detector lives in Flutter's own builder): the
+- **Slide** (owner, 2026-12-23, after trying 1420: "Instant feels nice. I don't really see the short fade", "I would change short
+  fade for a slide out. Apple TV does that from preview to full screen"): the page comes in from the right over the old one, which
+  stays still, and goes back out on Back, 280 ms. Flutter runs a transition on the route's clock from the frame the page is BUILT
+  in, 100-500 ms on his box: a 120 ms fade was over before its second picture. `_SlideOver` starts when that first frame is drawn,
+  so the routes' own times are longer (600 in / 450 out); what is left is used when a page took most of it. Same on Back, where the
+  page underneath is what takes long. A new short transition needs the same wait.
+- Slide / Instant have no peek during an Android back swipe (the gesture detector lives in Flutter's own builder): the
   swipe is a plain Back when the finger lets go. Standard keeps it.
-- Checked with the real screens: the 148 test files that build one, with each choice forced on their theme. Short fade: all pass.
+- Checked with the real screens, each choice forced on every test's theme. Slide (the whole suite, 6,983 pass): three failures
+  are this feature's own Standard tests, the fourth (sports_mode_test, league manager) taps a button before the page came in.
   Instant: same focus everywhere. Two differences, both of code that ran on after its page had closed: Sports Trak's
   `_focusZone` scrolled to a chip in a post-frame callback without `ctx.mounted` (a debug assert, nothing in a release; fixed
   with the merge), and
