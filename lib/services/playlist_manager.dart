@@ -1193,6 +1193,10 @@ class PlaylistManager extends ChangeNotifier {
       .expand((s) => s.isXtream ? s.liveChannels : s.channels)
       .toList();
 
+  /// [channels] is empty, asked without copying every channel into a list.
+  bool get noLiveChannels => _enabledSessionsSortedFor('tv')
+      .every((s) => (s.isXtream ? s.liveChannels : s.channels).isEmpty);
+
   List<Channel> get allCachedVod =>
       _enabledSessionsSortedFor('vod').expand((s) => s.allCachedVod).toList();
   List<XtreamSeries> get allCachedSeries => _enabledSessionsSortedFor('series')

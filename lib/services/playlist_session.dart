@@ -3511,9 +3511,13 @@ class PlaylistSession {
   /// like it did nothing), clamped to the ends. Returns the new visible
   /// index, or null if it isn't a visible channel of that group.
   Future<int?> moveChannel(String groupTitle, String rawId, int delta) async {
-    final source = isXtream ? liveChannels : channels;
+    // The index the list on screen comes from: a held Move Down looked at
+    // every channel of the playlist on each step.
     final all = _orderedChannels(
-            groupTitle, source.where((c) => liveGroupOf(c) == groupTitle))
+            groupTitle,
+            isXtream
+                ? _liveChannelsOfGroup(groupTitle)
+                : channels.where((c) => liveGroupOf(c) == groupTitle))
         .map((c) => c.rawId)
         .toList();
     final visible = all.where((id) => !isLiveHidden(id)).toList();

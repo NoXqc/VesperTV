@@ -452,6 +452,36 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   FilamentGround? _filamentGround;
   FilamentGround? _filament;
 
+  /// Streaming-app convention: always dark on the TV screen, regardless of
+  /// the phone's light/dark setting, but still keyed off the user's chosen
+  /// cyberpunk palette so Settings > Theme actually drives this screen and
+  /// not just the Settings menu itself. Goes through the same shared
+  /// buildPaletteColorScheme every other palette-aware screen uses (see
+  /// its own doc comment) rather than reimplementing the seeding/override
+  /// here a second time — this screen (top bar, sidebar, live list) is
+  /// exactly the surface a second copy would silently diverge from.
+  ///
+  /// Kept until the palette or the look changes: every build made a new one
+  /// only for [RefinedFinish.apply] to find its own copy by comparing it.
+  ThemeData _baseTheme(CyberpunkPalette palette) {
+    final made = _madeTheme;
+    if (made != null && made.$1 == palette && made.$2 == _filament) {
+      return made.$3;
+    }
+    final scheme = buildPaletteColorScheme(palette, Brightness.dark);
+    final theme = switch (_filament) {
+      null => ThemeData(colorScheme: scheme, useMaterial3: true),
+      final ground => ThemeData(
+          colorScheme: Filament.scheme(ground, palette, scheme),
+          useMaterial3: true,
+          fontFamily: 'Archivo'),
+    };
+    _madeTheme = (palette, _filament, theme);
+    return theme;
+  }
+
+  (CyberpunkPalette, FilamentGround?, ThemeData)? _madeTheme;
+
   /// The line under the tabs, the one beside the groups and the one under
   /// the guide's hours: the spark's way.
   final _filamentRule = GlobalKey();
@@ -6154,16 +6184,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         // In no list at all (a refresh behind the player gave it another id,
         // Channel.withUniqueIds): no group is its own, so this one stays.
         final manager = context.read<PlaylistManager>();
+        bool has(List<Channel> list) => list.any((c) => c.id == playing?.id);
+        final asked = _selectedGroup != null && playing != null;
+        final onScreen = asked ? has(_currentLiveChannels(manager)) : null;
+        final inLists = onScreen == false
+            ? has(manager.visibleChannels(category: 'tv'))
+            : null;
         final stays = _selectedGroup != null &&
             (playing == null ||
-                _currentLiveChannels(manager).any((c) => c.id == playing.id) ||
-                !manager
-                    .visibleChannels(category: 'tv')
-                    .any((c) => c.id == playing.id) ||
+                onScreen == true ||
+                inLists == false ||
                 (_selectedGroup == _catchupGroupSentinel &&
                     _showCatchupGroup &&
                     playing.hasCatchup));
-        _logGuideGroup('back from full screen: ${stays ? 'stays' : 'leaves'}');
+        _logGuideGroup('back from full screen: ${stays ? 'stays' : 'leaves'}',
+            onScreen: onScreen, inLists: inLists);
         if (!stays) {
           setState(() => _selectedGroup = null);
         }
@@ -6233,24 +6268,25 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// [_restoreLiveFocus] can find the playing channel's index in the exact
   /// same list instead of risking the two falling out of sync.
   List<Channel> _currentLiveChannels(PlaylistManager playlist) {
-    if (_effectiveLiveGroup(playlist) == _searchGroupSentinel) {
+    // Asked once: with no group picked it looks through every group.
+    final group = _effectiveLiveGroup(playlist);
+    if (group == _searchGroupSentinel) {
       return _liveSearchChannels;
     }
-    if (_effectiveLiveGroup(playlist) == _historyColorKey) {
+    if (group == _historyColorKey) {
       return List.of(_historySnapshot ??= context
           .read<PlaybackService>()
           .recentLiveChannels(limit: _historyGroupMax));
     }
     _historySnapshot = null;
-    if (_effectiveLiveGroup(playlist) == _catchupGroupSentinel) {
+    if (group == _catchupGroupSentinel) {
       return _catchupChannels(playlist);
     }
-    if (_effectiveLiveGroup(playlist) == _recentGroupSentinel) {
+    if (group == _recentGroupSentinel) {
       return playlist.recentLiveChannels();
     }
-    if (_effectiveLiveGroup(playlist) != _favoritesGroupSentinel) {
-      return playlist.visibleChannels(
-          groupTitle: _effectiveLiveGroup(playlist), category: 'tv');
+    if (group != _favoritesGroupSentinel) {
+      return playlist.visibleChannels(groupTitle: group, category: 'tv');
     }
     return playlist.orderedFavoriteLiveChannels(mixPlaylists: _mixFavorites);
   }
@@ -6258,7 +6294,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Send log: which group the guide keeps or leaves, and why (no names).
   /// Owner and Thefibertek, 2026-12-14: Back from full screen left
   /// Favourites for a channel opened there.
-  void _logGuideGroup(String what) {
+  /// [onScreen] / [inLists]: what the caller had to look up anyway (null =
+  /// not looked up): a scan of every channel for this line alone kept Back
+  /// waiting.
+  void _logGuideGroup(String what, {bool? onScreen, bool? inLists}) {
     final playlist = context.read<PlaylistManager>();
     final playing = _playingLive(context.read<PlaybackService>());
     final selected = switch (_selectedGroup) {
@@ -6270,12 +6309,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _historyColorKey => 'history',
       _ => 'group',
     };
-    bool has(List<Channel> list) => list.any((c) => c.id == playing?.id);
     debugPrint('GuideGroup: $what (selected=$selected, '
         '${playing == null ? 'nothing playing' : 'starred='
             '${playlist.isChannelFavorited(playing.id)}, '
-            'on screen=${has(_currentLiveChannels(playlist))}, '
-            'id in lists=${has(playlist.visibleChannels(category: 'tv'))}'})');
+            'on screen=${onScreen ?? 'not checked'}, '
+            'id in lists=${inLists ?? 'not checked'}'})');
   }
 
   /// The list a channel is picked from: CH+ / CH- in the player follow it,
@@ -9844,19 +9882,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (!_compact) _phonePage = 2;
     if (_tab == 'Home' && _phonePage == 2) _phonePage = 1;
 
-    // Streaming-app convention: always dark on the TV screen, regardless of
-    // the phone's light/dark setting, but still keyed off the user's chosen
-    // cyberpunk palette so Settings > Theme actually drives this screen and
-    // not just the Settings menu itself. Goes through the same shared
-    // buildPaletteColorScheme every other palette-aware screen uses (see
-    // its own doc comment) rather than reimplementing the seeding/override
-    // here a second time — this screen (top bar, sidebar, live list) is
-    // exactly the surface a second copy would silently diverge from.
-    var darkScheme = buildPaletteColorScheme(prefs.palette, Brightness.dark);
-    if (_filament case final ground?) {
-      darkScheme = Filament.scheme(ground, prefs.palette, darkScheme);
-    }
-
     final isBrowseTab = _isBrowseTab(_tab);
     // Only meaningful on the Live TV/Favorites side (the browse tabs have
     // their own poster grid and no concept of this setting) — see
@@ -9913,13 +9938,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     );
 
     return Theme(
-      data: RefinedFinish.apply(
-          _filament == null
-              ? ThemeData(colorScheme: darkScheme, useMaterial3: true)
-              : ThemeData(
-                  colorScheme: darkScheme,
-                  useMaterial3: true,
-                  fontFamily: 'Archivo'),
+      data: RefinedFinish.apply(_baseTheme(prefs.palette),
           prefs.refinedFinish && _filament == null,
           quiet: prefs.quietFocus,
           rim: prefs.palette.rimLight,
@@ -9967,7 +9986,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                   ? (_fullVideo
                                       ? const SizedBox.expand()
                                       : FilamentBackdrop(_filamentGround!))
-                                  : const SettingsGradientBackground())),
+                                  : _fullVideo
+                                      ? const SizedBox.expand()
+                                      : const SettingsGradientBackground())),
               if (_fullVideo)
                 Positioned.fill(
                   child: ColoredBox(
@@ -10005,7 +10026,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                           _tab != 'Home' &&
                           _focusDepth <= 1 &&
                           !(playlist.error != null &&
-                              playlist.channels.isEmpty),
+                              playlist.noLiveChannels),
                       // Always a Padding (only its size changes): the top
                       // bar keeps its place when full video drops the
                       // screen's side margins.
@@ -10031,7 +10052,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     const CatalogWarmupBanner(),
                     Expanded(
                       child: (playlist.error != null &&
-                              playlist.channels.isEmpty)
+                              playlist.noLiveChannels)
                           ? Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(24),
