@@ -35,11 +35,16 @@ class _InviteDialog extends StatefulWidget {
 class _InviteDialogState extends State<_InviteDialog> {
   FamilyInviteStage? _stage;
 
-  /// When the question came up: an OK already on its way is not an answer.
-  DateTime _since = DateTime.now();
+  /// The question has just come up: an OK already on its way is not an
+  /// answer.
+  bool _early = false;
+  Timer? _hears;
 
-  bool get _early =>
-      DateTime.now().difference(_since) < const Duration(milliseconds: 1200);
+  @override
+  void dispose() {
+    _hears?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<FamilyInvite?>(
@@ -48,7 +53,10 @@ class _InviteDialogState extends State<_InviteDialog> {
           final stage = invite?.stage;
           if (stage != _stage) {
             _stage = stage;
-            _since = DateTime.now();
+            _early = true;
+            _hears?.cancel();
+            _hears =
+                Timer(const Duration(milliseconds: 1200), () => _early = false);
           }
           return switch (stage) {
             FamilyInviteStage.asking => _asking(context, invite!),

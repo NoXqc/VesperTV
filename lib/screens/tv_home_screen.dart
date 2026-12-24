@@ -7,6 +7,7 @@ import '../widgets/tv_text_field_gate.dart';
 import '../widgets/desktop_row_scroller.dart';
 import '../widgets/vesper_keyboard.dart';
 import 'music/music_screen.dart';
+import '../services/family_photos/family_album.dart';
 import '../services/family_photos/family_photo_settings.dart';
 import '../services/home_rows.dart';
 import '../services/home_categories.dart';
@@ -5812,6 +5813,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     FocusManager.instance.addListener(_scheduleFocusRecovery);
     HardwareKeyboard.instance.addHandler(_noteKey);
     WatchList.instance.changes.addListener(_watchListChanged);
+    _family = _familyNow;
+    FamilyPhotos.instance.addListener(_familyChanged);
+    _familyAlbum.addListener(_familyChanged);
     // A Home opened without its pill (Startup > Open on = Home) asks here.
     HomeScreen.rootPill.value = _homePill;
     // Apple TV (no recording, no downloads): the Tuliprox server's
@@ -5970,6 +5974,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _groupFollowTimer?.cancel();
     _focusPreviewHistory?.cancel();
     WatchList.instance.changes.removeListener(_watchListChanged);
+    FamilyPhotos.instance.removeListener(_familyChanged);
+    _familyAlbum.removeListener(_familyChanged);
     if (HomeScreen.rootPill.value == _homePill) {
       HomeScreen.rootPill.value = null;
     }
@@ -7499,6 +7505,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// A Tuliprox server's DVR turned on / off, or a network folder set up /
   /// removed: the pill's Recordings slot / the tabs column's Recordings row
   /// (Apple TV) comes or goes.
+  /// Family photos turned on or off, or its first photo: its entry comes or
+  /// goes. A photo looked at redraws nothing here.
+  final _familyAlbum = FamilyAlbum.instance;
+  (bool, bool) _family = (false, false);
+  (bool, bool) get _familyNow =>
+      (FamilyPhotos.instance.on, FamilyPhotos.instance.inUse);
+
+  void _familyChanged() {
+    final now = _familyNow;
+    if (now == _family || !mounted) return;
+    setState(() => _family = now);
+  }
+
   void _serverDvrChanged() {
     debugPrint('TuliproxRec: pill Recordings '
         '${_serverRecordingsShown ? 'shown' : 'hidden'}');

@@ -40,7 +40,7 @@ class FamilyPhotos extends ChangeNotifier with BuildSafeNotifier {
   @visibleForTesting
   static bool? debugKeepsAlbum;
 
-  Future<void> attach(StorageService storage) async {
+  void attach(StorageService storage) {
     _storage = storage;
     if (!keepsAlbum) return;
     FamilyAlbum.instance = FamilyAlbum(keep: keep);

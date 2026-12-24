@@ -35,6 +35,11 @@ import 'screens/music/music_settings_screen.dart';
 import 'screens/catalog_sync_prompt_screen.dart';
 import 'screens/catalog_sync_screen.dart';
 import 'screens/desktop_player_screen.dart';
+import 'screens/family_photos/family_hello.dart';
+import 'screens/family_photos/family_photos_open.dart';
+import 'screens/family_photos/family_show_starter.dart';
+import 'services/family_photos/family_album.dart';
+import 'services/family_photos/family_photo_settings.dart';
 import 'services/aether/hdr_streams.dart' show AtmosTitles, HdrChannels;
 import 'services/aether/player_engine.dart';
 import 'services/desktop_mini_player.dart';
@@ -384,6 +389,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   AppLifecycleListener? _syncLifecycle;
   AppLifecycleListener? _vesperLifecycle;
   AppLifecycleListener? _playOnTvLifecycle;
+  FamilyHello? _familyHello;
+  FamilyShowStarter? _familyShow;
   AppLifecycleListener? _launcherLifecycle;
   AppLifecycleListener? _comebackLifecycle;
   bool _ready = false;
@@ -989,6 +996,31 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     SleepTimer.instance.warning.addListener(_onSleepWarning);
   }
 
+  /// A TV / computer with an album: the pop-up for a new photo and the
+  /// photos as a screen saver. Both ask the switches each time, so turning
+  /// Family photos off needs no restart.
+  Future<void> _beginFamilyPhotos() async {
+    if (!mounted || _familyHello != null) return;
+    final photos = FamilyPhotos.instance;
+    bool someoneIn() => _ready && _profileSelection == null;
+    _familyHello = FamilyHello(
+      navigatorKey: _navigatorKey,
+      allowed: () => photos.takes && photos.popUp && someoneIn(),
+      lookNow: (photo) {
+        final nav = _navigatorKey.currentState;
+        if (nav != null) lookAtNewPhotos(nav, photo);
+      },
+    )..attach();
+    _familyShow = FamilyShowStarter.begin(
+      navigatorKey: _navigatorKey,
+      afterSleepMinutes: () => photos.takes ? photos.afterSleepMinutes : 0,
+      idleMinutes: () => photos.takes ? photos.idleMinutes : 0,
+      changes: photos,
+      blocked: () => !someoneIn(),
+    );
+    await FamilyAlbum.instance.load();
+  }
+
   void _onSleepWarning() {
     if (!SleepTimer.instance.warning.value) return;
     final nav = _navigatorKey.currentState;
@@ -1040,6 +1072,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _relaunchLifecycle?.dispose();
     _vesperLifecycle?.dispose();
     _playOnTvLifecycle?.dispose();
+    _familyHello?.dispose();
+    _familyShow?.dispose();
     _remoteOnlyLifecycle?.dispose();
     PlayOnTv.instance.pause();
     _launcherLifecycle?.dispose();
@@ -1944,6 +1978,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         onShow: McpBridge.instance.resume,
       );
 
+      // Family photos (services/family_photos/): its switches; the album is
+      // read once the launch is over ([_beginFamilyPhotos]).
+      FamilyPhotos.instance.attach(_storage);
+
       // Play on TV (services/play_on_tv/): a TV / computer listens for
       // phones while VesperTV is in front; a phone sends from its menus.
       final playOnTvHost = PlayOnTvHost(
@@ -2394,6 +2432,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       StartupJobs.begin();
       UserActivity.begin();
       if (_preferences.isTelevision) KeyFloodLog.begin();
+      if (FamilyPhotos.keepsAlbum && !AppPreferences.musicOnly) {
+        unawaited(StartupQuiet.after(const Duration(seconds: 15)).then(
+            (_) => StartupJobs.run('familyPhotos', _beginFamilyPhotos)));
+      }
       // Started as the device's assistant (VoiceBridge.onIntent).
       unawaited(VoiceInput.instance.takeAssist().then((assist) {
         if (assist && mounted) {
