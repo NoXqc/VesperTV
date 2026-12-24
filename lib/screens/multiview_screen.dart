@@ -59,6 +59,7 @@ import '../services/playlist_wireguard.dart';
 import '../widgets/wireguard_down_dialog.dart';
 import '../services/music/music_player.dart';
 import '../utils/app_store.dart';
+import '../utils/lower_case_names.dart';
 import '../utils/typing_pause.dart';
 
 /// TV-remote-first multiview grid — several live channels playing at
@@ -3895,24 +3896,19 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
     return _filtered = _filter();
   }
 
+  late final _names = LowerCaseNames(widget.channels);
+  late final _favoriteNames = LowerCaseNames(widget.favorites);
+
   List<Channel> _filter() {
-    Iterable<Channel> base = widget.channels;
     final entry = _groupEntries[_selectedGroupIndex];
-    if (entry == 'Favorites') {
-      base = widget.favorites;
-    } else if (entry == _liveEntry) {
+    return switch (entry) {
+      'All' => _names.search(_query),
+      'Favorites' => _favoriteNames.search(_query),
       // One row per game (see build); search matches the game too.
-      return [for (final l in _liveRows) l.channel];
-    } else if (entry == _sportsEntry) {
-      base = base.where(MultiviewSports.isSports);
-    } else if (entry != 'All') {
-      base = base.where((c) => c.group == entry);
-    }
-    if (_query.isNotEmpty) {
-      final q = _query.toLowerCase();
-      base = base.where((c) => c.name.toLowerCase().contains(q));
-    }
-    return base.toList();
+      _liveEntry => [for (final l in _liveRows) l.channel],
+      _sportsEntry => _names.search(_query, only: MultiviewSports.isSports),
+      _ => _names.search(_query, only: (c) => c.group == entry),
+    };
   }
 
   static String _hhmm(DateTime t) =>
