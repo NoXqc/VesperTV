@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../remote_buttons.dart';
+import '../screen_saver_state.dart';
 import 'music_player.dart';
 
 /// The remote's Play/Pause (and Pause / Stop) pauses V-Musik wherever it
@@ -52,7 +53,9 @@ class MusicRemoteKeys {
     if (event is KeyDownEvent) {
       // A release missed (the app left mid-press): a new press starts over.
       _taken.remove(event.physicalKey);
-      if (!_keys.contains(event.logicalKey)) return KeyEventResult.ignored;
+      if (!_keys.contains(event.logicalKey) || ScreenSaver.owns(event)) {
+        return KeyEventResult.ignored;
+      }
       // A learned remote button (Settings > Remote buttons) acts through
       // RemoteButtonActions, which pauses the music itself: Flutter calls
       // every early handler, so pausing here too would let its Play/Pause

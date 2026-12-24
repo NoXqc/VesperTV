@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../models/media_file_info.dart';
 import '../widgets/media_file_info_overlay.dart';
 import '../models/youtube_embed.dart';
+import '../services/box_in_use.dart';
 import '../services/device_memory_service.dart';
 import '../utils/app_store.dart';
 import '../widgets/youtube_platform_view.dart';
@@ -45,6 +46,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    BoxInUse.playerScreens++;
     _timeout = Timer(const Duration(seconds: 20),
         () => _event({'type': 'error', 'code': -1}));
     _detectTv();
@@ -110,6 +112,7 @@ class _YouTubePlayerScreenState extends State<YouTubePlayerScreen>
   void dispose() {
     _timeout?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    BoxInUse.playerScreens--;
     _focus.dispose();
     _fileInfoRequests.dispose();
     super.dispose();

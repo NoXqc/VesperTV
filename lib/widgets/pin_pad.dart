@@ -57,6 +57,7 @@ Future<bool> _pushPinPad(BuildContext context, _PinPadMode mode,
     Duration? timeout, ParentalPin? pin) async {
   final navigator = Navigator.of(context);
   final route = MaterialPageRoute<bool>(
+      settings: const RouteSettings(name: pinPadRoute),
       builder: (_) => _PinPadScreen(mode: mode, pin: pin));
   final timer = timeout == null
       ? null
@@ -67,6 +68,9 @@ Future<bool> _pushPinPad(BuildContext context, _PinPadMode mode,
   timer?.cancel();
   return result ?? false;
 }
+
+/// The PIN pad's route (the photo screen saver never starts over it).
+const pinPadRoute = 'pin-pad';
 
 enum _PinPadMode { verify, setup }
 

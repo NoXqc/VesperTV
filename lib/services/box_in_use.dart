@@ -24,8 +24,9 @@ class BoxInUse {
   /// `DesktopMultiviewScreen` on computers / iPhone / Apple TV).
   static int multiviewOpen = 0;
 
-  /// mpv full-screen players open now (`DesktopPlayerScreen`: computers,
-  /// iPhone, Apple TV), playing or paused.
+  /// Full-screen pages open now that play a video of their own, playing or
+  /// paused: mpv's (`DesktopPlayerScreen`: computers, iPhone, Apple TV),
+  /// YouTube's player, V-Musik's music video.
   static int playerScreens = 0;
 
   /// Why the box is in use, or null when it isn't. Pure: the live checks

@@ -11,6 +11,7 @@ import '../screens/player_screen.dart';
 import '../services/playback_service.dart';
 import '../services/external_player.dart';
 import '../services/remote_buttons.dart';
+import '../services/screen_saver_state.dart';
 import '../l10n/l10n.dart';
 
 /// Replaces the earlier "Live Island" floating pill (see git history on
@@ -318,6 +319,9 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
     }
     if (targetKey == null) return KeyEventResult.ignored;
     if (!_canResume || _textFieldFocused) return KeyEventResult.ignored;
+    if (event is KeyDownEvent && ScreenSaver.owns(event)) {
+      return KeyEventResult.ignored;
+    }
     if (event.logicalKey != targetKey) {
       return KeyEventResult.ignored;
     }

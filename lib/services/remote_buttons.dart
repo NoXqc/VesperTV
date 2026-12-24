@@ -11,6 +11,7 @@ import '../utils/desktop_platform.dart';
 import '../utils/constants.dart';
 import 'app_update_service.dart';
 import 'external_player.dart';
+import 'screen_saver_state.dart';
 import 'storage_service.dart';
 
 /// What a remote button can do (Settings > Backup & devices > Remote
@@ -637,7 +638,7 @@ class RemoteButtons {
       learn(event);
       return true;
     }
-    if (!isActive()) return false;
+    if (!isActive() || ScreenSaver.owns(event)) return false;
     final b = bindingFor(event.logicalKey.keyId);
     if (b == null || _typing) return false;
     final held = _Held(b);

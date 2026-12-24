@@ -93,6 +93,7 @@ class MainActivity : FlutterActivity() {
     private val BACKUP_CHANNEL = "com.nox.nox_iptv/backup"
     private val backupStore by lazy { BackupStore(this) }
     private val localImportStore by lazy { LocalImportStore(this) }
+    private val familyPhotoPicker by lazy { FamilyPhotoPicker(this) }
     private val recorderBridge by lazy { RecorderBridge(this) }
     private val displayModes by lazy { DisplayModes(this) }
     private val overlayProbe by lazy { OverlayProbeBridge(this) }
@@ -179,6 +180,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Activity result API; FlutterActivity still routes through this")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (!localImportStore.onActivityResult(requestCode, resultCode, data) &&
+            !familyPhotoPicker.onActivityResult(requestCode, resultCode, data) &&
             !backupStore.onActivityResult(requestCode, resultCode, data) &&
             !externalPlayer.onActivityResult(requestCode, resultCode, data)) {
             super.onActivityResult(requestCode, resultCode, data)
@@ -257,6 +259,7 @@ class MainActivity : FlutterActivity() {
         DownloadPolicy.clearStreams()
         assistBridge?.release()
         localImportStore.close()
+        familyPhotoPicker.close()
         externalPlayer.close()
         voiceBridge.dispose()
         semanticsGate.stop()
@@ -366,6 +369,9 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nox.nox_iptv/storage_import")
             .setMethodCallHandler(localImportStore::handle)
+
+        // Family photos > Send a photo: the system's photo picker.
+        familyPhotoPicker.connect(flutterEngine.dartExecutor.binaryMessenger)
 
         phonePip.connect(flutterEngine.dartExecutor.binaryMessenger)
         tvSystemPip.connect(flutterEngine.dartExecutor.binaryMessenger)
