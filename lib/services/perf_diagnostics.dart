@@ -24,6 +24,8 @@ import 'slow_calls.dart';
 /// - `Frames:` every 10 s with 100+ frames, or 5+ of 33 ms or more;
 /// - `SlowDb:` a timed catalog / guide query over 500 ms ([timed]);
 /// - `SlowCall:` a call to Android of 100 ms or more ([timedCall]);
+/// - `AndroidQueue:` every 10 s while a call waited 700 ms or more for its
+///   turn ([queueWaited]), with the Dart work it waited behind;
 /// - `CatalogSize:` once, live channels and categories per playlist and
 ///   the catalog rows the database holds.
 ///
@@ -185,6 +187,9 @@ class PerfDiagnostics {
       // The slow callbacks of this window ([SlowCalls]), taken now so the
       // next window starts empty even when nothing is printed.
       final slow = SlowCalls.take();
+      final queue = queueLine(_queueWaitMs, SlowCalls.takeBusy());
+      _queueWaitMs = 0;
+      if (queue != null) debugPrint(queue);
       // What the catalog is busy with, before the ping round (its own read
       // joins that queue).
       final catalogBusy = DbBusy.describe('catalog');
@@ -321,14 +326,47 @@ class PerfDiagnostics {
 
   /// Runs [body], a call Android answers on its main thread (the remote waits
   /// with it), and logs `SlowCall: label N ms` when it took 100 ms or more.
-  static Future<T> timedCall<T>(String label, Future<T> Function() body) async {
+  /// That is the time until the answer, not the time the thread was held: a
+  /// call first waits its turn in Android's queue ([queueWaited]). [detail]
+  /// says which it was, from the answer and the milliseconds.
+  static Future<T> timedCall<T>(String label, Future<T> Function() body,
+      {String Function(T answer, int ms)? detail}) async {
     final sw = Stopwatch()..start();
+    var more = '';
     try {
-      return await body();
+      final answer = await body();
+      final ms = sw.elapsedMilliseconds;
+      if (ms >= 100 && detail != null) more = ' (${detail(answer, ms)})';
+      return answer;
     } finally {
       final ms = sw.elapsedMilliseconds;
-      if (ms >= 100) debugPrint('SlowCall: $label ${ms}ms');
+      if (ms >= 100) debugPrint('SlowCall: $label ${ms}ms$more');
     }
+  }
+
+  // --- Android's queue --------------------------------------------------------
+
+  /// The longest wait for a turn in the current 10 s window.
+  static int _queueWaitMs = 0;
+
+  /// A call to Android waited [ms] for its turn. Dart and Android share the
+  /// main thread, and Android runs all of Flutter's waiting work before each
+  /// single message of its own: Dart work in pieces of 100-250 ms never shows
+  /// as a `MainStall:`, but Android's queue (its answers, the menus' next
+  /// frame) moves one step per piece. A long wait has that work named.
+  static void queueWaited(int ms) {
+    if (ms > _queueWaitMs) _queueWaitMs = ms;
+    if (ms >= _stallMs) SlowCalls.arm();
+  }
+
+  /// `AndroidQueue:` for a window whose longest wait was [waitMs].
+  @visibleForTesting
+  static String? queueLine(int waitMs, BusyWork busy) {
+    if (waitMs < _stallMs) return null;
+    return 'AndroidQueue: a call waited ${waitMs}ms for its turn; Dart work '
+        'of ${SlowCalls.busyMs}ms+ in these 10 s: ${busy.count}, '
+        '${busy.ms}ms in all'
+        '${busy.by.isEmpty ? '' : ' [${busy.by.join(', ')}]'}';
   }
 }
 

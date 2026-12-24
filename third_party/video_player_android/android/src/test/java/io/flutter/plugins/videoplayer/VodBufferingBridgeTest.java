@@ -43,4 +43,29 @@ public final class VodBufferingBridgeTest {
     verify(result).error(eq("no_player"), anyString(), isNull());
     bridge.dispose();
   }
+
+  @Test public void livePauseOn_saysWhatItDeletedOfAnEarlierRun_andNothingElseChanges() {
+    VideoPlayer player = mock(VideoPlayer.class);
+    Timeshift copy = mock(Timeshift.class);
+    when(player.timeshift()).thenReturn(copy);
+    LongSparseArray<VideoPlayer> players = new LongSparseArray<>();
+    players.put(7, player);
+    StatsBridge bridge = new StatsBridge(mock(BinaryMessenger.class), players);
+    MethodCall on = new MethodCall("setTimeshift", Map.of("playerId", 7, "on", true, "minutes", 30));
+
+    MethodChannel.Result nothing = mock(MethodChannel.Result.class);
+    bridge.onMethodCall(on, nothing);
+    verify(nothing).success(Map.of("on", true));
+
+    when(copy.cleaned()).thenReturn("140 files in 90 ms");
+    MethodChannel.Result some = mock(MethodChannel.Result.class);
+    bridge.onMethodCall(on, some);
+    verify(some).success(Map.of("on", true, "cleaned", "140 files in 90 ms"));
+
+    when(player.setTimeshift(true, 30, false)).thenReturn("not live");
+    MethodChannel.Result refused = mock(MethodChannel.Result.class);
+    bridge.onMethodCall(on, refused);
+    verify(refused).success(Map.of("on", false, "reason", "not live"));
+    bridge.dispose();
+  }
 }

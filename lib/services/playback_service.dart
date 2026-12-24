@@ -1978,12 +1978,21 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
       debugPrint('Timeshift: off ($why)');
       return;
     }
-    debugPrint('Timeshift: on, ${LiveTimeshift.minutes} min kept');
+    final cleaned = LiveTimeshift.cleaned;
+    debugPrint('Timeshift: on, ${LiveTimeshift.minutes} min kept'
+        '${cleaned == null ? '' : ' (an earlier copy deleted: $cleaned)'}');
     _timeshiftPlayer = c;
     _timeshiftNoteSaid = null;
     _timeshiftPoll = Timer.periodic(
         const Duration(seconds: 1), (_) => unawaited(_pollTimeshift()));
   }
+
+  /// The last question hasn't been answered yet: none is sent meanwhile. Up
+  /// to 11 stood in Android's queue at once, 3-7 s long (owner's Homatics,
+  /// build 1420), and made it longer. New with each start of the copy
+  /// ([_timeshiftTurn]): an answer about the channel before is dropped.
+  bool _timeshiftAsked = false;
+  int _timeshiftTurn = 0;
 
   Future<void> _pollTimeshift() async {
     final c = _timeshiftPlayer;
@@ -1991,9 +2000,23 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
       _stopTimeshift();
       return;
     }
-    final s = await PerfDiagnostics.timedCall(
-        'Live pause state', () => LiveTimeshift.state(c));
-    if (_timeshiftPlayer != c) return;
+    if (_timeshiftAsked) return;
+    _timeshiftAsked = true;
+    final turn = _timeshiftTurn;
+    final TimeshiftState? s;
+    try {
+      s = await PerfDiagnostics.timedCall(
+          'Live pause state', () => LiveTimeshift.state(c), detail: (s, ms) {
+        final waited = s?.waitedMs ?? 0;
+        PerfDiagnostics.queueWaited(ms - waited);
+        return '${ms - waited}ms in Android\'s queue, '
+            '${waited}ms for the copy';
+      });
+    } finally {
+      if (turn == _timeshiftTurn) _timeshiftAsked = false;
+    }
+    if (turn != _timeshiftTurn || _timeshiftPlayer != c) return;
+    if (s != null) _noteCopyWaits(s);
     if (s == null || !s.on) {
       timeshift.value = null;
     } else {
@@ -2029,7 +2052,22 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     }
   }
 
+  static int _copyWaitLines = 0;
+
+  /// Send log: the thread that writes the copy holds it while it writes, and
+  /// the main thread needs it once a second. Never seen to matter (build
+  /// 1420's waits were Android's queue): this says so if it does.
+  static void _noteCopyWaits(TimeshiftState s) {
+    if (s.waitedMs < 50 && s.heldMs < 200) return;
+    if (_copyWaitLines >= 30) return;
+    _copyWaitLines++;
+    debugPrint('Timeshift: one write to storage took ${s.heldMs}ms, the main '
+        'thread waited ${s.waitedMs}ms for it');
+  }
+
   void _stopTimeshift() {
+    _timeshiftTurn++;
+    _timeshiftAsked = false;
     _timeshiftPoll?.cancel();
     _timeshiftPoll = null;
     _timeshiftCommit?.cancel();

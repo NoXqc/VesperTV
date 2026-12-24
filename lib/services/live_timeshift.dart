@@ -17,6 +17,8 @@ class TimeshiftState {
     this.note,
     this.ownDelay = Duration.zero,
     this.wentBack,
+    this.waitedMs = 0,
+    this.heldMs = 0,
   });
 
   factory TimeshiftState.fromMap(Map<Object?, Object?> m) {
@@ -29,6 +31,8 @@ class TimeshiftState {
       window: ms('windowMs'),
       memoryOnly: m['memory'] == true,
       note: m['note'] as String?,
+      waitedMs: (m['waitedMs'] as num?)?.toInt() ?? 0,
+      heldMs: (m['heldMs'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -64,6 +68,12 @@ class TimeshiftState {
   /// rewind/-10/seek backward"). Null = not followed (Multiview's screen):
   /// the old rule, within [liveEdge] of the newest data.
   final bool? wentBack;
+
+  /// Send log: how long this question waited, on Android's main thread, for
+  /// the thread that writes the copy; and that thread's longest write since
+  /// the question before (it holds the copy meanwhile).
+  final int waitedMs;
+  final int heldMs;
 
   /// This state as [PlaybackService] follows it.
   TimeshiftState tracked(Duration ownDelay, {required bool wentBack}) =>
@@ -135,6 +145,10 @@ class LiveTimeshift {
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  /// Send log: what the last [arm] deleted of an earlier run's copy, and how
+  /// long that took ("140 files in 90 ms"). Null = nothing was left.
+  static String? cleaned;
+
   /// Switches the copy on for [c]'s live channel. Null when on, else why not
   /// (for Send log). [tile]: a Multiview screen in full screen (the native
   /// player keeps the copy to the main player otherwise).
@@ -149,6 +163,7 @@ class LiveTimeshift {
         if (tile) 'tile': true,
       });
       if (r == null) return 'no answer';
+      cleaned = r['cleaned'] as String?;
       return r['on'] == true ? null : (r['reason'] as String? ?? 'off');
     } on MissingPluginException {
       return 'not in this player';

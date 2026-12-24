@@ -114,6 +114,9 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
         Map<String, Object> r = new HashMap<>();
         r.put("on", why == null);
         if (why != null) r.put("reason", why);
+        Timeshift copy = player.timeshift();
+        String cleaned = why != null || copy == null ? null : copy.cleaned();
+        if (cleaned != null) r.put("cleaned", cleaned);
         result.success(r);
       } else if ("timeshiftJump".equals(call.method)) {
         Number ms = call.argument("deltaMs");
