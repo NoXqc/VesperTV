@@ -31,7 +31,7 @@ dev-notes/interface-speed-audit/).
 | Vesper AI listening | the whole panel built for each voice level | the orb alone | OTHER-TABS-7 (a) |
 
 Also in it: **Page opening** (Settings > Appearance > Look, Android; SHELL-2; dev-notes/features.md), so the owner can compare
-Standard, Short fade and Instant on one build; the player's touch top bar is timed in `Frames: ... parts(top=...)`
+Standard, Slide (1420: a 120 ms fade) and Instant on one build; the player's touch top bar is timed in `Frames: ... parts(top=...)`
 (PLAYER-5); the EPG matching page reads one guide name instead of copying the directory per row (SETTINGS-SEARCH-10).
 
 Two older bugs found on the way, fixed: a logo link with broken escapes (`?a=%FF`) made `LauncherChannels.safeImage` throw

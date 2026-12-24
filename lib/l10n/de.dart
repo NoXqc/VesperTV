@@ -1312,10 +1312,10 @@ const Map<String, String> kDe = {
   "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
       "Wie das ausgewählte Element angezeigt wird. Dezent: leicht angehoben mit dünnem Rahmen und heller Tönung, ohne Leuchten oder goldenen Ring und ohne Verfeinerte Optik. Nur für dieses Profil.",
   "Page opening": "Seitenwechsel",
-  "Short fade": "Kurze Überblendung",
+  "Slide": "Gleiten",
   "Instant": "Sofort",
-  "How pages open and close. Standard: they slide and fade in. Short fade: a quick fade with no slide, lighter for a slow box. Instant: no animation. Just for this profile.":
-      "Wie Seiten sich öffnen und schließen. Standard: Sie gleiten herein und werden eingeblendet. Kurze Überblendung: schnell eingeblendet, ohne Gleiten, leichter für eine langsame Box. Sofort: ohne Animation. Nur für dieses Profil.",
+  "How pages open and close. Standard: they slide and fade in. Slide: the new page slides in over the one before it, and back out on Back. Instant: no animation. Just for this profile.":
+      "Wie Seiten sich öffnen und schließen. Standard: Sie gleiten herein und werden eingeblendet. Gleiten: Die neue Seite gleitet über die vorige und mit Zurück wieder hinaus. Sofort: ohne Animation. Nur für dieses Profil.",
   "Cleared — TMDB sorting is now off":
       "Entfernt – TMDB-Sortierung ist jetzt aus",
   "Saved — key verified with TMDB ✓":

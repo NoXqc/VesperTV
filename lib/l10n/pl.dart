@@ -1312,10 +1312,10 @@ const Map<String, String> kPl = {
   "How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.":
       "Jak wygląda zaznaczony element. Stonowany: lekkie uniesienie z cienkim obrysem i delikatnym odcieniem, bez poświaty i złotej ramki oraz bez Dopracowanego wykończenia. Tylko dla tego profilu.",
   "Page opening": "Otwieranie stron",
-  "Short fade": "Krótkie przenikanie",
+  "Slide": "Przesuwanie",
   "Instant": "Natychmiastowe",
-  "How pages open and close. Standard: they slide and fade in. Short fade: a quick fade with no slide, lighter for a slow box. Instant: no animation. Just for this profile.":
-      "Jak otwierają się i zamykają strony. Standardowy: wsuwają się i przenikają. Krótkie przenikanie: szybkie przenikanie bez przesuwania, lżejsze dla wolnego urządzenia. Natychmiastowe: bez animacji. Tylko dla tego profilu.",
+  "How pages open and close. Standard: they slide and fade in. Slide: the new page slides in over the one before it, and back out on Back. Instant: no animation. Just for this profile.":
+      "Jak otwierają się i zamykają strony. Standardowy: wsuwają się i przenikają. Przesuwanie: nowa strona wsuwa się na poprzednią, a po naciśnięciu Wstecz wysuwa się z powrotem. Natychmiastowe: bez animacji. Tylko dla tego profilu.",
   "Cleared — TMDB sorting is now off":
       "Wyczyszczono — sortowanie TMDB jest wyłączone",
   "Saved — key verified with TMDB ✓": "Zapisano — klucz zweryfikowany w TMDB ✓",
