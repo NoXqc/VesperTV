@@ -3169,7 +3169,7 @@ sit in More and have a row in home if wanted", "And a toggle : turn family photo
 
 - A phone (Android, iPhone) sends a photo with a few words to one or more TVs; it lands in an album in the app on the TV (TV boxes, Apple
   TV, computers). How it travels, who may send, codes, limits: **dev-notes/family-photos.md**. On the same Wi-Fi without any server; from
-  elsewhere through the relay's memory, sealed (`tools/pair_relay/photo_link.py`: not deployed until the owner says so; without it the app
+  elsewhere through the relay's memory, sealed (`tools/pair_relay/photo_link.py`, on the server since 2026-12-24; without it the app
   uses the Wi-Fi only).
 - **One switch** (`FamilyPhotos.on`, this device only; on to start, off on computers): off = nothing in or out, no pop-up, no show, no entry
   in More, no row on Home. The photos stay. New parts ask `FamilyPhotos.instance.takes` (a TV) / `on` each time; `onSwitched` opens and

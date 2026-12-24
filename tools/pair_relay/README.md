@@ -198,11 +198,20 @@ the page on every request: no restart, nginx untouched. Backup `/opt/pair-relay/
 `test_assist_page.mjs` 12 passed first; https `/help` 200 and the served page's sha256 = the repo file (LF).
 Rollback: the backup back in place.
 
-## Family photos deploy (not deployed yet; needs the owner's yes)
+## Family photos deploy (deployed 2026-12-24, owner: "Update the vps for family photos now")
+
+**Deployed 2026-12-24 06:18 ET on the Oracle server**, where the relay lives since 2026-12-18 (login and paths: the owner's
+private VPS.md; its nginx file is `/etc/nginx/conf.d/pair.conf`, not `nginx.conf`). The old VPS only forwards devices with an
+old DNS answer; a 1.5 MB photo gets through that way too. Live files were the same as this repo's before the change. Order used: the
+new relay on a spare port on the server with the smoke test, then live + smoke on 127.0.0.1:8930, then nginx + `smoke_photo`
+alone from outside (the whole smoke test through nginx trips the 5 r/s limit). Backups: `relay.py.bak.20261224-061853`,
+`assist_link.py.bak.20261224-061853`, `/etc/nginx/backups/pair.conf.bak.20261224-061917` (outside conf.d on purpose).
+Before a public build has Family photos: look at the memory again (59 MB before the restart after 6 days, up to 32 MB of photos
+on top, limit 128 MB; the server itself has 24 GB) and raise the unit's `MemoryMax` if needed.
 
 What it adds: a phone away from home sends a photo to a TV that has VesperTV open (`photo_link.py`; the design is in
 dev-notes/family-photos.md "How a photo travels"). Photos are sealed on the phone, wait in memory at most 30 s and are
-written nowhere. Until this is deployed the app uses the Wi-Fi only, by itself, and says nothing.
+written nowhere. With a relay that lacks it (a fork's own) the app uses the Wi-Fi only, by itself, and says nothing.
 
 Files: the new `photo_link.py` next to `relay.py`, `relay.py` (its routes and a `photo` traffic line), `assist_link.py`
 (code sessions of a second kind; Remote assistance's own routes answer as before) and `smoke_sync.py`. No unit or env

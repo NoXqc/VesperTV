@@ -87,5 +87,8 @@ With the app on a phone emulator, and a made-up phone on the PC (`FamilyPost` in
 - the switch: off = gone from More, the phone says it is off and keeps the photo; on again = everything as it was set. The album page under
   the settings stayed open (1426): it closes with them now (`_albumSettings`).
 
-Not seen on a device: a photo from outside the house (the relay part isn't on the server), the iPhone's picker (its Swift was never
+The relay part is on the server since 2026-12-24 (tools/pair_relay/README.md); checked from the PC over the internet with made-up
+bytes, 1.5 MB there and the answer back in under 2 s.
+
+Not seen on a device: a photo from outside the house with the real app, the iPhone's picker (its Swift was never
 compiled), Apple TV, computers, a real HEIC photo, the show after the Sleep timer with a TV that has its own screen saver.
