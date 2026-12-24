@@ -69,8 +69,11 @@ class RedrawCheck {
       widget.debugFillProperties(props);
       final line = StringBuffer('${' ' * depth}${widget.runtimeType}');
       if (widget.key is ValueKey) line.write(' ${widget.key}');
-      // A scroll sets it on the render object itself, never the widget.
-      if (widget is! IgnorePointer) {
+      // A scroll sets it on the render object itself, never the widget. How
+      // far a progress bar is moves with the clock.
+      if (widget is! IgnorePointer &&
+          !(widget is Semantics &&
+              widget.properties.role == SemanticsRole.progressBar)) {
         for (final p in props.properties) {
           if (p is PercentProperty || p.isFiltered(DiagnosticLevel.fine)) {
             continue;

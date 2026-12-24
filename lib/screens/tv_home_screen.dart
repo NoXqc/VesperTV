@@ -9899,9 +9899,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _pictureWidget = widget;
     _toldSeen = _toldNow();
     _picturePlayback = _toldSeen!.$1;
+    assert(() {
+      _pictureMinute = DateTime.now().millisecondsSinceEpoch ~/ 60000;
+      return true;
+    }());
   }
 
   bool _checkingPicture = false;
+  int _pictureMinute = 0;
 
   /// Tests: the kept picture against a freshly drawn one ([RedrawCheck]).
   void _checkKeptPicture() {
@@ -9910,6 +9915,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkingPicture = false;
       if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+      // Another minute on the wall clock: the guide's own timer moves its
+      // now line within 30 s, a fresh drawing has it already.
+      if (DateTime.now().millisecondsSinceEpoch ~/ 60000 != _pictureMinute) {
+        return;
+      }
       // Changed since the frame: its own notify is on the way.
       if (!_drawsTheSame(_picture!)) return;
       RedrawCheck.compare(context as Element,

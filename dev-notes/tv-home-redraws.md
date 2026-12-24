@@ -53,6 +53,7 @@ this device only): on = as before this change, at once.
 screen is drawn again and compared (widgets, texts, colours, sizes). A difference fails the test. Without it, as the app
 runs: `flutter test --dart-define=HOME_REDRAW_CHECK=false`. It can't see what a painter paints, a progress bar's
 position, or a widget's field that isn't in its diagnostics (a custom widget's own fields: its children are compared).
+It says nothing when the wall clock's minute changed since the picture was drawn (the guide's now line).
 Its second drawing also heals the screen: a test that asserts on such a field turns it off.
 
 `test/tv_home_redraws_test.dart`: the counts, and one test per value. Each value, each part of the rule and each part's
