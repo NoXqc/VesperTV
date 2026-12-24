@@ -15573,6 +15573,31 @@ class _SlideSteadyWidthState extends State<_SlideSteadyWidth> {
       );
 }
 
+/// A clicked row takes the highlight from the row of its column that has it.
+/// Flutter leaves the focus where it was on a click: the tab just left kept
+/// the bright box and the one just opened only its thin outline (GitHub #65).
+/// With the remote the row pressed already has it: nothing happens.
+///
+/// Only within one column: from another one it would fold or unfold the
+/// columns under the pointer.
+mixin _ClickTakesHighlight<T extends StatefulWidget> on State<T> {
+  /// The highlight comes from a click: the row is under the pointer, so the
+  /// list stays where it is (a second click would land on another row).
+  bool _clicked = false;
+
+  void _takeHighlight(FocusNode? row) {
+    final lit = FocusManager.instance.primaryFocus;
+    if (row == null || lit == null || lit == row || lit is FocusScopeNode) {
+      return;
+    }
+    if (lit.enclosingScope != row.enclosingScope) return;
+    _clicked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _clicked = false);
+    WidgetsBinding.instance.scheduleFrame();
+    row.requestFocus();
+  }
+}
+
 /// A tab/group/channel row styled with a solid highlight bar when selected,
 /// instead of relying on default `ListTile` selected-tint (which reads as
 /// too subtle at 10-foot viewing distance). Collapses to an icon-only
@@ -15638,8 +15663,23 @@ class _SelectableRow extends StatefulWidget {
   State<_SelectableRow> createState() => _SelectableRowState();
 }
 
-class _SelectableRowState extends State<_SelectableRow> {
+class _SelectableRowState extends State<_SelectableRow>
+    with _ClickTakesHighlight {
   bool _focused = false;
+
+  /// Inside the row's InkWell: where its focus node is found, its own or
+  /// [_SelectableRow.focusNode].
+  final GlobalKey _inside = GlobalKey();
+
+  void _onClick() {
+    final inside = _inside.currentContext;
+    // Before the tap: what it opens may want the highlight elsewhere (the
+    // guide, a page's search field), and the last one to ask gets it.
+    _takeHighlight(inside == null
+        ? null
+        : Focus.maybeOf(inside, createDependency: false));
+    widget.onTap();
+  }
 
   Widget _label(TextStyle style, {bool upper = false}) =>
       widget.labelBuilder?.call(style) ??
@@ -15842,14 +15882,15 @@ class _SelectableRowState extends State<_SelectableRow> {
               focusColor: quiet || frost || FocusLook.rimOf(context)
                   ? Colors.transparent
                   : null,
-              onTap: widget.onTap,
+              onTap: _onClick,
               onLongPress: widget.onLongPress,
               onFocusChange: (f) {
                 setState(() => _focused = f);
-                if (f) _ensureVisible(context);
+                if (f && !_clicked) _ensureVisible(context);
                 if (f) widget.onHighlight?.call();
               },
               child: _StyledRowBox(
+                  key: _inside,
                   // Filament's open row is a plain cream block.
                   liveStyleId: block ? null : widget.liveStyleId,
                   // Quiet: live styles keep their rest frame.
@@ -16021,6 +16062,7 @@ class _FrostOrGlassFocus extends StatelessWidget {
 /// style, the moving background under the row's content.
 class _StyledRowBox extends StatelessWidget {
   const _StyledRowBox({
+    super.key,
     required this.decoration,
     required this.liveStyleId,
     required this.animate,
@@ -16197,7 +16239,7 @@ class _GroupRow extends StatefulWidget {
   State<_GroupRow> createState() => _GroupRowState();
 }
 
-class _GroupRowState extends State<_GroupRow> {
+class _GroupRowState extends State<_GroupRow> with _ClickTakesHighlight {
   bool _focused = false;
   Timer? _longPressTimer;
   bool _longPressFired = false;
@@ -16419,7 +16461,7 @@ class _GroupRowState extends State<_GroupRow> {
           onKeyEvent: _handleKeyEvent,
           onFocusChange: (f) {
             setState(() => _focused = f);
-            if (f) _ensureVisible(context);
+            if (f && !_clicked) _ensureVisible(context);
             if (f && !widget.moving) widget.onHighlight?.call();
             // Clicked/tapped away mid-move: treat as done (single-row only;
             // bulk move may shift focus across moved rows or the move bar).
@@ -16428,7 +16470,12 @@ class _GroupRowState extends State<_GroupRow> {
             }
           },
           child: GestureDetector(
-            onTap: widget.moving ? widget.onMoveDone : widget.onTap,
+            onTap: widget.moving
+                ? widget.onMoveDone
+                : () {
+                    _takeHighlight(_focusNode);
+                    widget.onTap();
+                  },
             onLongPress: widget.moving ? null : widget.onLongPress,
             child: Container(
               // Always present (even with an empty shadow list) rather
