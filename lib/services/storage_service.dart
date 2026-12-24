@@ -1307,6 +1307,15 @@ class StorageService {
   Future<void> setPlayOnTvOn(bool value) =>
       _prefs.setBool(AppConstants.keyPlayOnTvOn, value);
 
+  /// Family photos on this device (FamilyPhotos): null = never set.
+  bool? getFamilyPhotosOn() => _prefs.getBool(AppConstants.keyFamilyPhotosOn);
+  Future<void> setFamilyPhotosOn(bool value) =>
+      _prefs.setBool(AppConstants.keyFamilyPhotosOn, value);
+  int? getFamilyPhotosInt(String name) =>
+      _prefs.getInt('${AppConstants.keyFamilyPhotosInt}$name');
+  Future<void> setFamilyPhotosInt(String name, int value) =>
+      _prefs.setInt('${AppConstants.keyFamilyPhotosInt}$name', value);
+
   String? getPlayOnTvIdentity() =>
       _prefs.getString(AppConstants.keyPlayOnTvIdentity);
   Future<void> setPlayOnTvIdentity(String json) =>
@@ -1601,6 +1610,10 @@ class StorageService {
   bool getHideHome() => _prefs.getBool(_vk(AppConstants.keyHideHome)) ?? false;
   Future<void> setHideHome(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHideHome), value);
+  bool getHideFamilyPhotos() =>
+      _prefs.getBool(_vk(AppConstants.keyHideFamilyPhotos)) ?? false;
+  Future<void> setHideFamilyPhotos(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyHideFamilyPhotos), value);
   bool getShowNewsTab() =>
       _prefs.getBool(_vk(AppConstants.keyShowNewsTab)) ?? false;
   Future<void> setShowNewsTab(bool value) =>

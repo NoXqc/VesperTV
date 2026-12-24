@@ -40,6 +40,8 @@ import '../services/continue_watching_entries.dart';
 import '../services/episode_alerts.dart';
 import '../services/external_player.dart';
 import '../services/home_categories.dart';
+import '../services/family_photos/family_album.dart';
+import '../services/family_photos/family_photo_settings.dart';
 import '../services/home_rows.dart';
 import '../services/home_wallpaper.dart';
 import '../services/logo_colors.dart';
@@ -78,6 +80,7 @@ import 'hub_folder_screen.dart';
 import 'desktop_player_screen.dart';
 import 'movie_detail_screen.dart';
 import 'player_screen.dart';
+import 'family_photos/family_photos_open.dart';
 import 'recordings_screen.dart';
 import 'series_detail_screen.dart';
 import 'settings/profile_editor_screen.dart';
@@ -172,8 +175,15 @@ class _HomeItem {
     this.done = false,
     this.toggleDone,
     this.recording,
+    this.photo = false,
     this.previewPosters = const [],
   });
+
+  /// A family photo: people stand in the upper half, so an upright one is
+  /// cut from below.
+  final bool photo;
+  Alignment get artAlignment =>
+      photo ? const Alignment(0, -0.4) : Alignment.center;
 
   /// Top poster URLs for a coverless collection tile (rendered as a
   /// [FannedPosterCover] on Home).
@@ -457,6 +467,9 @@ class _HomeScreenState extends State<HomeScreen> {
     HomeRows.editedElsewhere.addListener(_rowsEdited);
     _recordingsSig = _recentRecordingsSig();
     RecordingService.instance.addListener(_recordingsChanged);
+    _photosTaken = FamilyPhotos.instance.takes;
+    FamilyPhotos.instance.addListener(_photosSwitched);
+    _album.addListener(_photosChanged);
     HardwareKeyboard.instance.addHandler(_noteKey);
     RemoteButtons.instance.home = _onRemoteAction;
     _playback = context.read<PlaybackService>()..addListener(_historyChanged);
@@ -534,6 +547,8 @@ class _HomeScreenState extends State<HomeScreen> {
     WatchList.instance.changes.removeListener(_watchListChanged);
     HomeRows.editedElsewhere.removeListener(_rowsEdited);
     RecordingService.instance.removeListener(_recordingsChanged);
+    FamilyPhotos.instance.removeListener(_photosSwitched);
+    _album.removeListener(_photosChanged);
     HomeWallpaper.instance.changes.removeListener(_loadWallpaper);
     _episodeAlerts?.removeListener(_episodesChanged);
     TrackerSync.instance.pausedMoviesChanged.removeListener(_episodesChanged);
@@ -883,6 +898,8 @@ class _HomeScreenState extends State<HomeScreen> {
         HomeRowKind.recentChannels: _recentRow(epg),
       if (visible.contains(HomeRowKind.recordings))
         HomeRowKind.recordings: _recordingsRow(),
+      if (visible.contains(HomeRowKind.familyPhotos))
+        HomeRowKind.familyPhotos: _photosRow(),
       if (visible.contains(HomeRowKind.watchList))
         HomeRowKind.watchList: _watchListRow(storage),
       if (visible.contains(HomeRowKind.favourites))
@@ -932,6 +949,10 @@ class _HomeScreenState extends State<HomeScreen> {
           if (RecordingService.homeFromNetwork) await _loadNetRecordings();
           arrived(HomeRowKind.recordings, _recordingsRow());
         }),
+      if (visible.contains(HomeRowKind.familyPhotos))
+        _album
+            .load()
+            .then((_) => arrived(HomeRowKind.familyPhotos, _photosRow())),
       if (visible.contains(HomeRowKind.newMovies))
         _newMoviesRow(playlist).then((r) => arrived(HomeRowKind.newMovies, r)),
       if (visible.contains(HomeRowKind.newShows))
@@ -987,6 +1008,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_focused?.key case final key?
           when key.startsWith('col:') ||
               key.startsWith('hub:') ||
+              key.startsWith('photo:') ||
               key.startsWith('cat|')) {
         final key = _focused!.key;
         if (!_rows.any((r) => r.items.any((it) => it.key == key))) {
@@ -1368,6 +1390,56 @@ class _HomeScreenState extends State<HomeScreen> {
           open: (ctx) => playRecording(ctx, r),
         ),
     ]);
+  }
+
+  /// The album at the time this page opened (one for the app's life).
+  final _album = FamilyAlbum.instance;
+
+  /// Settings > Family photos > Row on Home: the newest photos. OK shows one
+  /// full screen; the focused one fills the top of the page.
+  _HomeRow? _photosRow() =>
+      _HomeRow(HomeRowKind.familyPhotos, _CardShape.wide, [
+        if (_album.loaded)
+          for (final p in _album.photos.take(20))
+            _HomeItem(
+              key: 'photo:${p.id}',
+              photo: true,
+              title: p.words.isEmpty
+                  ? tr('From {name}', {'name': p.senderName})
+                  : p.words,
+              subtitle: [
+                if (p.words.isNotEmpty)
+                  tr('From {name}', {'name': p.senderName}),
+                TimeFormat.dayTime(p.sentAt),
+              ].join(' · '),
+              imageUrl: _album.file(p).uri.toString(),
+              backdropUrl: _album.file(p).uri.toString(),
+              tag: p.fresh ? 'NEW' : null,
+              tagHighlight: true,
+              open: (ctx) => openFamilyPhoto(ctx, p),
+            ),
+      ]);
+
+  bool _photosTaken = false;
+
+  /// The one switch was turned (from the album's settings, over this page).
+  void _photosSwitched() {
+    final takes = FamilyPhotos.instance.takes;
+    if (takes == _photosTaken) return;
+    _photosTaken = takes;
+    _rowsEdited();
+  }
+
+  /// A photo came in, was looked at, or left.
+  void _photosChanged() {
+    if (!mounted || !_rowsConfig.visible.contains(HomeRowKind.familyPhotos)) {
+      return;
+    }
+    final rows = <HomeRowKind, _HomeRow?>{
+      for (final row in _rows) row.kind: row,
+      HomeRowKind.familyPhotos: _photosRow(),
+    };
+    _apply(_loadId, rows, focusFirst: false, done: !_loading);
   }
 
   /// Apple TV / iPhone: what another device recorded into the network
@@ -3048,6 +3120,7 @@ class _Backdrop extends StatelessWidget {
             url: url,
             kind: ImageKind.backdrop,
             decodeWidth: (size.width * 0.75).round(),
+            alignment: item!.artAlignment,
             errorWidget: (_) => const SizedBox.shrink(),
           ),
         ),
@@ -3907,6 +3980,7 @@ class _HomeCardState extends State<_HomeCard> {
               kind: widget.poster ? ImageKind.poster : ImageKind.backdrop,
               decodeWidth: (widget.width * 2).round(),
               fit: logo ? BoxFit.contain : BoxFit.cover,
+              alignment: item.artAlignment,
               errorWidget: (_) => const Center(
                   child: Icon(Icons.image_not_supported_outlined,
                       color: Colors.white24)),

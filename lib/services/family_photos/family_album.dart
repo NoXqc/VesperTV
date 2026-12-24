@@ -93,6 +93,11 @@ class FamilyAlbum extends ChangeNotifier with BuildSafeNotifier {
         'FamilyPhotos: the album could not be read '
         '(${e.runtimeType})',
       );
+      // The next photo writes the list again: keep what could not be read.
+      try {
+        await File('${_root!.path}/album.json')
+            .rename('${_root!.path}/album.json.bad');
+      } catch (_) {}
     }
     _loaded = true;
     debugPrint(
@@ -158,7 +163,7 @@ class FamilyAlbum extends ChangeNotifier with BuildSafeNotifier {
         bytes: d.jpeg.length,
       );
       _photos = [photo, ..._photos];
-      await _trim();
+      await _trim(justIn: photo.id);
       await _write();
       notifyListeners();
       _arrived.add(photo);
@@ -225,12 +230,14 @@ class FamilyAlbum extends ChangeNotifier with BuildSafeNotifier {
   }
 
   /// Too many: the oldest without a heart leave first, then the oldest.
-  Future<void> _trim() async {
+  /// [justIn] stays: in an album full of hearts it would be the only one
+  /// without.
+  Future<void> _trim({String? justIn}) async {
     final over = _photos.length - _keep;
     if (over <= 0) return;
     final oldest = _photos.reversed.toList();
     final leaving = [
-      ...oldest.where((p) => !p.heart),
+      ...oldest.where((p) => !p.heart && p.id != justIn),
       ...oldest.where((p) => p.heart),
     ].take(over).map((p) => p.id).toSet();
     _photos = [

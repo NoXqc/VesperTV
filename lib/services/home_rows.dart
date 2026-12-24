@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'family_photos/family_photo_settings.dart';
 import 'recording_service.dart';
 import 'storage_service.dart';
 
@@ -23,6 +24,11 @@ enum HomeRowKind {
   /// default for everyone, and only where VesperTV records (Android:
   /// [HomeRows.recordingsHere]).
   recordings('recordings', 'Recent recordings'),
+
+  /// The photos family sent to this TV, newest first (owner, 2026-12-23:
+  /// "have a row in home if wanted"): off to start, and only where an album
+  /// is ([FamilyPhotos.takes]).
+  familyPhotos('photos', 'Family photos'),
   favourites('favourites', 'Favourite channels'),
   newMovies('new_movies', 'New movies'),
   newShows('new_shows', 'New TV shows'),
@@ -55,7 +61,7 @@ enum HomeRowKind {
 /// on Continue Watching now (owner, 2026-11-25). The Media Hub's Continue
 /// Watching, part of Continue Watching until 2026-12-06, comes in right under
 /// it, hidden when Continue Watching was. Recent recordings comes in hidden
-/// (off by default), after Recent channels.
+/// (off by default), after Recent channels; Family photos too, after it.
 class HomeRows {
   HomeRows(this.order, this.hidden);
 
@@ -84,7 +90,12 @@ class HomeRows {
   /// The rows this device can show, shown or hidden (the row editors).
   List<HomeRowKind> get offered => [
         for (final k in order)
-          if (k != HomeRowKind.recordings || recordingsHere) k
+          if (switch (k) {
+            HomeRowKind.recordings => recordingsHere,
+            HomeRowKind.familyPhotos => FamilyPhotos.instance.takes,
+            _ => true,
+          })
+            k
       ];
 
   List<HomeRowKind> get visible => [
@@ -112,6 +123,11 @@ class HomeRows {
         // channels (else at the end).
         final rc = order.indexOf(HomeRowKind.recentChannels);
         rc >= 0 ? order.insert(rc + 1, k) : order.add(k);
+        hidden.add(k);
+      } else if (k == HomeRowKind.familyPhotos) {
+        // Off to start: in, hidden, after Recent recordings (always there,
+        // added just before).
+        order.insert(order.indexOf(HomeRowKind.recordings) + 1, k);
         hidden.add(k);
       } else if (k == HomeRowKind.hubContinue && cw >= 0) {
         // Was part of Continue Watching: right under it, and hidden when

@@ -7,6 +7,7 @@ import '../widgets/tv_text_field_gate.dart';
 import '../widgets/desktop_row_scroller.dart';
 import '../widgets/vesper_keyboard.dart';
 import 'music/music_screen.dart';
+import '../services/family_photos/family_photo_settings.dart';
 import '../services/home_rows.dart';
 import '../services/home_categories.dart';
 import '../services/held_key_swallow.dart';
@@ -79,6 +80,7 @@ import '../services/epg_service.dart';
 import '../services/external_player.dart';
 import '../services/recording_service.dart';
 import '../widgets/programme_actions.dart';
+import 'family_photos/family_photos_open.dart';
 import 'recordings_screen.dart';
 import 'external_player_open.dart';
 import '../services/browse_history.dart';
@@ -7628,6 +7630,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                       label: tr('Recordings')
                     )
                   : null,
+      // Family photos (services/family_photos/): the album on a TV or
+      // computer, Send a photo on a phone.
+      'photos' => prefs.hideFamilyPhotos || !FamilyPhotos.instance.on
+          ? null
+          : (icon: Icons.photo_library_outlined, label: tr('Family photos')),
       _ => null,
     };
   }
@@ -7713,6 +7720,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       case 'recordings':
         go(() => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const RecordingsScreen())));
+      case 'photos':
+        go(() => unawaited(openFamilyPhotos(context)));
     }
   }
 
@@ -7921,6 +7930,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             value: 'tab:$id',
             icon: spec.icon,
             label: spec.label,
+            trailing: id == 'photos' ? const FamilyPhotosNew() : null,
             holdValue: onHome ? null : 'hold:$id'),
       RollDownMenuItem(
           value: 'update',
@@ -10911,6 +10921,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         if (_destSpec('recordings') case final spec?)
           RollDownMenuItem(
               value: 'recordings', icon: spec.icon, label: spec.label),
+        // Send a photo to a TV.
+        if (_destSpec('photos') case final spec?)
+          RollDownMenuItem(value: 'photos', icon: spec.icon, label: spec.label),
         // News on a portrait phone: no pill slot, here.
         if (_destSpec('news') case final spec?)
           RollDownMenuItem(value: 'news', icon: spec.icon, label: spec.label),
@@ -10944,6 +10957,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       case 'recordings':
         unawaited(Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => const RecordingsScreen())));
+      case 'photos':
+        unawaited(openFamilyPhotos(context));
       case 'remote':
         unawaited(VesperRemoteScreen.open(context));
       case 'news':
@@ -11387,7 +11402,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           ? (prefs.isTabHidden(id)
               ? null
               : (icon: _tabIcons[id]!, label: _tabLabel(id)))
-          : _destSpec(id);
+          // The column has no More to wait in: no new row for people who
+          // don't use Family photos.
+          : id == 'photos' && !FamilyPhotos.instance.inUse
+              ? null
+              : _destSpec(id);
 
   /// A tabs column row's node: a tab's own ([_landingNode] lands there),
   /// the other rows' like the pill's slots.

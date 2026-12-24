@@ -374,12 +374,12 @@ void main() {
       await tester.pump();
       // Recent recordings: off by default (2026-12-12).
       expect(HomeRows.load(storage).hidden,
-          {HomeRowKind.games, HomeRowKind.recordings});
+          {HomeRowKind.games, HomeRowKind.recordings, HomeRowKind.familyPhotos});
       expect(HomeRows.editedElsewhere.value, before + 1,
           reason: 'a Home underneath reads the rows again');
       await tester.tap(find.text("Today's games"));
       await tester.pump();
-      expect(HomeRows.load(storage).hidden, {HomeRowKind.recordings});
+      expect(HomeRows.load(storage).hidden, {HomeRowKind.recordings, HomeRowKind.familyPhotos});
     });
 
     testWidgets('the wallpaper page opens from a button; Next goes on',

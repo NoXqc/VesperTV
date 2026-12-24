@@ -144,6 +144,7 @@ const Set<String> profileKeyNames = {
   AppConstants.keySeriesSubtitles,
   AppConstants.keyShowFavouritesTab,
   AppConstants.keyShowNewsTab,
+  AppConstants.keyHideFamilyPhotos,
   // Search in hidden groups (2026-12-17, per viewer).
   'vesper_search_hidden_groups',
   AppConstants.keySportsAddedLeagues,

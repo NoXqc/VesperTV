@@ -80,6 +80,45 @@ class _Writer implements SyncMapWriter {
 }
 
 void main() {
+  group('the playlists\' order', () {
+    const lists = [
+      SyncMapList(id: 'a', name: 'A'),
+      SyncMapList(id: 'b', name: 'B'),
+      SyncMapList(id: 'c', name: 'C'),
+      SyncMapList(id: 'd', name: 'D'),
+    ];
+    List<String> ids(Iterable<SyncMapList> l) => [for (final x in l) x.id];
+
+    test('used ones first, each part in its own order', () {
+      expect(
+          ids(SyncMapData.usedFirst(lists, {
+            'Main': {'d'},
+            'Kids': {'b', 'd'},
+          })),
+          ['b', 'd', 'a', 'c']);
+    });
+
+    test('stays while the page is open; a new playlist comes last', () {
+      SyncMapData data(List<SyncMapList> lists, Set<String> main) =>
+          SyncMapData(
+              devices: const [SyncMapDevice(slot: 'here', name: '', you: true)],
+              profiles: [_viewer('Main')],
+              lists: SyncMapData.usedFirst(lists, {'Main': main}),
+              shown: {
+                'here': {'Main'}
+              },
+              uses: {'Main': main},
+              activeId: 'Main');
+      final d = SyncMapDraft(data(lists.sublist(0, 3), {'c'}));
+      expect(ids(d.data.lists), ['c', 'a', 'b']);
+      d.update(data(lists, {'b', 'd'}));
+      expect(ids(d.data.lists), ['c', 'a', 'b', 'd']);
+      expect(d.isUsed('Main', 'b'), isTrue);
+      d.update(data(lists.sublist(1), {'b', 'd'}));
+      expect(ids(d.data.lists), ['c', 'b', 'd']);
+    });
+  });
+
   group('changes', () {
     test('a change asked back is no change; undo drops them all', () {
       final d = SyncMapDraft(_data());
