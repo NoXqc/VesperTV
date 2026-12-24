@@ -2268,13 +2268,18 @@ bool gamesOverlap(SportsGame a, SportsGame b) {
   return a.start.isBefore(end(b)) && b.start.isBefore(end(a));
 }
 
+final _uhdName = RegExp(r'\b(4K|UHD|2160P?)\b');
+final _fhdName = RegExp(r'\b(FHD|1080P?)\b');
+final _hdName = RegExp(r'\bHD\b');
+final _sdName = RegExp(r'\bSD\b');
+
 int _sportsQuality(Channel c) {
   if (Real4kChannels.contains(c.id)) return 5;
   final name = c.sourceName.toUpperCase();
-  if (RegExp(r'\b(4K|UHD|2160P?)\b').hasMatch(name)) return 4;
-  if (RegExp(r'\b(FHD|1080P?)\b').hasMatch(name)) return 3;
-  if (RegExp(r'\bHD\b').hasMatch(name)) return 2;
-  if (RegExp(r'\bSD\b').hasMatch(name)) return 0;
+  if (_uhdName.hasMatch(name)) return 4;
+  if (_fhdName.hasMatch(name)) return 3;
+  if (_hdName.hasMatch(name)) return 2;
+  if (_sdName.hasMatch(name)) return 0;
   return 1;
 }
 
@@ -2284,6 +2289,9 @@ int _sportsQuality(Channel c) {
 /// Among the other confirmed sources the higher quality goes first; the
 /// remaining fallbacks keep the existing copy/score ordering.
 List<ChannelMatch> preferSportsSources(List<ChannelMatch> matches) {
+  // Read off each channel's name once: the sorts ask for it over and over.
+  final known = Map<Channel, int>.identity();
+  int qualityOf(Channel c) => known[c] ??= _sportsQuality(c);
   final groups = <String, List<ChannelMatch>>{};
   for (final m in matches) {
     final key = channelCopyKey(m.channel.sourceName);
@@ -2295,7 +2303,7 @@ List<ChannelMatch> preferSportsSources(List<ChannelMatch> matches) {
         return b.score.compareTo(a.score);
       }
       final quality =
-          _sportsQuality(b.channel).compareTo(_sportsQuality(a.channel));
+          qualityOf(b.channel).compareTo(qualityOf(a.channel));
       return quality != 0 ? quality : b.score.compareTo(a.score);
     });
   }
@@ -2304,7 +2312,7 @@ List<ChannelMatch> preferSportsSources(List<ChannelMatch> matches) {
   int priority(ChannelMatch m) =>
       m.reason == MatchReason.pick && m.score >= 1000
           ? 3
-          : _sportsQuality(m.channel) >= 4 && isConfirmedMatch(m)
+          : qualityOf(m.channel) >= 4 && isConfirmedMatch(m)
               ? 2
               : m.reason == MatchReason.pick
                   ? 1
@@ -2317,7 +2325,7 @@ List<ChannelMatch> preferSportsSources(List<ChannelMatch> matches) {
       if (pick != 0) return pick;
     } else if (priority(a) == 2) {
       final quality =
-          _sportsQuality(b.channel).compareTo(_sportsQuality(a.channel));
+          qualityOf(b.channel).compareTo(qualityOf(a.channel));
       if (quality != 0) return quality;
       final evidence = b.score.compareTo(a.score);
       if (evidence != 0) return evidence;
@@ -2331,8 +2339,8 @@ List<ChannelMatch> preferSportsSources(List<ChannelMatch> matches) {
       if (priority(m) == 0 && isConfirmedMatch(m)) i
   ];
   final byQuality = [...slots]..sort((x, y) {
-      final quality = _sportsQuality(ordered[y].channel)
-          .compareTo(_sportsQuality(ordered[x].channel));
+      final quality = qualityOf(ordered[y].channel)
+          .compareTo(qualityOf(ordered[x].channel));
       return quality != 0 ? quality : x.compareTo(y);
     });
   final moved = [for (final i in byQuality) ordered[i]];
