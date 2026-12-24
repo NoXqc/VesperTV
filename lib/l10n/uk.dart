@@ -7295,7 +7295,7 @@ const Map<String, String> kUk = {
   "{n} photos on this TV": "{n} фото на цьому телевізорі",
   "{n} photos on this TV#few": "{n} фото на цьому телевізорі",
   "Start the show": "Запустити слайд-шоу",
-  "Open VesperTV on a phone and choose Send a photo.": "Відкрийте VesperTV на телефоні й виберіть «Надіслати фото».",
+  "Open VesperTV on a phone and choose Family photos.": "Відкрийте VesperTV на телефоні й виберіть «Сімейні фото».",
   "Pick a photo and this TV. It lands here and is saved nowhere else.": "Виберіть фото та цей телевізор. Воно потрапить сюди й більше ніде не зберігається.",
   "No photos yet": "Фото ще немає",
   "Family in another home? Settings here lets their phone in with a code.": "Рідні живуть в іншому домі? У Налаштуваннях їхній телефон можна впустити за кодом.",

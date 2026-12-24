@@ -2772,7 +2772,7 @@
     "category": "Sync",
     "title": "Send a photo to the family TV",
     "answer": "Pick a photo, write a few words if you like, tick one or more TVs and send. It is saved only on your phone and in the album on their TV, never on a server, and its location and camera details are removed first. On the same Wi-Fi it goes straight to the TV (the TV asks once about a phone it doesn't know). A TV that is off gets it later: the photo waits on your phone and goes out while VesperTV is open on both. For a TV in another home: on that TV, Family photos > Settings > Let someone send photos shows a 6-digit code; type it on your phone once under Send to someone else's TV.",
-    "controls": "Phone or iPhone: ☰ > Family photos > Send a photo PHONES · IPHONE",
+    "controls": "Phone or iPhone: ☰ > Family photos PHONES · IPHONE",
     "url": "https://vespertv.app/remote.html#Sync"
   },
   {

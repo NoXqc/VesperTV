@@ -863,6 +863,16 @@ class _Slide extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) {
       // A narrow slide (a phone, a small window): the text runs wider.
       final textWidth = c.maxWidth * (c.maxWidth < 600 ? 0.9 : 0.55);
+      // A tall logo on a short slide (Home with its profiles open) ran over
+      // the What's New tag: it gets the room between the tag and the text.
+      final text = MediaQuery.textScalerOf(context);
+      final plot = (meta.description ?? '').isEmpty ? 0 : (compact ? 2 : 3);
+      final logoHeight = (c.maxHeight -
+              161 * scale -
+              text.scale(17 * scale) * 1.2 -
+              text.scale(15 * scale) * 1.3 * plot)
+          .clamp(40 * scale, 110 * scale)
+          .toDouble();
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -906,7 +916,11 @@ class _Slide extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _Title(meta: meta, scale: scale, maxWidth: textWidth),
+                _Title(
+                    meta: meta,
+                    scale: scale,
+                    maxWidth: textWidth,
+                    logoHeight: logoHeight),
                 SizedBox(height: 10 * scale),
                 Text(HubSpotlight.metaLine(meta),
                     maxLines: 1,
@@ -943,11 +957,15 @@ class _Slide extends StatelessWidget {
 /// The title's logo (metahub, by IMDb id), else its name in big letters.
 class _Title extends StatelessWidget {
   const _Title(
-      {required this.meta, required this.scale, required this.maxWidth});
+      {required this.meta,
+      required this.scale,
+      required this.maxWidth,
+      required this.logoHeight});
 
   final ArchiveMeta meta;
   final double scale;
   final double maxWidth;
+  final double logoHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -964,7 +982,7 @@ class _Title extends StatelessWidget {
     if (logo == null) return name;
     final width = (maxWidth * 0.75).clamp(120.0, 460.0 * scale);
     return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: 110 * scale, maxWidth: width),
+      constraints: BoxConstraints(maxHeight: logoHeight, maxWidth: width),
       child: HdNetworkImage(
         url: logo,
         kind: ImageKind.poster,

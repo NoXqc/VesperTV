@@ -7371,7 +7371,7 @@ const Map<String, String> kDe = {
   "{n} photo on this TV": "{n} Foto auf diesem TV",
   "{n} photos on this TV": "{n} Fotos auf diesem TV",
   "Start the show": "Diashow starten",
-  "Open VesperTV on a phone and choose Send a photo.": "Öffne VesperTV auf einem Handy und wähle Foto senden.",
+  "Open VesperTV on a phone and choose Family photos.": "Öffne VesperTV auf einem Handy und wähle Familienfotos.",
   "Pick a photo and this TV. It lands here and is saved nowhere else.": "Wähle ein Foto und dieses TV. Es landet hier und wird nirgendwo sonst gespeichert.",
   "No photos yet": "Noch keine Fotos",
   "Family in another home? Settings here lets their phone in with a code.": "Familie in einem anderen Zuhause? In den Einstellungen kommt ihr Handy mit einem Code rein.",

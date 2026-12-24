@@ -7477,7 +7477,7 @@ const Map<String, String> kIt = {
   "{n} photo on this TV": "{n} foto su questa TV",
   "{n} photos on this TV": "{n} foto su questa TV",
   "Start the show": "Avvia la presentazione",
-  "Open VesperTV on a phone and choose Send a photo.": "Apri VesperTV su un telefono e scegli Invia una foto.",
+  "Open VesperTV on a phone and choose Family photos.": "Apri VesperTV su un telefono e scegli Foto di famiglia.",
   "Pick a photo and this TV. It lands here and is saved nowhere else.": "Scegli una foto e questa TV. Arriva qui e non viene salvata da nessun'altra parte.",
   "No photos yet": "Ancora nessuna foto",
   "Family in another home? Settings here lets their phone in with a code.": "La famiglia vive altrove? Nelle Impostazioni il loro telefono può entrare con un codice.",

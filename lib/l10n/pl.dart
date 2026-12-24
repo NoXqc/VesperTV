@@ -7309,7 +7309,7 @@ const Map<String, String> kPl = {
   "{n} photo on this TV": "{n} zdjęcie na tym telewizorze",
   "{n} photos on this TV": "{n} zdjęć na tym telewizorze",
   "Start the show": "Uruchom pokaz slajdów",
-  "Open VesperTV on a phone and choose Send a photo.": "Otwórz VesperTV na telefonie i wybierz Wyślij zdjęcie.",
+  "Open VesperTV on a phone and choose Family photos.": "Otwórz VesperTV na telefonie i wybierz Zdjęcia rodzinne.",
   "Pick a photo and this TV. It lands here and is saved nowhere else.": "Wybierz zdjęcie i ten telewizor. Trafi tutaj i nie zostanie zapisane nigdzie indziej.",
   "No photos yet": "Jeszcze nie ma zdjęć",
   "Family in another home? Settings here lets their phone in with a code.": "Rodzina mieszka gdzie indziej? W Ustawieniach ich telefon może wejść za pomocą kodu.",

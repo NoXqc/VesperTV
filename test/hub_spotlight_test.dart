@@ -6,7 +6,9 @@ import 'package:nox_iptv/screens/archive_screen.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/hub_digital_releases.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/utils/image_urls.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/hd_network_image.dart';
 import 'package:nox_iptv/widgets/hub_spotlight.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -75,6 +77,59 @@ void main() {
       expect(_focused, 'spotlight-more', reason: 'Play -> More info');
       await _press(tester, LogicalKeyboardKey.enter);
       expect(opened, ['Film 1']);
+    });
+
+    // Home with its profiles open leaves the slide 180 points: a tall logo
+    // ran over the What's New tag (the owner's Homatics, 2026-12-23).
+    testWidgets('a tall logo never reaches the tag, on a short slide either',
+        (tester) async {
+      tester.view
+        ..physicalSize = const Size(1920, 1080)
+        ..devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      for (final text in [1.0, 1.3]) {
+        for (final height in [179.0, 220.0, 245.0, 300.0, 360.0]) {
+          await tester.pumpWidget(MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(
+                  size: const Size(960, 540),
+                  textScaler: TextScaler.linear(text)),
+              child: Scaffold(
+                body: HubSpotlight(
+                  key: ValueKey('$text $height'),
+                  items: const [
+                    ArchiveMeta(
+                        id: 'a',
+                        type: ArchiveType.movie,
+                        name: 'A',
+                        year: '2026',
+                        logoUrl: 'https://example.invalid/logo.png',
+                        description: 'A long plot that takes every line it can '
+                            'get, and then some more of it, again and again, '
+                            'until there is no room left for any more words of '
+                            'it on this slide, whatever its width may be here.')
+                  ],
+                  height: height,
+                  onPlay: (_) {},
+                  onOpen: (_) {},
+                ),
+              ),
+            ),
+          ));
+          await tester.pump();
+          final tag = tester.getRect(find.text("WHAT'S NEW"));
+          final box = find.ancestor(
+              of: find.byWidgetPredicate(
+                  (w) => w is HdNetworkImage && w.kind == ImageKind.poster),
+              matching: find.byType(ConstrainedBox));
+          final most =
+              tester.widget<ConstrainedBox>(box.first).constraints.maxHeight;
+          final foot = tester.getRect(box.first).bottom;
+          expect(foot - most, greaterThan(tag.bottom),
+              reason: '$height points, text $text: ${foot - most} / $tag');
+          expect(most, greaterThan(20));
+        }
+      }
     });
 
     testWidgets('Left on Play / Right on More info change the slide',

@@ -252,7 +252,7 @@ class _FamilyHelloCardState extends State<FamilyHelloCard> {
                 constraints: const BoxConstraints(maxWidth: 432),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xF20E0E11),
+                  color: const Color(0xFF0E0E11),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                       width: 1.5,

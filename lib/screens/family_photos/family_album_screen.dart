@@ -589,7 +589,7 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
     final accent = Theme.of(context).colorScheme.primary;
     const line = TextStyle(fontSize: 16, height: 1.4, color: familySoft);
     final steps = [
-      tr('Open VesperTV on a phone and choose Send a photo.'),
+      tr('Open VesperTV on a phone and choose Family photos.'),
       tr('Pick a photo and this TV. It lands here and is saved nowhere else.'),
     ];
     return Center(

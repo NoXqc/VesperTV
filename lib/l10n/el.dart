@@ -7440,7 +7440,7 @@ const Map<String, String> kEl = {
   "{n} photo on this TV": "{n} φωτογραφία σε αυτή την τηλεόραση",
   "{n} photos on this TV": "{n} φωτογραφίες σε αυτή την τηλεόραση",
   "Start the show": "Έναρξη παρουσίασης",
-  "Open VesperTV on a phone and choose Send a photo.": "Ανοίξτε το VesperTV σε ένα κινητό και επιλέξτε Αποστολή φωτογραφίας.",
+  "Open VesperTV on a phone and choose Family photos.": "Ανοίξτε το VesperTV σε ένα κινητό και επιλέξτε Οικογενειακές φωτογραφίες.",
   "Pick a photo and this TV. It lands here and is saved nowhere else.": "Διαλέξτε μια φωτογραφία και αυτή την τηλεόραση. Φτάνει εδώ και δεν αποθηκεύεται πουθενά αλλού.",
   "No photos yet": "Δεν υπάρχουν φωτογραφίες ακόμα",
   "Family in another home? Settings here lets their phone in with a code.": "Η οικογένειά σας μένει αλλού; Από τις Ρυθμίσεις, το κινητό τους μπορεί να μπει με έναν κωδικό.",

@@ -7464,7 +7464,7 @@ const Map<String, String> kEs = {
   "{n} photo on this TV": "{n} foto en esta TV",
   "{n} photos on this TV": "{n} fotos en esta TV",
   "Start the show": "Iniciar la presentación",
-  "Open VesperTV on a phone and choose Send a photo.": "Abre VesperTV en un teléfono y elige Enviar una foto.",
+  "Open VesperTV on a phone and choose Family photos.": "Abre VesperTV en un teléfono y elige Fotos de familia.",
   "Pick a photo and this TV. It lands here and is saved nowhere else.": "Elige una foto y esta TV. Llega aquí y no se guarda en ningún otro sitio.",
   "No photos yet": "Aún no hay fotos",
   "Family in another home? Settings here lets their phone in with a code.": "¿Tu familia vive en otra casa? En Ajustes, su teléfono puede entrar con un código.",

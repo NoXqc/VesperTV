@@ -7488,7 +7488,7 @@ const Map<String, String> kFr = {
   "{n} photo on this TV": "{n} photo sur cette télé",
   "{n} photos on this TV": "{n} photos sur cette télé",
   "Start the show": "Lancer le diaporama",
-  "Open VesperTV on a phone and choose Send a photo.": "Ouvrez VesperTV sur un téléphone et choisissez Envoyer une photo.",
+  "Open VesperTV on a phone and choose Family photos.": "Ouvrez VesperTV sur un téléphone et choisissez Photos de famille.",
   "Pick a photo and this TV. It lands here and is saved nowhere else.": "Choisissez une photo et cette télé. Elle arrive ici et n'est enregistrée nulle part ailleurs.",
   "No photos yet": "Pas encore de photos",
   "Family in another home? Settings here lets their phone in with a code.": "Des proches vivent ailleurs ? Dans les Paramètres, leur téléphone peut entrer avec un code.",

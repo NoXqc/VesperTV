@@ -7478,7 +7478,7 @@ const Map<String, String> kPt = {
   "{n} photo on this TV": "{n} foto nesta TV",
   "{n} photos on this TV": "{n} fotos nesta TV",
   "Start the show": "Iniciar a apresentação",
-  "Open VesperTV on a phone and choose Send a photo.": "Abre o VesperTV num telemóvel e escolhe Enviar uma foto.",
+  "Open VesperTV on a phone and choose Family photos.": "Abre o VesperTV num telemóvel e escolhe Fotos de família.",
   "Pick a photo and this TV. It lands here and is saved nowhere else.": "Escolhe uma foto e esta TV. Chega aqui e não fica guardada em mais lado nenhum.",
   "No photos yet": "Ainda sem fotos",
   "Family in another home? Settings here lets their phone in with a code.": "A tua família vive noutra casa? Nas Definições, o telemóvel deles pode entrar com um código.",
