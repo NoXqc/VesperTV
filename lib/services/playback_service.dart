@@ -2679,6 +2679,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     final label = LiveComeback.awayLabel(away);
     if (!reload) {
       debugPrint('LiveComeback: away $label, carrying on');
+      await _playIfLeftPaused(liveId);
       return;
     }
     debugPrint('LiveComeback: away $label, reloading ${ch!.name} at live');
@@ -2686,6 +2687,40 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (currentChannel?.id != liveId || catchup != null) return;
     await reloadCurrentChannel();
+  }
+
+  /// A short absence carries on through video_player's own lifecycle
+  /// observer: it pauses the player when the app goes to the background and
+  /// plays it again on the return, but only if it was playing at its LAST
+  /// pause. A second pause while away found it already paused, so nothing
+  /// played it again: a still picture until Play (GitHub #70, LOG-ASKVEF,
+  /// Hisense TV + Projectivy: waking the TV showed VesperTV for a moment,
+  /// Google's home screen came over it, then VesperTV came back). The
+  /// channel was playing when the app left ([_liveWhenHidden]): still
+  /// paused a moment after the return, it plays, as Play would.
+  Future<void> _playIfLeftPaused(String liveId) async {
+    final c = controller;
+    if (c == null) return;
+    final gen = _playGen;
+    final back = clock();
+    // video_player's own play on the return comes first.
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final pausedAt = _viewerPausedAt;
+    if (_hiddenAt != null ||
+        gen != _playGen ||
+        controller != c ||
+        currentChannel?.id != liveId ||
+        catchup != null ||
+        _reloadingCurrentChannel ||
+        (pausedAt != null && !pausedAt.isBefore(back))) {
+      return;
+    }
+    final v = c.value;
+    if (!v.isInitialized || v.isPlaying || v.hasError) return;
+    debugPrint('LiveComeback: still paused after the return (paused again '
+        'while away), playing it again');
+    await c.play();
+    notifyListeners();
   }
 
   /// Back on screen after [_releaseWhileHidden] let [channel]'s player go:

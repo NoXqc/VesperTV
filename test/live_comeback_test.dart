@@ -178,6 +178,45 @@ void main() {
       expect(players.length, before);
     });
 
+    // GitHub #70 (LOG-ASKVEF, Hisense TV + Projectivy): waking the TV showed
+    // VesperTV for a moment, Google's home screen came over it (a second
+    // pause, which left video_player nothing to play again), then VesperTV
+    // came back 42 s after leaving: a still picture until Play.
+    cbTest('back after 42 s, paused twice while away: plays again',
+        (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      final first = players.last;
+      final before = players.length;
+      playback.noteHidden();
+      // video_player pauses it when the app leaves the screen...
+      await first.pause();
+      now = now.add(const Duration(seconds: 39));
+      // ...and on the second leave finds it paused: it plays nothing back.
+      playback.noteHidden();
+      await first.pause();
+      now = now.add(const Duration(seconds: 3));
+      await back(tester);
+      await settle(tester);
+      expect(players.length, before, reason: 'no reload, the same player');
+      expect(playback.controller, same(first));
+      expect(first.value.isPlaying, isTrue, reason: 'no still picture');
+    });
+
+    cbTest('back after 40 s, paused by the viewer before leaving: left paused',
+        (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      await playback.togglePlayPause();
+      final first = players.last;
+      playback.noteHidden();
+      now = now.add(const Duration(seconds: 40));
+      await back(tester);
+      await settle(tester);
+      expect(playback.controller, same(first));
+      expect(first.value.isPlaying, isFalse);
+    });
+
     cbTest('paused by the viewer before leaving: left paused', (tester) async {
       await playback.play(live);
       await settle(tester);
