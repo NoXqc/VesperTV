@@ -238,6 +238,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('midnight on the ruler names its day, never under the time tag', () {
+    final midnight = DateTime(2026, 12, 24);
+    bool says(DateTime tick, Duration later, {bool tag = true}) =>
+        rulerNamesDay(tick, midnight.add(later), tag: tag);
+    expect(says(midnight, const Duration(minutes: -30)), isTrue);
+    expect(says(midnight, const Duration(minutes: 8)), isFalse);
+    expect(says(midnight, const Duration(minutes: 8), tag: false), isTrue);
+    expect(says(midnight, const Duration(minutes: 50)), isTrue);
+    expect(says(DateTime(2026, 12, 24, 0, 30), Duration.zero), isFalse);
+  });
+
   testWidgets('a narrow column (Logos only): the short weekday, whole',
       (tester) async {
     await pumpHome(tester, setUp: (p) => p.setGuideLogosOnly(true));

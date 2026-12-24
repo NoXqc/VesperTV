@@ -20739,6 +20739,17 @@ class _FrostRowBand extends StatelessWidget {
       );
 }
 
+/// Whether the guide's ruler writes the day that starts at [tick] before its
+/// time: at midnight. Not in the 45 minutes after it when the time now has a
+/// [tag] there (Filament): the tag stood on the day ("Thu, De|00:07|00:00",
+/// owner's box, 2026-12-24), and the day left of the ruler says it already.
+@visibleForTesting
+bool rulerNamesDay(DateTime tick, DateTime now, {required bool tag}) {
+  if (tick.hour != 0 || tick.minute != 0) return false;
+  final since = now.difference(tick);
+  return !tag || since.isNegative || since > const Duration(minutes: 45);
+}
+
 class _TimeRuler extends StatelessWidget {
   const _TimeRuler(
       {required this.windowStart,
@@ -20785,7 +20796,7 @@ class _TimeRuler extends StatelessWidget {
                 child: Text.rich(
                     TextSpan(children: [
                       // Midnight: the day that starts there.
-                      if (tick.hour == 0 && tick.minute == 0)
+                      if (rulerNamesDay(tick, now, tag: filament))
                         TextSpan(
                             text: '${TimeFormat.day(tick)}  ',
                             style: TextStyle(

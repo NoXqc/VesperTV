@@ -78,7 +78,7 @@ doesn't compare the numbers.
 
 Tests: family_photos_wire_test, family_photos_transport_test (real loopback sockets + a made-up relay), tools/pair_relay/test_photo_link.py.
 
-## Checked on the owner's Homatics (2026-12-23, builds 1424-1427)
+## Checked on the owner's Homatics (2026-12-23, builds 1424-1428)
 With the app on a phone emulator, and a made-up phone on the PC (`FamilyPost` in a throwaway test), over the Wi-Fi:
 - the question "Let ... send photos?", the pop-up over the guide with a 4K channel playing, Look now, Later, Back to the same guide row;
 - Look now over a recording: it stood still for as long as the photo was up (15 s), then went on by itself; a live channel goes on;
