@@ -473,11 +473,9 @@ class SongRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final player = MusicPlayer.instance;
-    return ListenableBuilder(
-      listenable: player,
-      builder: (context, _) {
-        final playing = player.current?.videoId == song.videoId;
+    return _WhetherPlaying(
+      videoId: song.videoId,
+      builder: (context, playing) {
         final accent = Theme.of(context).colorScheme.primary;
         final tv = context.read<AppPreferences?>()?.isTelevision ?? false;
         return SizedBox(
@@ -560,6 +558,48 @@ class SongRow extends StatelessWidget {
       },
     );
   }
+}
+
+/// [builder] with whether [videoId] is the song playing, built again only
+/// when that changes: every song row on screen rebuilt at each play, pause,
+/// buffering and queue change.
+class _WhetherPlaying extends StatefulWidget {
+  const _WhetherPlaying({required this.videoId, required this.builder});
+
+  final String videoId;
+  final Widget Function(BuildContext context, bool playing) builder;
+
+  @override
+  State<_WhetherPlaying> createState() => _WhetherPlayingState();
+}
+
+class _WhetherPlayingState extends State<_WhetherPlaying> {
+  final _player = MusicPlayer.instance;
+
+  /// What the row on screen was built with.
+  late bool _shown = _playing;
+
+  bool get _playing => _player.current?.videoId == widget.videoId;
+
+  @override
+  void initState() {
+    super.initState();
+    _player.addListener(_changed);
+  }
+
+  void _changed() {
+    if (_playing != _shown) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _player.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, _shown = _playing);
 }
 
 /// "3:05", "1:02:03".

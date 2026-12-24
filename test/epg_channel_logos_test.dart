@@ -82,6 +82,10 @@ void main() {
     expect(entries.first.logoUrl, 'https://main.example/logos/sky.png?a=1&b=2');
     expect(entries.last.logoUrl, isNull);
     expect(epg.channelCatalog['sky.uk'], 'Sky & Sport');
+    expect(epg.channelCatalogName('sky.uk'), 'Sky & Sport');
+    expect(epg.channelCatalogName('gone'), isNull);
+    expect(epg.hasChannelCatalog, isTrue);
+    expect(EpgService(storage).hasChannelCatalog, isFalse);
   });
 
   test(

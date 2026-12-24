@@ -65,22 +65,24 @@ class ArchivePlaybackPreferences {
         'avoidHdr': avoidHdr
       }));
 
-  static int height(ArchiveStreamOption option) {
-    final formats = archiveStreamFormats(option);
-    return formats.contains('4K')
-        ? 2160
-        : formats.contains('1080p')
-            ? 1080
-            : formats.contains('720p')
-                ? 720
-                : 0;
-  }
+  static int height(ArchiveStreamOption option) =>
+      _heightOf(archiveStreamFormats(option));
 
-  bool accepts(ArchiveStreamOption option) {
-    final h = height(option);
-    if (maxHeight > 0 && h > maxHeight) return false;
+  static int _heightOf(List<String> formats) => formats.contains('4K')
+      ? 2160
+      : formats.contains('1080p')
+          ? 1080
+          : formats.contains('720p')
+              ? 720
+              : 0;
+
+  bool accepts(ArchiveStreamOption option) =>
+      _acceptsFormats(archiveStreamFormats(option));
+
+  bool _acceptsFormats(List<String> formats) {
+    if (maxHeight > 0 && _heightOf(formats) > maxHeight) return false;
     if (avoidHdr &&
-        archiveStreamFormats(option).any(
+        formats.any(
             (f) => f.contains('HDR') || f == 'Dolby Vision' || f == 'HLG')) {
       return false;
     }
@@ -113,12 +115,19 @@ class ArchivePlaybackPreferences {
   /// every stream and only orders them (a fallback when none is acceptable).
   List<ArchiveStreamOption> ranked(List<ArchiveStreamOption> options,
       {bool strict = true}) {
+    // What the order is made from, read once per stream: the sort below
+    // compares each one many times (a dozen searches of its label each time).
     final tiers = {for (final o in options) o: languageTier(o)};
+    final formats = {for (final o in options) o: archiveStreamFormats(o)};
+    final heights = {for (final o in options) o: _heightOf(formats[o]!)};
+    final preferred = {
+      for (final o in options) o: o.source.key == sourceKey ? 1 : 0,
+    };
     final result = strict
         ? options
             .where((o) =>
-                accepts(o) &&
-                (maxHeight == 0 || height(o) > 0) &&
+                _acceptsFormats(formats[o]!) &&
+                (maxHeight == 0 || heights[o]! > 0) &&
                 (language.isEmpty || tiers[o]! >= 2))
             .toList()
         : options.toList();
@@ -126,9 +135,8 @@ class ArchivePlaybackPreferences {
     result.sort((a, b) {
       final fit = tiers[b]!.compareTo(tiers[a]!);
       if (fit != 0) return fit;
-      final source = (b.source.key == sourceKey ? 1 : 0)
-          .compareTo(a.source.key == sourceKey ? 1 : 0);
-      final quality = height(b).compareTo(height(a));
+      final source = preferred[b]!.compareTo(preferred[a]!);
+      final quality = heights[b]!.compareTo(heights[a]!);
       return source != 0
           ? source
           : quality != 0

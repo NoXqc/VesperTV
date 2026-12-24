@@ -294,6 +294,35 @@ void main() {
     });
   });
 
+  test('the choices are read once per saved text, whoever saves it', () async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService();
+    await storage.init();
+    final news = NewsService(storage);
+    expect(news.prefs.countries, isEmpty);
+    await news.setPrefs(const NewsPrefs(countries: ['CA'], breaking: true));
+    final first = news.prefs;
+    expect(first.countries, ['CA']);
+    expect(news.prefs, same(first));
+    // The same text read back from disk as another String (goal alerts read
+    // the saved settings again every 30 s).
+    await storage
+        .setNewsPrefs(String.fromCharCodes(storage.getNewsPrefs()!.codeUnits));
+    expect(news.prefs, same(first));
+
+    // Saved by a sync, not through the service.
+    await storage.setNewsPrefs(const NewsPrefs(countries: ['US']).encode());
+    expect(news.prefs.countries, ['US']);
+    expect(news.prefs.breaking, isFalse);
+    // Another profile has its own.
+    await storage.setActiveViewerId('kid');
+    expect(news.prefs.countries, isEmpty);
+    await news.setPrefs(const NewsPrefs(countries: ['FR']));
+    expect(news.prefs.countries, ['FR']);
+    await storage.setActiveViewerId('main');
+    expect(news.prefs.countries, ['US']);
+  });
+
   group('region picker and outlets', () {
     late NewsService news;
     setUp(() async {

@@ -174,12 +174,21 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
 
   FocusNode node(String row, int i) => _nodes.putIfAbsent(
       '$row:$i', () => FocusNode(debugLabel: 'discovery-$row'));
-  void _focus(String row, int index) {
+
+  /// The "More like this" row as last built: an arrow counts the cards on
+  /// screen. [_related] works out all of Media Hub's rows when TMDB gave no
+  /// list, at every press.
+  List<ArchiveMeta> _shownRelated = const [];
+
+  /// [recount]: back from a title, where the row can be a shorter one at the
+  /// next build.
+  void _focus(String row, int index, {bool recount = false}) {
     final count = row == 'cast'
         ? _data.cast.length
         : row == 'collection'
             ? _data.collection.length
-            : _related.length;
+            : (_data.related.isNotEmpty || recount ? _related : _shownRelated)
+                .length;
     if (count == 0) return;
     final i = index.clamp(0, count - 1);
     _indices[row] = i;
@@ -392,7 +401,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
           tagStrong: meta.releaseTag == HubReleaseTag.isNew,
           onTap: () async {
             await _open(meta);
-            if (current) _focus(row, i);
+            if (current) _focus(row, i, recount: true);
           },
           onFocusGained: () => _reveal(row, i)));
   void _reveal(String row, int i) {
@@ -443,7 +452,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final related = _related;
+    final related = _shownRelated = _related;
     _rows = [
       for (final id in _order)
         if (switch (id) {
