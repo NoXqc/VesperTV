@@ -84,8 +84,8 @@ class _Feed extends SportsService {
 
   /// Today's only: Sports Trak shows the next days in rows of their own.
   @override
-  Future<List<SportsGame>> gamesForDay(
-          List<SportsLeague> leagues, DateTime day) async =>
+  Future<List<SportsGame>> gamesForDay(List<SportsLeague> leagues, DateTime day,
+          {Duration? slowWait}) async =>
       day.day == DateTime.now().day ? games : const [];
 
   @override

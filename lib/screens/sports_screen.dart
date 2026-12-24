@@ -250,6 +250,7 @@ SportsGame sportsGameWithLooks(SportsGame g, Map<String, SportsTeam> looks) {
       name: t.name,
       shortName: t.shortName,
       abbreviation: t.abbreviation.isNotEmpty ? t.abbreviation : l.abbreviation,
+      location: t.location ?? l.location,
       logoUrl: t.logoUrl ?? l.logoUrl,
       color: t.color ?? l.color,
       altColor: t.altColor ?? l.altColor,
@@ -741,6 +742,10 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       ? _leagues
       : _leagues.where((l) => l.id == _leagueFilter).toList();
 
+  /// How long the page waits for TheSportsDB's leagues before it shows the
+  /// others; the 30 s poll brings them in.
+  static const _slowLeagueWait = Duration(seconds: 2);
+
   Future<void> _load({bool silent = false}) async {
     final token = ++_loadToken;
     final viewer = _storage.viewerGeneration;
@@ -752,8 +757,11 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         _error = null;
       });
     }
-    final dayGames =
-        await _service.gamesForDay(hideEmpty ? _leagues : _shownLeagues, day);
+    // One of TheSportsDB's leagues alone on the page: wait for it.
+    final slowOnly = sportsLeagueById(_leagueFilter ?? '')?.sportsDbId != null;
+    final dayGames = await _service.gamesForDay(
+        hideEmpty ? _leagues : _shownLeagues, day,
+        slowWait: slowOnly ? null : _slowLeagueWait);
     if (!mounted ||
         token != _loadToken ||
         viewer != _storage.viewerGeneration) {
@@ -1033,7 +1041,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     final days = await Future.wait([
       for (var i = 1; i <= _upcomingDays; i++)
         _service.gamesForDay(
-            leagues, DateTime(today.year, today.month, today.day + i)),
+            leagues, DateTime(today.year, today.month, today.day + i),
+            slowWait: _slowLeagueWait),
     ]);
     if (!mounted ||
         token != _loadToken ||
@@ -1899,7 +1908,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     try {
       games = _leagueFilter == null
           ? _games
-          : await _service.gamesForDay(_leagues, _day);
+          : await _service.gamesForDay(_leagues, _day,
+              slowWait: _slowLeagueWait);
     } catch (_) {
       games = _games;
     }

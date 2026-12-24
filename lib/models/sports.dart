@@ -129,6 +129,11 @@ class SportsLeague {
   /// The `{sport}` part of [espnPath]: "hockey", "rugby", "cricket"...
   String get sport => espnPath.split('/').first;
 
+  /// US college sports: channels and guides name the schools ("Jackson State
+  /// vs. Saint Louis"), not the nicknames.
+  bool get isCollege =>
+      espnPath.contains('college-') || espnPath.contains('/usa.ncaa.');
+
   /// False for cricket: ESPN has no cricket team schedule (404) and a
   /// league scoreboard takes no date range, so a team's season can't be
   /// loaded: no My Teams follow, no Schedule calendar.
@@ -2044,6 +2049,7 @@ class SportsTeam {
     required this.name,
     required this.shortName,
     required this.abbreviation,
+    this.location,
     this.logoUrl,
     this.color,
     this.altColor,
@@ -2064,6 +2070,11 @@ class SportsTeam {
   /// Nickname ("Red Wings"; soccer: "Bremen").
   final String shortName;
   final String abbreviation;
+
+  /// ESPN's `location`: the city, or for a college its school ("Florida
+  /// State", where [shortName] is "Florida St"). Only the channel matcher
+  /// reads it, for [SportsLeague.isCollege].
+  final String? location;
   final String? logoUrl;
 
   /// Hex without `#`, e.g. `e30526`.

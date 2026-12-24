@@ -176,8 +176,8 @@ class _Feed extends SportsService {
   bool hasReliableSchedule(SportsLeague league, DateTime day) =>
       !unavailable.contains(league.id);
   @override
-  Future<List<SportsGame>> gamesForDay(
-      List<SportsLeague> leagues, DateTime day) async {
+  Future<List<SportsGame>> gamesForDay(List<SportsLeague> leagues, DateTime day,
+      {Duration? slowWait}) async {
     requests.add([for (final league in leagues) league.id]);
     await gate?.future;
     final now = DateTime.now();

@@ -182,11 +182,27 @@ class SportsService {
     return first == last ? [first] : [first, last];
   }
 
+  ///
+  /// [slowWait]: how long TheSportsDB's leagues may hold up the others. Its
+  /// free key gives one request every 4 s after the first 6, so with seven
+  /// of its leagues every ESPN game waited 32 s (Kal-el23, LOG-TYR68L). Past
+  /// it they give what is cached (maybe nothing) and go on loading for the
+  /// next call. Ignored when no other league is asked.
   Future<List<SportsGame>> gamesForDay(
-      List<SportsLeague> leagues, DateTime day) async {
+      List<SportsLeague> leagues, DateTime day,
+      {Duration? slowWait}) async {
     final local = DateTime(day.year, day.month, day.day);
     final today = _today();
     final dates = _aroundDay(local);
+    final cap = leagues.any((l) => l.sportsDbId == null) ? slowWait : null;
+    Future<List<SportsGame>> fetch(SportsLeague league, DateTime date) {
+      final games = _fetch(league, date);
+      if (cap == null || league.sportsDbId == null) return games;
+      return games.timeout(cap,
+          onTimeout: () =>
+              _cache['${league.id}|${_espnDate(date)}']?.games ?? const []);
+    }
+
     final results = await Future.wait([
       for (final league in leagues)
         if (league.isCfl)
@@ -196,7 +212,7 @@ class SportsService {
           // limit), not three days like ESPN.
           for (final d
               in league.sportsDbId != null ? sportsDbDatesFor(local) : dates)
-            _fetch(league, d),
+            fetch(league, d),
     ]);
     final seen = <String>{};
     final games = <SportsGame>[];
@@ -1646,6 +1662,7 @@ SportsTeamSchedule? parseEspnTeamSchedule((List<String>, SportsLeague) args) {
           name: s.name,
           shortName: s.shortName,
           abbreviation: s.abbreviation,
+          location: s.location,
           logoUrl: s.logoUrl,
           color: team.color,
           altColor: team.altColor,
@@ -2492,6 +2509,7 @@ SportsTeam _parseTeam(Map<String, dynamic> c) {
     name: name,
     shortName: (t['shortDisplayName'] ?? t['name'] ?? name).toString(),
     abbreviation: (t['abbreviation'] ?? '').toString(),
+    location: t['location']?.toString(),
     logoUrl: logo,
     color: t['color']?.toString() ?? PwhlTeam.ofJson(t)?.color,
     altColor: t['alternateColor']?.toString() ??

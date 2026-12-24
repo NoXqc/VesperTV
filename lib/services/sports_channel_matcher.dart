@@ -14,6 +14,7 @@ import 'sports_text.dart';
 export 'sports_text.dart' show sportsNormalize;
 import 'perf_diagnostics.dart';
 import '../utils/channel_name_matching.dart';
+import 'channel_name_events.dart' show parseChannelNameEvent;
 import 'epg_service.dart';
 import 'storage_service.dart';
 import 'real_4k_channels.dart';
@@ -907,6 +908,16 @@ class SportsChannelMatcher {
       // ones like "aek" included — they're whole words).
       if (greekTeamFor(n) case final greek?) out.addAll(greek.phrases);
     }
+    // Colleges: the school as ESPN's own channels write it ("Jackson State
+    // vs. Saint Louis"). Its short name is "Jackson St" and its full name
+    // "Jackson State Tigers", so 9 of 13 real ESPN+ channels were missed
+    // (Dec 21, 2026). Three letters count here: LSU, USC, UIC, UAB.
+    if (league != null && league.isCollege) {
+      for (final s in [t.location ?? '', t.shortName]) {
+        final n = sportsNormalize(s);
+        if (n.trim().length >= 3) out.add(n);
+      }
+    }
     // One team per city (QMJHL): the city alone too — "Quebec Remparts"
     // minus "Remparts". Only when the short name is the name's last words.
     if (league != null && league.cityNames) {
@@ -1151,6 +1162,35 @@ class SportsChannelMatcher {
         return [out.toList()];
     }
   }
+
+  static final _womensWords = RegExp(r' (?:womens?|ncaaw|wbb) ');
+  static final _mensWords = RegExp(r' (?:mens?|ncaam|mbb) ');
+
+  /// A channel name or guide title ([normalized]) that says it is the other
+  /// half of a college doubleheader: "Women's College Basketball: ..." for
+  /// the men's game.
+  static bool _otherCollegeSide(SportsLeague league, String normalized) {
+    final womens = _womensWords.hasMatch(normalized);
+    if (womens == _mensWords.hasMatch(normalized)) return false;
+    final id = league.id;
+    if (id.contains('womens-') || id.contains('ncaa.w.')) return !womens;
+    if (id.contains('mens-') || id.contains('ncaa.m.')) return womens;
+    return false;
+  }
+
+  /// How far the start a channel's [name] states ("@ Jan 16 2:00PM ET") is
+  /// from [g]'s, or null when the name gives none or [g] has no set time yet
+  /// (ESPN then says midnight Eastern).
+  static Duration? _writtenStartGap(SportsGame g, String name) {
+    final eastern = g.start.toUtc().add(_easternOffset(g.start.toUtc()));
+    if (eastern.hour == 0 && eastern.minute == 0) return null;
+    final event = parseChannelNameEvent(name, now: g.start);
+    return event?.start.difference(g.start).abs();
+  }
+
+  /// Further than this from a college game's start, a channel naming both
+  /// schools is their other game of the day.
+  static const _collegeStartSlack = Duration(minutes: 90);
 
   static const _nameSuffixes = {'jr', 'sr', 'ii', 'iii', 'iv'};
 
@@ -1708,8 +1748,23 @@ class SportsChannelMatcher {
         }
         final d = _dateInName(_names[i]);
         if (d != null && !_dateFits(d, g.start)) continue;
-        add(i, MatchReason.name,
-            (d != null ? 120 : 100) + _regionBias(i, g.league), null, true);
+        // The same two schools often play twice in two days, men and women,
+        // and ESPN+ names both alike ("Rider vs. Manhattan"): 272 games on
+        // Jan 16, 2027 listed 124 channels of the other game. The start time
+        // in the name tells them apart.
+        var onTime = 0;
+        if (g.league.isCollege) {
+          if (_otherCollegeSide(g.league, _names[i])) continue;
+          final gap = _writtenStartGap(g, _channels[i].sourceName);
+          if (gap != null && gap > _collegeStartSlack) continue;
+          if (gap != null && gap.inMinutes <= 15) onTime = 5;
+        }
+        add(
+            i,
+            MatchReason.name,
+            (d != null ? 120 : 100) + onTime + _regionBias(i, g.league),
+            null,
+            true);
       }
 
       // "PWHL 03: Boston @ Seattle": the cities, where the name also says the
@@ -1874,6 +1929,7 @@ class SportsChannelMatcher {
             _isNotMotoGpSession(title, p.title)) {
           continue;
         }
+        if (g.league.isCollege && _otherCollegeSide(g.league, title)) continue;
         final byName = groups.every((group) => group.any(title.contains)) ||
             PwhlTeam.namesGame(g, groups, title);
         // Both team codes as words ("TOR @ BOS", GiladG2 on Discord,
