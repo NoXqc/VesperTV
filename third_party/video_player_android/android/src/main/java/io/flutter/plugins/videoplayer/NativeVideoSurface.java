@@ -106,6 +106,10 @@ public final class NativeVideoSurface implements MethodChannel.MethodCallHandler
   private String lastError = "-";
   private String lastPrepare = "-";
   private String lastCapture = "-";
+  /** A copy this slow holds the whole app still while the driver works: not asked for again. */
+  static final long SLOW_COPY_MS = 300;
+  /** Pictures of this many pixels or more copy too slowly on this box (this run only). */
+  private static volatile int slowCopyPixels = Integer.MAX_VALUE;
 
   NativeVideoSurface(@NonNull BinaryMessenger messenger, @NonNull LongSparseArray<VideoPlayer> players) {
     this.players = players;
@@ -362,6 +366,13 @@ public final class NativeVideoSurface implements MethodChannel.MethodCallHandler
       replace.run();
       return;
     }
+    VideoSize playing = swap.exo.getVideoSize();
+    final int pixels = playing == null ? 0 : playing.width * playing.height;
+    if (copyIsSlow(pixels)) {
+      lastCapture = "not asked for: slow on this box at this size";
+      replace.run();
+      return;
+    }
     final Bitmap picture;
     try {
       float scale = Math.min(1f, 1280f / Math.max(width, height));
@@ -379,21 +390,55 @@ public final class NativeVideoSurface implements MethodChannel.MethodCallHandler
     };
     // A slow/unsupported copy must not delay the zap or leave audio waiting.
     swapHandler.postDelayed(start, 80);
+    final long askedAt = SystemClock.uptimeMillis();
     try {
+      // Answered on the worker, so a busy main thread is not taken for a slow copy.
       PixelCopy.request(view, picture, status -> {
-        swapHandler.removeCallbacks(start);
-        if (!started[0] && pendingSwap == swap && status == PixelCopy.SUCCESS) {
-          retainCapturedPicture(picture);
-        } else {
-          picture.recycle();
-        }
-        start.run();
-      }, swapHandler);
+        noteCopyTime(pixels, SystemClock.uptimeMillis() - askedAt);
+        swapHandler.post(() -> {
+          swapHandler.removeCallbacks(start);
+          if (!started[0] && pendingSwap == swap && status == PixelCopy.SUCCESS) {
+            retainCapturedPicture(picture);
+          } else {
+            picture.recycle();
+          }
+          start.run();
+        });
+      }, captureWorker());
     } catch (RuntimeException error) {
       swapHandler.removeCallbacks(start);
       picture.recycle();
       start.run();
     }
+  }
+
+  /**
+   * Amlogic boxes unpack a compressed 4K frame in software before the GPU may read it: 650-870 ms
+   * on the Homatics, with the app's memory map locked, so every thread of the app that touches new
+   * memory stood still (the main thread among them) for a picture that came too late to be used.
+   */
+  static boolean copyIsSlow(int pixels) {
+    return pixels >= slowCopyPixels;
+  }
+
+  static void noteCopyTime(int pixels, long tookMs) {
+    if (tookMs < SLOW_COPY_MS || pixels <= 0 || pixels >= slowCopyPixels) return;
+    slowCopyPixels = pixels;
+    Log.i(TAG, "copying the last frame took " + tookMs + " ms at " + pixels
+        + " pixels: not asked for again at this size");
+  }
+
+  static void forgetCopyTimes() {
+    slowCopyPixels = Integer.MAX_VALUE;
+  }
+
+  private Handler captureWorker() {
+    if (captureWorker == null) {
+      captureThread = new HandlerThread("VesperZapCapture");
+      captureThread.start();
+      captureWorker = new Handler(captureThread.getLooper());
+    }
+    return captureWorker;
   }
 
   private void cancelWarmCapture(boolean forgetFrame) {
@@ -421,12 +466,7 @@ public final class NativeVideoSurface implements MethodChannel.MethodCallHandler
     if (captureInFlight) { scheduleWarmCapture(1500); return; }
     final Surface target = view.getHolder().getSurface();
     if (target == null || !target.isValid()) { scheduleWarmCapture(1500); return; }
-    if (captureWorker == null) {
-      captureThread = new HandlerThread("VesperZapCapture");
-      captureThread.start();
-      captureWorker = new Handler(captureThread.getLooper());
-    }
-    final Handler worker = captureWorker;
+    final Handler worker = captureWorker();
     final long epoch = frameEpoch;
     final long capturedAt = SystemClock.uptimeMillis();
     final float scale = Math.min(1f, 720f / Math.max(width, height));

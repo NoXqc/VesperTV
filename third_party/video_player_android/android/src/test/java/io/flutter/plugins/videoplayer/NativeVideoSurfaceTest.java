@@ -54,7 +54,10 @@ public class NativeVideoSurfaceTest {
     when(exo.getVideoSize()).thenReturn(new VideoSize(3840, 2160));
   }
   @After
-  public void tearDown() { surface.dispose(); }
+  public void tearDown() {
+    surface.dispose();
+    NativeVideoSurface.forgetCopyTimes();
+  }
   private Object invoke(String name, Object arguments) {
     MethodChannel.Result result = mock(MethodChannel.Result.class);
     surface.onMethodCall(new MethodCall(name, arguments), result);
@@ -327,6 +330,46 @@ public class NativeVideoSurfaceTest {
       swapListener().onPlaybackStateChanged(Player.STATE_READY);
       verify(result).success(any());
     }
+    surface.onPlayerDisposed(3L);
+    player.dispose();
+  }
+
+  @Test
+  public void aSlowCopyIsNotAskedForAgainAtThatSizeOrLarger() {
+    NativeVideoSurface.noteCopyTime(1920 * 1080, 40); // a fast box
+    assertFalse(NativeVideoSurface.copyIsSlow(3840 * 2160));
+    NativeVideoSurface.noteCopyTime(0, 900); // size not known: nothing learned
+    assertFalse(NativeVideoSurface.copyIsSlow(0));
+    assertFalse(NativeVideoSurface.copyIsSlow(3840 * 2160));
+    NativeVideoSurface.noteCopyTime(3840 * 2160, 742); // the Homatics
+    assertTrue(NativeVideoSurface.copyIsSlow(3840 * 2160));
+    assertFalse(NativeVideoSurface.copyIsSlow(1920 * 1080));
+    assertFalse(NativeVideoSurface.copyIsSlow(0));
+  }
+
+  @Test
+  @org.robolectric.annotation.LooperMode(org.robolectric.annotation.LooperMode.Mode.PAUSED)
+  public void aZapStartsAtOnceWhereTheCopyIsSlow() {
+    VideoPlayer player = nativePlayer();
+    invoke("setRect", Map.of("left", 10, "top", 20, "width", 558, "height", 314));
+    // Robolectric has no valid hardware plane; supply one so the copy would be asked for.
+    android.view.SurfaceView shown = mock(android.view.SurfaceView.class);
+    SurfaceHolder holder = mock(SurfaceHolder.class);
+    android.view.Surface output = mock(android.view.Surface.class);
+    when(shown.getHolder()).thenReturn(holder);
+    when(holder.getSurface()).thenReturn(output);
+    when(output.isValid()).thenReturn(true);
+    Object real = org.robolectric.util.ReflectionHelpers.getField(surface, "view");
+    org.robolectric.util.ReflectionHelpers.setField(surface, "view", shown);
+    NativeVideoSurface.noteCopyTime(3840 * 2160, 742);
+    clearInvocations(exo);
+    zap(mock(MethodChannel.Result.class), "next");
+    // No looper advance: neither the copy nor its 80 ms are waited for.
+    verify(exo).setMediaSource(any());
+    Map<?, ?> diagnostics = (Map<?, ?>) invoke("diagnostics", null);
+    assertEquals("not asked for: slow on this box at this size", diagnostics.get("zapCapture"));
+    assertEquals(true, diagnostics.get("zapCover"));
+    org.robolectric.util.ReflectionHelpers.setField(surface, "view", real);
     surface.onPlayerDisposed(3L);
     player.dispose();
   }
