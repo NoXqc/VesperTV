@@ -268,6 +268,16 @@ final List<_AiSetting> _aiSettings = [
       (b, on) => b.prefs.setMatchResolution(on),
       androidOnly: true),
   _switch(
+      'dolby_vision_7',
+      'playback',
+      'Blu-ray films in Dolby Vision',
+      'Plays Dolby Vision profile 7 movies and episodes (4K Blu-ray copies) as '
+          'profile 8.1. Needs a Dolby Vision box and TV; from the next film.',
+      (b) => b.storage.getDolbyVision7(), (b, on) async {
+    await b.storage.setDolbyVision7(on);
+    VodBuffering.dolbyVision7 = on;
+  }, androidOnly: true),
+  _switch(
       'data_pool',
       'playback',
       'Data pool',

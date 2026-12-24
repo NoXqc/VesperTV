@@ -95,6 +95,13 @@ public abstract class VideoAsset {
     return false;
   }
 
+  /**
+   * VesperTV patch: the player draws on a surface of its own, where the TV can switch to Dolby
+   * Vision: a Blu-ray film may be converted for it (DolbyVisionProfile7), when Dart asked for that
+   * in the headers. Before {@link #getMediaSourceFactory}.
+   */
+  public void convertDolbyVision() {}
+
   /** VesperTV patch: the MediaItem's start position (a resume), see HttpVideoAsset. */
   static final String START_MS_EXTRA = "vesper_start_ms";
 

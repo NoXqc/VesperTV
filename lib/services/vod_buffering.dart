@@ -20,20 +20,35 @@ class VodBuffering {
   /// (owner's Homatics, 2026-12-13).
   static const onDemandHeader = 'X-VesperTV-OnDemand';
 
+  /// Another reserved header: this movie / episode may be converted from Dolby
+  /// Vision profile 7 (a Blu-ray copy) to 8.1, when the box and the TV can
+  /// show that (DolbyVisionProfile7). Only with [dolbyVision7] on.
+  static const dolbyVision7Header = 'X-VesperTV-Dolby7';
+
+  /// Settings > Playback > Movies & TV Shows > Blu-ray films in Dolby Vision
+  /// (off by default). Set from [StorageService.getDolbyVision7] at startup
+  /// and on change.
+  static bool dolbyVision7 = false;
+
   /// [headers] plus [onDemandHeader] for a movie / episode on Android; its
   /// value is where the player starts ([startMs], a resume), so it loads
   /// once there instead of 5 s at 0:00 first. Null = no hint: a resume point
   /// saved as a fraction (Trakt / Simkl) is only known once the length is.
+  /// Plus [dolbyVision7Header] when its switch is on.
   static Map<String, String> withOnDemandHint(
       Map<String, String> headers, Channel channel,
       {int? startMs = 0}) {
     if (kIsWeb ||
         defaultTargetPlatform != TargetPlatform.android ||
-        startMs == null ||
+        (startMs == null && !dolbyVision7) ||
         !appliesTo(channel)) {
       return headers;
     }
-    return {...headers, onDemandHeader: '${startMs < 0 ? 0 : startMs}'};
+    return {
+      ...headers,
+      if (startMs != null) onDemandHeader: '${startMs < 0 ? 0 : startMs}',
+      if (dolbyVision7) dolbyVision7Header: '1',
+    };
   }
 
   /// Settings > Playback > Live buffer, in ms (0 = off). Set from

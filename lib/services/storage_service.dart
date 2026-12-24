@@ -2836,6 +2836,12 @@ class StorageService {
   Future<void> setReadAheadIptv(bool on) =>
       _prefs.setBool(AppConstants.keyReadAheadIptv, on);
 
+  /// See [AppConstants.keyDolbyVision7]. Off unless turned on.
+  bool getDolbyVision7() =>
+      _prefs.getBool(AppConstants.keyDolbyVision7) ?? false;
+  Future<void> setDolbyVision7(bool on) =>
+      _prefs.setBool(AppConstants.keyDolbyVision7, on);
+
   int getLiveRewindMinutes() =>
       _prefs.getInt(AppConstants.keyLiveRewindMinutes) ?? 30;
   Future<void> setLiveRewindMinutes(int minutes) =>
@@ -3846,6 +3852,8 @@ class StorageService {
     AppConstants.keyPlayerArrows,
     AppConstants.keyReadAhead,
     AppConstants.keyReadAheadIptv,
+    // This box's decoders and its TV.
+    AppConstants.keyDolbyVision7,
     // The room for the copy differs from one device to the next.
     AppConstants.keyLiveRewindMinutes,
     // What this box's graphics can draw.

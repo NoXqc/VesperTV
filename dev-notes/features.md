@@ -3150,3 +3150,12 @@ Owner: "Can you match the others themes gold accent with the filaments gold. It 
 - Eclipse next to it: 33 apart in CIELAB (17 with the old gold), though the hues are closer; focus_style_test measures that.
 - Frost mixes its background from the theme colour with fixed brightness and capped strength: 6 degrees warmer, no brighter.
 - Shared Dart (every platform).
+
+## Blu-ray films in Dolby Vision (2026-12-23, Claude, `claude/dolby-vision`)
+
+Settings > Playback > Movies & TV Shows (Android, off by default, device-only `vesper_dolby_vision_7`): a
+Dolby Vision profile 7 movie or episode (a 4K Blu-ray copy, MKV / MP4) plays as profile 8.1 on a box with a
+profile 8 decoder and none for 7, on a Dolby Vision TV. Anything unexpected = HDR10 as before. Apple 18+
+does it with AetherEngine; computers: no. How it works, what was checked and what only a box can show:
+dev-notes/dolby-vision-profile7.md. Tests: dolby_vision_7_test (Dart), DolbyVisionRpuTest,
+DolbyVisionProfile7Test, DolbyVisionPlaybackTest (native). Not run on a box yet.

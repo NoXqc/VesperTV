@@ -74,6 +74,8 @@ final class StreamStats implements TransferListener {
   @Nullable volatile String streamUid;
   /** Big movie files: several connections + a memory ring (HttpVideoAsset, progressive only). */
   @Nullable volatile ReadAhead readAhead;
+  /** Blu-ray films in Dolby Vision: set before the player is built; null when not asked for. */
+  @Nullable volatile DolbyVisionProfile7.Status dolby;
   /** Live pause & rewind: the rolling copy of a live stream (HttpVideoAsset, progressive only). */
   @Nullable volatile Timeshift timeshift;
 

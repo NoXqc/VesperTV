@@ -1,7 +1,7 @@
 # Licensing of this folder
 
 This folder started as a copy of Flutter's `video_player_android` 2.12.2 plugin and has been
-changed a great deal for VesperTV. Two licenses apply here:
+changed a great deal for VesperTV. These licenses apply here:
 
 - **Flutter's original code** stays under the BSD 3-clause license in [LICENSE](LICENSE)
   (Copyright 2013 The Flutter Authors). The unchanged original is available from
@@ -13,6 +13,9 @@ changed a great deal for VesperTV. Two licenses apply here:
   (`TsSplice`), live pause and rewind (`Timeshift`), reconnects, read-ahead, the MKV fixes,
   Atmos / DTS / passthrough audio, subtitles, DRM, stats, Multiview tiles, the native video surface
   and every change to Flutter's own files.
+- **`DolbyVisionRpu.java`** is a Java version of parts of
+  [libdovi](https://github.com/quietvoid/dovi_tool) (MIT License, Copyright (c) 2026 quietvoid): its
+  notice is in the file. The test RPUs in `android/src/test/resources/dovi` are libdovi's too.
 
 How to tell them apart:
 

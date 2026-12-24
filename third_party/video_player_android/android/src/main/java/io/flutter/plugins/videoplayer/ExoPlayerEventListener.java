@@ -98,6 +98,58 @@ public abstract class ExoPlayerEventListener implements Player.Listener {
     onDemand = on;
   }
 
+  // VesperTV: a Blu-ray film played as Dolby Vision 8.1 (DolbyVisionProfile7). A decoder that
+  // refuses it, or takes it and never shows a picture, gets the film as it was (HDR10), where it
+  // stopped; the viewer never sees an error for it.
+  private static final long DOLBY_CHECK_MS = 2000;
+  /** No picture for this long with seconds of film buffered = the decoder shows none. */
+  private static final long DOLBY_NO_PICTURE_MS = 8000;
+  private static final long DOLBY_BUFFERED_MS = 3000;
+  @Nullable private DolbyVisionProfile7.Status dolby;
+  private long dolbyStuckSinceMs = C.TIME_UNSET;
+  private final Runnable dolbyCheck = this::checkDolbyPicture;
+
+  void watchDolbyVision(@Nullable DolbyVisionProfile7.Status status) {
+    dolby = status;
+    dolbyStuckSinceMs = C.TIME_UNSET;
+    mainHandler.removeCallbacks(dolbyCheck);
+    if (status != null) mainHandler.postDelayed(dolbyCheck, DOLBY_CHECK_MS);
+  }
+
+  private void checkDolbyPicture() {
+    DolbyVisionProfile7.Status status = dolby;
+    if (status == null) return;
+    // Not a profile 7 film, or one left as it was: nothing to watch.
+    if (exoPlayer.getPlaybackState() == Player.STATE_READY && !status.isConverting()) return;
+    androidx.media3.exoplayer.DecoderCounters counters = exoPlayer.getVideoDecoderCounters();
+    if (counters != null) counters.ensureUpdated();
+    // Frames skipped without a surface count: the decoder made them.
+    if (counters != null
+        && counters.renderedOutputBufferCount
+                + counters.skippedOutputBufferCount
+                + counters.droppedBufferCount
+            > 0) {
+      return;
+    }
+    boolean fed = status.isConverting()
+        && counters != null
+        && counters.queuedInputBufferCount > 0
+        && exoPlayer.getTotalBufferedDuration() >= DOLBY_BUFFERED_MS;
+    long now = SystemClock.elapsedRealtime();
+    if (!fed) {
+      dolbyStuckSinceMs = C.TIME_UNSET;
+    } else if (dolbyStuckSinceMs == C.TIME_UNSET) {
+      dolbyStuckSinceMs = now;
+    } else if (now - dolbyStuckSinceMs >= DOLBY_NO_PICTURE_MS
+        && status.refuse("the decoder showed no picture")) {
+      markResumePoint();
+      exoPlayer.stop();
+      scheduleRecovery();
+      return;
+    }
+    mainHandler.postDelayed(dolbyCheck, DOLBY_CHECK_MS);
+  }
+
   /**
    * A movie / episode that reached ENDED before its end: seekable, and either its length is
    * unknown or the position is more than 10 s short of it. An unknown length that really ended
@@ -365,6 +417,7 @@ public abstract class ExoPlayerEventListener implements Player.Listener {
     mainHandler.removeCallbacks(initializationFallback);
     mainHandler.removeCallbacks(recover);
     mainHandler.removeCallbacks(frozenVideoCheck);
+    mainHandler.removeCallbacks(dolbyCheck);
   }
 
   private boolean hasValidDuration() {
@@ -536,6 +589,12 @@ public abstract class ExoPlayerEventListener implements Player.Listener {
 
   @Override
   public void onPlayerError(@NonNull final PlaybackException error) {
+    if (dolby != null && dolby.refuseAfter(error)) {
+      // Once per film: from here on it is the film as it was.
+      markResumePoint();
+      scheduleRecovery();
+      return;
+    }
     if (finiteMode) {
       long at = exoPlayer.getCurrentPosition();
       if (!isGoneError(error) && exoPlayer.isCurrentMediaItemSeekable() && allowRetry()) {

@@ -120,6 +120,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
       unawaited(VodBuffering.setLiveBufferDefault(_storage.getLiveBufferMs()));
       VodBuffering.readAhead = _storage.getReadAhead();
       VodBuffering.readAheadIptv = _storage.getReadAheadIptv();
+      VodBuffering.dolbyVision7 = _storage.getDolbyVision7();
       LiveTimeshift.minutes = _storage.getLiveRewindMinutes();
       SkipStep.seconds = _storage.getSkipSeconds();
     } catch (_) {
