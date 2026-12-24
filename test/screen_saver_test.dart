@@ -353,6 +353,7 @@ void main() {
   group('it starts by itself', () {
     late DateTime clock;
     FamilyShowStarter? starter;
+    late FamilyAwake awake;
     late int shows;
     var idle = 10;
     setUp(() {
@@ -372,7 +373,7 @@ void main() {
           navigatorKey: navigator, home: const Scaffold(body: SizedBox())));
       final from = await album(tester, 0);
       // Here, not in setUp: its futures belong to the test's own time.
-      final awake = FamilyAwake(
+      awake = FamilyAwake(
           set: (on) async => screen.add(on),
           isOn: () async => screen.isNotEmpty && screen.last,
           playing: () => BoxInUse.playerOpen?.call() ?? false);
@@ -424,10 +425,26 @@ void main() {
       await begin(tester, () => art);
       await later(tester, const Duration(minutes: 11));
       expect((art.looks, shows), (1, 0));
+      expect(screen.last, isTrue, reason: 'the TV stays on meanwhile');
       BoxInUse.playerOpen = () => true;
       art.wait!.complete();
       await tester.pump();
       expect(shows, 0);
+      expect(awake.held, isFalse);
+      expect(screen.last, isTrue, reason: 'the player has the TV on now');
+      end();
+    });
+
+    testWidgets('a key while the pictures load: nothing comes, the TV let go',
+        (tester) async {
+      final art = _Art(folder, [film('One')])..wait = Completer();
+      await begin(tester, () => art);
+      await later(tester, const Duration(minutes: 11));
+      expect((art.looks, shows, awake.held), (1, 0, true));
+      idle = 30; // as a key does: it isn't due any more
+      art.wait!.complete();
+      await tester.pump();
+      expect((shows, awake.held), (0, false));
       expect(screen.last, isFalse);
       end();
     });

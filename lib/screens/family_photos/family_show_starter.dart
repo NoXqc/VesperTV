@@ -267,7 +267,8 @@ class FamilyShowStarter with WidgetsBindingObserver {
   /// One look every [every].
   @visibleForTesting
   Future<void> look() async {
-    if (_looking || _over) return;
+    // While the pictures come the TV is held on, whatever the rules say.
+    if (_looking || _over || _getting) return;
     _looking = true;
     try {
       var r = rules();
