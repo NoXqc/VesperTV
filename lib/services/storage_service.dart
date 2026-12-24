@@ -1064,8 +1064,13 @@ class StorageService {
   Future<void> setLauncherLive(bool value) =>
       _prefs.setBool(AppConstants.keyLauncherLive, value);
   String? getLauncherState() => _prefs.getString(AppConstants.keyLauncherState);
-  Future<void> setLauncherState(String json) =>
-      _prefs.setString(AppConstants.keyLauncherState, json);
+
+  /// Unchanged = nothing written: the launcher rows are gone through every
+  /// few minutes while a game is on.
+  Future<void> setLauncherState(String json) async {
+    if (getLauncherState() == json) return;
+    await _prefs.setString(AppConstants.keyLauncherState, json);
+  }
 
   /// Show key (`playlistId:seriesId`) -> {after: episode id, next: the
   /// following episode's channel JSON}. See [AppConstants.keyNextEpisodes].
@@ -3616,8 +3621,16 @@ class StorageService {
 
   Future<void> clearResumeFraction(String channelId) =>
       _prefs.remove(_fractionKey(channelId));
-  Future<void> setLastDuration(String channelId, int milliseconds) =>
-      _prefs.setInt(_durationKey(channelId), milliseconds);
+
+  /// Unchanged = nothing written: a movie hands in its length with every
+  /// position, each 5 s. The position itself is always written, at once.
+  Future<void> setLastDuration(String channelId, int milliseconds) async {
+    final key = _durationKey(channelId);
+    if (_prefs.get(key) case final int saved when saved == milliseconds) {
+      return;
+    }
+    await _prefs.setInt(key, milliseconds);
+  }
 
   /// Fraction watched (0.0-1.0), or null when there's nothing to compute
   /// one from — no saved position, or duration was never recorded (e.g.
