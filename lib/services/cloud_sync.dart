@@ -15,6 +15,7 @@ import 'device_transfer.dart' show TransferError, TransferException;
 import 'phone_pairing_service.dart' show kRelayAppHeaders;
 import 'sync_merge.dart';
 import 'sync_profile_match.dart';
+import 'tuliprox.dart' show Tuliprox;
 import '../utils/constants.dart';
 
 /// Cloud sync: no account, no login (owner policy). Devices that share a
@@ -367,6 +368,20 @@ class SyncServer {
   static Future<Map<String, String>> Function(SyncServer server, {bool fresh})?
       authFor;
 
+  /// Where a Tuliprox says it keeps the sync now, set by the app: asked when
+  /// a sync saved on its old path ([Tuliprox.oldSyncRoutes]) finds nothing
+  /// there. Tuliprox 3.4.0 (2026-12-20) took that path away. Null = it
+  /// doesn't say.
+  static Future<String?> Function(SyncServer server)? rootFor;
+
+  /// [root], a Tuliprox's old path read as its new one: the same sync.
+  /// The note that moves the devices ([SyncEngine.homeNote]) keeps the old
+  /// one, and sent each device that had changed over straight back.
+  String get _place => tuliprox && root.endsWith(Tuliprox.oldSyncRoutes)
+      ? root.replaceRange(root.length - Tuliprox.oldSyncRoutes.length, null,
+          Tuliprox.syncRoutes)
+      : root;
+
   /// A Dispatcharr's `root` is saved as `dispatcharr:<base>` (not a web
   /// address): a build from before Dispatcharr sync then drops the note
   /// that sends the devices there ([fromJson] gives null) and stays on the
@@ -420,7 +435,7 @@ class SyncServer {
   @override
   bool operator ==(Object other) =>
       other is SyncServer &&
-      other.root == root &&
+      other._place == _place &&
       other.tuliprox == tuliprox &&
       other.dispatcharr == dispatcharr &&
       other.base == base &&
@@ -429,7 +444,7 @@ class SyncServer {
 
   @override
   int get hashCode =>
-      Object.hash(root, tuliprox, dispatcharr, base, user, pass);
+      Object.hash(_place, tuliprox, dispatcharr, base, user, pass);
 
   /// For logs: never the login.
   @override
@@ -496,6 +511,7 @@ class SyncClient {
       String? root,
       this.auth = const {},
       this.reauth,
+      this.findRoot,
       this.appData = false,
       this.tuliprox = false,
       Duration? settle})
@@ -513,8 +529,13 @@ class SyncClient {
   final String? label;
   final http.Client _http;
 
-  /// The address the sync's routes sit under ([SyncServer.root]).
-  final String root;
+  /// The address the sync's routes sit under ([SyncServer.root], or where
+  /// [findRoot] found them).
+  String root;
+
+  /// [SyncServer.rootFor] for a sync saved on a Tuliprox's old path: asked
+  /// once, when that path answers "not here" ([_onNewPath]).
+  Future<String?> Function()? findRoot;
 
   /// [SyncServer.authFor]'s headers, on every request (renewed by
   /// [reauth]).
@@ -572,6 +593,7 @@ class SyncClient {
           .replaceAll('=', '');
     }
     final authFor = SyncServer.authFor;
+    final rootFor = SyncServer.rootFor;
     final appData = server != null && server.dispatcharr;
     if (server != null && server.tuliprox && appVersion == null) {
       try {
@@ -597,6 +619,12 @@ class SyncClient {
             ? () async => authFor == null
                 ? const <String, String>{}
                 : await authFor(server, fresh: true)
+            : null,
+        findRoot: rootFor != null &&
+                server != null &&
+                server.tuliprox &&
+                server.root.endsWith(Tuliprox.oldSyncRoutes)
+            ? () => rootFor(server)
             : null);
   }
 
@@ -684,6 +712,7 @@ class SyncClient {
       return SyncRemote(version, null);
     }
     if (res.statusCode != 200 || version == null) {
+      _logRefusal(res, 'the read');
       throw const TransferException(TransferError.unreachable);
     }
     return SyncRemote(version, await _open(res.bodyBytes, version));
@@ -726,6 +755,7 @@ class SyncClient {
       case 507:
         throw const TransferException(TransferError.tooBig);
       default:
+        _logRefusal(res, 'the upload');
         throw const TransferException(TransferError.unreachable);
     }
   }
@@ -1123,9 +1153,46 @@ class SyncClient {
     return m == null ? null : int.parse(m.group(1)!);
   }
 
+  /// An answer this app has no use for: the Send log said only
+  /// "unreachable" for a server that did answer (uzumaki, LOG-PQTTZY).
+  void _logRefusal(http.Response res, String what) =>
+      debugPrint('Sync: ${Uri.tryParse(root)?.host ?? '?'} answered '
+          '${res.statusCode} to $what');
+
+  /// [res] is a Tuliprox's answer on its old sync path. "Not here" (404 to
+  /// a read; its web part says 405 to the rest) = the path is gone, or it
+  /// holds no copy yet: the same request again where the server says it
+  /// keeps the sync now. A new path in trouble (5xx) leaves things as they
+  /// were.
+  Future<http.Response> _onNewPath(
+      http.Response res, Future<http.Response> Function() send) async {
+    final find = findRoot;
+    if (find == null || (res.statusCode != 404 && res.statusCode != 405)) {
+      return res;
+    }
+    findRoot = null;
+    String? now;
+    try {
+      now = await find();
+    } catch (_) {
+      // The answer stands.
+    }
+    if (now == null || now == root) return res;
+    final old = root;
+    root = now;
+    final there = await send().timeout(_timeout);
+    if (there.statusCode >= 500) {
+      root = old;
+      return res;
+    }
+    debugPrint('Sync: nothing on ${Tuliprox.oldSyncRoutes}, on '
+        '${Tuliprox.syncRoutes} now (${Uri.tryParse(root)?.host ?? '?'})');
+    return there;
+  }
+
   Future<http.Response> _call(Future<http.Response> Function() send) async {
     try {
-      var res = await send().timeout(_timeout);
+      var res = await _onNewPath(await send().timeout(_timeout), send);
       final again = reauth;
       if (again != null) {
         // A Tuliprox token that ran out (a server restart, a long sleep):
@@ -1147,6 +1214,7 @@ class SyncClient {
         }
       }
       if (res.statusCode == 429) {
+        _logRefusal(res, 'a request (too many in an hour)');
         throw const TransferException(TransferError.unreachable);
       }
       if (res.statusCode == 403 &&

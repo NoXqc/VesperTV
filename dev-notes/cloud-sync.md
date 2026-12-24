@@ -333,6 +333,20 @@ Found through `GET /api/v1/me/capabilities` (`vesper_sync`, `vesper_sync_path`),
   with only the old names. The next round failing on the new root puts the old one back and syncs again there
   (`_renamedFrom`, log `... failed, back on ...`); one round going through confirms it. Tests:
   tuliprox_sync_server_test (+6), tuliprox_sync_rename_test (5).
+- **Tuliprox 3.4.0 (stable, 2026-12-20) removed the old path (uzumaki, LOG-PQTTZY, 2026-12-24, `claude/family-photos`):**
+  every sync moved to a Tuliprox before 2026-12-10 stopped with "isn't reachable" once its server was updated. Two faults
+  of ours. (1) The rename above never lasted: the sync's own note (`vesper_sync_home`) holds the old root, so
+  `movedElsewhere` sent a device that had just changed over straight back ("following the sync to Tuliprox on ..." in the
+  same second), giving up its place on the way. The old and the new path of one Tuliprox are now the same `SyncServer`
+  (`_place`, == and hashCode). (2) The rename was only asked after a sync that went through, which the old path no longer
+  gives: there the web part answers 404 to a read (= "no copy yet", so the app sent everything) and 405 to the upload.
+  `SyncClient.findRoot` (`SyncServer.rootFor`, set by CloudSyncService): 404 / 405 on the old path = ask the capabilities
+  once and send the same request to the new path; a 5xx there leaves things as they were. It covers every request
+  (devices, leave, reset, a shared profile's link with the old root); `renameTuliproxRoot` then saves the household's new
+  root as before. Nothing changes for our relay, a Dispatcharr, or a Tuliprox already on the new path. Send log: `Sync:
+  nothing on /api/v1/me/vesper-sync, on /api/v1/me/sync now`, and `Sync: <host> answered <code> to the upload / the read`
+  for an answer that used to say only "unreachable". Tests: tuliprox_sync_old_path_test (7, a stand-in server; 6 fail on the
+  old code). Not run against a real 3.4.0. **The old names stay in the app** for servers from before 2026-12-10.
 
 ## Sync on the viewer's Dispatcharr (Claude, 2026-12-02, `claude/dispatcharr-sync`)
 Owner (screenshot of Dispatcharr's User > App Data tab): "Can we somehow transfer sync to Dispatcharr server too ?". AMD asked

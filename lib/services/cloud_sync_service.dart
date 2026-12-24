@@ -210,6 +210,7 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
         _profileStore = profileStore {
     AppLog.syncSection = diagnostics;
     SyncServer.authFor ??= _tuliproxAuth;
+    SyncServer.rootFor ??= _tuliproxRoot;
   }
 
   /// A sync kept on a Tuliprox signs in as its playlist user.
@@ -219,6 +220,14 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
           ? Tuliprox.instance
               .syncAuth(server.base, server.user, server.pass, fresh: fresh)
           : Future.value(const <String, String>{});
+
+  /// Where the Tuliprox [server] keeps its user's sync now.
+  static Future<String?> _tuliproxRoot(SyncServer server) async {
+    if (!server.tuliprox) return null;
+    final routes =
+        await tuliproxSyncRoutes(server.base, server.user, server.pass);
+    return routes == null ? null : Tuliprox.syncRootOf(server.base, routes);
+  }
 
   final StorageService _storage;
   SyncStore? _store;
@@ -1174,6 +1183,8 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   /// (`sync` + `sync_path` in its capabilities), after the new path answered
   /// for this sync; the next sync failing there puts the old one back
   /// ([syncNow]). Asked at most every 6 h; never with only the old names.
+  /// Only after a sync that went through: on a server without the old path
+  /// (3.4.0+) [SyncClient.findRoot] finds the new one first.
   @visibleForTesting
   Future<void> renameTuliproxRoot() async {
     final engine = await _ensureEngine();
