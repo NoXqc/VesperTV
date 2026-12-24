@@ -354,10 +354,18 @@ class PerfDiagnostics {
   /// single message of its own: Dart work in pieces of 100-250 ms never shows
   /// as a `MainStall:`, but Android's queue (its answers, the menus' next
   /// frame) moves one step per piece. A long wait has that work named.
+  ///
+  /// Naming costs a stack trace per async call, on a box that is busy already:
+  /// [_queueArmsMax] times 2 minutes a run, no more.
   static void queueWaited(int ms) {
     if (ms > _queueWaitMs) _queueWaitMs = ms;
-    if (ms >= _stallMs) SlowCalls.arm();
+    if (ms < _stallMs || SlowCalls.armed || _queueArms >= _queueArmsMax) return;
+    _queueArms++;
+    SlowCalls.arm();
   }
+
+  static const _queueArmsMax = 5;
+  static int _queueArms = 0;
 
   /// `AndroidQueue:` for a window whose longest wait was [waitMs].
   @visibleForTesting
