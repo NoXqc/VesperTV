@@ -448,6 +448,35 @@ void main() {
       expect(manager.liveGroupOf(channel('RDS')), 'SPORTS');
     });
 
+    test('counts are what each group lists: merged, moved and copied together',
+        () async {
+      final s = manager.editorSession('p')!;
+      final next = PlaylistEdits.fromJson(s.edits.toJson());
+      next.groupNames['SPORTS'] = 'Everything';
+      next.groupNames['NEWS'] = 'Everything';
+      await s.saveEdits(next);
+      await manager.createUserGroup('Picks');
+      await manager.placeChannels(
+          [channel('CNN')], const GroupRef.provider('q', 'UK'),
+          copy: false);
+      await manager.placeChannels([channel('CP24')], const GroupRef.own('Picks'),
+          copy: false);
+      await manager.placeChannels(
+          [channel('ESPN')], const GroupRef.provider('p', 'Everything'),
+          copy: true);
+      for (final (id, group, n) in [
+        ('p', 'Everything', 3),
+        ('p', 'SPORTS', 0),
+        ('p', 'NEWS', 0),
+        ('q', 'SPORTS', 1),
+        ('q', 'UK', 2),
+      ]) {
+        expect(manager.liveGroupCount(id, group), n, reason: '$id $group');
+        if (n > 0) expect(names(id, group), hasLength(n));
+      }
+      expect(manager.liveGroupCount(null, 'Picks'), 1);
+    });
+
     test('an unavailable destination is refused', () async {
       expect(
           () => manager.placeChannels(

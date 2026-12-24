@@ -89,8 +89,8 @@ void main() {
           '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s, '
           'max memory ${ProcessInfo.maxRss >> 20} MB');
     }
-    final movies = await catalog.categoryCounts('vod_channels');
-    final shows = await catalog.categoryCounts('series_items');
+    final movies = await catalog.categoryCounts('vod_channels', ['bench']);
+    final shows = await catalog.categoryCounts('series_items', ['bench']);
     debugPrint('Bench: saved ${movies.values.fold(0, (a, b) => a + b)} '
         'movies in ${movies.length} categories, '
         '${shows.values.fold(0, (a, b) => a + b)} shows in ${shows.length}');

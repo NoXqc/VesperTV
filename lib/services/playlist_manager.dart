@@ -4856,17 +4856,20 @@ class PlaylistManager extends ChangeNotifier {
       final sw = Stopwatch()..start();
       final out = <String, int>{};
       for (final s in _enabledSessionsSortedFor('tv')) {
+        // By the provider's own title first, each title's key made once: a
+        // key per channel was most of the count.
+        final plain = <String, int>{};
         for (final c in _flatPlaced(s, s.visibleChannels(category: 'tv'))) {
           final own = _myGroups.groupOf(c.id);
           final to = own == null ? _myGroups.providerMoveOf(c.id) : null;
-          final key = own != null
-              ? _countKey(null, own)
-              : to != null
-                  ? _countKey(to.playlistId, to.title)
-                  // The group's shown title: groups renamed or merged in
-                  // the playlist editor showed 0 (Discord, 2026-11-19).
-                  : _countKey(s.profile.id, s.edits.groupTitle(c.group));
-          out[key] = (out[key] ?? 0) + 1;
+          if (own == null && to == null) {
+            plain[c.group] = (plain[c.group] ?? 0) + 1;
+          } else {
+            final key = own != null
+                ? _countKey(null, own)
+                : _countKey(to!.playlistId, to.title);
+            out[key] = (out[key] ?? 0) + 1;
+          }
           if (_myGroups.copies.isNotEmpty) {
             for (final r in _myGroups.copiesOf(c.id)) {
               final k = _countKey(r.playlistId, r.title);
@@ -4874,6 +4877,12 @@ class PlaylistManager extends ChangeNotifier {
             }
           }
         }
+        plain.forEach((title, n) {
+          // The group's shown title: groups renamed or merged in the
+          // playlist editor showed 0 (Discord, 2026-11-19).
+          final key = _countKey(s.profile.id, s.edits.groupTitle(title));
+          out[key] = (out[key] ?? 0) + n;
+        });
       }
       PerfDiagnostics.part('counts', sw.elapsedMicroseconds);
       return out;
