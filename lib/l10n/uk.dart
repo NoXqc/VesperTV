@@ -7401,6 +7401,8 @@ const Map<String, String> kUk = {
   "Hey sunshine": "Привіт, сонечко",
   "Hey legend": "Привіт, легендо",
   "On their TV: Family photos > Settings > Let someone send photos. Type the six digits it shows.": "На їхньому телевізорі: Сімейні фото > Налаштування > Дозволити комусь надсилати фото. Введіть шість цифр, які він показує.",
+  "Redraw the whole TV screen on every change": "Перемальовувати весь екран ТВ за кожної зміни",
+  "Off by default: the TV screen only redraws when something on it changed, so the remote answers faster. Turn it on if the guide, the preview or the tabs keep showing something old, and send us a log. Applies at once. This device only.": "Типово вимкнено: екран ТВ перемальовується лише тоді, коли на ньому щось змінилося, тож пульт реагує швидше. Увімкніть, якщо програма передач, попередній перегляд або вкладки й далі показують щось старе, і надішліть нам журнал. Застосовується одразу. Лише на цьому пристрої.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

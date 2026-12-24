@@ -7583,6 +7583,8 @@ const Map<String, String> kPt = {
   "Hey sunshine": "Olá, raio de sol",
   "Hey legend": "Olá, lenda",
   "On their TV: Family photos > Settings > Let someone send photos. Type the six digits it shows.": "Na TV deles: Fotos de família > Definições > Deixar alguém enviar fotos. Escreve os seis dígitos que aparecem.",
+  "Redraw the whole TV screen on every change": "Redesenhar todo o ecrã de TV a cada alteração",
+  "Off by default: the TV screen only redraws when something on it changed, so the remote answers faster. Turn it on if the guide, the preview or the tabs keep showing something old, and send us a log. Applies at once. This device only.": "Desligado por predefinição: o ecrã de TV só é redesenhado quando algo nele mudou, para que o comando responda mais depressa. Liga-o se o guia, a pré-visualização ou os separadores continuarem a mostrar algo antigo, e envia-nos um registo. Aplica-se de imediato. Só neste dispositivo.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

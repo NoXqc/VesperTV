@@ -7545,6 +7545,8 @@ const Map<String, String> kEl = {
   "Hey sunshine": "Γεια σου, ηλιαχτίδα",
   "Hey legend": "Γεια σου, θρύλε",
   "On their TV: Family photos > Settings > Let someone send photos. Type the six digits it shows.": "Στην τηλεόρασή τους: Οικογενειακές φωτογραφίες > Ρυθμίσεις > Επιτρέψτε σε κάποιον να στέλνει φωτογραφίες. Πληκτρολογήστε τα έξι ψηφία που δείχνει.",
+  "Redraw the whole TV screen on every change": "Επανασχεδίαση όλης της οθόνης TV σε κάθε αλλαγή",
+  "Off by default: the TV screen only redraws when something on it changed, so the remote answers faster. Turn it on if the guide, the preview or the tabs keep showing something old, and send us a log. Applies at once. This device only.": "Ανενεργό από προεπιλογή: η οθόνη TV επανασχεδιάζεται μόνο όταν κάτι σε αυτήν άλλαξε, ώστε το τηλεχειριστήριο να αποκρίνεται πιο γρήγορα. Ενεργοποιήστε το αν ο οδηγός, η προεπισκόπηση ή οι καρτέλες συνεχίζουν να δείχνουν κάτι παλιό και στείλτε μας ένα αρχείο καταγραφής. Εφαρμόζεται αμέσως. Μόνο σε αυτήν τη συσκευή.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
