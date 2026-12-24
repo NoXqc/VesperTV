@@ -1772,6 +1772,14 @@ class _PlayerScreenState extends State<PlayerScreen>
     _playback.togglePlayPause();
   }
 
+  void _handlePlay() {
+    if (_playback.controller?.value.isPlaying ?? true) {
+      _resetHideTimer();
+    } else {
+      _handlePlayPause();
+    }
+  }
+
   /// The remote's Fast-forward / Rewind skip like the bar's +10 / -10
   /// (owner, 2026-10-28): on a movie, episode or catch-up each press (or
   /// key repeat while held) moves a target that grows 10 s → 30 s → 1 → 2
@@ -2513,14 +2521,14 @@ class _PlayerScreenState extends State<PlayerScreen>
                   const SingleActivator(LogicalKeyboardKey.arrowUp): _handleUp,
                   const SingleActivator(LogicalKeyboardKey.arrowDown):
                       _handleDown,
-                  // Some remotes send a single combined key, others send separate
-                  // Play and Pause keys (e.g. a dedicated Pause button) — bound to
-                  // the same toggle handler either way, since it already checks
-                  // the actual current state rather than assuming.
+                  // Some remotes send a single combined key, others separate
+                  // Play and Pause keys. Play never pauses what plays (GitHub
+                  // #70), as on computers and Apple TV; a Pause key alone
+                  // still has to bring the picture back.
                   const SingleActivator(LogicalKeyboardKey.mediaPlayPause):
                       _handlePlayPause,
                   const SingleActivator(LogicalKeyboardKey.mediaPlay):
-                      _handlePlayPause,
+                      _handlePlay,
                   const SingleActivator(LogicalKeyboardKey.mediaPause):
                       _handlePlayPause,
                   const SingleActivator(LogicalKeyboardKey.mediaFastForward):

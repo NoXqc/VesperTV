@@ -36,6 +36,10 @@ class _Controller extends ZapController {
   bool isVideoTrackSupportAvailable() => false;
   @override
   bool isAudioTrackSupportAvailable() => false;
+  @override
+  Future<void> play() async => value = value.copyWith(isPlaying: true);
+  @override
+  Future<void> pause() async => value = value.copyWith(isPlaying: false);
 }
 
 /// Remote buttons > Player arrows: the full-screen player's arrows on a
@@ -367,6 +371,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);
       expect(find.byType(PlayerSidePanel), findsNothing);
+    });
+  });
+
+  // GitHub #70: a Play key (a TV's own remote, a launcher) paused the
+  // channel that was playing.
+  testWidgets('Play only plays; Play / Pause and Pause still switch',
+      (tester) async {
+    await open(tester, arrows: const {}, check: (playback) async {
+      bool playing() => playback.controller!.value.isPlaying;
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      await playback.controller!.play();
+      await tester.pump();
+      expect(playing(), isTrue);
+      await press(LogicalKeyboardKey.mediaPlay);
+      expect(playing(), isTrue);
+      await press(LogicalKeyboardKey.mediaPause);
+      expect(playing(), isFalse);
+      await press(LogicalKeyboardKey.mediaPlay);
+      expect(playing(), isTrue);
+      await press(LogicalKeyboardKey.mediaPlayPause);
+      expect(playing(), isFalse);
+      await press(LogicalKeyboardKey.mediaPlayPause);
+      expect(playing(), isTrue);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
     });
   });
 }

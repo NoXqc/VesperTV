@@ -178,6 +178,85 @@ void main() {
       expect(players.length, before);
     });
 
+    // GitHub #70 (LOG-ASKVEF, Hisense + Projectivy): the waking TV showed
+    // VesperTV, then Google's home screen, then VesperTV: paused twice.
+    // video_player only plays again what played at its last pause.
+    cbTest('left twice before it was back: plays again, same player',
+        (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      final first = players.last;
+      final before = players.length;
+      playback.noteHidden();
+      await first.pause();
+      now = now.add(const Duration(seconds: 89));
+      playback.noteHidden();
+      now = now.add(const Duration(seconds: 4));
+      await back(tester);
+      expect(players.length, before, reason: 'no reload');
+      expect(playback.controller, same(first));
+      expect(first.value.isPlaying, isTrue, reason: 'no still picture');
+    });
+
+    cbTest('left once more while it was about to play: still plays',
+        (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      final first = players.last;
+      playback.noteHidden();
+      await first.pause();
+      now = now.add(const Duration(seconds: 60));
+      playback.noteHidden();
+      final done = playback.comeBack();
+      await tester.pump(const Duration(milliseconds: 200));
+      playback.noteHidden();
+      await tester.pump(const Duration(milliseconds: 300));
+      await done;
+      expect(first.value.isPlaying, isFalse, reason: 'not while away');
+      now = now.add(const Duration(seconds: 3));
+      await back(tester);
+      expect(playback.controller, same(first));
+      expect(first.value.isPlaying, isTrue);
+    });
+
+    cbTest('paused by the viewer, then left twice: left paused',
+        (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      await playback.togglePlayPause();
+      final first = players.last;
+      playback.noteHidden();
+      now = now.add(const Duration(seconds: 60));
+      playback.noteHidden();
+      now = now.add(const Duration(seconds: 3));
+      await back(tester);
+      expect(playback.controller, same(first));
+      expect(first.value.isPlaying, isFalse);
+    });
+
+    cbTest('paused in the small window while away: left paused',
+        (tester) async {
+      await playback.play(live);
+      await settle(tester);
+      final first = players.last;
+      // Left once: whoever paused it (a phone's picture-in-picture, the
+      // headphones pulled out) meant it.
+      playback.noteHidden();
+      await first.pause();
+      now = now.add(const Duration(seconds: 30));
+      await back(tester);
+      expect(first.value.isPlaying, isFalse);
+      // Left twice, paused with Play / Pause in between: theirs too.
+      await first.play();
+      playback.noteHidden();
+      now = now.add(const Duration(seconds: 10));
+      await playback.togglePlayPause();
+      playback.noteHidden();
+      now = now.add(const Duration(seconds: 10));
+      await back(tester);
+      expect(first.value.isPlaying, isFalse);
+    });
+
     cbTest('paused by the viewer before leaving: left paused', (tester) async {
       await playback.play(live);
       await settle(tester);
@@ -314,8 +393,7 @@ void main() {
       expect(first.disposed, isFalse);
     });
 
-    cbTest('paused by the viewer before leaving: never let go',
-        (tester) async {
+    cbTest('paused by the viewer before leaving: never let go', (tester) async {
       await playback.play(live);
       await settle(tester);
       await playback.togglePlayPause();

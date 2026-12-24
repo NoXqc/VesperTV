@@ -2605,6 +2605,13 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
   DateTime? _hiddenAt;
   String? _liveWhenHidden;
 
+  /// It left the screen again before it was really back: a waking TV shows
+  /// VesperTV, its launcher, then VesperTV. Then [_playIfLeftPaused].
+  bool _hiddenAgain = false;
+
+  /// The live channel [_playIfLeftPaused] is about to play.
+  String? _playingAgain;
+
   /// [LiveComeback.after] after the app left with a live channel playing:
   /// [_releaseWhileHidden].
   Timer? _hiddenRelease;
@@ -2620,7 +2627,10 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
 
   /// The app left the screen (Android, main.dart's lifecycle listener).
   void noteHidden() {
-    if (_hiddenAt != null) return;
+    if (_hiddenAt != null) {
+      _hiddenAgain = true;
+      return;
+    }
     _hiddenAt = clock();
     final c = controller;
     final ch = currentChannel;
@@ -2632,9 +2642,10 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
             ch.isLive &&
             catchup == null &&
             c.value.isInitialized &&
-            c.value.isPlaying
+            (c.value.isPlaying || _playingAgain == ch.id)
         ? ch.id
         : null;
+    _hiddenAgain = _liveWhenHidden != null && !c!.value.isPlaying;
     _hiddenRelease?.cancel();
     // Settings > Playback > Live TV > Free the connection when you leave
     // (off by default, owner 2026-12-12: off, coming back after 2 min
@@ -2691,6 +2702,8 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     final at = _hiddenAt;
     final liveId = _liveWhenHidden;
     final released = _releasedWhileHidden;
+    final again = _hiddenAgain;
+    _hiddenAgain = false;
     _hiddenAt = null;
     _liveWhenHidden = null;
     _releasedWhileHidden = null;
@@ -2718,6 +2731,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     final label = LiveComeback.awayLabel(away);
     if (!reload) {
       debugPrint('LiveComeback: away $label, carrying on');
+      if (again) await _playIfLeftPaused(liveId, at);
       return;
     }
     debugPrint('LiveComeback: away $label, reloading ${ch!.name} at live');
@@ -2725,6 +2739,38 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (currentChannel?.id != liveId || catchup != null) return;
     await reloadCurrentChannel();
+  }
+
+  /// video_player pauses when the app leaves the screen and plays again on
+  /// the return, but only what played at its last pause: left twice before
+  /// it was back ([_hiddenAgain]), the channel stayed a still picture until
+  /// Play (GitHub #70, LOG-ASKVEF). It played when the app first left, at
+  /// [left], and nobody paused it since: it plays. Left once, video_player
+  /// does it all, and a pause made while away stays one.
+  Future<void> _playIfLeftPaused(String liveId, DateTime left) async {
+    final c = controller;
+    if (c == null || currentChannel?.id != liveId || catchup != null) return;
+    final gen = _playGen;
+    _playingAgain = liveId;
+    // The activity's surfaces come back first (they were rebuilt on return).
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    _playingAgain = null;
+    final paused = _viewerPausedAt;
+    if (_hiddenAt != null ||
+        gen != _playGen ||
+        controller != c ||
+        currentChannel?.id != liveId ||
+        catchup != null ||
+        _reloadingCurrentChannel ||
+        (paused != null && !paused.isBefore(left)) ||
+        !c.value.isInitialized ||
+        c.value.isPlaying ||
+        c.value.hasError) {
+      return;
+    }
+    debugPrint('LiveComeback: left twice and still paused, playing again');
+    await c.play();
+    notifyListeners();
   }
 
   /// Back on screen after [_releaseWhileHidden] let [channel]'s player go:
