@@ -49,6 +49,10 @@ class SleepTimer {
   /// playback on both players).
   Future<void> Function()? onExpire;
 
+  /// After [onExpire], once playback has stopped (the family photos' screen
+  /// saver).
+  Future<void> Function()? onStopped;
+
   Timer? _end;
   Timer? _warn;
   Timer? _tick;
@@ -137,6 +141,11 @@ class SleepTimer {
     } catch (e) {
       debugPrint('SleepTimer: stopping failed: $e');
     }
+    try {
+      await onStopped?.call();
+    } catch (e) {
+      debugPrint('SleepTimer: after the stop failed: $e');
+    }
   }
 
   /// Tests: back to off without running [onExpire].
@@ -144,6 +153,7 @@ class SleepTimer {
   void debugReset() {
     _reset();
     onExpire = null;
+    onStopped = null;
     now = DateTime.now;
   }
 }

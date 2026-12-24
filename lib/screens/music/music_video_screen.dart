@@ -13,6 +13,7 @@ import '../../l10n/l10n.dart';
 import '../../models/trailer.dart';
 import '../../models/youtube_embed.dart';
 import '../../services/app_preferences.dart';
+import '../../services/box_in_use.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
 import '../../services/music/music_video.dart';
@@ -191,6 +192,7 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
   void initState() {
     super.initState();
     _music.addListener(_musicChanged);
+    BoxInUse.playerScreens++;
     // A song-long video on a phone: the screen must not go dark midway.
     _keepAwake(true);
     // The bar's clock and seek bar, only while the bar shows (a hidden bar
@@ -210,6 +212,7 @@ class _MusicVideoScreenState extends State<MusicVideoScreen> {
   @override
   void dispose() {
     _music.removeListener(_musicChanged);
+    BoxInUse.playerScreens--;
     _hide?.cancel();
     _tick?.cancel();
     _focus.dispose();

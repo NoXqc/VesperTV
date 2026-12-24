@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/services/family_photos/family_photo_settings.dart';
 import 'package:nox_iptv/services/home_rows.dart';
 
 void main() {
@@ -19,7 +20,7 @@ void main() {
       HomeRowKind.newShows,
     ]);
     // Recent recordings is off by default (2026-12-12).
-    expect(rows.hidden, {HomeRowKind.recordings});
+    expect(rows.hidden, {HomeRowKind.recordings, HomeRowKind.familyPhotos});
   });
 
   test('saved order and hidden rows round-trip; unknown ids are dropped', () {
@@ -29,7 +30,7 @@ void main() {
       HomeRowKind.games,
       HomeRowKind.recentChannels
     ]);
-    expect(rows.hidden, {HomeRowKind.games, HomeRowKind.recordings});
+    expect(rows.hidden, {HomeRowKind.games, HomeRowKind.recordings, HomeRowKind.familyPhotos});
     // Rows added in a later version are appended, shown; the Watch list and
     // Collections go under Continue Watching.
     expect(rows.visible, contains(HomeRowKind.newShows));
@@ -71,7 +72,8 @@ void main() {
       HomeRowKind.collections,
       HomeRowKind.hubRows,
       HomeRowKind.iptvRows,
-      HomeRowKind.recordings
+      HomeRowKind.recordings,
+      HomeRowKind.familyPhotos,
     });
   });
 
@@ -87,7 +89,7 @@ void main() {
       HomeRowKind.watchList,
     ]);
     expect(rows.order, contains(HomeRowKind.recentChannels));
-    expect(rows.hidden, {HomeRowKind.watchList, HomeRowKind.recordings});
+    expect(rows.hidden, {HomeRowKind.watchList, HomeRowKind.recordings, HomeRowKind.familyPhotos});
   });
 
   group('Media Hub Continue Watching (its own row, 2026-12-06)', () {
@@ -106,11 +108,11 @@ void main() {
       final at = rows.order.indexOf(HomeRowKind.continueWatching);
       expect(rows.order[at + 1], HomeRowKind.hubContinue);
       expect(rows.order[at + 2], HomeRowKind.watchList);
-      expect(rows.hidden, {HomeRowKind.recordings});
+      expect(rows.hidden, {HomeRowKind.recordings, HomeRowKind.familyPhotos});
       // Saved like any row: moved / hidden on its own from now on.
       rows.setHidden(HomeRowKind.hubContinue, true);
       final back = HomeRows.parse(rows.encoded);
-      expect(back.hidden, {HomeRowKind.hubContinue, HomeRowKind.recordings});
+      expect(back.hidden, {HomeRowKind.hubContinue, HomeRowKind.recordings, HomeRowKind.familyPhotos});
       expect(back.visible, contains(HomeRowKind.continueWatching));
       expect(back.encoded, rows.encoded);
     });
@@ -136,7 +138,7 @@ void main() {
           ['hub_continue', 'games', 'continue', 'watchlist', '-recent']);
       expect(rows.order.first, HomeRowKind.hubContinue);
       expect(rows.order.indexOf(HomeRowKind.continueWatching), 2);
-      expect(rows.hidden, {HomeRowKind.recentChannels, HomeRowKind.recordings});
+      expect(rows.hidden, {HomeRowKind.recentChannels, HomeRowKind.recordings, HomeRowKind.familyPhotos});
     });
   });
 
@@ -146,7 +148,7 @@ void main() {
     test('a new viewer has it hidden, after Recent channels', () {
       HomeRows.debugRecordingsHere = true;
       final rows = HomeRows.parse(null);
-      expect(rows.hidden, {HomeRowKind.recordings});
+      expect(rows.hidden, {HomeRowKind.recordings, HomeRowKind.familyPhotos});
       expect(rows.visible, isNot(contains(HomeRowKind.recordings)));
       final rc = rows.order.indexOf(HomeRowKind.recentChannels);
       expect(rows.order[rc + 1], HomeRowKind.recordings);
@@ -168,7 +170,7 @@ void main() {
         'new_shows',
       ];
       final rows = HomeRows.parse(saved);
-      expect(rows.hidden, {HomeRowKind.recentChannels, HomeRowKind.recordings});
+      expect(rows.hidden, {HomeRowKind.recentChannels, HomeRowKind.recordings, HomeRowKind.familyPhotos});
       expect(rows.encoded, [
         'games',
         'continue',
@@ -179,6 +181,7 @@ void main() {
         'iptv_rows',
         '-recent',
         '-recordings',
+        '-photos',
         'favourites',
         'new_movies',
         'new_shows',
@@ -212,6 +215,33 @@ void main() {
       expect(rows.encoded.first, 'recordings');
       rows.move(HomeRowKind.games, -1);
       expect(rows.encoded.first, 'recordings');
+    });
+  });
+
+  group('Family photos (off to start, 2026-12-23)', () {
+    tearDown(() => FamilyPhotos.debugKeepsAlbum = null);
+
+    test('comes in hidden, after Recent recordings wherever that was moved',
+        () {
+      FamilyPhotos.debugKeepsAlbum = true;
+      final rows = HomeRows.parse(['recordings', 'games', '-recent']);
+      expect(rows.order.take(3), [
+        HomeRowKind.recordings,
+        HomeRowKind.familyPhotos,
+        HomeRowKind.games,
+      ]);
+      expect(rows.visible, isNot(contains(HomeRowKind.familyPhotos)));
+      rows.setHidden(HomeRowKind.familyPhotos, false);
+      expect(HomeRows.parse(rows.encoded).hidden,
+          isNot(contains(HomeRowKind.familyPhotos)));
+    });
+
+    test('a phone has no album: never offered, its saved place kept', () {
+      FamilyPhotos.debugKeepsAlbum = false;
+      final rows = HomeRows.parse(['photos', 'games']);
+      expect(rows.offered, isNot(contains(HomeRowKind.familyPhotos)));
+      expect(rows.visible.first, HomeRowKind.games);
+      expect(rows.encoded.first, 'photos');
     });
   });
 }

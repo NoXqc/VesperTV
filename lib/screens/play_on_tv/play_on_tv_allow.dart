@@ -16,8 +16,12 @@ import '../../widgets/tv_dialog_option.dart';
 ///
 /// [remote]: a Vesper Remote asks ("Allow <phone> to control VesperTV on
 /// this TV?"); the answer is the same permission (one allowed list).
+/// [photos]: Family photos asks ("Let <phone> send photos to this TV?"), a
+/// permission of its own.
 Future<bool?> showPlayOnTvAllow(BuildContext context, String phone,
-    {Duration timeout = const Duration(minutes: 1), bool remote = false}) {
+    {Duration timeout = const Duration(minutes: 1),
+    bool remote = false,
+    bool photos = false}) {
   final answer = Completer<bool?>();
   void done(bool? value) {
     if (!answer.isCompleted) answer.complete(value);
@@ -26,7 +30,11 @@ Future<bool?> showPlayOnTvAllow(BuildContext context, String phone,
   unawaited(showDialog<bool>(
     context: context,
     builder: (_) => _AllowDialog(
-        phone: phone, timeout: timeout, remote: remote, onAnswer: done),
+        phone: phone,
+        timeout: timeout,
+        remote: remote,
+        photos: photos,
+        onAnswer: done),
   ).then(done));
   return answer.future;
 }
@@ -36,10 +44,11 @@ class _AllowDialog extends StatefulWidget {
       {required this.phone,
       required this.timeout,
       required this.onAnswer,
-      this.remote = false});
+      this.remote = false,
+      this.photos = false});
 
   final String phone;
-  final bool remote;
+  final bool remote, photos;
   final Duration timeout;
   final void Function(bool? answer) onAnswer;
 
@@ -52,9 +61,21 @@ class _AllowDialogState extends State<_AllowDialog>
   Timer? _timer;
   ModalRoute<Object?>? _route;
 
+  /// Photos: the question comes over whatever plays, so an OK already on its
+  /// way is not an answer.
+  late bool _deaf = widget.photos;
+  Timer? _hears;
+
+  void _pick(bool answer) {
+    if (!_deaf) Navigator.of(context).pop(answer);
+  }
+
   @override
   void initState() {
     super.initState();
+    if (_deaf) {
+      _hears = Timer(const Duration(milliseconds: 1200), () => _deaf = false);
+    }
     WidgetsBinding.instance.addObserver(this);
     _timer = Timer(widget.timeout, _close);
   }
@@ -86,6 +107,7 @@ class _AllowDialogState extends State<_AllowDialog>
   @override
   void dispose() {
     _timer?.cancel();
+    _hears?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     widget.onAnswer(null);
     super.dispose();
@@ -101,24 +123,36 @@ class _AllowDialogState extends State<_AllowDialog>
         side: BorderSide(color: accent.withValues(alpha: 0.6)),
       ),
       title: Row(children: [
-        Icon(widget.remote ? Icons.settings_remote_outlined : Icons.cast,
+        Icon(
+            widget.photos
+                ? Icons.photo_library_outlined
+                : widget.remote
+                    ? Icons.settings_remote_outlined
+                    : Icons.cast,
             color: accent),
         const SizedBox(width: 10),
         Flexible(
-            child: Text(widget.remote ? 'Vesper Remote' : tr('Play on TV'))),
+            child: Text(widget.photos
+                ? tr('Family photos')
+                : widget.remote
+                    ? 'Vesper Remote'
+                    : tr('Play on TV'))),
       ]),
-      content: Text(widget.remote
-          ? tr('Allow {phone} to control VesperTV on this TV?',
-              {'phone': widget.phone})
-          : tr('Allow {phone} to play on this TV?', {'phone': widget.phone})),
+      content: Text(widget.photos
+          ? tr('Let {name} send photos to this TV?', {'name': widget.phone})
+          : widget.remote
+              ? tr('Allow {phone} to control VesperTV on this TV?',
+                  {'phone': widget.phone})
+              : tr('Allow {phone} to play on this TV?',
+                  {'phone': widget.phone})),
       actions: [
         TvDialogOption(
-          onPressed: () => Navigator.of(context).pop(false),
+          onPressed: () => _pick(false),
           child: Text(tr("Don't allow")),
         ),
         TvDialogOption(
           autofocus: true,
-          onPressed: () => Navigator.of(context).pop(true),
+          onPressed: () => _pick(true),
           child: Text(tr('Allow')),
         ),
       ],

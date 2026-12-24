@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 
 import '../vesper_remote/remote_protocol.dart';
 import '../vesper_remote/remote_server.dart';
+import '../family_photos/transport/family_wire.dart' show kFamilyPhotosPath;
 import 'play_on_tv_protocol.dart';
 
 /// Plays what a message asks for (resolves it in this TV's playlists, the
@@ -37,6 +38,22 @@ const String kPhoneSetupPagePath = '/setup';
 abstract interface class PlayOnTvTrust {
   List<PlayOnTvAllowed> load();
   Future<void> save(List<PlayOnTvAllowed> allowed);
+}
+
+/// Family photos on this TV's server (services/family_photos/transport/):
+/// its own routes under [kFamilyPhotosPath], its own trust and limits.
+abstract interface class PlayOnTvPhotos {
+  /// Family photos is on.
+  bool get taking;
+
+  /// Its question ("Let {name} send photos to this TV?") is on screen.
+  bool get asking;
+
+  /// A request under [kFamilyPhotosPath] from the home network.
+  Future<void> serve(HttpRequest request, String address);
+
+  /// The server started (VesperTV in front) or stopped.
+  void listening(bool on);
 }
 
 /// The TV half of Play on TV (play_on_tv_protocol.dart): while VesperTV is
@@ -120,6 +137,16 @@ class PlayOnTvReceiver {
   /// The web remote's page and its files ([kWebRemotePagePath]); null = not
   /// served (set by the app with [remote]).
   WebRemoteFile? webFile;
+
+  /// Family photos, on the same server (set by the app before [start]).
+  PlayOnTvPhotos? photos;
+
+  /// Play on TV itself is on. Off = the server runs for [photos] alone:
+  /// nothing else answers, no poll.
+  bool Function() playing = _always;
+
+  /// The viewer is being asked about a phone.
+  bool get asking => _asking;
 
   /// Whether VesperTV can play now: past the splash, a profile chosen.
   final bool Function() ready;
@@ -209,14 +236,17 @@ class PlayOnTvReceiver {
     server?.listen((req) => unawaited(_serve(req)), onError: (_) {});
     if (udp != null) _listenUdp(udp);
     log('PlayOnTv: listening (Wi-Fi port ${_http?.port ?? 'none'}, '
-        'discovery ${_udp == null ? 'off' : 'on'})');
+        'discovery ${_udp == null ? 'off' : 'on'}'
+        '${playing() ? '' : ', photos only'})');
     unawaited(_relayLoop(gen));
+    photos?.listening(true);
   }
 
   Future<void> stop() async {
     if (!_running) return;
     _running = false;
     _generation++;
+    photos?.listening(false);
     _udp?.close();
     _udp = null;
     final server = _http;
@@ -240,7 +270,11 @@ class PlayOnTvReceiver {
       if (event != RawSocketEvent.read) return;
       final d = socket.receive();
       if (d == null || !isLocalAddress(d.address)) return;
-      if (!PlayOnTvBeacon.isProbe(d.data)) return;
+      if (!(playing() && PlayOnTvBeacon.isProbe(d.data)) &&
+          !((photos?.taking ?? false) &&
+              PlayOnTvBeacon.isProbe(d.data, PlayOnTvBeacon.photoProbe))) {
+        return;
+      }
       // At most 20 answers a second: never a flood source.
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       if (now != second) {
@@ -298,7 +332,13 @@ class PlayOnTvReceiver {
       if (from == null || !isLocalAddress(from)) {
         return await _reply(res, 403, null);
       }
+      if (req.uri.path.startsWith(kFamilyPhotosPath)) {
+        final photos = this.photos;
+        if (photos == null) return await _reply(res, 404, null);
+        return await photos.serve(req, from.address);
+      }
       if (!_count(from.address)) return await _reply(res, 429, null);
+      if (!playing()) return await _reply(res, 404, null);
       if (req.uri.path == kRemotePath) {
         final remote = this.remote;
         if (remote == null) return await _reply(res, 404, null);
@@ -543,7 +583,9 @@ class PlayOnTvReceiver {
       return const PlayOnTvAnswer(PlayOnTvResult.refused);
     }
     _askTimes.removeWhere((t) => now.difference(t).inMinutes >= 10);
-    if (_asking) return const PlayOnTvAnswer(PlayOnTvResult.busy);
+    if (_asking || (photos?.asking ?? false)) {
+      return const PlayOnTvAnswer(PlayOnTvResult.busy);
+    }
     // A few questions per 10 minutes at most: nobody on the network can
     // keep the TV asking.
     if (_askTimes.length >= 5) {
@@ -635,6 +677,7 @@ class PlayOnTvReceiver {
   /// Every sync this TV is on gets its own long poll on the relay (the
   /// household's and each profile sync's): starts the ones not running.
   Future<void> _relayLoop(int gen) async {
+    if (!playing()) return;
     final all = await _allAccesses();
     if (!_running || gen != _generation) return;
     if (all.isEmpty) {

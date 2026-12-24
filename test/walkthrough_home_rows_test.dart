@@ -158,7 +158,7 @@ void main() {
     final byHome = await savedRows();
     // Recent recordings: off by default (2026-12-12).
     expect(HomeRows.load(storage).hidden,
-        {HomeRowKind.watchList, HomeRowKind.recordings});
+        {HomeRowKind.watchList, HomeRowKind.recordings, HomeRowKind.familyPhotos});
 
     // The same two rows on the walkthrough's page, from the same start.
     await tester.pumpWidget(const SizedBox.shrink());

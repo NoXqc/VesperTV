@@ -78,7 +78,7 @@ class HdNetworkImage extends StatelessWidget {
   static ImageProvider precacheProvider(
           String url, ImageKind kind, int decodeWidth) =>
       ResizeImage.resizeIfNeeded(decodeWidth, null,
-          CachedNetworkImageProvider(hdImageUrl(url, kind, decodeWidth)));
+          _source(hdImageUrl(url, kind, decodeWidth)));
 
   /// Loads [url] into the image cache the way a [HdNetworkImage] with this
   /// [kind] / [decodeWidth] asks for it (same address, same decode cap), so
@@ -91,6 +91,13 @@ class HdNetworkImage extends StatelessWidget {
     } catch (_) {}
   }
 
+  /// A `file:` address: a picture kept on this device (Family photos).
+  static bool isLocal(String url) => url.startsWith('file:');
+
+  static ImageProvider _source(String url) => isLocal(url)
+      ? FileImage(File.fromUri(Uri.parse(url))) as ImageProvider
+      : CachedNetworkImageProvider(url);
+
   @override
   Widget build(BuildContext context) {
     final hd = hdImageUrl(url, kind, decodeWidth);
@@ -100,6 +107,23 @@ class HdNetworkImage extends StatelessWidget {
     }
 
     final loaded = onLoaded;
+    if (isLocal(url)) {
+      return Image(
+        image: ResizeImage.resizeIfNeeded(decodeWidth, null, _source(url)),
+        fit: fit,
+        alignment: alignment,
+        frameBuilder: (c, child, frame, atOnce) {
+          if (frame != null) loaded?.call();
+          return atOnce
+              ? child
+              : AnimatedOpacity(
+                  opacity: frame == null ? 0 : 1,
+                  duration: fadeInDuration,
+                  child: child);
+        },
+        errorBuilder: (c, _, __) => fallback(c),
+      );
+    }
     ImageWidgetBuilder? builder;
     if (loaded != null) {
       builder = (c, provider) {
@@ -277,7 +301,7 @@ class HdImageHold {
     final done = Completer<bool>();
     _pending.add(done);
     final stream =
-        ResizeImage.resizeIfNeeded(width, null, CachedNetworkImageProvider(url))
+        ResizeImage.resizeIfNeeded(width, null, HdNetworkImage._source(url))
             .resolve(config);
     final listener = ImageStreamListener(
       (_, __) {

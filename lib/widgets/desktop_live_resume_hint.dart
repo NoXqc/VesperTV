@@ -8,6 +8,7 @@ import '../models/channel.dart';
 import '../screens/desktop_player_screen.dart';
 import '../services/app_preferences.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/screen_saver_state.dart';
 import 'live_resume_hint.dart';
 
 /// Windows equivalent of `LiveResumeHint` — same "small reminder pill,
@@ -82,6 +83,7 @@ class _DesktopLiveResumeHintState extends State<DesktopLiveResumeHint> {
       return KeyEventResult.ignored;
     }
     if (event is KeyDownEvent) {
+      if (ScreenSaver.owns(event)) return KeyEventResult.ignored;
       _holdTimer?.cancel();
       _holdTimer = Timer(_holdDuration, () {
         _holdTimer = null;

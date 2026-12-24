@@ -35,6 +35,13 @@ import 'screens/music/music_settings_screen.dart';
 import 'screens/catalog_sync_prompt_screen.dart';
 import 'screens/catalog_sync_screen.dart';
 import 'screens/desktop_player_screen.dart';
+import 'screens/family_photos/family_hello.dart';
+import 'screens/family_photos/family_photos_open.dart';
+import 'screens/family_photos/family_show_starter.dart';
+import 'services/family_photos/family_album.dart';
+import 'services/family_photos/family_photo_settings.dart';
+import 'services/family_photos/transport/family_door.dart';
+import 'services/family_photos/transport/family_post_service.dart';
 import 'services/aether/hdr_streams.dart' show AtmosTitles, HdrChannels;
 import 'services/aether/player_engine.dart';
 import 'services/desktop_mini_player.dart';
@@ -165,9 +172,11 @@ import 'services/desktop_audio.dart';
 import 'services/desktop_player_control.dart';
 import 'services/desktop_back_key.dart';
 import 'services/desktop_stream_setup.dart';
+import 'services/screen_saver_state.dart';
 import 'services/subtitle_delay.dart';
 import 'services/vesper_ai/mcp_bridge.dart';
 import 'services/play_on_tv/play_on_tv.dart';
+import 'screens/play_on_tv/play_on_tv_allow.dart';
 import 'screens/play_on_tv/play_on_tv_host.dart';
 import 'screens/vesper_remote/remote_tv_host.dart';
 import 'screens/vesper_remote/remote_launch.dart';
@@ -384,6 +393,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   AppLifecycleListener? _syncLifecycle;
   AppLifecycleListener? _vesperLifecycle;
   AppLifecycleListener? _playOnTvLifecycle;
+  FamilyHello? _familyHello;
+  FamilyShowStarter? _familyShow;
   AppLifecycleListener? _launcherLifecycle;
   AppLifecycleListener? _comebackLifecycle;
   bool _ready = false;
@@ -550,6 +561,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   /// Vesper AI (Settings > Vesper AI): the remote's voice button when it is
   /// on, and Settings' "teach the button" listener first ([VoiceKey]).
   bool _onVoiceKey(KeyEvent event) {
+    // Family photos' screen saver: this press only ends it.
+    if (ScreenSaver.owns(event)) return false;
     if (event is! KeyDownEvent) return false;
     // A learned remote button (Remote buttons) wins, and Settings' learn
     // mode there takes every key.
@@ -576,6 +589,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
 
   /// The remote's Guide button, anywhere in the app ([GuideKey]).
   bool _onGuideKey(KeyEvent event) {
+    if (ScreenSaver.owns(event)) return false;
     // Music only: no live guide to open.
     if (AppPreferences.musicOnly) return false;
     final buttons = RemoteButtons.instance;
@@ -989,6 +1003,66 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     SleepTimer.instance.warning.addListener(_onSleepWarning);
   }
 
+  /// Where photos come in (a TV / computer: on Play on TV's own server) or
+  /// go out (a phone). Off: neither.
+  void _openFamilyPhotos() {
+    final photos = FamilyPhotos.instance;
+    if (FamilyPhotos.keepsAlbum) {
+      final door = FamilyDoor.instance;
+      photos
+        ..door = door
+        ..onSwitched = () => unawaited(door.enabledChanged());
+      door
+        ..ready = PlayOnTv.instance.ready
+        ..askAllow = (name) async {
+          await DesktopWindow.raise();
+          final context = _navigatorKey.currentContext;
+          if (context == null || !context.mounted) return null;
+          return showPlayOnTvAllow(context, name, photos: true);
+        }
+        ..attach(_storage, _cloudSync, FamilyAlbum.instance,
+            enabled: () => photos.takes);
+      return;
+    }
+    final post = FamilyPost.instance;
+    photos.post = post;
+    var there = false;
+    void follow() {
+      if (!photos.on) return post.hidden();
+      if (there) return post.resume();
+      there = true;
+      post.attach(_storage, _cloudSync);
+    }
+
+    photos.onSwitched = follow;
+    follow();
+  }
+
+  /// A TV / computer with an album: the pop-up for a new photo and the
+  /// photos as a screen saver. Both ask the switches each time, so turning
+  /// Family photos off needs no restart.
+  Future<void> _beginFamilyPhotos() async {
+    if (!mounted || _familyHello != null) return;
+    final photos = FamilyPhotos.instance;
+    bool someoneIn() => _ready && _profileSelection == null;
+    _familyHello = FamilyHello(
+      navigatorKey: _navigatorKey,
+      allowed: () => photos.takes && photos.popUp && someoneIn(),
+      lookNow: (photo) {
+        final nav = _navigatorKey.currentState;
+        if (nav != null) lookAtNewPhotos(nav, photo);
+      },
+    )..attach();
+    _familyShow = FamilyShowStarter.begin(
+      navigatorKey: _navigatorKey,
+      afterSleepMinutes: () => photos.takes ? photos.afterSleepMinutes : 0,
+      idleMinutes: () => photos.takes ? photos.idleMinutes : 0,
+      changes: photos,
+      blocked: () => !someoneIn(),
+    );
+    await FamilyAlbum.instance.load();
+  }
+
   void _onSleepWarning() {
     if (!SleepTimer.instance.warning.value) return;
     final nav = _navigatorKey.currentState;
@@ -1040,6 +1114,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _relaunchLifecycle?.dispose();
     _vesperLifecycle?.dispose();
     _playOnTvLifecycle?.dispose();
+    _familyHello?.dispose();
+    _familyShow?.dispose();
     _remoteOnlyLifecycle?.dispose();
     PlayOnTv.instance.pause();
     _launcherLifecycle?.dispose();
@@ -1944,6 +2020,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         onShow: McpBridge.instance.resume,
       );
 
+      // Family photos (services/family_photos/): its switches; the album is
+      // read once the launch is over ([_beginFamilyPhotos]).
+      FamilyPhotos.instance.attach(_storage);
+
       // Play on TV (services/play_on_tv/): a TV / computer listens for
       // phones while VesperTV is in front; a phone sends from its menus.
       final playOnTvHost = PlayOnTvHost(
@@ -2018,9 +2098,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               }));
         }
         ..attach(_storage, _cloudSync);
+      if (!AppPreferences.musicOnly) _openFamilyPhotos();
       _playOnTvLifecycle = AppLifecycleListener(
-        onHide: PlayOnTv.instance.hidden,
-        onShow: PlayOnTv.instance.resume,
+        onHide: () {
+          PlayOnTv.instance.hidden();
+          FamilyPost.instance.hidden();
+        },
+        onShow: () {
+          PlayOnTv.instance.resume();
+          if (FamilyPhotos.instance.on) FamilyPost.instance.resume();
+        },
       );
 
       // Sync > Link a device's QR scanned with this phone's camera: Sync
@@ -2394,6 +2481,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       StartupJobs.begin();
       UserActivity.begin();
       if (_preferences.isTelevision) KeyFloodLog.begin();
+      if (FamilyPhotos.keepsAlbum && !AppPreferences.musicOnly) {
+        unawaited(StartupQuiet.after(const Duration(seconds: 15)).then(
+            (_) => StartupJobs.run('familyPhotos', _beginFamilyPhotos)));
+      }
       // Started as the device's assistant (VoiceBridge.onIntent).
       unawaited(VoiceInput.instance.takeAssist().then((assist) {
         if (assist && mounted) {

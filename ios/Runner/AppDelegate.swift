@@ -2,7 +2,9 @@ import AVFoundation
 import AVKit
 import CloudKit
 import Flutter
+import ImageIO
 import MediaPlayer
+import PhotosUI
 import Speech
 import StoreKit
 import UIKit
@@ -15,6 +17,7 @@ import UniformTypeIdentifiers
   private var backupFolder: VesperBackupFolder?
   private var icloud: VesperICloud?
   private var remoteShortcut: VesperRemoteShortcut?
+  private var photoPicker: VesperPhotoPicker?
 
   override func application(
     _ application: UIApplication,
@@ -39,6 +42,9 @@ import UniformTypeIdentifiers
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VesperICloud") {
       icloud = VesperICloud(messenger: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VesperPhotoPicker") {
+      photoPicker = VesperPhotoPicker(messenger: registrar.messenger())
     }
     VesperNowPlaying.register(engineBridge.pluginRegistry)
     VesperPurchase.register(engineBridge.pluginRegistry)
@@ -1514,4 +1520,121 @@ final class VesperPurchase {
     }
   }
 
+}
+
+/// Family photos > Send a photo (`vespertv/family_photos`, Dart `FamilyPhotoPicker`): the
+/// system's photo picker, several at once. It runs outside the app and hands over only the
+/// chosen photos, so no permission to the library is asked for. Each one becomes an upright
+/// JPEG of 2560 px at most in the temporary folder (HEIC and RAW too), without the camera's
+/// notes; Dart makes the photo that travels from it and deletes the file.
+/// iPhone / iPad only (tvOS has no photo picker).
+final class VesperPhotoPicker: NSObject, PHPickerViewControllerDelegate,
+  UIAdaptivePresentationControllerDelegate
+{
+  private let channel: FlutterMethodChannel
+  private let queue = DispatchQueue(label: "vespertv.family-photos", qos: .userInitiated)
+  private var pending: FlutterResult?
+
+  init(messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "vespertv/family_photos", binaryMessenger: messenger)
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "pick" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let args = call.arguments as? [String: Any] ?? [:]
+      self?.pick(max: args["max"] as? Int ?? 1, result: result)
+    }
+  }
+
+  private func pick(max: Int, result: @escaping FlutterResult) {
+    guard pending == nil else {
+      result(FlutterError(code: "BUSY", message: "The photo picker is open", details: nil))
+      return
+    }
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let windows = scenes.flatMap { $0.windows }
+    var top = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
+    while let presented = top?.presentedViewController { top = presented }
+    guard let presenter = top else {
+      result(FlutterError(code: "NO_WINDOW", message: "No window to show photos in", details: nil))
+      return
+    }
+    var configuration = PHPickerConfiguration()
+    configuration.filter = .images
+    configuration.selectionLimit = max
+    configuration.selection = .ordered
+    let picker = PHPickerViewController(configuration: configuration)
+    picker.delegate = self
+    pending = result
+    presenter.present(picker, animated: true)
+    // Swiped away: the picker itself says nothing then.
+    picker.presentationController?.delegate = self
+  }
+
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    finish([])
+  }
+
+  func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+    picker.dismiss(animated: true)
+    guard !results.isEmpty else {
+      finish([])
+      return
+    }
+    // A photo that is only in iCloud is downloaded here: they come in any order.
+    let group = DispatchGroup()
+    let lock = NSLock()
+    var files = [Int: String]()
+    for (index, item) in results.enumerated() {
+      group.enter()
+      item.itemProvider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) {
+        [queue] url, _ in
+        // The file is gone when this block returns: read it here.
+        let path = url.flatMap { source in queue.sync { Self.upright(source) } }
+        if let path = path {
+          lock.lock()
+          files[index] = path
+          lock.unlock()
+        }
+        group.leave()
+      }
+    }
+    group.notify(queue: .main) { [weak self] in
+      let paths = files.sorted { $0.key < $1.key }.map { $0.value }
+      if paths.isEmpty {
+        self?.finish(
+          FlutterError(code: "UNREADABLE", message: "The photos could not be read", details: nil))
+      } else {
+        self?.finish(paths)
+      }
+    }
+  }
+
+  private func finish(_ answer: Any) {
+    let result = pending
+    pending = nil
+    result?(answer)
+  }
+
+  private static func upright(_ source: URL) -> String? {
+    guard let image = CGImageSourceCreateWithURL(source as CFURL, nil) else { return nil }
+    let options: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: 2560,
+    ]
+    guard let photo = CGImageSourceCreateThumbnailAtIndex(image, 0, options as CFDictionary)
+    else { return nil }
+    let target = FileManager.default.temporaryDirectory
+      .appendingPathComponent("family-\(UUID().uuidString).jpg")
+    guard
+      let file = CGImageDestinationCreateWithURL(
+        target as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+    else { return nil }
+    CGImageDestinationAddImage(
+      file, photo, [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
+    return CGImageDestinationFinalize(file) ? target.path : nil
+  }
 }
