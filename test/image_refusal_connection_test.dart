@@ -48,18 +48,29 @@ void main() {
   });
 
   test('a long page is cut and its connection closed', () async {
-    answer = (request) {
-      final body = List.filled(1024 * 1024, 32);
-      request.response
-        ..statusCode = 404
-        ..contentLength = body.length
-        ..add(body);
-      request.response.close().ignore();
-      request.response.done.ignore();
-    };
-    final response = await DiagnosticImageFileService().get(link('big.png'));
+    // A bare socket here too: on Linux the HttpServer kept counting the
+    // connection the app had cut.
+    final raw = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(raw.close);
+    final closed = Completer<void>();
+    raw.listen((socket) {
+      socket.done.ignore();
+      void end() {
+        socket.destroy();
+        if (!closed.isCompleted) closed.complete();
+      }
+
+      socket.listen((_) {}, onDone: end, onError: (_) => end());
+      // One byte short of what it says: only the app can end this.
+      socket
+        ..write('HTTP/1.1 404 Not Found\r\nContent-Length: 1048577\r\n\r\n')
+        ..add(List.filled(1024 * 1024, 32));
+    });
+    final response = await DiagnosticImageFileService(
+            refusalLimit: const Duration(minutes: 1))
+        .get('http://127.0.0.1:${raw.port}/big.png');
     expect(response.statusCode, 404);
-    expect(await connections(0), 0);
+    await closed.future.timeout(const Duration(seconds: 5));
   });
 
   test('a page that never ends holds nobody up and is cut', () async {

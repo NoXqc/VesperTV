@@ -176,6 +176,12 @@ Future<void> loadShotFonts() async {
   final fonts = '${Platform.environment['FLUTTER_ROOT']}'
       '/bin/cache/artifacts/material_fonts';
   if (!Directory(fonts).existsSync()) return;
+  // Their capitals differ from one Flutter install to the next, and Linux
+  // (GitHub's test run) minds.
+  final here = {
+    for (final f in Directory(fonts).listSync().whereType<File>())
+      f.uri.pathSegments.last.toLowerCase(): f
+  };
   for (final (family, files) in [
     (
       'Roboto',
@@ -190,8 +196,8 @@ Future<void> loadShotFonts() async {
   ]) {
     final loader = FontLoader(family);
     for (final f in files) {
-      loader.addFont(Future.value(
-          ByteData.sublistView(await File('$fonts/$f').readAsBytes())));
+      loader.addFont(
+          Future.value(ByteData.sublistView(await here[f]!.readAsBytes())));
     }
     await loader.load();
   }

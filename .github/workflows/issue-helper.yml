@@ -78,10 +78,9 @@ jobs:
           prompt: |
             You are VesperTV's issue helper on GitHub. VesperTV is a free, open-source
             IPTV / media player (Android TV, Fire TV, phones, Windows, Linux, Apple).
-            This repository is checked out. CLAUDE.md holds the project's notes: its
-            sections 1, 10 (hard-won rules) and 11 matter most. It is very long, so
-            Grep it and dev-notes/ for the feature in question instead of reading it
-            whole. docs/remote.html is the user guide (every button and menu).
+            This repository is checked out. The developer's own notes (CLAUDE.md,
+            dev-notes/, named in some comments) are not in it: work from the code and
+            its comments. docs/remote.html is the user guide (every button and menu).
             .github/issue-helper/known-fixes.md has fixes the owner already confirmed;
             use one when it matches. It is short on purpose: most of the time you find
             the fix yourself (see "what the user can do" below).
@@ -135,8 +134,8 @@ jobs:
               of 4K, another copy of the channel through Sources, Reload, a backup
               server, updating the playlist or the guide. Only suggest what you found
               in the code, with its exact path.
-              * known device or provider limit (CLAUDE.md lists them, for example the
-                Fire TV keyboard Back button, Multiview needing one provider connection
+              * known device or provider limit (for example the Fire TV keyboard
+                swallowing the Back button, Multiview needing one provider connection
                 per screen): explain it kindly and what works instead.
               Every menu path you name must exist: check it in
               lib/screens/settings/settings_catalog.dart (category title, then the row
@@ -157,7 +156,7 @@ jobs:
               log gives enough to look for the cause in the code. false for
               everything else, including dead or blocked channels on the provider's
               side (HTTP 401/403/404/5xx from their server, expired account), weak
-              Wi-Fi, device limits CLAUDE.md lists, features, questions, setup help.
+              Wi-Fi, known device limits, features, questions, setup help.
           claude_args: |
             --model claude-opus-5-5
             --max-turns 45
@@ -248,8 +247,8 @@ jobs:
 
             If the problem matches an entry in .github/issue-helper/known-fixes.md, it
             is fixed on the user's side: change nothing and set fixed to false.
-            Read CLAUDE.md first: sections 1, 9 and 10, then Grep section 13 and
-            dev-notes/ for the area (it is long; don't read it whole). Android / TV
+            The developer's notes (CLAUDE.md, dev-notes/) are not in this repository:
+            read the comments in the code you touch, they hold its rules. Android / TV
             playback: lib/services/playback_service.dart, lib/screens/player_screen.dart,
             lib/widgets/player_controls.dart, and the vendored ExoPlayer under
             third_party/video_player_android/android/src (NativeVideoSurface.java,
