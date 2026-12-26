@@ -116,6 +116,22 @@ public abstract class ExoPlayerEventListener implements Player.Listener {
     if (status != null) mainHandler.postDelayed(dolbyCheck, DOLBY_CHECK_MS);
   }
 
+  // VesperTV: a recording watched while it still records has a far-off end in the player
+  // (GrowingTsExtractor); Dart gets how much of it there is.
+  @Nullable private GrowingRecording growing;
+
+  void watchGrowing(@Nullable GrowingRecording recording) {
+    growing = recording;
+  }
+
+  /** The length to tell Dart, in ms. */
+  protected long shownDurationMs() {
+    GrowingRecording recording = growing;
+    return recording == null
+        ? exoPlayer.getDuration()
+        : Math.max(recording.availableMs(), exoPlayer.getCurrentPosition());
+  }
+
   private void checkDolbyPicture() {
     DolbyVisionProfile7.Status status = dolby;
     if (status == null) return;

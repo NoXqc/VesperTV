@@ -66,11 +66,14 @@ void main() {
       const tv = Size(960, 540), phone = Size(360, 640);
       Widget photo() => FamilyPhotoView(
           album: a, ids: [for (final p in a.photos) p.id], at: photoId(1));
-      await page(
-          'album', FamilyAlbumScreen(album: a, onSettings: () {}), tv, 1.6,
+      await page('album',
+          FamilyAlbumScreen(album: a, onAdd: () {}, onSettings: () {}), tv, 1.6,
           tv: true);
-      await page('album_phone', FamilyAlbumScreen(album: a, onSettings: () {}),
-          phone, 2);
+      await page(
+          'album_phone',
+          FamilyAlbumScreen(album: a, onAdd: () {}, onSettings: () {}),
+          phone,
+          2);
       await page('photo', photo(), tv, 1.6, tv: true);
       await page('photo_phone', photo(), phone, 2);
       await page(
@@ -81,7 +84,8 @@ void main() {
 
       // The album's top is as high as it gets: still a whole row under it,
       // and the remote reaches it.
-      await showPage(tester, FamilyAlbumScreen(album: a, onSettings: () {}),
+      await showPage(
+          tester, FamilyAlbumScreen(album: a, onAdd: () {}, onSettings: () {}),
           text: 1.6, language: language);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();

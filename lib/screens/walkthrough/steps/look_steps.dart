@@ -11,9 +11,11 @@ import '../../../models/cyberpunk_palette.dart';
 import '../../../services/app_preferences.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/desktop_platform.dart';
+import '../../../utils/looks.dart';
 import '../../../widgets/ink_layer.dart';
 import '../walkthrough_card.dart';
 import '../walkthrough_step.dart';
+import 'look_pictures.dart';
 
 /// A TV box or a computer (the TV layout: tabs column or pill, interface
 /// size). A phone held upright has its own bottom tab bar.
@@ -109,6 +111,244 @@ class LookSizeStep extends WalkthroughStep {
   }
 }
 
+/// The app's big looks as pictures, one choice instead of Settings' row each
+/// (Settings > Appearance > Theme): Standard, the Vesper theme, Frost,
+/// Filament, Dunes, and under them the colours of the one picked. Applied at
+/// once: the walkthrough's own ground shows it (`WalkthroughSky`).
+class LookThemeStep extends WalkthroughStep {
+  const LookThemeStep();
+
+  @override
+  String get id => 'look_theme';
+
+  @override
+  String get section => 'look';
+
+  @override
+  bool available(BuildContext context, WalkthroughAnswers answers) =>
+      context.read<AppPreferences?>() != null;
+
+  @override
+  Widget build(BuildContext context, WalkthroughHost host) =>
+      _LookThemePage(host: host);
+}
+
+class _LookThemePage extends StatefulWidget {
+  const _LookThemePage({required this.host});
+  final WalkthroughHost host;
+
+  @override
+  State<_LookThemePage> createState() => _LookThemePageState();
+}
+
+class _LookThemePageState extends State<_LookThemePage> {
+  /// The colour each look had last on this page: coming back to a look gives
+  /// the same one, and its picture shows what a press gives.
+  final Map<AppLook, String> _versions = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = context.watch<AppPreferences>();
+    final inUse = prefs.look;
+    if (prefs.lookVersion.isNotEmpty) _versions[inUse] = prefs.lookVersion;
+    final wide = _tvLayout(context);
+    final looks = [
+      // A phone held upright: the looks made for it, and the one in use
+      // (picked on a TV, it came here through sync).
+      for (final l in AppLook.values)
+        if (wide || l.upright || l == inUse) l,
+    ];
+    return WalkthroughCard(
+      title: tr('Pick your look'),
+      body: tr(
+          'Each one dresses the whole app, and the screen changes as you pick. You can switch any time: Settings > Appearance > Theme.'),
+      actions: _lookActions(widget.host),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PictureLine(children: [
+            for (final l in looks)
+              PictureChoice(
+                key: ValueKey('walkthrough-look-${l.id}'),
+                label: l.label,
+                steady: true,
+                selected: l == inUse,
+                onTap: () => prefs.setLook(l, _versions[l] ?? ''),
+                picture: LookPicture(
+                    look: l,
+                    version: _versions[l] ?? '',
+                    palette: prefs.palette),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          Text(inUse.lineFor(upright: !wide),
+              key: const ValueKey('walkthrough-look-line'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          const SizedBox(height: 8),
+          // Its height is kept for a look without colours: the page doesn't
+          // jump under the remote.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _VersionChip.height),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final v in inUse.versions)
+                  _VersionChip(
+                    key: ValueKey('walkthrough-look-version-${v.id}'),
+                    version: v,
+                    selected: v.id == prefs.lookVersion,
+                    onTap: () => prefs.setLook(inUse, v.id),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One of a look's colours: a dot and its name.
+class _VersionChip extends StatefulWidget {
+  const _VersionChip({
+    super.key,
+    required this.version,
+    required this.selected,
+    required this.onTap,
+  });
+
+  static const height = 34.0;
+
+  final LookVersion version;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_VersionChip> createState() => _VersionChipState();
+}
+
+class _VersionChipState extends State<_VersionChip> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: widget.selected,
+      child: InkLayer(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(_VersionChip.height / 2),
+          onTap: widget.onTap,
+          onFocusChange: (f) => setState(() => _focused = f),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: _VersionChip.height),
+            padding: const EdgeInsets.fromLTRB(9, 4, 13, 4),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(_VersionChip.height / 2),
+              color: _focused ? Colors.white12 : Colors.transparent,
+              // One width whatever the state: the chips beside it stay put.
+              border: Border.all(
+                  color: _focused
+                      ? Colors.white
+                      : (widget.selected ? scheme.primary : Colors.white24),
+                  width: 2),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: widget.version.dot,
+                  border: Border.all(color: Colors.white54),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(widget.version.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: widget.selected ? scheme.primary : Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The guide: normal or compact rows, and where the picture plays (Settings >
+/// Appearance > Live TV > Compact guide and Full-screen video behind the
+/// guide, the same setters). Drawn in the look just picked.
+class LookGuideStep extends WalkthroughStep {
+  const LookGuideStep();
+
+  @override
+  String get id => 'look_guide';
+
+  @override
+  String get section => 'look';
+
+  /// Not in Basic, which chose the guide already, nor in the Live guide (one
+  /// channel at a time), which has neither.
+  static bool shown(AppPreferences prefs) =>
+      !prefs.minimalist && prefs.guideViewMode == 'timeline';
+
+  @override
+  bool available(BuildContext context, WalkthroughAnswers answers) =>
+      _tvLayout(context) && shown(context.read<AppPreferences>());
+
+  @override
+  Widget build(BuildContext context, WalkthroughHost host) {
+    final prefs = context.watch<AppPreferences>();
+    final compact = prefs.guideCompact, full = prefs.guideFullVideo;
+    Widget choice(String key, String label, bool selected, VoidCallback onTap,
+            {bool? rows, bool? behind}) =>
+        PictureChoice(
+          key: ValueKey('walkthrough-guide-$key'),
+          label: label,
+          steady: true,
+          selected: selected,
+          onTap: onTap,
+          // Two choices of two: each picture shows the other one as it is.
+          picture: LookPicture(
+              look: prefs.look,
+              version: prefs.lookVersion,
+              palette: prefs.palette,
+              compact: rows ?? compact,
+              fullVideo: behind ?? full),
+        );
+    return WalkthroughCard(
+      title: tr('How should the guide look?'),
+      body: tr(
+          'Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.'),
+      actions: _lookActions(host),
+      child: _PictureLine(split: 2, children: [
+        choice('normal', tr('Normal rows'), !compact,
+            () => prefs.setGuideCompact(false),
+            rows: false),
+        choice('compact', tr('Compact rows'), compact,
+            () => prefs.setGuideCompact(true),
+            rows: true),
+        choice('corner', tr('Small picture'), !full,
+            () => prefs.setGuideFullVideo(false),
+            behind: false),
+        choice('behind', tr('Picture behind the guide'), full,
+            () => prefs.setGuideFullVideo(true),
+            behind: true),
+      ]),
+    );
+  }
+}
+
 /// The theme colour: Settings' palettes as swatches, applied at once (the
 /// walkthrough itself takes the colour).
 class LookColourStep extends WalkthroughStep {
@@ -177,6 +417,51 @@ class _PictureRow extends StatelessWidget {
       );
 }
 
+/// Four or five smaller pictures in one line of one height, whatever wraps in
+/// their names; in twos on a narrow screen. [split]: a wider gap after that
+/// many (two choices beside each other).
+class _PictureLine extends StatelessWidget {
+  const _PictureLine({required this.children, this.split});
+  final List<Widget> children;
+  final int? split;
+
+  static const _gap = 10.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, c) {
+          if (c.maxWidth < 420) {
+            final width = ((c.maxWidth - _gap) / 2).floorToDouble();
+            return Wrap(
+              alignment: WrapAlignment.center,
+              spacing: _gap,
+              runSpacing: _gap,
+              children: [
+                for (final child in children)
+                  SizedBox(width: width, child: child)
+              ],
+            );
+          }
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final (i, child) in children.indexed) ...[
+                  if (i > 0) SizedBox(width: i == split ? _gap * 3 : _gap),
+                  Flexible(
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 190),
+                        child: child),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      );
+}
+
 /// One picture to pick: gold outline on the one in use, a glow where the
 /// remote is.
 class PictureChoice extends StatefulWidget {
@@ -186,12 +471,18 @@ class PictureChoice extends StatefulWidget {
     required this.selected,
     required this.onTap,
     required this.picture,
+    this.steady = false,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
   final Widget picture;
+
+  /// For a row of small ones: the check sits on the picture's corner and the
+  /// outline takes its room from the padding, so a pick never wraps the label
+  /// or moves the page.
+  final bool steady;
 
   @override
   State<PictureChoice> createState() => _PictureChoiceState();
@@ -203,9 +494,12 @@ class _PictureChoiceState extends State<PictureChoice> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final border = widget.selected
+    final steady = widget.steady;
+    // Steady: white where the remote is, also on the one picked.
+    final border = widget.selected && !(steady && _focused)
         ? scheme.primary
         : (_focused ? Colors.white : Colors.white24);
+    final outline = widget.selected || _focused ? 2.0 : 1.0;
     return InkLayer(
       child: InkWell(
         autofocus: widget.selected,
@@ -214,22 +508,43 @@ class _PictureChoiceState extends State<PictureChoice> {
         onFocusChange: (f) => setState(() => _focused = f),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.all(steady ? 9 - outline : 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             color: _focused ? Colors.white10 : Colors.transparent,
-            border: Border.all(
-                color: border, width: widget.selected || _focused ? 2 : 1),
+            border: Border.all(color: border, width: outline),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AspectRatio(aspectRatio: 16 / 9, child: widget.picture),
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: !steady
+                    ? widget.picture
+                    : Stack(fit: StackFit.expand, children: [
+                        widget.picture,
+                        if (widget.selected)
+                          Positioned(
+                            right: 4,
+                            bottom: 4,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: scheme.primary),
+                              child: const Padding(
+                                padding: EdgeInsets.all(2),
+                                child: Icon(Icons.check,
+                                    size: 13, color: Colors.black),
+                              ),
+                            ),
+                          ),
+                      ]),
+              ),
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (widget.selected) ...[
+                  if (widget.selected && !steady) ...[
                     Icon(Icons.check, size: 16, color: scheme.primary),
                     const SizedBox(width: 4),
                   ],
@@ -453,13 +768,7 @@ class _SwatchState extends State<_Swatch> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
-    // Platinum (isMinimal) keeps the brand gold in primary / secondary for
-    // the wordmark only; its focus outline, tab and badges are white
-    // (tv_theme.dart), so its swatch is silver (owner, 2026-12-11: "the
-    // platinum palette shows gold but it's actually silver").
-    final colors = p.isMinimal
-        ? const [Color(0xFFF4F5F7), Color(0xFF9AA0A8)]
-        : [p.primary, p.secondary];
+    final colors = p.swatch;
     final ring = p.isMinimal ? Colors.white : p.primary;
     return Tooltip(
       message: tr(p.label),
@@ -483,8 +792,8 @@ class _SwatchState extends State<_Swatch> with SingleTickerProviderStateMixin {
                         : _RingPainter(
                             progress: Curves.easeOutCubic.transform(v),
                             color: ring),
-                    child: Transform.scale(
-                        scale: 1 + 0.2 * pulse, child: child),
+                    child:
+                        Transform.scale(scale: 1 + 0.2 * pulse, child: child),
                   );
                 },
                 child: Container(
@@ -503,8 +812,7 @@ class _SwatchState extends State<_Swatch> with SingleTickerProviderStateMixin {
                         width: _focused || widget.selected ? 3 : 1),
                   ),
                   child: widget.selected
-                      ? const Icon(Icons.check,
-                          color: Colors.black87, size: 22)
+                      ? const Icon(Icons.check, color: Colors.black87, size: 22)
                       : null,
                 ),
               ),

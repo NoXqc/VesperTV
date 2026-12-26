@@ -202,6 +202,18 @@ class PlayOnTv extends ChangeNotifier {
     if (_receiver?.running ?? false) photos?.listening(true);
   }
 
+  /// Where this device's server answers on the home network now; null while
+  /// it doesn't (the app in the background, no home network).
+  Future<({String host, int port})?> address() async {
+    final receiver = _receiver;
+    if (receiver == null || !receiver.running) return null;
+    // Looked up again: the box may have moved to another network.
+    final host = await _localAddress() ?? _lanHost;
+    final port = receiver.port;
+    if (host == null || port == null) return null;
+    return (host: _lanHost = host, port: port);
+  }
+
   /// This device's Play on TV id and keys, for Family photos.
   Future<PlayOnTvIdentity> identity() => _identity();
 
@@ -458,6 +470,9 @@ class PlayOnTv extends ChangeNotifier {
             _devicesOf(await _sync!.playOnTvDevicesOn(access)),
         appHeaders: kRelayAppHeaders,
       );
+
+  @visibleForTesting
+  set sender(PlayOnTvSender sender) => _sender = sender;
 
   /// Refreshes this phone's name (the sheet opens before [attach] read it).
   Future<void> ensureName() async {

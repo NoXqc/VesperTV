@@ -24,8 +24,9 @@ Widget? playOnTvOption<T>(
 /// Phones: picks a TV (the Wi-Fi's and the sync's, [PlayOnTv.sender]) and
 /// sends [item] there; [positionMs] = where a movie / episode is now (the
 /// TV goes on from there), or [positionNow] for what keeps playing while the
-/// TV is picked (asked when sending). Returns the TV's answer (null = closed without
-/// sending); the result also shows as a snackbar.
+/// TV is picked (asked when sending). Returns the TV's answer (null = closed
+/// without one); it also shows as a snackbar. A TV that doesn't have it says
+/// so under its name, and the sheet stays open to try again.
 Future<PlayOnTvAnswer?> showPlayOnTvSheet(
     BuildContext context, PlayOnTvItem item,
     {int? positionMs, int? Function()? positionNow}) async {
@@ -41,21 +42,31 @@ Future<PlayOnTvAnswer?> showPlayOnTvSheet(
   messenger
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-        content: Text(playOnTvResultText(sent.answer.result, sent.tv)),
+        content: Text(
+            playOnTvResultText(sent.answer.result, sent.tv, kind: item.kind)),
         duration: const Duration(seconds: 3)));
   return sent.answer;
 }
 
-/// What the phone says about the TV's answer.
-String playOnTvResultText(PlayOnTvResult result, String tv) {
+/// What the phone says about the TV's answer. [kind] = what was sent:
+/// something of a playlist the TV doesn't have may just be newer than its
+/// last Update Content (a phone updated on its own; Discord, 2026-12-25).
+String playOnTvResultText(PlayOnTvResult result, String tv,
+    {PlayOnTvKind? kind}) {
   final args = {'tv': tv};
   return switch (result) {
     PlayOnTvResult.playing => tr('Playing on {tv}', args),
     PlayOnTvResult.pin => tr('{tv} asks for the PIN', args),
-    PlayOnTvResult.missing => tr("{tv} doesn't have this", args),
+    PlayOnTvResult.missing => kind?.fromPlaylist ?? false
+        ? tr(
+            "{tv} doesn't have this. If it's new, run {update} on the TV, then try again.",
+            {...args, 'update': tr('Update Content')})
+        : tr("{tv} doesn't have this", args),
     PlayOnTvResult.refused => tr('{tv} said no', args),
     PlayOnTvResult.offline => tr("VesperTV isn't open on {tv}", args),
     PlayOnTvResult.unreachable => tr("Couldn't reach {tv}", args),
+    PlayOnTvResult.noanswer =>
+      tr("{tv} hasn't answered yet. Look at the TV.", args),
     PlayOnTvResult.nomusic => tr("{tv} can't play music", args),
     PlayOnTvResult.update => tr('Update VesperTV on this TV'),
     PlayOnTvResult.notready =>
@@ -86,6 +97,9 @@ class _PlayOnTvSheetState extends State<_PlayOnTvSheet> {
 
   /// A TV tapped that needs a newer VesperTV for this.
   String? _tooOld;
+
+  /// A TV that answered it doesn't have this ([PlayOnTvTv.key]).
+  String? _missing;
 
   @override
   void initState() {
@@ -118,6 +132,7 @@ class _PlayOnTvSheetState extends State<_PlayOnTvSheet> {
     setState(() {
       _sending = tv.key;
       _asking = false;
+      _missing = null;
     });
     final answer = await PlayOnTv.instance.sender.send(tv, widget.item,
         positionMs: widget.positionNow?.call() ?? widget.positionMs,
@@ -125,6 +140,16 @@ class _PlayOnTvSheetState extends State<_PlayOnTvSheet> {
       if (mounted) setState(() => _asking = true);
     });
     if (!mounted) return;
+    // Said where the viewer looks, under the TV's name: a snackbar at the
+    // bottom for 3 s was missed, and "Not open now" read instead.
+    if (answer.result == PlayOnTvResult.missing) {
+      setState(() {
+        _sending = null;
+        _asking = false;
+        _missing = tv.key;
+      });
+      return;
+    }
     Navigator.of(context).pop((answer: answer, tv: tv.name));
   }
 
@@ -134,7 +159,19 @@ class _PlayOnTvSheetState extends State<_PlayOnTvSheet> {
           ? tr('Same Wi-Fi')
           : tv.relayOnline
               ? tr('Through Sync')
-              : tr('Not open now');
+              // Not said before the search is over.
+              : _looking
+                  ? tr('Looking…')
+                  : tr('Not open now');
+
+  /// Under the TV's name: why it can't, or didn't, play this (in the
+  /// theme's colour), else where it is.
+  String? _problem(PlayOnTvTv tv) => _tooOld == tv.key
+      ? tr('Update VesperTV on this TV')
+      : _missing == tv.key
+          ? playOnTvResultText(PlayOnTvResult.missing, tv.name,
+              kind: widget.item.kind)
+          : null;
 
   @override
   Widget build(BuildContext context) {
@@ -191,33 +228,48 @@ class _PlayOnTvSheetState extends State<_PlayOnTvSheet> {
                             'No TV found. Open VesperTV on your TV, on the same Wi-Fi or linked with Sync.'),
                     style: const TextStyle(color: Colors.white70)),
               ),
-            for (final tv in _tvs)
-              ListTile(
-                enabled: _sending == null,
-                leading: Icon(tv.kind == 'computer' ? Icons.computer : Icons.tv,
-                    color: tv.reachable && !_cant(tv)
-                        ? scheme.primary
-                        : Colors.white38),
-                title:
-                    Text(tv.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                    _tooOld == tv.key
-                        ? tr('Update VesperTV on this TV')
-                        : _status(tv),
-                    style: TextStyle(
-                        color: _tooOld == tv.key
-                            ? scheme.primary
-                            : tv.reachable && !_cant(tv)
-                                ? Colors.white70
-                                : Colors.white38)),
-                trailing: _sending == tv.key
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : null,
-                onTap: () => unawaited(_send(tv)),
+            // Scrolls when it's taller than the screen (the player sideways,
+            // several TVs, a long answer).
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final tv in _tvs)
+                      // Its own Material: the press showed behind the panel's colour.
+                      Material(
+                        type: MaterialType.transparency,
+                        child: ListTile(
+                          enabled: _sending == null,
+                          leading: Icon(
+                              tv.kind == 'computer' ? Icons.computer : Icons.tv,
+                              color: tv.reachable && !_cant(tv)
+                                  ? scheme.primary
+                                  : Colors.white38),
+                          title: Text(tv.name,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(_problem(tv) ?? _status(tv),
+                              style: TextStyle(
+                                  color: _problem(tv) != null
+                                      ? scheme.primary
+                                      : tv.reachable && !_cant(tv)
+                                          ? Colors.white70
+                                          : Colors.white38)),
+                          trailing: _sending == tv.key
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2))
+                              : null,
+                          onTap: () => unawaited(_send(tv)),
+                        ),
+                      ),
+                  ],
+                ),
               ),
+            ),
             if (_asking && sendingTv != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

@@ -23,6 +23,7 @@ import '../../utils/refined_finish.dart';
 import '../../widgets/phone_pill_bar.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../../widgets/tv_top_pill.dart';
+import 'music_ground.dart';
 import 'music_now_playing.dart';
 import 'music_search.dart';
 import 'music_settings_screen.dart';
@@ -520,8 +521,8 @@ class _MusicScreenState extends State<MusicScreen> {
         canRequestFocus: false,
         skipTraversal: true,
         onKeyEvent: _mediaKeys,
-        child: Scaffold(
-          backgroundColor: MusicStyle.background,
+        child: MusicScaffold(
+          alive: true,
           body: SafeArea(bottom: !phone, child: page),
         ),
       ),

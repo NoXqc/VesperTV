@@ -115,6 +115,7 @@ class MusicService : MediaLibraryService() {
         (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)
             ?.registerAudioDeviceCallback(devices, main)
         MusicLink.serviceReady(this)
+        RearMusic.serviceReady(this)
     }
 
     /**
@@ -173,7 +174,7 @@ class MusicService : MediaLibraryService() {
      * over when the app's goes (MusicLink.disconnect).
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (MusicBrain.browsing) return
+        if (MusicBrain.browsing || RearMusic.isRearTask(rootIntent)) return
         stopMusic()
     }
 
@@ -182,6 +183,7 @@ class MusicService : MediaLibraryService() {
         MusicBrain.serviceGone()
         (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.unregisterAudioDeviceCallback(devices)
         MusicLink.serviceGone(this)
+        RearMusic.serviceGone(this)
         session?.let {
             it.player.release()
             it.release()

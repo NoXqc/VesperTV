@@ -831,11 +831,17 @@ void main() {
           {bool movies = true,
           int n = 40,
           Size size = const Size(960, 540),
+          bool pill = false,
+          String uiSize = 'normal',
           bool open = true}) async {
         _Playlist.search = () => Completer()..complete(many(movies, n));
         addTearDown(() => _Playlist.search = null);
         if (open) {
-          await pumpHome(tester, pill: false, size: size);
+          await pumpHome(tester, pill: pill, size: size, uiSize: uiSize);
+          if (pill) {
+            await tester.tap(find.text('On Demand'));
+            await tester.pumpAndSettle();
+          }
           await tester.tap(find.text(movies ? 'Movies' : 'TV Shows').last);
           await tester.pumpAndSettle();
         }
@@ -917,6 +923,40 @@ void main() {
           expect(box.left, greaterThanOrEqualTo(0));
           expect(box.right, lessThanOrEqualTo(960));
           expect(store(tester).getTabSearchGrid(movies: movies), isFalse);
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      // A user's video (Fire TV Cube, LOG-TD4ANG): the search field took the
+      // rows' height, so each Right scrolled the page up to show the card's
+      // title and then slid it back down over it.
+      for (final (pill, uiSize) in [
+        (false, 'normal'),
+        (true, 'normal'),
+        (false, 'large'),
+        (false, 'compact'),
+      ]) {
+        testWidgets(
+            'rows${pill ? ', top pill' : ''}, $uiSize: Right along a row '
+            'keeps the page still, the card whole', (tester) async {
+          await searched(tester, pill: pill, uiSize: uiSize);
+          for (var line = 0; line < 2; line++) {
+            for (var i = 0; i < 6; i++) {
+              final before = tester.getRect(card(onCard()!)).top;
+              await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+              for (var frame = 0; frame < 20; frame++) {
+                await tester.pump(const Duration(milliseconds: 16));
+                expect(tester.getRect(card(onCard()!)).top,
+                    moreOrLessEquals(before, epsilon: 0.5),
+                    reason: '${onCard()}, frame $frame');
+              }
+              await tester.pumpAndSettle();
+              expect(tester.getRect(card(onCard()!)).bottom,
+                  lessThanOrEqualTo(540),
+                  reason: 'the title under ${onCard()}');
+            }
+            await key(tester, LogicalKeyboardKey.arrowDown);
+          }
           expect(tester.takeException(), isNull);
         });
       }

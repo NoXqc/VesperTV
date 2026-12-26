@@ -19,6 +19,7 @@ import '../../widgets/tv_dialog_option.dart';
 import '../settings/settings_catalog.dart';
 import '../settings/settings_menu_screen.dart';
 import 'family_invite_dialog.dart';
+import 'family_photos_open.dart';
 import 'screen_saver_items.dart';
 
 /// Family photos' settings: the one switch, the screen saver, the pop-up,
@@ -78,6 +79,14 @@ class _FamilyPhotoSettingsScreenState extends State<FamilyPhotoSettingsScreen> {
         // The same rows as Settings > Appearance > Screen saver.
         screenSaverSection(_refresh),
         SettingsSection(title: tr('New photos'), [
+          if (photos.door != null)
+            SettingsAction(
+                id: 'family_photos_add',
+                icon: Icons.add_photo_alternate_outlined,
+                title: tr('Add pictures from phone'),
+                help: tr(
+                    'Shows a QR code. Any phone on the same Wi-Fi opens it and picks many photos at once, with or without VesperTV on it.'),
+                run: openFamilyAdd),
           SettingsToggle(
               id: 'family_photos_popup',
               icon: Icons.mark_chat_unread_outlined,

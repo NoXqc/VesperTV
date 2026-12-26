@@ -22,6 +22,7 @@ import '../services/v_pulse_session.dart';
 import '../utils/app_store.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/playback_modal_back_guard.dart';
+import '../widgets/bottom_taken.dart';
 import '../widgets/game_highlights_sheet.dart';
 import '../widgets/v_pulse/pulse_menu.dart';
 import '../widgets/v_pulse/pulse_screen_light.dart';
@@ -259,11 +260,20 @@ mixin VPulsePlayer<T extends StatefulWidget> on State<T> {
         if (session.games.isNotEmpty && !_cardsUp) {
           return const SizedBox.shrink();
         }
-        return PulseStrip(
-          controller: session,
-          noSignalIds: session.noSignalIds,
-          nextGameStart: session.nextStart,
-        );
+        return Stack(children: [
+          Positioned(
+              left: 0,
+              bottom: 0,
+              child: BottomTaken(
+                  session.stripVisible ? PulseStrip.cardHeight + 18 : 0)),
+          Positioned.fill(
+            child: PulseStrip(
+              controller: session,
+              noSignalIds: session.noSignalIds,
+              nextGameStart: session.nextStart,
+            ),
+          ),
+        ]);
       },
     );
   }

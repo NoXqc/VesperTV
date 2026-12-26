@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/music/music_library.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
 import '../../services/music/music_search_filter.dart';
@@ -17,8 +18,9 @@ import 'music_menus.dart';
 import 'music_page_screen.dart';
 import 'music_widgets.dart';
 
-/// Search: words completing what's typed while typing, then everything
-/// YouTube Music finds (top result, songs, albums, artists, playlists).
+/// Search: the recent searches while the field is empty, words completing
+/// what's typed while typing, then everything YouTube Music finds (top
+/// result, songs, albums, artists, playlists).
 class MusicSearchTab extends StatefulWidget {
   const MusicSearchTab({
     super.key,
@@ -73,6 +75,32 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
   ({String label, String params})? _filter;
   MusicSearchResults? _filtered;
   bool _filtering = false;
+
+  /// Latest first; the viewer's own.
+  List<String> _recent = MusicLibrary.instance?.searches ?? const [];
+
+  /// Shown at once; saved behind it.
+  void _remember(String words) {
+    final library = MusicLibrary.instance;
+    if (library == null) return;
+    unawaited(library.rememberSearch(words));
+    _recent = library.searches;
+  }
+
+  void _forget(String words) {
+    unawaited(MusicLibrary.instance?.forgetSearch(words));
+    setState(() => _recent = [
+          for (final r in _recent)
+            if (r != words) r
+        ]);
+  }
+
+  void _forgetAll() {
+    unawaited(MusicLibrary.instance?.clearSearches());
+    setState(() => _recent = const []);
+    // The remote was on the row that just went.
+    if (widget.tv) _field.requestFocus();
+  }
 
   Future<void> _pickFilter(({String label, String params})? filter) async {
     setState(() {
@@ -205,6 +233,8 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
   void _onTyped(String text) {
     _typing?.cancel();
     if (text.trim().isEmpty) {
+      // An answer on its way is for words that are gone.
+      _suggestAsked++;
       setState(() => _suggestions = null);
       return;
     }
@@ -230,6 +260,7 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
     final ticket = ++_searchAsked;
     _suggestAsked++;
     _filterAsked++;
+    _remember(q);
     setState(() {
       _query = q;
       _searching = true;
@@ -267,6 +298,8 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
   void _pick(String words) {
     _text.text = words;
     _text.selection = TextSelection.collapsed(offset: words.length);
+    // The phone's keyboard stood over the results.
+    if (!widget.tv) _field.unfocus();
     unawaited(_search(words));
   }
 
@@ -317,7 +350,14 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
                           tooltip: tr('Clear'),
                           onPressed: () {
                             _text.clear();
+                            _typing?.cancel();
+                            _suggestAsked++;
+                            _searchAsked++;
+                            _filterAsked++;
                             setState(() {
+                              _searching = false;
+                              _filtering = false;
+                              _failed = false;
                               _suggestions = null;
                               _results = null;
                               _songs = const [];
@@ -337,12 +377,85 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
         ),
       );
 
+  List<(String, Widget)> _recentRows() {
+    final side = widget.tv ? 20.0 : 8.0;
+    return [
+      (
+        'recent-title',
+        Padding(
+          padding: EdgeInsets.fromLTRB(side + 14, 12, side + 14, 6),
+          child: Text(tr('Recent searches'),
+              style: const TextStyle(fontSize: 14, color: MusicStyle.muted)),
+        )
+      ),
+      for (final (i, words) in _recent.indexed)
+        (
+          'recent-$i',
+          Padding(
+            key: ValueKey('music-recent-$words'),
+            padding: EdgeInsets.symmetric(horizontal: side),
+            child: MusicTile(
+              focusNode: _rows.row('recent-$i').node(0),
+              onTap: () => _pick(words),
+              radius: 10,
+              padding: EdgeInsets.fromLTRB(
+                  12, widget.tv ? 10 : 2, widget.tv ? 12 : 0, widget.tv ? 10 : 2),
+              builder: (context, focused) => Row(children: [
+                const Icon(Icons.history, color: Colors.white38, size: 20),
+                const SizedBox(width: 14),
+                Expanded(
+                    child: Text(words,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 17, color: Colors.white))),
+                if (!widget.tv)
+                  ExcludeFocus(
+                    child: IconButton(
+                      icon: const Icon(Icons.close,
+                          color: Colors.white38, size: 18),
+                      tooltip: tr('Remove'),
+                      onPressed: () => _forget(words),
+                    ),
+                  ),
+              ]),
+            ),
+          )
+        ),
+      (
+        'recent-clear',
+        Padding(
+          key: const ValueKey('music-recent-clear'),
+          padding: EdgeInsets.symmetric(horizontal: side),
+          child: MusicTile(
+            focusNode: _rows.row('recent-clear').node(0),
+            onTap: _forgetAll,
+            radius: 10,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            builder: (context, focused) => Row(children: [
+              const Icon(Icons.delete_outline, color: Colors.white38, size: 20),
+              const SizedBox(width: 14),
+              Expanded(
+                  child: Text(tr('Clear recent searches'),
+                      style: const TextStyle(
+                          fontSize: 15, color: MusicStyle.muted))),
+            ]),
+          ),
+        )
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final rows = <(String, Widget)>[];
     final suggestions = _suggestions;
     final results = _results;
-    if (suggestions != null) {
+    final recent =
+        _text.text.trim().isEmpty && !_searching && _recent.isNotEmpty;
+    if (recent) {
+      rows.addAll(_recentRows());
+    } else if (suggestions != null) {
       final words = suggestions.words.take(6).toList();
       rows.addAll([
         for (final (i, w) in words.indexed)
@@ -381,7 +494,15 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
               cardSize: widget.tv ? 150 : 130,
               card: (context, i, node, size, onFocus) => musicItemCard(
                   context, suggestions.items[i],
-                  node: node, size: size, onFocus: onFocus),
+                  node: node,
+                  size: size,
+                  onFocus: onFocus,
+                  // Found before the search was sent: kept by its name.
+                  onOpen: () => _remember(switch (suggestions.items[i]) {
+                        final MusicTrack song => song.title,
+                        final MusicCollection c => c.title,
+                        _ => _text.text,
+                      })),
             )
           ),
       ]);
@@ -470,13 +591,16 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
                   const Padding(
                       padding: EdgeInsets.all(50),
                       child: Center(child: CircularProgressIndicator()))
-                else if (_failed)
+                else if (_failed && !recent)
                   MusicEmpty(
                       icon: Icons.cloud_off,
                       text: musicUnavailableText(),
                       action: tr('Retry'),
                       onAction: () => unawaited(_search(_query)))
-                else if (results != null && results.isEmpty && _songs.isEmpty)
+                else if (!recent &&
+                    results != null &&
+                    results.isEmpty &&
+                    _songs.isEmpty)
                   MusicEmpty(
                       icon: Icons.search_off,
                       text: tr(

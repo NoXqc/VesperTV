@@ -280,6 +280,7 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
     if (pictureRest != null) pictureRest.setWanted(false);
     setOnDemandBuffering(false);
     releaseReadAhead();
+    releaseGrowing();
     if (exoPlayerEventListener != null) exoPlayerEventListener.resetForNewSource();
     if (trackSelector != null) {
       trackSelector.setParameters(trackSelector.buildUponParameters()
@@ -291,7 +292,10 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
     streamStats = asset.streamStats();
     if (streamStats != null) streamStats.allowReconnect = reconnectLiveStreams();
     // A live channel: nothing to watch.
-    if (exoPlayerEventListener != null) exoPlayerEventListener.watchDolbyVision(null);
+    if (exoPlayerEventListener != null) {
+      exoPlayerEventListener.watchDolbyVision(null);
+      exoPlayerEventListener.watchGrowing(null);
+    }
     frameRateProbe = new FrameRateProbe();
     exoPlayer.setVideoFrameMetadataListener(frameRateProbe);
     liveSourceFactory = asset.getMediaSourceFactory(context);
@@ -408,11 +412,13 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
     if (stats != streamStats) {
       releaseReadAhead();
       releaseTimeshift();
+      releaseGrowing();
     }
     streamStats = stats;
     if (stats != null) stats.allowReconnect = reconnectLiveStreams();
     if (exoPlayerEventListener != null) {
       exoPlayerEventListener.watchDolbyVision(stats == null ? null : stats.dolby);
+      exoPlayerEventListener.watchGrowing(stats == null ? null : stats.growing);
     }
   }
 
@@ -656,6 +662,18 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
   private void releaseReadAhead() {
     ReadAhead readAhead = readAhead();
     if (readAhead != null) readAhead.release();
+  }
+
+  /** The recording it plays, while that is still being written when it was opened. */
+  @Nullable
+  GrowingRecording growing() {
+    StreamStats stats = streamStats;
+    return stats == null ? null : stats.growing;
+  }
+
+  private void releaseGrowing() {
+    GrowingRecording recording = growing();
+    if (recording != null) recording.release();
   }
 
   // ---------------------------------------------------------------- live pause & rewind
@@ -1062,5 +1080,6 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
     // After release: no loader reads the ring any more; the file is deleted.
     releaseReadAhead();
     releaseTimeshift();
+    releaseGrowing();
   }
 }

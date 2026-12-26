@@ -24,6 +24,7 @@ import 'services/music/music_server_catalog.dart';
 import 'services/music_server/music_server.dart';
 import 'services/mpv_tls_fallback.dart';
 import 'services/youtube_streams.dart';
+import 'services/music/music_rear_screen.dart';
 import 'services/music/music_sound.dart';
 import 'services/music/ytm_account.dart';
 import 'services/music/ytm_client.dart';
@@ -1892,6 +1893,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         // This device's equalizer, output and audio quality, to the player
         // before any song (V-Musik settings > Sound).
         MusicSound.instance.load();
+        // A phone with a screen on its back (Android): the song on it.
+        unawaited(MusicRearScreen.instance.load());
         MusicPlayer.stopVideo = () async {
           if (usesMediaKit) {
             DesktopMiniPlayer.instance.clear();

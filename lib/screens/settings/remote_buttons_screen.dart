@@ -7,6 +7,7 @@ import '../../l10n/l10n.dart';
 import '../../services/remote_buttons.dart';
 import '../../utils/app_store.dart';
 import '../../utils/constants.dart';
+import '../../utils/desktop_platform.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_menu_tile.dart';
@@ -25,7 +26,9 @@ class RemoteButtonsScreen extends StatefulWidget {
 /// A button's name, translated where it has one.
 String remoteButtonName(int keyId) {
   final (name, fallback) = RemoteButtons.describe(keyId);
-  return name == null ? tr('Button {key}', {'key': fallback}) : tr(name);
+  if (name != null) return tr(name);
+  // A keyboard's key goes by what is printed on it.
+  return isDesktopTarget ? fallback : tr('Button {key}', {'key': fallback});
 }
 
 /// An action's name, translated (Sports Trak is a brand).
@@ -38,6 +41,9 @@ String remoteActionLabel(String? id) {
 class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
     with WidgetsBindingObserver {
   final _buttons = RemoteButtons.instance;
+
+  /// A keyboard's keys are learned like a remote's: the page says so.
+  bool get _computer => isDesktopTarget;
   final _learnFocus = FocusNode();
   bool _learning = false;
   Timer? _learnTimeout;
@@ -236,20 +242,26 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
   Widget build(BuildContext context) {
     final bindings = _buttons.bindings;
     return SettingsScaffold(
-      title: tr('Remote buttons'),
+      title: tr(_computer ? 'Keyboard and remote buttons' : 'Remote buttons'),
       body: ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
-          Text(tr(
-              'Give your remote\'s spare buttons a job in {app}: a short press and a hold each. They work while {app} is open, for this profile on this device.',
-              {'app': AppConstants.appName})),
+          Text(_computer
+              ? tr(
+                  'Give keys on your keyboard, or your remote\'s spare buttons, a job in {app}: a short press and a hold each. They work while {app} is open, for this profile on this device.',
+                  {'app': AppConstants.appName})
+              : tr(
+                  'Give your remote\'s spare buttons a job in {app}: a short press and a hold each. They work while {app} is open, for this profile on this device.',
+                  {'app': AppConstants.appName})),
           const SizedBox(height: 12),
           TvMenuTile(
             icon: _learning ? Icons.hourglass_top : Icons.add,
             title: _learning
-                ? tr('Press the button on your remote now...')
-                : tr('Add a button'),
+                ? tr(_computer
+                    ? 'Press the key or button now...'
+                    : 'Press the button on your remote now...')
+                : tr(_computer ? 'Add a key or button' : 'Add a button'),
             subtitle:
                 _learning ? tr('OK cancels') : tr('Then choose what it does'),
             autofocus: true,
@@ -258,7 +270,9 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
           ),
           for (final b in bindings)
             TvMenuTile(
-              icon: Icons.settings_remote_outlined,
+              icon: _computer
+                  ? Icons.keyboard_outlined
+                  : Icons.settings_remote_outlined,
               title: remoteButtonName(b.keyId),
               subtitle: [
                 if (b.short != null)
@@ -271,7 +285,11 @@ class _RemoteButtonsScreenState extends State<RemoteButtonsScreen>
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
             child: Text(
-                tr('OK, Back and the arrows keep their jobs. A button set here only does what you set: a hold you leave on Nothing does nothing.'),
+                _computer
+                    ? tr(
+                        'Enter, Esc and the arrows keep their jobs (Settings > Playback sets how far they skip). A key set here only does what you set: a hold you leave on Nothing does nothing.')
+                    : tr(
+                        'OK, Back and the arrows keep their jobs. A button set here only does what you set: a hold you leave on Nothing does nothing.'),
                 style: const TextStyle(fontSize: 13, color: Colors.white60)),
           ),
           if (_boxKeys case final box? when !box.installed) ...[

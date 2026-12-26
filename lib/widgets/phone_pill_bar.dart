@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import '../utils/dunes.dart';
 import '../utils/filament.dart';
 import '../services/app_preferences.dart';
 import '../utils/desktop_platform.dart';
@@ -223,6 +224,15 @@ class PhonePillShell extends StatelessWidget {
                   fill: filament.ground!.edge,
                   all: true,
                   color: filament.borderless ? null : Filament.rule),
+              child: child);
+    }
+    // Dunes: the same, the sub-pill on the desert's dark.
+    if (Dunes.of(context) case final dunes?) {
+      return bar
+          ? child
+          : DecoratedBox(
+              decoration: FilamentLines(
+                  fill: dunes.dark, all: true, color: dunes.line, width: 1),
               child: child);
     }
     // Frost theme (the TV home's top pill): the baked glass panel.

@@ -15,4 +15,11 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
+    <!-- V-Musik's page on a phone's rear screen (RearMusicActivity): black, and no preview window, so
+         a phone that opens it on the front by mistake shows nothing before it closes. -->
+    <style name="RearMusicTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:colorControlHighlight">#40FFFFFF</item>
+    </style>
 </resources>

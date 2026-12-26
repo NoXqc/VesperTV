@@ -18,8 +18,10 @@ import '../../services/viewer_profile_service.dart';
 import '../../services/vesper_remote/remote_protocol.dart';
 import '../../services/vesper_remote/remote_server.dart';
 import '../../utils/constants.dart';
+import '../../utils/looks.dart';
 import '../../utils/xtream.dart';
 import '../settings/settings_catalog.dart';
+import 'steps/look_steps.dart' show LookGuideStep;
 import 'walkthrough_step.dart';
 
 /// Setup through a phone (owner, 2026-12-14; dev-notes/phone-setup.md): the
@@ -178,16 +180,34 @@ class PhoneSetup extends ChangeNotifier implements RemoteSetupHost {
       'look': {
         'tabs': prefs.mainTabs,
         'size': prefs.uiSize,
+        'theme': prefs.look.id,
+        'ver': prefs.lookVersion,
+        'themes': [
+          for (final l in AppLook.values)
+            [
+              l.id,
+              l.label,
+              for (final c in l.swatch) _hex(c.toARGB32()),
+              [
+                for (final v in l.versions)
+                  [v.id, v.label, _hex(v.dot.toARGB32())],
+              ],
+            ],
+        ],
         'pal': prefs.palette.id,
         'pals': [
           for (final p in AppConstants.cyberpunkPalettes)
             [
               p.id,
               tr(p.label),
-              _hex(p.primary.toARGB32()),
-              _hex(p.secondary.toARGB32())
+              for (final c in p.swatch) _hex(c.toARGB32()),
             ],
         ],
+        if (LookGuideStep.shown(prefs))
+          'guide': {
+            'compact': prefs.guideCompact,
+            'full': prefs.guideFullVideo,
+          },
       },
       'profile': {
         'name': active.name,
@@ -301,6 +321,16 @@ class PhoneSetup extends ChangeNotifier implements RemoteSetupHost {
         if (v['size'] case final String size
             when const ['compact', 'normal', 'large'].contains(size)) {
           prefs.setUiSize(size);
+        }
+        if (v['theme'] case final String id) {
+          final look = AppLook.of(id);
+          if (look != null) {
+            prefs.setLook(look, v['ver'] is String ? v['ver'] as String : '');
+          }
+        }
+        if (LookGuideStep.shown(prefs)) {
+          if (v['compact'] case final bool on) prefs.setGuideCompact(on);
+          if (v['full'] case final bool on) prefs.setGuideFullVideo(on);
         }
         if (v['pal'] case final String id) {
           final p = AppConstants.cyberpunkPalettes

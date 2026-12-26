@@ -39,7 +39,8 @@ class PlayOnTvTv {
   InternetAddress? address;
   int? port;
 
-  /// Found by the discovery probe just now.
+  /// It answered on the Wi-Fi just now: the discovery probe, or its last
+  /// known address.
   bool onWifi = false;
 
   /// Its place on this phone's sync (relay path).
@@ -296,7 +297,8 @@ class PlayOnTvSender {
       // open when the first one says it isn't (its slot and keys go
       // together).
       if (tv.slot != null &&
-          (existing.slot == null || (!existing.relayOnline && tv.relayOnline))) {
+          (existing.slot == null ||
+              (!existing.relayOnline && tv.relayOnline))) {
         existing
           ..slot = tv.slot
           ..via = tv.via;
@@ -371,6 +373,15 @@ class PlayOnTvSender {
       merge(tv);
     }
     await profiles;
+    // A linked TV the probe didn't find may be open all the same (one lost
+    // packet, a busy box, a router that keeps the probe from it): asked at
+    // the address its label gives before the list says "Not open now". That
+    // line sent a viewer looking for a connection problem while the TV
+    // simply didn't have the new series (Discord, 2026-12-25).
+    await Future.wait([
+      for (final tv in byKey.values)
+        if (!tv.reachable) _askIfOpen(tv),
+    ]);
     final result = list();
     onUpdate?.call(result);
     log('PlayOnTv: ${result.length} TV(s): '
@@ -379,6 +390,36 @@ class PlayOnTvSender {
         '${result.where((t) => t.relayOnline).length} open through the sync');
     return result;
   }
+
+  /// [PlayOnTvTv.onWifi] when [tv] answers at its last known address.
+  Future<void> _askIfOpen(PlayOnTvTv tv) async {
+    if (tv.id == null || tv.address == null || tv.port == null) return;
+    final hello = await _hello(tv);
+    if (hello == null) return;
+    tv
+      ..onWifi = true
+      ..features = playOnTvFeatures(hello['f']) ?? tv.features;
+  }
+
+  /// What the TV at [tv]'s address says about itself; null = nobody there,
+  /// or another TV (a stale address from an old label).
+  Future<Map<String, Object?>?> _hello(PlayOnTvTv tv) async {
+    try {
+      final res = await _client
+          .get(_lan(tv, 'vtv-play/hello'))
+          .timeout(const Duration(seconds: 3));
+      if (res.statusCode != 200) return null;
+      final hello = (jsonDecode(res.body) as Map).cast<String, Object?>();
+      final id = hello['id'];
+      if (id is! String || hello['c'] is! String) return null;
+      return tv.id != null && tv.id != id ? null : hello;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Uri _lan(PlayOnTvTv tv, String path) => Uri(
+      scheme: 'http', host: tv.address!.address, port: tv.port, path: '/$path');
 
   /// Sends [item] to [tv]. [asking] runs when the TV may be asking the
   /// viewer about this phone (no answer yet over the Wi-Fi, not synced).
@@ -418,26 +459,16 @@ class PlayOnTvSender {
   static PlayOnTvResult _noMusic(List<String>? features) =>
       features == null ? PlayOnTvResult.update : PlayOnTvResult.nomusic;
 
-  /// Null when the Wi-Fi didn't reach the TV (the relay is tried next).
+  /// Null when the Wi-Fi didn't reach the TV (the relay is tried next). A
+  /// TV that took the message and is slow to answer is
+  /// [PlayOnTvResult.noanswer]: the relay would call it "not open" or
+  /// refuse the same message a second time.
   Future<PlayOnTvAnswer?> _sendLan(
       PlayOnTvTv tv, PlayOnTvMessage message, PlayOnTvSyncAccess? access,
       {VoidCallback? asking}) async {
-    final base = Uri(
-        scheme: 'http', host: tv.address!.address, port: tv.port, path: '/');
-    final Map<String, Object?> hello;
-    try {
-      final res = await _client
-          .get(base.resolve('vtv-play/hello'))
-          .timeout(const Duration(seconds: 3));
-      if (res.statusCode != 200) return null;
-      hello = (jsonDecode(res.body) as Map).cast<String, Object?>();
-    } catch (_) {
-      return null;
-    }
-    final id = hello['id'], challenge = hello['c'];
-    if (id is! String || challenge is! String) return null;
-    // A stale address from an old label: someone else's TV answered.
-    if (tv.id != null && tv.id != id) return null;
+    final hello = await _hello(tv);
+    if (hello == null) return null;
+    final id = hello['id'] as String, challenge = hello['c'] as String;
     // What it takes now, from the TV itself.
     if (message.item.kind == PlayOnTvKind.music) {
       final features = playOnTvFeatures(hello['f']);
@@ -475,12 +506,14 @@ class PlayOnTvSender {
         : Timer(const Duration(milliseconds: 1500), asking);
     try {
       final res = await _client
-          .post(base.resolve('vtv-play/send'),
+          .post(_lan(tv, 'vtv-play/send'),
               headers: {'content-type': 'application/json'},
               body: jsonEncode(body))
           .timeout(Duration(seconds: sync ? 30 : 80));
       if (res.statusCode != 200) return null;
       return PlayOnTvAnswer.fromJson(jsonDecode(res.body));
+    } on TimeoutException {
+      return const PlayOnTvAnswer(PlayOnTvResult.noanswer);
     } catch (_) {
       return null;
     } finally {
@@ -513,7 +546,7 @@ class PlayOnTvSender {
       }
       // The TV took it and gave no answer in time.
       if (res.statusCode == 504) {
-        return const PlayOnTvAnswer(PlayOnTvResult.failed);
+        return const PlayOnTvAnswer(PlayOnTvResult.noanswer);
       }
       return const PlayOnTvAnswer(PlayOnTvResult.unreachable);
     } catch (_) {

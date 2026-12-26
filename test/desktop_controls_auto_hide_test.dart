@@ -64,13 +64,9 @@ class _AutoHideHarnessState extends State<_AutoHideHarness> {
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  child: Listener(
-                    onPointerDown: (_) => _autoHide.pointerDown(
-                        controlsVisible: _controlsVisible),
-                    onPointerUp: (_) =>
-                        _autoHide.pointerUp(controlsVisible: _controlsVisible),
-                    onPointerCancel: (_) =>
-                        _autoHide.pointerUp(controlsVisible: _controlsVisible),
+                  child: DesktopControlsHold(
+                    autoHide: _autoHide,
+                    controlsVisible: () => _controlsVisible,
                     child: Container(
                       height: 80,
                       color: Colors.black54,
@@ -117,12 +113,122 @@ void main() {
     expect(find.text('STOP'), findsNothing);
 
     // Clicking anywhere on the screen brings the bar back, then auto-hides in 3 s.
+    await mouse.moveTo(tester.getCenter(find.text('VIDEO')));
     await tester.tap(find.text('VIDEO'));
     await tester.pump();
     expect(find.text('STOP'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('STOP'), findsNothing);
+  });
+
+  // A Windows viewer (Discord, 2026-12-25): the bar went away after 3 s with
+  // the mouse on its way to a button.
+  testWidgets('stays while the mouse is over it, hides 3 s after it left',
+      (tester) async {
+    final playing = ValueNotifier<bool>(true);
+    addTearDown(playing.dispose);
+    await tester.pumpWidget(_AutoHideHarness(playing: playing));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(200, 200));
+    await tester.pump(const Duration(seconds: 2));
+    await mouse.moveTo(const Offset(400, 580));
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.text('STOP'), findsOneWidget);
+
+    // A click on the bar doesn't start the countdown under the mouse.
+    await tester.tap(find.text('STOP'));
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('STOP'), findsOneWidget);
+
+    await mouse.moveTo(const Offset(400, 200));
+    await tester.pump(const Duration(milliseconds: 2900));
+    expect(find.text('STOP'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('STOP'), findsNothing);
+    // Hidden, the bar still doesn't come back for the mouse.
+    await mouse.moveTo(const Offset(410, 580));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('STOP'), findsNothing);
+  });
+
+  testWidgets('a mouse lying where the bar comes up by itself: hides anyway',
+      (tester) async {
+    final playing = ValueNotifier<bool>(true);
+    addTearDown(playing.dispose);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(400, 580));
+
+    await tester.pumpWidget(_AutoHideHarness(playing: playing));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(find.text('STOP'), findsNothing);
+  });
+
+  testWidgets('a click that opens the bar under the mouse keeps it there',
+      (tester) async {
+    final playing = ValueNotifier<bool>(true);
+    addTearDown(playing.dispose);
+    await tester.pumpWidget(_AutoHideHarness(playing: playing));
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('STOP'), findsNothing);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(400, 540));
+    await mouse.down(const Offset(400, 540));
+    await mouse.up();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('STOP'), findsOneWidget);
+
+    // Clicked away with the mouse on it, then opened again elsewhere: the
+    // old hold is gone with the bar.
+    await mouse.moveTo(const Offset(400, 200));
+    await mouse.down(const Offset(400, 200));
+    await mouse.up();
+    await tester.pump();
+    expect(find.text('STOP'), findsNothing);
+    await mouse.down(const Offset(400, 200));
+    await mouse.up();
+    await tester.pump();
+    expect(find.text('STOP'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('STOP'), findsNothing);
+  });
+
+  testWidgets('a part that goes away with the mouse on it lets the bar hide',
+      (tester) async {
+    var visible = true;
+    final autoHide = DesktopControlsAutoHide(
+      onHide: () => visible = false,
+      isPlaying: () => true,
+      isObstructed: () => false,
+    );
+    addTearDown(autoHide.dispose);
+    Widget part(bool shown) => Align(
+        alignment: Alignment.topLeft,
+        child: shown
+            ? DesktopControlsHold(
+                autoHide: autoHide,
+                controlsVisible: () => visible,
+                child: const SizedBox(width: 100, height: 100))
+            : const SizedBox());
+
+    autoHide.arm(controlsVisible: true);
+    await tester.pumpWidget(part(true));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(300, 300));
+    await mouse.moveTo(const Offset(50, 50));
+    await tester.pump(const Duration(seconds: 10));
+    expect(visible, isTrue);
+    await tester.pumpWidget(part(false));
+    await tester.pump(const Duration(seconds: 3));
+    expect(visible, isFalse);
   });
 
   testWidgets('clicking while visible hides immediately', (tester) async {

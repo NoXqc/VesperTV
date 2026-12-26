@@ -59,6 +59,7 @@ class _NoCache extends ArchiveCache {
 
 /// The pages Basic leaves out: what Minimalist hides.
 const _basicLeavesOut = {
+  'look_guide',
   'profile_ask',
   'profile',
   'profile_kids',

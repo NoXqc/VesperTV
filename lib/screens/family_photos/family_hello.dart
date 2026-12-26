@@ -52,10 +52,32 @@ class FamilyHello {
   Timer? _timer;
   bool _showing = false;
 
+  /// Photos that are still on their way with ones that came in: the pop-up
+  /// waits for the last of them, and says how many they are in one go.
+  final _coming = <String, ({int left, int looks})>{};
+
+  /// No photo of a batch for this many looks (30 seconds): the phone is
+  /// gone, and the pop-up says what came.
+  static const _patience = 15;
+
   void attach() => _arrivals = _album.arrived.listen((p) {
+        final batch = p.batch;
+        // Somebody stands at this TV and sees them come in.
+        if (batch != null && batch.watched) return;
+        if (batch != null && batch.count > 1) {
+          final left = (_coming.remove(batch.id)?.left ?? batch.count) - 1;
+          if (left > 0) _coming[batch.id] = (left: left, looks: 0);
+        }
         _waiting.add(p.id);
         _timer ??= Timer.periodic(every, (_) => _try());
       });
+
+  bool _moreComing() {
+    _coming
+      ..updateAll((_, b) => (left: b.left, looks: b.looks + 1))
+      ..removeWhere((_, b) => b.looks > _patience);
+    return _coming.isNotEmpty;
+  }
 
   void dispose() {
     unawaited(_arrivals?.cancel());
@@ -66,6 +88,7 @@ class FamilyHello {
     // Looked at, or deleted, since: nothing to say.
     _waiting.removeWhere((id) => !(_album.byId(id)?.fresh ?? false));
     if (_waiting.isEmpty) return _rest();
+    if (_moreComing()) return;
     final nav = navigatorKey.currentState;
     if (_showing || nav == null || !allowed() || _busy(nav)) return;
     final photos = [for (final id in _waiting.reversed) _album.byId(id)!];

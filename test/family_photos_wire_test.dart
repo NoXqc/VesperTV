@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:nox_iptv/services/family_photos/family_photo.dart';
 import 'package:nox_iptv/services/family_photos/transport/family_invite_host.dart';
 import 'package:nox_iptv/services/family_photos/transport/family_notes.dart';
 import 'package:nox_iptv/services/family_photos/transport/family_relay.dart';
@@ -59,6 +60,44 @@ void main() {
     expect(long.senderName, hasLength(40));
     expect(long.senderName, startsWith('A Bxx'));
     expect(long.words.runes.length, lessThan(300));
+  });
+
+  test('photos sent together say so; anything odd is one photo', () {
+    FamilyLetter back(Map<String, Object?> change) =>
+        FamilyLetter.fromJson(jsonDecode(jsonEncode({
+          ...letter().toJson(),
+          ...change,
+        })) as Map<String, Object?>)!;
+    final batch = back(FamilyLetter(
+            kind: FamilyLetterKind.photo,
+            senderKey: pub,
+            senderName: 'Anna',
+            bodyKey: List.filled(32, 1),
+            batch: const FamilyBatch('batch-0000000001', 34, push: true))
+        .toJson()
+      ..remove('i'));
+    expect((batch.batch!.id, batch.batch!.count, batch.batch!.push),
+        ('batch-0000000001', 34, true));
+    expect(batch.batch!.watched, isFalse,
+        reason: 'only the page on the TV itself keeps a pop-up away');
+    expect(letter().toJson().keys, isNot(contains('g')));
+    expect(back({}).batch, isNull);
+    for (final odd in [
+      {'g': '../album.json-000', 'c': 3},
+      {'g': 'short', 'c': 3},
+      {'g': 'batch-0000000001'},
+      {'g': 'batch-0000000001', 'c': 0},
+      {'g': 'batch-0000000001', 'c': 5000},
+      {'g': 7, 'c': 3},
+    ]) {
+      expect(back(odd).batch, isNull, reason: '$odd');
+    }
+    expect(
+        FamilyReply.fromJson(
+                const FamilyReply(FamilyVerdict.ok, room: 12).toJson())!
+            .room,
+        12);
+    expect(FamilyReply.fromJson({'r': 'full'})!.verdict, FamilyVerdict.full);
   });
 
   test('an envelope comes apart as it was packed; anything else is nothing',

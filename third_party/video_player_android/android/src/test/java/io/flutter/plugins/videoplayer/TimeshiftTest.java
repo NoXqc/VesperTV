@@ -220,6 +220,7 @@ public class TimeshiftTest {
   private Timeshift newTimeshift(long usable) {
     Timeshift t = new Timeshift(cache, network(), null);
     t.usableOverride = usable;
+    t.worker = Runnable::run; // on when arm() returns
     timeshift = t;
     return t;
   }
@@ -450,6 +451,7 @@ public class TimeshiftTest {
     AtomicInteger asked = new AtomicInteger();
     Timeshift t = new Timeshift(cache, () -> new RefusedReopen(asked), null);
     t.usableOverride = 10L << 30;
+    t.worker = Runnable::run;
     timeshift = t;
     endAfter = 3_000; // the provider closes the first connection after ~560 KB
     TimeshiftDataSource ds = new TimeshiftDataSource(network(), t);
@@ -568,6 +570,7 @@ public class TimeshiftTest {
         };
     Timeshift t = new Timeshift(cache, resending, null);
     t.usableOverride = 10L << 30;
+    t.worker = Runnable::run;
     timeshift = t;
     TimeshiftDataSource ds = new TimeshiftDataSource(resending, t);
     ds.open(spec(0));
@@ -681,29 +684,277 @@ public class TimeshiftTest {
     assertTrue(fromSecond);
   }
 
+  // ------------------------------------------------------------------ storage that crawls
+
+  /** What one call from the main thread took. */
+  private static long ms(Runnable r) {
+    long from = System.nanoTime();
+    r.run();
+    return (System.nanoTime() - from) / 1_000_000;
+  }
+
+  /** The next storage access takes [ms]; the latch opens when it starts. */
+  private static java.util.concurrent.CountDownLatch slowOnce(Timeshift t, long ms) {
+    java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
+    AtomicInteger left = new AtomicInteger(1);
+    t.beforeDisk = () -> {
+      if (left.getAndDecrement() != 1) return;
+      inside.countDown();
+      try {
+        Thread.sleep(ms);
+      } catch (InterruptedException e) {
+        // A real write doesn't end early for an interrupt either.
+        long until = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < until) Thread.yield();
+        Thread.currentThread().interrupt();
+      }
+    };
+    return inside;
+  }
+
+  /** Armed, taken over, [limit] packets arrived. */
+  private TimeshiftDataSource playing(Timeshift t) throws Exception {
+    TimeshiftDataSource ds = new TimeshiftDataSource(network(), t);
+    ds.open(spec(0));
+    readFully(ds, TS);
+    assertEquals(null, t.arm(30));
+    readFully(ds, TS);
+    waitForHead(t, (long) (limit - 1) * TS);
+    return ds;
+  }
+
+  private int ringFiles() {
+    File[] dirs = new File(cache, "timeshift").listFiles();
+    int n = 0;
+    if (dirs != null) {
+      for (File d : dirs) {
+        File[] f = d.listFiles();
+        n += 1 + (f == null ? 0 : f.length);
+      }
+    }
+    return n;
+  }
+
+  @Test
+  public void aWriteThatTakesSeconds_theMainThreadNeverWaits() throws Exception {
+    // Kal-el23 (SHIELD 2017, test build 1437, LOG-8KSTZK, 2026-12-25): "not responding". One
+    // write of the copy took 10 s just after the box started; the writer held the lock and the
+    // question asked every second waited 6.6 s on the main thread. A jump and Back wait too.
+    limit = PER_GROUP * 25 * 30;
+    Timeshift t = newTimeshift(10L << 30);
+    TimeshiftDataSource ds = playing(t);
+    byte[] before = readFully(ds, 100 * TS);
+    java.util.concurrent.CountDownLatch inside = slowOnce(t, 2_000);
+    limit += 4_000;
+    assertTrue(inside.await(5, java.util.concurrent.TimeUnit.SECONDS));
+    long asked = ms(() -> t.state(0));
+    long jumped = ms(() -> t.jump(-5_000, 0));
+    long active = ms(t::isActive);
+    assertTrue("state " + asked + " ms, jump " + jumped + " ms, isActive " + active + " ms",
+        asked < 300 && jumped < 300 && active < 300);
+    // The copy lost nothing: from here on every packet follows the one before.
+    waitForHead(t, (long) (limit - 1) * TS);
+    t.jump(3_600_000, 0);
+    ds.close();
+    ds.open(spec(0));
+    byte[] edge = readFully(ds, 40 * TS);
+    for (int k = 0; k < 40; k += PER_GROUP) {
+      assertEquals(counterAt(edge, 12) + k, counterAt(edge, k * TS + 12));
+    }
+    assertEquals(1, opens.get());
+    assertEquals(0x47, before[0]);
+  }
+
+  @Test
+  public void aWriteThatTakesSeconds_leavingTheChannelDoesNotWait_andTheFilesGo()
+      throws Exception {
+    limit = 4_000;
+    List<Throwable> uncaught = new CopyOnWriteArrayList<>();
+    Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+    Thread.setDefaultUncaughtExceptionHandler((thread, e) -> uncaught.add(e));
+    try {
+      Timeshift t = newTimeshift(10L << 30);
+      TimeshiftDataSource ds = playing(t);
+      assertTrue("files " + ringFiles(), ringFiles() >= 2);
+      java.util.concurrent.CountDownLatch inside = slowOnce(t, 1_500);
+      limit += 4_000;
+      assertTrue(inside.await(5, java.util.concurrent.TimeUnit.SECONDS));
+      long left = ms(t::release);
+      assertTrue("release " + left + " ms", left < 300);
+      // The player closes its load (Windows doesn't delete a file someone still reads).
+      ds.close();
+      long until = System.currentTimeMillis() + 5_000;
+      while (ringFiles() > 0 && System.currentTimeMillis() < until) Thread.sleep(20);
+      assertEquals("the copy's files are gone", 0, ringFiles());
+      assertTrue(String.valueOf(uncaught), uncaught.isEmpty());
+    } finally {
+      Thread.setDefaultUncaughtExceptionHandler(previous);
+    }
+  }
+
+  @Test
+  public void deletingOldBlocksThatTakesSeconds_theMainThreadNeverWaits() throws Exception {
+    Timeshift t = newTimeshift(10L << 30);
+    assertEquals(null, t.arm(1));
+    byte[] pad = new byte[64 * 1024 / TS * TS];
+    for (int p = 0; p < pad.length; p += TS) {
+      pad[p] = 0x47;
+      pad[p + 1] = 0x1F;
+      pad[p + 2] = (byte) 0xFF;
+      pad[p + 3] = 0x10;
+    }
+    AtomicInteger deletes = new AtomicInteger();
+    java.util.concurrent.atomic.AtomicBoolean done =
+        new java.util.concurrent.atomic.AtomicBoolean();
+    // 75 s of ~1.6 MB/s: one block of 16 MB is deleted when the window (1 min) is full.
+    Thread writer = new Thread(() -> {
+      for (int g = 0; g < 25 * 75; g++) {
+        long tail = t.tail();
+        t.appendForTest(packet(g * PER_GROUP, 0, 0), TS);
+        t.appendForTest(pad, pad.length);
+        if (t.tail() > tail) deletes.incrementAndGet();
+      }
+      done.set(true);
+    });
+    t.beforeDisk = () -> {
+      // Only the delete is slow: the writes come from [store], the delete from the trim.
+      for (StackTraceElement e : Thread.currentThread().getStackTrace()) {
+        if (e.getMethodName().startsWith("trim") || e.getMethodName().startsWith("drop")) {
+          try {
+            Thread.sleep(1_000);
+          } catch (InterruptedException x) {
+            Thread.currentThread().interrupt();
+          }
+          return;
+        }
+      }
+    };
+    writer.start();
+    long worst = 0;
+    while (!done.get()) {
+      worst = Math.max(worst, ms(() -> t.state(0)));
+      Thread.sleep(5);
+    }
+    writer.join();
+    assertTrue("blocks deleted " + deletes.get(), deletes.get() > 0);
+    assertTrue("state waited " + worst + " ms", worst < 300);
+  }
+
+  @Test
+  public void anOldCopyToDelete_theMainThreadNeverWaits() throws Exception {
+    // The same log: 79 files of a copy cut off before the box restarted, deleted on the main
+    // thread the moment the first channel played: 6.9 s.
+    java.lang.reflect.Field once = Timeshift.class.getDeclaredField("oldRingsCleaned");
+    once.setAccessible(true);
+    once.setBoolean(null, false);
+    File old = new File(new File(cache, "timeshift"), "ring-1-1");
+    assertTrue(old.mkdirs());
+    for (int i = 0; i < 5; i++) Files.write(new File(old, i + ".ts").toPath(), new byte[10]);
+    Timeshift t = new Timeshift(cache, network(), null); // its own thread, as in the app
+    t.usableOverride = 10L << 30;
+    timeshift = t;
+    t.beforeDisk = () -> {
+      try {
+        Thread.sleep(300);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    };
+    TimeshiftDataSource ds = new TimeshiftDataSource(network(), t);
+    ds.open(spec(0));
+    readFully(ds, TS);
+    long armed = ms(() -> assertEquals(null, t.arm(30)));
+    long asked = ms(() -> t.state(0));
+    assertTrue("arm " + armed + " ms, state " + asked + " ms", armed < 300 && asked < 300);
+    // The channel plays on meanwhile; the copy takes over once the old one is gone.
+    long until = System.currentTimeMillis() + 10_000;
+    while (!t.isActive() && System.currentTimeMillis() < until) readFully(ds, TS);
+    assertTrue("the copy starts by itself", t.isActive());
+    assertFalse(old.exists());
+    assertEquals(1, opens.get());
+  }
+
+  @Test
+  public void leftWhileTheOldCopyIsDeleted_nothingStarts() throws Exception {
+    java.util.concurrent.atomic.AtomicReference<Runnable> later =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    Timeshift t = newTimeshift(10L << 30);
+    t.worker = later::set;
+    assertEquals(null, t.arm(30));
+    assertEquals("asked twice, prepared once", null, t.arm(30));
+    assertFalse(t.isArmed());
+    t.release();
+    later.get().run();
+    assertFalse(t.isArmed());
+    assertEquals(0, ringFiles());
+  }
+
+  @Test
+  public void aWriteThatTakesSeconds_isNotADeadConnection() throws Exception {
+    // Nothing new in the copy for more than 5 s because storage is busy: the connection is fine,
+    // a load that starts meanwhile must not ask the provider again.
+    limit = 4_000;
+    Timeshift t = newTimeshift(10L << 30);
+    TimeshiftDataSource ds = playing(t);
+    readFully(ds, (limit - 2) * TS); // at the head
+    java.util.concurrent.CountDownLatch inside = slowOnce(t, 1_000);
+    limit += 400;
+    assertTrue(inside.await(5, java.util.concurrent.TimeUnit.SECONDS));
+    t.clock = () -> System.currentTimeMillis() + 10_000;
+    ds.close();
+    ds.open(spec(0));
+    readFully(ds, 100 * TS);
+    assertEquals("one connection", 1, opens.get());
+  }
+
+  @Test
+  public void storageRefusesAWrite_theRestStaysInMemory_nothingMissing() throws Exception {
+    limit = 8_000;
+    Timeshift t = newTimeshift(10L << 30);
+    AtomicInteger writes = new AtomicInteger();
+    t.beforeDisk = () -> {
+      if (writes.incrementAndGet() == 5) throw new IOException("No space left on device");
+    };
+    TimeshiftDataSource ds = new TimeshiftDataSource(network(), t);
+    ds.open(spec(0));
+    readFully(ds, TS);
+    t.arm(30);
+    byte[] rest = readFully(ds, 7_000 * TS);
+    assertArrayEquals(
+        java.util.Arrays.copyOfRange(stream(7_001, 0, 0), TS, 7_001 * TS), rest);
+    assertTrue(t.memoryOnly());
+  }
+
+  @Test
+  public void theCacheIsClearedDuringAWrite_theBytesBeingWrittenStay() throws Exception {
+    limit = 4_000;
+    Timeshift t = newTimeshift(10L << 30);
+    TimeshiftDataSource ds = playing(t);
+    readFully(ds, (limit - 2) * TS); // at the head
+    java.util.concurrent.CountDownLatch inside = slowOnce(t, 500);
+    limit += 2_000;
+    assertTrue(inside.await(5, java.util.concurrent.TimeUnit.SECONDS));
+    t.loseNewestForTest();
+    byte[] rest = readFully(ds, 1_900 * TS);
+    assertArrayEquals(
+        java.util.Arrays.copyOfRange(stream(5_900, 0, 0), 4_000 * TS, 5_900 * TS), rest);
+    assertTrue(t.memoryOnly());
+  }
+
   // ------------------------------------------------------------------ Send log: who waited for what
 
   @Test
   public void state_saysHowLongItWaitedForTheWriter() throws Exception {
-    timeshift = new Timeshift(cache, () -> null, null);
-    java.util.concurrent.CountDownLatch writing = new java.util.concurrent.CountDownLatch(1);
-    // The writer asks for the time first thing, with the lock: a write that takes 200 ms.
-    timeshift.clock = () -> {
-      writing.countDown();
-      try {
-        Thread.sleep(200);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-      }
-      return 1;
-    };
-    Thread writer = new Thread(() -> timeshift.appendForTest(packet(0, 0, 0), TS));
+    Timeshift t = newTimeshift(10L << 30);
+    assertEquals(null, t.arm(30));
+    java.util.concurrent.CountDownLatch writing = slowOnce(t, 200);
+    Thread writer = new Thread(() -> t.appendForTest(packet(0, 0, 0), TS));
     writer.start();
     writing.await();
-    Map<String, Object> m = timeshift.state(0);
+    assertTrue("not in the way", (long) t.state(0).get("waitedMs") < 100);
     writer.join();
-    assertTrue("waited " + m, (long) m.get("waitedMs") >= 100);
-    assertTrue("held " + m, (long) m.get("heldMs") >= 150);
+    Map<String, Object> m = t.state(0);
+    assertTrue("the write " + m, (long) m.get("heldMs") >= 150);
 
     Map<String, Object> next = timeshift.state(0);
     assertTrue("nobody in the way " + next, (long) next.get("waitedMs") < 50);
@@ -720,14 +971,18 @@ public class TimeshiftTest {
     for (int i = 0; i < 3; i++) Files.write(new File(old, i + ".ts").toPath(), new byte[10]);
     timeshift = new Timeshift(cache, () -> null, null);
     timeshift.usableOverride = 4L * 1024 * 1024 * 1024;
+    timeshift.worker = Runnable::run;
     assertEquals(null, timeshift.arm(30));
     assertFalse("deleted before the room is measured, as before", old.exists());
-    assertTrue(timeshift.cleaned(), timeshift.cleaned().matches("3 files in \\d+ ms"));
+    String cleaned = (String) timeshift.state(0).get("cleaned");
+    assertTrue(cleaned, cleaned.matches("3 files in \\d+ ms"));
+    assertFalse("said once", timeshift.state(0).containsKey("cleaned"));
 
     Timeshift next = new Timeshift(cache, () -> null, null);
     next.usableOverride = timeshift.usableOverride;
+    next.worker = Runnable::run;
     assertEquals(null, next.arm(30));
-    assertEquals("once per run", null, next.cleaned());
+    assertFalse("once per run", next.state(0).containsKey("cleaned"));
     next.release();
   }
 }

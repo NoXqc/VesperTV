@@ -2375,6 +2375,28 @@ class SportsInjury {
   final String? detail;
 }
 
+/// What a player did on a goal ([SportsGoalPlayer]).
+enum GoalRole { goal, ownGoal, assist, touchdown, fieldGoal, pass }
+
+/// A player on a goal: the goals alert's Player photos.
+class SportsGoalPlayer {
+  const SportsGoalPlayer(
+      {required this.name, required this.role, this.photoUrl, this.shirtUrl});
+
+  /// In full ("Cole Caufield").
+  final String name;
+  final GoalRole role;
+
+  /// ESPN's cut-out photo (hockey, American football, a few soccer players).
+  final String? photoUrl;
+
+  /// Soccer: a drawing of the shirt with the player's number, for the many
+  /// without a photo.
+  final String? shirtUrl;
+
+  String? get pictureUrl => photoUrl ?? shirtUrl;
+}
+
 class SportsGoal {
   const SportsGoal(
       {required this.minute,
@@ -2383,6 +2405,7 @@ class SportsGoal {
       this.penalty = false,
       this.period,
       this.assists = const [],
+      this.players = const [],
       this.score});
   final String minute;
   final String scorer;
@@ -2394,6 +2417,9 @@ class SportsGoal {
 
   /// Hockey: the assisting players' short names.
   final List<String> assists;
+
+  /// The scorer first, then who assisted (or threw the pass).
+  final List<SportsGoalPlayer> players;
 
   /// The score right after this goal, away-home ("0-3").
   final String? score;

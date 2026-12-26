@@ -432,6 +432,33 @@ class MusicLibrary extends ChangeNotifier {
     notifyListeners();
   }
 
+  // --- recent searches ------------------------------------------------------
+
+  static const int maxSearches = 10;
+
+  /// What was searched in V-Musik, latest first.
+  List<String> get searches => _storage.getMusicSearches();
+
+  Future<void> rememberSearch(String words) async {
+    final w = words.trim();
+    if (w.isEmpty) return;
+    await _storage.setMusicSearches(
+        [w, ..._searchesBut(w)].take(maxSearches).toList());
+  }
+
+  Future<void> forgetSearch(String words) =>
+      _storage.setMusicSearches(_searchesBut(words));
+
+  Future<void> clearSearches() => _storage.setMusicSearches(const []);
+
+  List<String> _searchesBut(String words) {
+    final lower = words.toLowerCase();
+    return [
+      for (final s in searches)
+        if (s.toLowerCase() != lower) s
+    ];
+  }
+
   /// Any song the library knows (played, liked, in a playlist).
   MusicTrack? song(String videoId) =>
       _lib.songs[videoId] ?? _hist.songs[videoId];

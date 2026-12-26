@@ -2842,6 +2842,18 @@ class _SyncDeviceScreenState extends State<SyncDeviceScreen> {
     await sync.makeMothership();
   }
 
+  /// Says what it does first, then asks the parental PIN when one is set:
+  /// it takes off the locks.
+  Future<void> _stopMothership(CloudSyncService sync) async {
+    final pin = context.read<ParentalPin>();
+    final ok = await _confirm(tr('Stop being the mother ship'),
+        tr('No device is the mother ship after this. Devices you locked are unlocked and can change their own choices again. What each device syncs now stays the same.'));
+    if (!ok || !mounted) return;
+    if (pin.isSet && !await promptForPin(context)) return;
+    if (!mounted) return;
+    await sync.stopMothership();
+  }
+
   @override
   Widget build(BuildContext context) {
     final sync = context.watch<CloudSyncService>();
@@ -2856,7 +2868,7 @@ class _SyncDeviceScreenState extends State<SyncDeviceScreen> {
       if (showProfiles && !own)
         for (final p in viewers.profiles) 'profile-${p.id}',
       if (!own && sync.isMothership) 'lock',
-      if (own && !sync.isMothership) 'mothership',
+      if (own) 'mothership',
       if (widget.onRemove != null) 'remove',
     ];
     return withTvThemeIfNeeded(
@@ -2943,15 +2955,25 @@ class _SyncDeviceScreenState extends State<SyncDeviceScreen> {
                     onChanged: (on) =>
                         unawaited(sync.setLocked(widget.slot, on)),
                   ),
-                if (own && !sync.isMothership)
+                // One tile for both, so it keeps the remote when it changes.
+                if (own)
                   TvMenuTile(
                       key: const ValueKey('sync-mothership'),
                       focusNode: _node('mothership'),
-                      icon: Icons.hub_outlined,
-                      title: tr('Make this the mother ship'),
-                      subtitle:
-                          tr('This device can change what every device syncs.'),
-                      onTap: () => unawaited(_makeMothership(sync))),
+                      icon: sync.isMothership
+                          ? Icons.highlight_off
+                          : Icons.hub_outlined,
+                      title: sync.isMothership
+                          ? tr('Stop being the mother ship')
+                          : tr('Make this the mother ship'),
+                      subtitle: sync.isMothership
+                          ? tr(
+                              'Each device then changes its own choices again.')
+                          : tr(
+                              'This device can change what every device syncs.'),
+                      onTap: () => unawaited(sync.isMothership
+                          ? _stopMothership(sync)
+                          : _makeMothership(sync))),
                 if (widget.onRemove != null)
                   TvMenuTile(
                       focusNode: _node('remove'),

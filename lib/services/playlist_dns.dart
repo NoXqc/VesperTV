@@ -220,6 +220,27 @@ class PlaylistDns {
     return host;
   }
 
+  /// How the recorder (CatchupSave.kt) reaches [playlistId]'s [url] by
+  /// itself, as the replay does: `tunnel` = its WireGuard tunnel's id
+  /// (always when it has one: a copy made behind the viewer's back never
+  /// goes direct, not even after Play without WireGuard), else `dns`.
+  Map<String, String> recorderRoute(String playlistId, String url) {
+    if (playlistId.isEmpty) return const {};
+    if (PlaylistWireGuard.supported) {
+      final tunnel = PlaylistWireGuard.instance.tunnelFor(playlistId);
+      if (tunnel != null) return {'tunnel': tunnel.id};
+    }
+    if (!supported) return const {};
+    final dns = streamChoiceFor(Channel(
+        id: '',
+        rawId: '',
+        playlistId: playlistId,
+        name: '',
+        group: '',
+        url: url));
+    return dns == null ? const {} : {'dns': dns};
+  }
+
   /// [installPlaylistDns] ran in this isolate.
   bool get installed => _installed;
 

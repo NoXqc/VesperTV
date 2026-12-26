@@ -16,6 +16,7 @@ import '../../services/app_restart.dart';
 import '../../services/cloud_sync_service.dart' show describeSyncDevice;
 import '../../services/music/music_library.dart';
 import '../../services/music/music_player.dart';
+import '../../services/music/music_rear_screen.dart';
 import '../../services/music/music_sound.dart';
 import '../../services/music/music_taste.dart';
 import '../../services/music/ytm_account.dart';
@@ -28,8 +29,10 @@ import '../settings/settings_menu_screen.dart';
 import 'music_equalizer_screen.dart';
 import 'music_glass_screen.dart';
 import 'music_google_sign_in.dart';
+import 'music_ground.dart';
 import 'music_output_picker.dart';
 import 'music_personalize_screen.dart';
+import 'music_rear_settings.dart';
 import 'music_server_settings.dart';
 import 'music_settings_parts.dart';
 import 'music_storage_screen.dart';
@@ -175,11 +178,25 @@ class _MusicSettingsScreenState extends State<MusicSettingsScreen> {
         MusicSettingsSection(
           icon: Icons.auto_awesome_outlined,
           title: tr('Look'),
-          subtitle:
-              phone ? tr('Glass, the bars and Now playing') : tr('Now playing'),
+          subtitle: phone
+              ? tr('Theme, glass, the bars and Now playing')
+              : tr('Theme and Now playing'),
           onTap: () =>
               unawaited(_open(const MusicLookScreen(), 'music-settings-look')),
         ),
+        // A Xiaomi with a small screen on its back (Android).
+        if (MusicRearScreen.instance.available)
+          MusicSettingsSection(
+            key: const ValueKey('music-settings-rear'),
+            icon: Icons.mobile_screen_share,
+            title: tr('Rear screen'),
+            subtitle: MusicRearScreen.instance.on
+                ? tr('On')
+                : tr('The small screen on the back of this phone'),
+            onTap: () => unawaited(
+                _open(const MusicRearSettingsScreen(), 'music-settings-rear')
+                    .then((_) => _changed())),
+          ),
         // Everything V-Musik has lives here (owner, 2026-12-05: "almost as
         // if V-Musik is a standalone app within Vesper").
         if (!kAppStoreBinary)
@@ -294,8 +311,8 @@ class MusicPlaybackSettingsScreen extends StatelessWidget {
               ),
               MusicSettingSwitch(
                 title: tr('Keep playing after leaving V-Musik'),
-                subtitle: tr(
-                    'Off: the music pauses when you go back from V-Musik.'),
+                subtitle:
+                    tr('Off: the music pauses when you go back from V-Musik.'),
                 value: player.keepAfterLeaving,
                 onChanged: player.setKeepAfterLeaving,
               ),
@@ -800,13 +817,8 @@ class _MusicLinkForTvScreenState extends State<MusicLinkForTvScreen> {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     final done = _done;
-    return Scaffold(
-      backgroundColor: MusicStyle.background,
-      appBar: AppBar(
-        backgroundColor: MusicStyle.background,
-        foregroundColor: Colors.white,
-        title: Text(tr('YouTube Music account')),
-      ),
+    return MusicScaffold(
+      title: tr('YouTube Music account'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(22, 18, 22, 40),
         children: [

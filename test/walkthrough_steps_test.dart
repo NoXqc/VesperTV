@@ -138,7 +138,9 @@ void main() {
         const GroupsWhyStep(),
         const LookTabsStep(),
         const LookSizeStep(),
+        const LookThemeStep(),
         const LookColourStep(),
+        const LookGuideStep(),
         const FinishStep(),
       ]) {
         testWidgets(

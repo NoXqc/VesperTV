@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/models/sports.dart';
 import 'package:nox_iptv/services/sports_service.dart';
 
 Map<String, dynamic> _play(String type, bool scoring,
@@ -91,5 +92,152 @@ void main() {
     expect(plays.last.period, 'OT');
     expect(plays.last.score, '5-13');
     expect(plays.last.teamId, '9');
+  });
+
+  // The goals alert's Player photos (shapes from ESPN's answers, 2026-12).
+  group('the players on a goal', () {
+    Map<String, dynamic> athlete(int id, String name, {String? sport}) => {
+          'id': '$id',
+          'displayName': name,
+          'shortName': '${name[0]}. ${name.split(' ').last}',
+          if (sport != null)
+            'headshot': {
+              'href':
+                  'https://a.espncdn.com/i/headshots/$sport/players/full/$id.png'
+            },
+        };
+    String small(String sport, int id) =>
+        'https://a.espncdn.com/combiner/i?img=/i/headshots/$sport/players/'
+        'full/$id.png&w=280&h=204';
+
+    test('hockey: the scorer first, then the assists, with photos', () {
+      final s = parseEspnSummary((
+        jsonEncode({
+          'plays': [
+            {
+              'type': {'abbreviation': 'goal'},
+              'scoringPlay': true,
+              'team': {'id': '10'},
+              'participants': [
+                {
+                  'type': 'assister',
+                  'athlete': athlete(4233594, 'Nick Suzuki', sport: 'nhl')
+                },
+                {
+                  'type': 'scorer',
+                  'athlete': athlete(4565236, 'Cole Caufield', sport: 'nhl')
+                },
+                {'type': 'assister', 'athlete': athlete(1, 'New Guy')},
+              ],
+            }
+          ],
+        }),
+        '10',
+        '21'
+      ));
+      final players = s.goals.single.players;
+      expect(players.map((p) => (p.role, p.name, p.pictureUrl)), [
+        (GoalRole.goal, 'Cole Caufield', small('nhl', 4565236)),
+        (GoalRole.assist, 'Nick Suzuki', small('nhl', 4233594)),
+        (GoalRole.assist, 'New Guy', null),
+      ]);
+    });
+
+    test('soccer: shirts from the line-ups, an assist only when it says so',
+        () {
+      Map<String, dynamic> goal(String type, String text, List<Map> who) => {
+            'scoringPlay': true,
+            'type': {'text': type},
+            'text': text,
+            'team': {'id': '337'},
+            'participants': [
+              for (final w in who) {'athlete': w}
+            ],
+          };
+      Map<String, dynamic> shirt(Map<String, dynamic> a) => {
+            'athlete': {
+              ...a,
+              'jerseyImages': [
+                {'href': 'https://stitcher.espn.com/${a['id']}.png'}
+              ],
+            }
+          };
+      final ouattara = athlete(1, 'Dango Ouattara');
+      final thiago = athlete(2, 'Igor Thiago', sport: 'soccer');
+      final s = parseEspnSummary((
+        jsonEncode({
+          'rosters': [
+            {
+              'roster': [shirt(ouattara), shirt(thiago)]
+            }
+          ],
+          'keyEvents': [
+            goal('Goal', 'Goal! Assisted by Igor Thiago.', [
+              {'id': '1', 'displayName': 'Dango Ouattara'},
+              {'id': '2', 'displayName': 'Igor Thiago'},
+            ]),
+            goal('Goal - Free-kick', 'Goal! From a free kick.', [
+              {'id': '1', 'displayName': 'Dango Ouattara'},
+              {'id': '2', 'displayName': 'Igor Thiago'},
+            ]),
+            goal('Own Goal', "Own Goal by Dara O'Shea, Ipswich Town.", [
+              {'id': '9', 'displayName': "Dara O'Shea"},
+            ]),
+          ],
+        }),
+        '337',
+        '361'
+      ));
+      expect(s.goals[0].players.map((p) => (p.role, p.name, p.pictureUrl)), [
+        (GoalRole.goal, 'Dango Ouattara', 'https://stitcher.espn.com/1.png'),
+        // A photo wins over the shirt.
+        (GoalRole.assist, 'Igor Thiago', small('soccer', 2)),
+      ]);
+      expect(s.goals[1].players.map((p) => p.name), ['Dango Ouattara']);
+      expect(s.goals[2].players.single.role, GoalRole.ownGoal);
+      expect(s.goals[2].players.single.pictureUrl, isNull);
+    });
+
+    test('football: who scored and who threw, photos from the box score', () {
+      Map<String, dynamic> play(String type, String text) => {
+            'type': {'text': type},
+            'text': text,
+          };
+      final s = parseEspnSummary((
+        jsonEncode({
+          'boxscore': {
+            'players': [
+              {
+                'statistics': [
+                  {
+                    'athletes': [
+                      {'athlete': athlete(7, 'Jordan Love', sport: 'nfl')},
+                      {'athlete': athlete(8, 'Chris Brooks', sport: 'nfl')},
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          'scoringPlays': [
+            play('Passing Touchdown',
+                'Chris Brooks 11 Yd pass from Jordan Love (Trey Smack Kick)'),
+            play('Rushing Touchdown',
+                'Jordan Love 12 Yd Rush (Trey Smack Kick)'),
+            play('Field Goal Good', 'Trey Smack 21 Yd Field Goal  '),
+          ],
+        }),
+        '9',
+        '15'
+      ));
+      expect(
+          s.scoringPlays[0].players.map((p) => (p.role, p.name, p.photoUrl)), [
+        (GoalRole.touchdown, 'Chris Brooks', small('nfl', 8)),
+        (GoalRole.pass, 'Jordan Love', small('nfl', 7)),
+      ]);
+      expect(s.scoringPlays[1].players.map((p) => p.name), ['Jordan Love']);
+      expect(s.scoringPlays[2].players.single.role, GoalRole.fieldGoal);
+      expect(s.scoringPlays[2].players.single.photoUrl, isNull);
+    });
   });
 }

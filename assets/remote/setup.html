@@ -69,6 +69,8 @@ input:focus { outline: none; border-color: rgba(240,199,94,.7); }
 .choice b { display: block; }
 .choice small { color: var(--dim); }
 .swatch { width: 100%; height: 26px; border-radius: 8px; margin-bottom: 6px; }
+.vdot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,.5);
+  margin-right: 8px; vertical-align: -2px; }
 .check { display: flex; align-items: center; gap: 10px; padding: 9px 4px; color: var(--text); font-size: 15px; flex-direction: row; }
 .check input { width: 20px; height: 20px; accent-color: var(--gold); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -271,11 +273,22 @@ function start() {
         const look = s.look || {};
         const tabs = [['column', t('Left column')], ['pill', t('Top pill')], ['pill_auto', t('Top pill, slides away')]];
         const sizes = [['compact', t('Compact')], ['normal', t('Normal')], ['large', t('Large')]];
+        const themes = look.themes || [], theme = themes.find(([id]) => id === look.theme), versions = (theme && theme[4]) || [];
+        const rows = [[false, t('Normal rows')], [true, t('Compact rows')]];
+        const video = [[false, t('Small picture')], [true, t('Picture behind the guide')]];
+        const swatch = (a, b) => '<div class="swatch" style="background:linear-gradient(90deg,' + esc2(a) + ',' + esc2(b) + ')"></div>';
         return '<h1>' + esc2(t('Look')) + '</h1><p>' + esc2(t('Each choice shows on the TV at once.')) + '</p>' +
           '<p>' + esc2(t('Where do you want the tabs?')) + '</p><div class="choices">' + tabs.map(([v, l]) => choice(look.tabs === v, 'data-tabs="' + v + '"', esc2(l))).join('') + '</div>' +
           '<p>' + esc2(t('How big should things be?')) + '</p><div class="choices">' + sizes.map(([v, l]) => choice(look.size === v, 'data-size="' + v + '"', esc2(l))).join('') + '</div>' +
+          (themes.length ? '<p>' + esc2(t('Pick your look')) + '</p><div class="choices">' + themes.map(([id, name, a, b]) =>
+            choice(look.theme === id, 'data-theme="' + esc2(id) + '"', swatch(a, b) + esc2(name))).join('') + '</div>' : '') +
+          (versions.length ? '<div class="choices">' + versions.map(([id, name, c]) =>
+            choice(look.ver === id, 'data-ver="' + esc2(id) + '"', '<span class="vdot" style="background:' + esc2(c) + '"></span>' + esc2(name))).join('') + '</div>' : '') +
           '<p>' + esc2(t('Colour')) + '</p><div class="choices">' + (look.pals || []).map(([id, name, a, b]) =>
-            choice(look.pal === id, 'data-pal="' + esc2(id) + '"', '<div class="swatch" style="background:linear-gradient(90deg,' + esc2(a) + ',' + esc2(b) + ')"></div>' + esc2(name))).join('') + '</div>';
+            choice(look.pal === id, 'data-pal="' + esc2(id) + '"', swatch(a, b) + esc2(name))).join('') + '</div>' +
+          (look.guide ? '<p>' + esc2(t('How should the guide look?')) + '</p><div class="choices">' +
+            rows.map(([v, l]) => choice(look.guide.compact === v, 'data-rows="' + v + '"', esc2(l))).join('') + '</div><div class="choices">' +
+            video.map(([v, l]) => choice(look.guide.full === v, 'data-video="' + v + '"', esc2(l))).join('') + '</div>' : '');
       }
       case 'profile': {
         const pr = s.profile || {};
@@ -370,7 +383,7 @@ function start() {
   });
 
   document.addEventListener('click', async e => {
-    const el = e.target.closest && e.target.closest('[data-go],[data-lang],[data-mode],[data-kind],[data-tabs],[data-size],[data-pal],[data-start],button,input[type=checkbox]');
+    const el = e.target.closest && e.target.closest('[data-go],[data-lang],[data-mode],[data-kind],[data-tabs],[data-size],[data-theme],[data-ver],[data-pal],[data-rows],[data-video],[data-start],button,input[type=checkbox]');
     if (!el || !state) return;
     const d = el.dataset;
     if (d.go) return go(d.go);
@@ -379,7 +392,11 @@ function start() {
     if (d.kind) { form.kind = d.kind; error = ''; return render(); }
     if (d.tabs) return apply({tabs: d.tabs}, false);
     if (d.size) return apply({size: d.size}, false);
+    if (d.theme) return apply({theme: d.theme}, false);
+    if (d.ver) return apply({theme: (state.look || {}).theme, ver: d.ver}, false);
     if (d.pal) return apply({pal: d.pal}, false);
+    if (d.rows) return apply({compact: d.rows === 'true'}, false);
+    if (d.video) return apply({full: d.video === 'true'}, false);
     if (d.start) return apply({section: d.start});
     switch (el.id) {
       case 'p-kids': kids = el.checked; return render();

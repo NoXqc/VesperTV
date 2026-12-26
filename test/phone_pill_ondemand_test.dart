@@ -47,9 +47,11 @@ void main() {
   tearDown(() => prefs.dispose());
 
   Future<void> pumpHome(WidgetTester tester,
-      {double width = 390, double height = 844}) async {
+      {double width = 390, double height = 844, double statusBar = 0}) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
+    tester.view.padding = FakeViewPadding(top: statusBar);
+    tester.view.viewPadding = FakeViewPadding(top: statusBar);
     addTearDown(tester.view.reset);
     prefs.isTelevision = false;
     final playlist = MovieGuidePlaylist(storage);
@@ -127,6 +129,28 @@ void main() {
     expect(find.text(AppConstants.sportsTabName), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the status bar\'s room is left once, not again over the groups',
+      (tester) async {
+    // Owner's photo (2026-12-25, Dunes on their phone): an empty strip as
+    // tall as the status bar between the buttons and Favourites.
+    Future<(double, double)> places(double statusBar) async {
+      await pumpHome(tester, statusBar: statusBar);
+      await tapPill(tester, 'TV');
+      final at = (
+        tester.getRect(find.byTooltip('More')).bottom,
+        tester.getRect(find.text('Favourites')).top
+      );
+      await tester.pumpWidget(const SizedBox());
+      return at;
+    }
+
+    final (bar0, first0) = await places(0);
+    final (bar, first) = await places(48);
+    expect(bar, greaterThan(bar0),
+        reason: 'the page starts under the status bar');
+    expect(first - bar, first0 - bar0);
   });
 
   testWidgets('On Demand opens its default; its choices float above the pill',

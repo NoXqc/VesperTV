@@ -1,11 +1,13 @@
 // Family photos' settings (owner, 2026-12-23: "And a toggle : turn family
 // photo off"): one switch for all of it, what follows it, who can send.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/screens/family_photos/family_add_screen.dart';
 import 'package:nox_iptv/screens/family_photos/family_album_screen.dart';
 import 'package:nox_iptv/screens/family_photos/family_photo_settings_screen.dart';
 import 'package:nox_iptv/screens/family_photos/family_photos_open.dart';
@@ -58,6 +60,15 @@ class _Door extends ChangeNotifier implements FamilyPhotoDoor {
     calls.add('close');
     invite.value = null;
   }
+
+  @override
+  final ValueNotifier<FamilyVisit?> visit = ValueNotifier(null);
+  @override
+  Future<void> openVisit() async => calls.add('open visit');
+  @override
+  void visitRoomChanged() => calls.add('visit room');
+  @override
+  void closeVisit() => calls.add('close visit');
 }
 
 void main() {
@@ -161,8 +172,9 @@ void main() {
                     child: const Text('More'))))));
     await tester.pumpAndSettle();
     Future<void> settings() async {
-      await ok(tester); // the album, empty: Settings is its one button
+      await ok(tester); // the album, empty: Add pictures, then Settings
       expect(find.byType(FamilyAlbumScreen), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await ok(tester);
       expect(find.byType(FamilyPhotoSettingsScreen), findsOneWidget);
     }
@@ -182,6 +194,29 @@ void main() {
     await back();
     expect(find.byType(FamilyAlbumScreen), findsNothing);
     expect(find.text('More'), findsOneWidget);
+  });
+
+  testWidgets('Add pictures from phone opens its page; off = no way to it',
+      (tester) async {
+    await pump(tester);
+    await tester.tap(row('family_photos_add'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(FamilyAddScreen), findsOneWidget);
+    expect(door.calls, ['open visit']);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.byType(FamilyAddScreen), findsNothing);
+    expect(door.calls, ['open visit', 'close visit']);
+    await photos.setOn(false);
+    await tester.pump();
+    expect(row('family_photos_add'), findsNothing);
+    unawaited(openFamilyAdd(tester.element(find.byType(SettingsItemTile))));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(FamilyAddScreen), findsNothing);
+    await photos.setOn(true);
   });
 
   testWidgets('the row on Home is this profile\'s, off to start',

@@ -30,6 +30,7 @@ import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/services/vesper_remote/remote_protocol.dart';
 import 'package:nox_iptv/services/vesper_remote/remote_server.dart';
 import 'package:nox_iptv/services/vesper_remote/web_remote_page.dart';
+import 'package:nox_iptv/utils/looks.dart';
 
 import 'wide_guide_back_test.dart' show GuidePlaylist, GuideEpg;
 
@@ -276,6 +277,48 @@ void main() {
       expect(setup.statusOf(PhoneSetup.language), 'done');
       expect(setup.state()['lang'], 'fr');
       await prefs.setLanguage('en');
+    });
+
+    test('the looks, their colours and the guide: on the TV at once',
+        () async {
+      final page = await _webJoin(tv.port!, key);
+      addTearDown(page.close);
+      await page.next();
+      Map<Object?, Object?> look() => setup.state()['look']! as Map;
+      expect(look()['theme'], 'standard');
+      expect([for (final t in look()['themes']! as List) (t as List).first],
+          ['standard', 'vesper', 'frost', 'filament', 'dunes']);
+      // Platinum is silver there too, not its wordmark's gold.
+      expect(
+          (look()['pals']! as List)
+              .firstWhere((p) => (p as List).first == 'minimal'),
+          containsAllInOrder(['#f4f5f7', '#9aa0a8']));
+      var q = 0;
+      Future<void> pick(Map<String, Object?> v) async {
+        await page.send(RemoteSetupAsk(++q, PhoneSetup.look, v));
+        expect((await page.answer())?['ok'], isTrue);
+      }
+
+      await pick({'theme': 'dunes'});
+      expect(prefs.dunes, 'night_tan');
+      await pick({'theme': 'dunes', 'ver': 'black_sun'});
+      expect(prefs.dunes, 'black_sun');
+      expect(look()['ver'], 'black_sun');
+      await pick({'theme': 'nothing we know'});
+      expect(prefs.dunes, 'black_sun');
+      await pick({'compact': true});
+      await pick({'full': true});
+      expect(look()['guide'], {'compact': true, 'full': true});
+      expect(setup.statusOf(PhoneSetup.look), 'done');
+      // Basic chose the guide itself: nothing to pick, nothing taken.
+      await prefs.setMinimalist(true);
+      expect(look().containsKey('guide'), isFalse);
+      await pick({'full': true});
+      expect(prefs.guideFullVideo, isFalse);
+      await prefs.setMinimalist(false);
+      prefs.setLook(AppLook.standard);
+      prefs.setGuideCompact(false);
+      prefs.setGuideFullVideo(false);
     });
 
     test('no setup open on the TV, or an unknown key: refused', () async {

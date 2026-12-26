@@ -62,6 +62,11 @@ const Map<String, String> kUk = {
   "Compact guide": "Компактний телегід",
   "Shorter Timeline rows so more channels fit in the same space.":
       "Нижчі рядки шкали часу, щоб у тому ж місці вміщалося більше каналів.",
+  // The Live guide over the player (2026-12-24).
+  "Fade the guide into the picture":
+      "Програма передач плавно переходить у зображення",
+  "The channel list and the details fade softly into the picture instead of sitting in dark boxes. Just for this profile.":
+      "Список каналів і подробиці м'яко переходять у зображення замість темних прямокутників. Лише для цього профілю.",
   "Preview on highlight": "Перегляд при виділенні",
   "The channel you stop on plays in the preview and in Home's mini player, without pressing OK. OK again opens it full screen.":
       "Канал, на якому ви зупинилися, грає в попередньому перегляді та в міні-плеєрі на головній без натискання OK. Ще одне OK відкриває його на весь екран.",
@@ -1890,6 +1895,7 @@ const Map<String, String> kUk = {
   "Watch live": "Дивитися наживо",
   "Play from the start": "Відтворити з початку",
   "What has been recorded so far": "Те, що вже записано",
+  "Keeps going while it records": "Продовжується, поки йде запис",
   "Stop recording": "Зупинити запис",
   "Keeps what has been recorded": "Зберігає вже записане",
   "Cancel recording": "Скасувати запис",
@@ -3237,6 +3243,45 @@ const Map<String, String> kUk = {
   "VesperTV has to be open then (minimized is fine).":
       "VesperTV має бути тоді відкритий (згорнутий — теж добре).",
   "Record this show": "Записати цю передачу",
+  "Record now": "Записати зараз",
+  "With the extra minutes: {from} - {to}":
+      "З додатковими хвилинами: {from} - {to}",
+  "Save the rest": "Зберегти решту",
+  "Saving from catch-up": "Запис з архіву",
+  "Saving {title} from the catch-up. It shows in Recordings.":
+      "{title}: запис з архіву. Шукайте в розділі «Записи».",
+  "Saving {title} from the catch-up. It shows in Downloads.":
+      "{title}: запис з архіву. Шукайте в розділі «Завантаження».",
+  "{title} is set for {when}. It shows in Recordings.":
+      "{title}: заплановано, {when}. Шукайте в розділі «Записи».",
+  "{title} is set for {when}. It shows in Downloads.":
+      "{title}: заплановано, {when}. Шукайте в розділі «Завантаження».",
+  "Already recorded. It shows in Recordings.":
+      "Уже записано. Шукайте в розділі «Записи».",
+  "Already recorded. It shows in Downloads.":
+      "Уже записано. Шукайте в розділі «Завантаження».",
+  "It is saved from the channel's catch-up over one connection to your provider. On an account with only one, it waits while you watch and carries on after.":
+      "Передача зберігається з архіву каналу через одне підключення до провайдера. Якщо в обліковому записі лише одне, запис чекає, поки ви дивитеся, і потім продовжується.",
+  "The beginning already left the catch-up: the recording starts at {time}.":
+      "Початку вже немає в архіві: запис починається о {time}.",
+  "In the catch-up until {when}": "В архіві до {when}",
+  "This show is still on. It can be recorded once it has ended.":
+      "Ця передача ще триває. Її можна буде записати, коли вона закінчиться.",
+  "Catch-up  ·  OK to watch from the start  ·  Hold OK to record":
+      "Архів  ·  OK: дивитися спочатку  ·  Утримуйте OK: записати",
+  "Hold OK to record what the catch-up still has":
+      "Утримуйте OK, щоб записати те, що ще є в архіві",
+  "Waits for WireGuard": "Чекає на WireGuard",
+  "{m} min missing": "Бракує {m} хв",
+  "{m} min are missing: the catch-up did not have them.":
+      "Бракує {m} хв: їх не було в архіві.",
+  "This channel's catch-up can't be saved.":
+      "Архів цього каналу неможливо зберегти.",
+  "Recording size cap reached": "Досягнуто ліміту місця для записів",
+  "Storage almost full": "Пам'ять майже заповнена",
+  "The provider refused the recording (HTTP {code})":
+      "Провайдер відмовив у записі (HTTP {code})",
+  "The connection was cut.": "З'єднання перервано.",
   "Record series…": "Записати серіал…",
   "Record series": "Записати серіал",
   "Every showing of {title} on this channel":
@@ -3459,6 +3504,27 @@ const Map<String, String> kUk = {
   "Player bar": "Панель плеєра",
   "Back to the guide": "Назад до телегіду",
   "Nothing": "Нічого",
+  // Keyboard skips and keys (computers).
+  "Back 1 minute": "Назад на 1 хвилину",
+  "Ahead 1 minute": "Вперед на 1 хвилину",
+  "Back 10 minutes": "Назад на 10 хвилин",
+  "Ahead 10 minutes": "Вперед на 10 хвилин",
+  "Up / Down keys": "Клавіші Вгору / Вниз",
+  "How far the Up and Down arrows jump in a movie, an episode or a recording. Left and Right follow Skip buttons above. On a live channel, Up and Down change the channel.":
+      "На скільки перемотують стрілки Вгору та Вниз у фільмі, серії або записі. Ліворуч і Праворуч працюють як Кнопки перемотки вище. На каналі в ефірі Вгору та Вниз перемикають канал.",
+  "Page Up / Page Down keys": "Клавіші Page Up / Page Down",
+  "How far Page Up and Page Down jump in a movie, an episode or a recording. On a live channel, they change the channel.":
+      "На скільки перемотують Page Up і Page Down у фільмі, серії або записі. На каналі в ефірі вони перемикають канал.",
+  "Keyboard and remote buttons": "Кнопки клавіатури й пульта",
+  "Give keys and buttons a job": "Дати клавішам і кнопкам завдання",
+  "Press a key on your keyboard or a button on your remote, then choose what a short press and a hold do: skip 1 or 10 minutes, open the sources or the guide, change the audio track, record... For this profile on this device.":
+      "Натисніть клавішу на клавіатурі або кнопку на пульті, а потім виберіть, що роблять коротке натискання й утримання: перемотати на 1 чи 10 хвилин, відкрити джерела чи телегід, змінити звукову доріжку, записати... Для цього профілю на цьому пристрої.",
+  "Give keys on your keyboard, or your remote's spare buttons, a job in {app}: a short press and a hold each. They work while {app} is open, for this profile on this device.":
+      "Дайте клавішам клавіатури або вільним кнопкам пульта завдання в {app}: по одному для короткого натискання й утримання. Вони працюють, поки {app} відкрито, для цього профілю на цьому пристрої.",
+  "Press the key or button now...": "Натисніть клавішу або кнопку зараз...",
+  "Add a key or button": "Додати клавішу або кнопку",
+  "Enter, Esc and the arrows keep their jobs (Settings > Playback sets how far they skip). A key set here only does what you set: a hold you leave on Nothing does nothing.":
+      "Enter, Esc і стрілки зберігають свої ролі (Налаштування > Відтворення визначає, на скільки вони перемотують). Клавіша, налаштована тут, робить лише те, що ви задали: утримання, залишене на «Нічого», нічого не робить.",
   "Fast forward": "Перемотати вперед",
   "Rewind": "Перемотати назад",
   "Last": "Останній",
@@ -3537,6 +3603,12 @@ const Map<String, String> kUk = {
       "ШІ-застосунок хоче відв'язати канали ({count}) від телегіда.",
   "An AI app wants to undo its TV guide change.":
       "ШІ-застосунок хоче скасувати свою зміну телегіда.",
+  "Player photos": "Фото гравців",
+  "In the bottom middle of the screen: who scored and who assisted, with their pictures. Hockey and American football have photos, soccer mostly the player's shirt. They come with the scorer's name, up to half a minute after the goal.":
+      "Унизу посередині екрана: хто забив і хто віддав передачу, з їхніми фото. У хокеї та американському футболі є фото, у футболі здебільшого футболка гравця. Вони з'являються разом з ім'ям автора голу, до пів хвилини після голу.",
+  "Own goal": "Автогол",
+  "Assist": "Передача",
+  "Pass": "Пас",
   "Goals alert delay": "Затримка сповіщень про голи",
   "Wait before showing a goal, so the popup doesn't come before you see it. Streams in HLS often run 20 to 30 seconds behind. Saved for this viewer.":
       "Чекати перед показом гола, щоб сповіщення не з'явилося раніше, ніж ви його побачите. Потоки HLS часто відстають на 20–30 секунд. Зберігається для цього глядача.",
@@ -5151,8 +5223,10 @@ const Map<String, String> kUk = {
       "Необов’язково: ваш Швидкий вибір, плейлисти та бібліотека",
   "Sound, equalizer and what plays next":
       "Звук, еквалайзер і що грає далі",
-  "Glass, the bars and Now playing":
-      "Скло, панелі та Зараз грає",
+  "Theme, glass, the bars and Now playing":
+      "Тема, скло, панелі та Зараз грає",
+  "Theme and Now playing":
+      "Тема та Зараз грає",
   "What V-Musik keeps, and cleaning up":
       "Що зберігає V-Musik і очищення",
   "App":
@@ -5195,6 +5269,44 @@ const Map<String, String> kUk = {
       "Тло за піснею",
   "Background":
       "Тло",
+  'Rear screen': 'Задній екран',
+  'The small screen on the back of this phone':
+      'Маленький екран на звороті цього телефона',
+  'Show the song on the rear screen':
+      'Показувати пісню на задньому екрані',
+  'While music plays: the cover, the lyrics and the buttons. It can only open while the phone is unlocked. Swipe up on it to close it.':
+      'Поки грає музика: обкладинка, текст і кнопки. Він може відкритися, лише коли телефон розблоковано. Проведіть по ньому вгору, щоб закрити.',
+  'Also when the phone is locked':
+      'Також коли телефон заблоковано',
+  'Wake the rear screen to change the song without unlocking the phone. Android must allow "Display over other apps" for VesperTV.':
+      'Увімкніть задній екран, щоб змінити пісню, не розблоковуючи телефон. Android має дозволити VesperTV «Показ поверх інших додатків».',
+  'Until then the song leaves the rear screen when the phone locks.':
+      'Доти пісня зникає із заднього екрана, коли телефон блокується.',
+  'Keep it lit while music plays':
+      'Не гасити, поки грає музика',
+  'After the power button the rear screen goes dark for a second, then the song comes back. It goes dark when you pause. Uses more battery.':
+      'Після кнопки живлення задній екран гасне на секунду, а потім пісня повертається. На паузі він гасне. Витрачає більше заряду.',
+  // V-Musik on VesperTV's own look (2026-12-25).
+  "The background behind V-Musik's pages":
+      "Тло сторінок V-Musik",
+  "Use VesperTV theme":
+      "Використовувати тему VesperTV",
+  "The look you picked in Settings > Appearance > Theme, instead of plain black.":
+      "Стиль, вибраний у Налаштування > Вигляд > Тема, замість суцільного чорного.",
+  "VesperTV theme":
+      "Тема VesperTV",
+  'Send to rear screen':
+      'Надіслати на задній екран',
+  'Take off the rear screen':
+      'Прибрати із заднього екрана',
+  "The same button is in V-Musik's player. The song stays there until you take it off, also with the first switch off.":
+      'Така сама кнопка є в плеєрі V-Musik. Пісня залишається там, доки ви її не приберете, навіть якщо перший перемикач вимкнено.',
+  'Look at the back of the phone.': 'Подивіться на зворот телефона.',
+  'Play a song first.': 'Спершу увімкніть пісню.',
+  "This phone didn't let V-Musik open on its rear screen.":
+      'Цей телефон не дозволив V-Musik відкритися на задньому екрані.',
+  'Previous song': 'Попередня пісня',
+  'Next song': 'Наступна пісня',
   "The cover's colours":
       "Кольори обкладинки",
   "Lighter":
@@ -5470,6 +5582,12 @@ const Map<String, String> kUk = {
   "From {phone}: {title}": "Від {phone}: {title}",
   "{phone} sent {title}: not on this TV":
       "{phone} надіслав {title}: немає на цьому телевізорі",
+  "{phone} sent {title}: not on this TV. If it's new, run {update} here.":
+      "{phone} надіслав {title}: немає на цьому телевізорі. Якщо це новинка, виберіть тут «{update}».",
+  "{tv} doesn't have this. If it's new, run {update} on the TV, then try again.":
+      "На {tv} цього немає. Якщо це новинка, виберіть «{update}» на телевізорі та спробуйте ще раз.",
+  "{tv} hasn't answered yet. Look at the TV.":
+      "{tv} ще не відповідає. Подивіться на телевізор.",
   "Phones can send what to play here":
       "Телефони можуть надсилати, що тут відтворити",
   "A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.":
@@ -6576,6 +6694,9 @@ const Map<String, String> kUk = {
   "The own {part} of {device} will be replaced by the synced one.": "Те, що {device} має в «{part}», буде замінено синхронізованою версією.",
   "At least one profile stays on {device}.": "Принаймні один профіль лишається на {device}.",
   "Make this the mother ship": "Зробити кораблем-маткою",
+  "Stop being the mother ship": "Більше не бути кораблем-маткою",
+  "Each device then changes its own choices again.": "Кожен пристрій тоді знову змінює власний вибір.",
+  "No device is the mother ship after this. Devices you locked are unlocked and can change their own choices again. What each device syncs now stays the same.": "Після цього жоден пристрій не є кораблем-маткою. Заблоковані пристрої буде розблоковано, і вони знову зможуть змінювати свій вибір. Те, що кожен пристрій синхронізує зараз, не зміниться.",
   "The mother ship can change what every device syncs and lock it. Each device can still change its own unless it is locked.": "Корабель-матка може змінювати, що синхронізує кожен пристрій, і блокувати це. Кожен пристрій і далі може змінювати своє, якщо його не заблоковано.",
   "What this device syncs": "Що синхронізує цей пристрій",
   "What {device} syncs": "Що синхронізує {device}",
@@ -7075,8 +7196,22 @@ const Map<String, String> kUk = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Нитка розжарення",
-  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Vesper theme off. Just for this profile.":
-      "Тонкі лінії та великі літери замість рамок, на чорному або дуже темному червоному, зеленому чи синьому. Коли пульт відпочиває, іскра біжить лініями до вибраного. Для телевізорів і комп’ютерів. Вимикає тему «Іній», «Чорний OLED» і тему Vesper. Лише для цього профілю.",
+  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.":
+      "Тонкі лінії та великі літери замість рамок, на чорному або дуже темному червоному, зеленому чи синьому. Коли пульт відпочиває, іскра біжить лініями до вибраного. Для телевізорів і комп’ютерів. Вимикає інші вигляди. Лише для цього профілю.",
+  "Dunes":
+      "Дюни",
+  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile.":
+      "Пустеля вночі: вибраний елемент — смуга хвилястого піску, а коли пульт відпочиває, вітер здуває її край. Виберіть колір піску. Для телевізорів і комп’ютерів. Вимикає інші вигляди. Лише для цього профілю.",
+  "Dunes off":
+      "Вимкнено",
+  "Night, tan sand":
+      "Ніч, світлий пісок",
+  "Night, blue sand":
+      "Ніч, синій пісок",
+  "Night, white sand":
+      "Ніч, білий пісок",
+  "Black sun, white sand":
+      "Чорне сонце, білий пісок",
   "Filament off":
       "Вимкнено",
   "Oxblood (very dark red)":
@@ -7101,8 +7236,8 @@ const Map<String, String> kUk = {
       "Тема Vesper",
   "Deep blue":
       "Глибокий синій",
-  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns Frost theme, OLED black and Filament off. Just for this profile.":
-      "Початковий вигляд під нічним небом із золотими зірками та час від часу падаючою зіркою: чистий чорний, дуже темний червоний, дуже темний зелений або глибокий синій. Вимикає тему «Іній», «Чорний OLED» і «Нитку розжарення». Лише для цього профілю.",
+  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.":
+      "Початковий вигляд під нічним небом із золотими зірками та час від часу падаючою зіркою: чистий чорний, дуже темний червоний, дуже темний зелений або глибокий синій. Вимикає інші вигляди. Лише для цього профілю.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "ESPN відхилив і помічника VPN: у застосунку VPN виключіть VesperTV VPN helper з VPN (розділене тунелювання).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
@@ -7392,7 +7527,70 @@ const Map<String, String> kUk = {
   "It hasn't arrived everywhere yet.": "Воно ще не надійшло скрізь.",
   "Keep sending": "Продовжити надсилання",
   "Don't send it": "Не надсилати",
-  "Send a photo": "Надіслати фото",
+  // Family photos: many at once (from a phone's browser, and from VesperTV on a phone).
+  "Add photos to {tv}": "Додати фото: {tv}",
+  "They go straight from this phone to the TV over your Wi-Fi and are saved nowhere else. Location and camera details are removed first.": "Вони йдуть прямо з цього телефона на телевізор через ваш Wi-Fi і більше ніде не зберігаються. Місце зйомки та дані камери спершу вилучаються.",
+  "As many as you like at once": "Скільки завгодно за один раз",
+  "{n} photo chosen": "Вибрано {n} фото",
+  "{n} photos chosen": "Вибрано {n} фото",
+  "{n} photos chosen#few": "Вибрано {n} фото",
+  "Older photos stay where they are. You can make more room on the TV.": "Старіші фото залишаються на місці. Більше місця можна зробити на телевізорі.",
+  "Send {n} photo": "Надіслати {n} фото",
+  "Send {n} photos": "Надіслати {n} фото",
+  "Send {n} photos#few": "Надіслати {n} фото",
+  "Send only the first one": "Надіслати лише перше",
+  "Send only the first {n}": "Надіслати лише перші {n}",
+  "Keep this page open until they are all there.": "Не закривайте цю сторінку, доки всі не надійдуть.",
+  "The TV doesn't answer. Trying again…": "Телевізор не відповідає. Нова спроба…",
+  "{n} photo is on the TV": "{n} фото вже на телевізорі",
+  "{n} photos are on the TV": "{n} фото вже на телевізорі",
+  "{n} photos are on the TV#few": "{n} фото вже на телевізорі",
+  "This browser can't read these:": "Цей браузер не може прочитати ці:",
+  "Photos saved as JPEG work.": "Фото у форматі JPEG працюють.",
+  "The TV couldn't save these:": "Телевізор не зміг зберегти ці:",
+  "{n} photo didn't arrive:": "{n} фото не надійшло:",
+  "{n} photos didn't arrive:": "{n} фото не надійшло:",
+  "{n} photos didn't arrive:#few": "{n} фото не надійшли:",
+  "Check that this phone is on the same Wi-Fi as the TV.": "Перевірте, чи цей телефон у тій самій мережі Wi-Fi, що й телевізор.",
+  "Scan the new code on the TV to go on.": "Щоб продовжити, відскануйте новий код на телевізорі.",
+  "Choose more photos": "Вибрати ще фото",
+  "This TV is low on storage.": "На цьому телевізорі мало пам'яті.",
+  "Room for {n} more photo on this TV": "На цьому телевізорі є місце ще для {n} фото",
+  "Room for {n} more photos on this TV": "На цьому телевізорі є місце ще для {n} фото",
+  "Room for {n} more photos on this TV#few": "На цьому телевізорі є місце ще для {n} фото",
+  "The album on this TV is full.": "Альбом на цьому телевізорі заповнений.",
+  "Make room for up to {n} photos": "Зробити місце для {n} фото",
+  "Photos are still coming in": "Фото ще надходять",
+  "Leaving this page ends the code: the ones that are not here yet stay on the phone.": "Якщо вийти з цієї сторінки, код перестане діяти: ті, що ще не надійшли, залишаться на телефоні.",
+  "Stay here": "Залишитися тут",
+  "Add pictures from phone": "Додати з телефона",
+  "Pick as many photos as you like and tap Send.": "Виберіть скільки завгодно фото й торкніться «Надіслати».",
+  "They land in the album on this TV and are saved nowhere else. The phone needs no VesperTV.": "Вони потрапляють в альбом на цьому телевізорі й більше ніде не зберігаються. На телефоні VesperTV не потрібен.",
+  "The phone has stopped sending. Its page has to stay open, on the same Wi-Fi.": "Телефон перестав надсилати. Його сторінка має бути відкрита, у тій самій мережі Wi-Fi.",
+  "Page does not open on the phone? A VPN on this TV can block it: turn the VPN off while you send the photos.": "Сторінка не відкривається на телефоні? VPN на цьому телевізорі може її блокувати: вимкніть VPN, поки надсилаєте фото.",
+  "{n} photo is on this TV now": "{n} фото вже на цьому телевізорі",
+  "{n} photos are on this TV now": "{n} фото вже на цьому телевізорі",
+  "{n} photos are on this TV now#few": "{n} фото вже на цьому телевізорі",
+  "{n} more is on its way": "Ще в дорозі: {n}",
+  "{n} more are on their way": "Ще в дорозі: {n}",
+  "{n} photo couldn't be added. The phone shows which one.": "Не вдалося додати фото: {n}. Телефон показує, які саме.",
+  "{n} photos couldn't be added. The phone shows which ones.": "Не вдалося додати фото: {n}. Телефон показує, які саме.",
+  "Shows a QR code. Any phone on the same Wi-Fi opens it and picks many photos at once, with or without VesperTV on it.": "Показує QR-код. Будь-який телефон у тій самій мережі Wi-Fi відкриває його й вибирає багато фото одразу, з VesperTV чи без нього.",
+  "{tv}: the album there is full": "{tv}: альбом там заповнений",
+  "Send all {n}": "Надіслати всі ({n})",
+  "Send photos": "Надіслати фото",
+  "Up to {n} at once": "До {n} за один раз",
+  "{tv}: {n} hearts came back": "{tv}: повернулися серця: {n}",
+  "{tv}: {n} more photo fits there": "{tv}: там є місце ще для {n} фото",
+  "{tv}: {n} more photos fit there": "{tv}: там є місце ще для {n} фото",
+  "{tv}: {n} more photos fit there#few": "{tv}: там є місце ще для {n} фото",
+  "To send all of them, the oldest photo without a heart leaves that TV for good.": "Щоб надіслати всі, найстаріше фото без серця зникне з того телевізора назавжди.",
+  "To send all of them, the {n} oldest photos without a heart leave that TV for good.": "Щоб надіслати всі, {n} найстаріших фото без серця зникнуть з того телевізора назавжди.",
+  "To send all of them, the {n} oldest photos without a heart leave that TV for good.#few": "Щоб надіслати всі, {n} найстаріші фото без серця зникнуть з того телевізора назавжди.",
+  "To send all of them, the {n} oldest photos without a heart leave that TV for good.#one": "Щоб надіслати всі, {n} найстаріше фото без серця зникне з того телевізора назавжди.",
+  "{n} photo": "{n} фото",
+  "{n} photos": "{n} фото",
+  "{n} photos#few": "{n} фото",
   "Choose photos": "Вибрати фото",
   "A few words, if you like": "Кілька слів, якщо хочете",
   "Which TV?": "Який телевізор?",
@@ -7427,6 +7625,35 @@ const Map<String, String> kUk = {
   "On their TV: Family photos > Settings > Let someone send photos. Type the six digits it shows.": "На їхньому телевізорі: Сімейні фото > Налаштування > Дозволити комусь надсилати фото. Введіть шість цифр, які він показує.",
   "Redraw the whole TV screen on every change": "Перемальовувати весь екран ТВ за кожної зміни",
   "Off by default: the TV screen only redraws when something on it changed, so the remote answers faster. Turn it on if the guide, the preview or the tabs keep showing something old, and send us a log. Applies at once. This device only.": "Типово вимкнено: екран ТВ перемальовується лише тоді, коли на ньому щось змінилося, тож пульт реагує швидше. Увімкніть, якщо програма передач, попередній перегляд або вкладки й далі показують щось старе, і надішліть нам журнал. Застосовується одразу. Лише на цьому пристрої.",
+  // Setup walkthrough: the looks and the guide.
+  "Pick your look":
+      "Виберіть свій стиль",
+  "Each one dresses the whole app, and the screen changes as you pick. You can switch any time: Settings > Appearance > Theme.":
+      "Кожен одягає весь застосунок, і екран змінюється, поки ви вибираєте. Змінити можна будь-коли: Налаштування > Вигляд > Тема.",
+  "Black, with outlines in your colour.":
+      "Чорний, з обведенням у вашому кольорі.",
+  "A night sky with golden stars, and now and then a shooting star.":
+      "Нічне небо із золотими зірками, а часом і падаюча зірка.",
+  "Frosted glass over a soft glow in your colours.":
+      "Матове скло над м'яким сяйвом у ваших кольорах.",
+  "Thin lines and big type, with a light that runs to what you are on.":
+      "Тонкі лінії та великі літери, а світло біжить до вибраного елемента.",
+  "A desert at night: what you are on is a strip of sand, and the wind takes its end.":
+      "Пустеля вночі: вибраний елемент — смуга піску, і вітер здуває її край.",
+  "How should the guide look?":
+      "Яким має бути телегід?",
+  "Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
+      "Компактні рядки вміщують більше каналів. Те, що ви дивитеся, може грати в малому вікні над телегідом або заповнювати екран за ним.",
+  "Normal rows":
+      "Звичайні рядки",
+  "Compact rows":
+      "Компактні рядки",
+  "A desert at night, behind every page.":
+      "Нічна пустеля позаду кожної сторінки.",
+  "Small picture":
+      "Мале зображення",
+  "Picture behind the guide":
+      "Зображення за телегідом",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

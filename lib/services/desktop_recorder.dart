@@ -7,11 +7,14 @@ import 'dart:math' as math;
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 
+import 'catchup_copy.dart';
 import 'desktop_stream_setup.dart' show kDesktopStreamUserAgent;
+import 'tuliprox_session_id.dart';
 
-/// Windows' side of [RecordingService]'s recorder calls, for downloads only
-/// (owner, 2026-11-10: Windows up to par with Android; recording stays
-/// Android, owner 2026-11-05). Same method names, replies and `.status`
+/// Windows' side of [RecordingService]'s recorder calls: downloads and past
+/// programmes saved from catch-up ([_CatchupJob]); recording what's live
+/// stays Android (owner, 2026-11-10: Windows up to par with Android;
+/// 2026-11-05: recording Android only). Same method names, replies and `.status`
 /// files as Android's RecorderService / Downloader.kt / NetworkFolder.kt,
 /// so RecordingService, the Recordings tab and the download sheet stay
 /// shared. Runs while VesperTV runs (minimized counts): a download due
@@ -356,22 +359,33 @@ class DesktopRecorder {
   }
 
   /// Why [j] must wait, or null: the app plays from its account's last
-  /// connection (DownloadPolicy.blocked; Windows has no recordings).
+  /// connection (DownloadPolicy.blocked; Windows has no recordings). On one
+  /// account a replay goes before a movie: it leaves the archive one day.
   String? _blocked(_Job j) {
     if (j.account.isEmpty) return null;
     final limit = j.maxConnections > 0 ? j.maxConnections : 1;
-    return (streams[j.account] ?? 0) >= limit ? 'connection' : null;
+    final other = _jobs.values.any((o) =>
+        o.saving != j.saving &&
+        o.account == j.account &&
+        o.running &&
+        !o.finished &&
+        (o.saving || o.state == 'downloading'));
+    return (streams[j.account] ?? 0) + (other ? 1 : 0) >= limit
+        ? 'connection'
+        : null;
   }
 
   void _schedule(String json) {
     final ids = <String>{};
     for (final m in (jsonDecode(json) as List).whereType<Map>()) {
-      if (m['kind'] != 'download') continue;
+      final saving = m['kind'] == 'catchup';
+      if (!saving && m['kind'] != 'download') continue;
       final id = '${m['id']}';
       ids.add(id);
       final job = _jobs[id];
       if (job == null || job.finished) {
-        _jobs[id] = _Job(this, Map<String, dynamic>.from(m));
+        final item = Map<String, dynamic>.from(m);
+        _jobs[id] = saving ? _CatchupJob(this, item) : _Job(this, item);
       } else {
         job.startAt = (m['startAt'] as num?)?.toInt() ?? job.startAt;
       }
@@ -384,21 +398,25 @@ class DesktopRecorder {
     pump();
   }
 
-  /// Starts the earliest due download (one at a time) and wakes up for the
-  /// next scheduled one.
+  /// Starts the earliest due download (one at a time, replays in a line of
+  /// their own) and wakes up for the next scheduled one.
   void pump() {
     _wake?.cancel();
     _wake = null;
     final now = DateTime.now().millisecondsSinceEpoch;
     final waiting = _jobs.values.where((j) => !j.finished && !j.running);
-    final busy = _jobs.values.any((j) => j.running);
-    final due = waiting.where((j) => j.startAt <= now).toList()
-      ..sort((a, b) => a.startAt != b.startAt
-          ? a.startAt.compareTo(b.startAt)
-          : a.id.compareTo(b.id));
-    if (!busy && due.isNotEmpty) unawaited(due.first.run());
-    for (final j in due.skip(busy ? 0 : 1)) {
-      j.markQueued();
+    for (final saving in const [true, false]) {
+      final busy = _jobs.values.any((j) => j.running && j.saving == saving);
+      final due = waiting
+          .where((j) => j.saving == saving && j.startAt <= now)
+          .toList()
+        ..sort((a, b) => a.startAt != b.startAt
+            ? a.startAt.compareTo(b.startAt)
+            : a.id.compareTo(b.id));
+      if (!busy && due.isNotEmpty) unawaited(due.first.run());
+      for (final j in due.skip(busy ? 0 : 1)) {
+        j.markQueued();
+      }
     }
     final later = waiting.where((j) => j.startAt > now).map((j) => j.startAt);
     if (later.isNotEmpty) {
@@ -408,13 +426,18 @@ class DesktopRecorder {
   }
 
   Future<void> _yield(String account) async {
-    final job = _jobs.values
+    final jobs = _jobs.values
         .where((j) => j.running && j.account == account)
-        .firstOrNull;
-    if (job == null) return;
-    job.interrupt();
+        .toList();
+    if (jobs.isEmpty) return;
+    for (final job in jobs) {
+      job.interrupt();
+    }
+    // One the account still has room for carries on.
+    bool letsGo(_Job j) =>
+        !j.running || j.state == 'paused' || _blocked(j) == null;
     final until = DateTime.now().add(const Duration(seconds: 4));
-    while (job.running && job.state != 'paused' && DateTime.now().isBefore(until)) {
+    while (!jobs.every(letsGo) && DateTime.now().isBefore(until)) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
   }
@@ -469,6 +492,12 @@ class _Job {
   final String? details;
 
   bool get fromNetwork => DesktopRecorder.isNetwork(url);
+
+  /// A past programme from catch-up ([_CatchupJob]), not a movie's file.
+  bool get saving => false;
+
+  /// What came is worth keeping when the rest can't be had.
+  bool get keepsWhatCame => false;
 
   int bytes = 0, total = 0;
   String state = 'queued', note = '', error = '';
@@ -556,7 +585,7 @@ class _Job {
           // Back to the top: waits until the connection is free.
         } on _Fatal catch (e) {
           error = e.message;
-          state = 'failed';
+          state = keepsWhatCame ? 'done' : 'failed';
           break;
         } catch (e) {
           if (_stopReason != null) break;
@@ -577,7 +606,7 @@ class _Job {
           debugPrint('DesktopDownload: $id ${e.runtimeType} (try $failures)');
           // A dropped link or a sleeping NAS: retry for ~20 min.
           if (failures > 40) {
-            state = 'failed';
+            state = keepsWhatCame ? 'done' : 'failed';
             break;
           }
           await _sleep(failures <= 3
@@ -606,8 +635,14 @@ class _Job {
       if (!f.existsSync()) return;
       final m = jsonDecode(f.readAsStringSync()) as Map;
       total = (m['total'] as num?)?.toInt() ?? 0;
+      _readExtra(m);
     } catch (_) {}
   }
+
+  void _readExtra(Map m) {}
+
+  /// More for the `.status` file.
+  Map<String, Object?> _extra() => const {};
 
   File get _target => File(DesktopRecorder.localPath(path));
 
@@ -824,11 +859,184 @@ class _Job {
         'updatedAt': now,
         'error': error,
         if (finished) 'endedAt': now,
+        ..._extra(),
       }));
       if (f.existsSync()) f.deleteSync();
       tmp.renameSync(f.path);
     } catch (e) {
       debugPrint('DesktopDownload: $id status write failed: ${e.runtimeType}');
     }
+  }
+}
+
+/// One past programme saved from a channel's catch-up ([CatchupCopy] does
+/// the copying; Android: CatchupSave.kt). Waits, gives way, resumes and
+/// keeps to the speed limit like a download; what came is kept when the
+/// rest can't be had.
+class _CatchupJob extends _Job {
+  _CatchupJob(super.owner, super.m)
+      : _alt = '${m['alt'] ?? ''}',
+        _later = [
+          for (final l in m['later'] as List? ?? const [])
+            if (l is List && l.length == 2 && l[0] is num)
+              ((l[0] as num).toInt(), '${l[1]}'),
+        ];
+
+  final String _alt;
+  final List<(int, String)> _later;
+  final _progress = CatchupCopyState();
+  late final _copy = CatchupCopy(
+    links: [url, if (_alt.isNotEmpty) _alt],
+    later: _later,
+    spanSec: durationSec,
+    state: _progress,
+    get: _get,
+    tick: _tick,
+    nap: _sleep,
+    room: (size) {
+      total = size;
+      _checkSpace(size);
+    },
+    log: (line) {
+      debugPrint('CatchupSave: $id $line');
+      // Another link, another place: the status says so before more is written.
+      writeStatus();
+    },
+  );
+
+  @override
+  bool get saving => true;
+
+  @override
+  bool get keepsWhatCame => bytes > 0;
+
+  @override
+  void _readExtra(Map m) {
+    if (m['copy'] case final Map copy) {
+      _progress
+        ..read(copy)
+        // Asked again by hand, or after a restart: a few more tries.
+        ..empty = 0;
+    }
+  }
+
+  @override
+  Map<String, Object?> _extra() => {
+        'sec': _progress.sec.round(),
+        if (finished) 'short': _copy.missingSec,
+        'copy': _progress.toJson(),
+      };
+
+  /// Waiting or stopped: no request goes out.
+  void _allowed() {
+    if (_stopReason != null) throw StateError('stopped');
+    if (owner._blocked(this) != null) throw _Pause();
+  }
+
+  @override
+  Future<void> _transfer() async {
+    final target = _target;
+    await target.parent.create(recursive: true);
+    final length = await target.exists() ? await target.length() : 0;
+    // A file and how far it got belong together: without one of them, from
+    // the start.
+    if (length == 0) _progress.restart(link: _progress.link);
+    final carriesOn = _progress.mode.isNotEmpty;
+    bytes = carriesOn ? length : 0;
+    _client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20)
+      ..idleTimeout = const Duration(seconds: 30);
+    final out = await target.open(
+        mode: carriesOn ? FileMode.writeOnlyAppend : FileMode.writeOnly);
+    try {
+      await _copy.go(bytes, (data) async {
+        await out.writeFrom(data);
+        bytes += data.length;
+      });
+    } on CopyRefused catch (e) {
+      throw _Fatal(e.message);
+    } finally {
+      await out.close();
+      _client?.close(force: true);
+      _client = null;
+    }
+    if (bytes == 0) throw _Fatal(CopyRefused.gone);
+    total = bytes;
+  }
+
+  Future<CopyAnswer> _get(Uri url, {int from = 0, int? to}) async {
+    _allowed();
+    final client = _client;
+    if (client == null) throw StateError('stopped');
+    var uri = url;
+    for (var i = 0; i < 8; i++) {
+      final req = await client.getUrl(uri);
+      req.followRedirects = false;
+      req.headers.set('User-Agent', kDesktopStreamUserAgent);
+      req.headers.set('Accept', '*/*');
+      for (final h in headers.entries) {
+        // Tuliprox's own server only.
+        if (h.key.toLowerCase() == TuliproxSession.header.toLowerCase() &&
+            uri.host != Uri.parse(this.url).host) {
+          continue;
+        }
+        req.headers.set(h.key, h.value);
+      }
+      if (from > 0 || to != null) {
+        req.headers.set('Range', 'bytes=$from-${to ?? ''}');
+      }
+      final r = await req.close().timeout(const Duration(seconds: 60));
+      if (r.statusCode >= 300 && r.statusCode < 400) {
+        final loc = r.headers.value('location');
+        await r.drain<void>().catchError((_) {});
+        if (loc == null) throw const HttpException('redirect without Location');
+        uri = uri.resolve(loc);
+        continue;
+      }
+      return CopyAnswer(
+          code: r.statusCode,
+          url: uri,
+          header: r.headers.value,
+          body: r.timeout(const Duration(seconds: 30)));
+    }
+    throw const HttpException('too many redirects');
+  }
+
+  int? _rate;
+  int _windowStart = 0, _windowBytes = 0;
+
+  Future<void> _tick(int n) async {
+    _allowed();
+    total = _copy.total;
+    // The speed limit: sleep off whatever ran ahead of the rate.
+    var now = DateTime.now().millisecondsSinceEpoch;
+    // Like watching follows the length worked out so far, which moves a
+    // little with every piece: only a real change starts a new window.
+    final rate = owner._rateOf(this);
+    final before = _rate;
+    if (rate == null ||
+        before == null ||
+        (rate - before).abs() > before ~/ 10 ||
+        _windowBytes > rate * 20) {
+      _rate = rate;
+      _windowStart = now;
+      _windowBytes = 0;
+    }
+    if (rate != null) {
+      _windowBytes += n;
+      final due = _windowBytes * 1000 ~/ rate - (now - _windowStart);
+      if (due > 0) {
+        await _sleep(Duration(milliseconds: math.min(due, 2000)));
+        now = DateTime.now().millisecondsSinceEpoch;
+      }
+    }
+    if (now - _lastStatusAt <= 3000) return;
+    _lastStatusAt = now;
+    if (maxBytes > 0 && bytes >= maxBytes) {
+      throw _Fatal('Recording size cap reached');
+    }
+    final (free, _) = DesktopRecorder.diskSpace(_target.parent.path);
+    if (free >= 0 && free < minFreeBytes) throw _Fatal('Storage almost full');
+    writeStatus();
   }
 }

@@ -18,6 +18,7 @@ import '../services/vesper_ai/vesper_tools.dart';
 import 'multiview_screen.dart';
 import 'player_screen.dart';
 import '../widgets/breaking_news_overlay.dart';
+import '../widgets/catchup_save_sheet.dart';
 import '../utils/app_store.dart';
 
 /// What each [RemoteAction] does (Settings > Backup & devices > Remote
@@ -121,6 +122,16 @@ class RemoteButtonActions {
           sendMediaKey(
               LogicalKeyboardKey.mediaRewind, PhysicalKeyboardKey.mediaRewind);
         }
+      case 'back_1m':
+        _player?.skipBy(const Duration(minutes: -1));
+      case 'ahead_1m':
+        _player?.skipBy(const Duration(minutes: 1));
+      case 'back_10m':
+        _player?.skipBy(const Duration(minutes: -10));
+      case 'ahead_10m':
+        _player?.skipBy(const Duration(minutes: 10));
+      case 'sources':
+        _player?.openSources();
       case 'info':
         _player?.showInfo();
       case 'favourites' ||
@@ -279,8 +290,21 @@ class RemoteButtonActions {
 
   /// Records the live channel playing until its programme ends (2 h
   /// without a guide), or stops that recording: the TV home's hold menu
-  /// Record.
+  /// Record. During a replay of a show that is over: that show, from the
+  /// catch-up.
   Future<void> _record() async {
+    final replay = playback.catchup;
+    final position = playback.controller?.value.position;
+    final context = navigatorKey.currentContext;
+    if (RecordingService.catchupSupported &&
+        replay != null &&
+        position != null &&
+        context != null) {
+      final at = replay.playhead(position);
+      if (!replayedShow(epg, replay.live, at).stop.isAfter(DateTime.now())) {
+        return openReplaySave(context, replay.live, at);
+      }
+    }
     final channel = playback.liveChannel;
     if (!RecordingService.supported || channel == null || !channel.isLive) {
       toast(tr('No live channel is playing.'));

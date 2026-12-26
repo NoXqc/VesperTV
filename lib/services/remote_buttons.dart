@@ -61,6 +61,19 @@ class RemoteAction {
     RemoteAction('fast_forward', 'Fast forward', Icons.fast_forward_outlined,
         RemoteActionGroup.playback,
         help: 'In the full-screen player'),
+    // Fixed jumps beside them (Ruben2020, Discord, 2026-12-25).
+    RemoteAction('back_1m', 'Back 1 minute', Icons.keyboard_arrow_left,
+        RemoteActionGroup.playback,
+        help: 'In the full-screen player'),
+    RemoteAction('ahead_1m', 'Ahead 1 minute', Icons.keyboard_arrow_right,
+        RemoteActionGroup.playback,
+        help: 'In the full-screen player'),
+    RemoteAction('back_10m', 'Back 10 minutes',
+        Icons.keyboard_double_arrow_left, RemoteActionGroup.playback,
+        help: 'In the full-screen player'),
+    RemoteAction('ahead_10m', 'Ahead 10 minutes',
+        Icons.keyboard_double_arrow_right, RemoteActionGroup.playback,
+        help: 'In the full-screen player'),
     RemoteAction(
         'favourites', 'Favourites', Icons.star_outline, RemoteActionGroup.open),
     RemoteAction('guide', 'Live guide', Icons.view_list_outlined,
@@ -83,6 +96,9 @@ class RemoteAction {
         Icons.closed_caption_outlined, RemoteActionGroup.player),
     RemoteAction(
         'picture', 'Picture mode', Icons.aspect_ratio, RemoteActionGroup.player,
+        help: 'In the full-screen player'),
+    RemoteAction('sources', 'Sources', Icons.swap_horiz,
+        RemoteActionGroup.player,
         help: 'In the full-screen player'),
     RemoteAction('record', 'Record this channel',
         Icons.fiber_manual_record_outlined, RemoteActionGroup.player),
@@ -286,6 +302,12 @@ abstract interface class RemotePlayerTarget {
 
   /// [step] 1 = fast forward, -1 = rewind (the remote's FF / RW keys).
   void skip(int step);
+
+  /// A jump of its own length (negative = back), Back 1 minute and so on.
+  void skipBy(Duration amount);
+
+  /// The stream list of what's playing: a Media Hub title's or a channel's.
+  void openSources();
   void showInfo();
 
   /// The options row (the remote's Down twice; Vesper Remote's Options).

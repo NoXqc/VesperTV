@@ -21,6 +21,8 @@ import '../family_post.dart';
 import 'family_invite_host.dart';
 import 'family_notes.dart';
 import 'family_relay.dart';
+import 'family_visit_host.dart';
+import 'family_visit_page.dart';
 import 'family_wire.dart';
 
 /// "Let {name} send photos to this TV?" on screen: true = yes, false = no
@@ -40,6 +42,9 @@ class FamilyDoorNeeds {
     required this.accesses,
     required this.relay,
     this.otherQuestion = _never,
+    this.address = _nowhere,
+    this.page = FamilyVisitPage.html,
+    this.overPage = FamilyVisitPage.over,
   });
 
   final FamilyNotes notes;
@@ -60,7 +65,16 @@ class FamilyDoorNeeds {
   /// Play on TV is asking its viewer about a phone right now.
   final bool Function() otherQuestion;
 
+  /// Where this TV answers on the home network now.
+  final Future<({String host, int port})?> Function() address;
+
+  /// The page a phone's browser gets from the QR code, and the one it gets
+  /// when that code has ended.
+  final Future<String> Function() page;
+  final String Function() overPage;
+
   static bool _never() => false;
+  static Future<({String host, int port})?> _nowhere() async => null;
 }
 
 /// The TV's side of Family photos: takes photos while VesperTV is open and
@@ -115,6 +129,7 @@ class FamilyDoor extends ChangeNotifier
       accesses: sync.playOnTvAccesses,
       relay: FamilyRelay.shared,
       otherQuestion: () => play.asking,
+      address: play.address,
     ));
     play.photos = this;
     unawaited(play.photosChanged());
@@ -135,6 +150,7 @@ class FamilyDoor extends ChangeNotifier
     if (!taking) {
       _run++;
       closeInvite();
+      closeVisit();
     }
     await PlayOnTv.instance.photosChanged();
     notifyListeners();
@@ -234,6 +250,8 @@ class FamilyDoor extends ChangeNotifier
     _listening = on;
     if (on) {
       _follow();
+      // Back in front: the address may be another one.
+      unawaited(_visitHost?.reached());
     } else {
       _run++;
     }
@@ -246,7 +264,10 @@ class FamilyDoor extends ChangeNotifier
   /// Requests per address in the current minute.
   final _hits = <String, int>{};
   int _hitsMinute = 0;
-  static const _hitsPerMinute = 120;
+
+  /// A photo is two requests, and a phone sends a batch of them as fast as
+  /// this TV takes them.
+  static const _hitsPerMinute = 600;
 
   /// Photos being read off the network now: memory for a few at most.
   int _reading = 0;
@@ -266,8 +287,11 @@ class FamilyDoor extends ChangeNotifier
     final res = request.response;
     final needs = _needs;
     if (needs == null || !taking) return _status(res, 404);
-    if (!_count(address)) return _status(res, 429);
     final path = request.uri.path;
+    if (path.startsWith(kFamilyVisitPath)) {
+      return _serveVisit(needs, request, address);
+    }
+    if (!_count(address)) return _status(res, 429);
     if (request.method == 'GET' && path == '${kFamilyPhotosPath}hello') {
       final hello = await _hello(needs);
       res
@@ -296,6 +320,59 @@ class FamilyDoor extends ChangeNotifier
     res
       ..headers.contentType = ContentType.binary
       ..add(answer);
+    await res.close();
+  }
+
+  /// Add pictures from phone, in the phone's browser ([FamilyVisitHost]).
+  Future<void> _serveVisit(
+      FamilyDoorNeeds needs, HttpRequest request, String address) async {
+    final res = request.response;
+    final host = _visitHost;
+    final path = request.uri.path.substring(kFamilyVisitPath.length);
+    final mine = host != null && path.split('/').first == host.id;
+    // Guessing addresses counts like any stranger's request.
+    if (!(mine ? host.count() : _count(address))) return _status(res, 429);
+    final open = mine && host.isOpen;
+    if (request.method == 'GET') {
+      if (open && path != host.id) return _status(res, 404);
+      // A code that has ended says so: an old page opened again, a code
+      // scanned from a picture.
+      final html = open ? await needs.page() : needs.overPage();
+      res
+        ..statusCode = open ? 200 : 410
+        ..headers.contentType = ContentType.html
+        ..headers.set('X-Content-Type-Options', 'nosniff')
+        ..headers.set('X-Frame-Options', 'DENY')
+        ..headers.set('Referrer-Policy', 'no-referrer')
+        ..headers.set(
+            'Content-Security-Policy',
+            "default-src 'none'; script-src 'unsafe-inline'; "
+                "style-src 'unsafe-inline'; img-src blob: data:; "
+                "connect-src 'self'; base-uri 'none'; form-action 'none'; "
+                "frame-ancestors 'none'")
+        ..add(utf8.encode(html));
+      return res.close();
+    }
+    if (request.method != 'POST') return _status(res, 405);
+    if (!open) return _status(res, 410);
+    if (request.contentLength > kFamilyMaxRequest) return _status(res, 413);
+    if (_reading >= _readingAtOnce) return _status(res, 503);
+    _reading++;
+    final Uint8List? body;
+    try {
+      body = await _read(request).timeout(const Duration(seconds: 60));
+    } on TimeoutException {
+      return _status(res, 408);
+    } finally {
+      _reading--;
+    }
+    if (body == null) return _status(res, 413);
+    final (status, answer) =
+        await host.answer(path.substring(host.id.length + 1), body);
+    if (answer == null) return _status(res, status);
+    res
+      ..headers.contentType = ContentType.json
+      ..write(jsonEncode(answer));
     await res.close();
   }
 
@@ -430,7 +507,8 @@ class FamilyDoor extends ChangeNotifier
     final card = await _card(needs);
     switch (letter.kind) {
       case FamilyLetterKind.card:
-        return FamilyReply(FamilyVerdict.ok, card: card);
+        return FamilyReply(FamilyVerdict.ok,
+            card: card, room: (await needs.album.room()).places);
       case FamilyLetterKind.news:
         await needs.album.load();
         return FamilyReply(FamilyVerdict.ok,
@@ -465,6 +543,7 @@ class FamilyDoor extends ChangeNotifier
       // A phone whose clock is wrong: when it came.
       sentAt: letter.sentAt <= 0 || sent.isAfter(now) ? now : sent,
       jpeg: jpeg,
+      batch: letter.batch,
     ));
     if (result.arrived && !_taken.contains(letter.photoId)) {
       _taken.add(letter.photoId);
@@ -685,6 +764,45 @@ class FamilyDoor extends ChangeNotifier
     _host = null;
     host?.close();
     _invite.value = null;
+  }
+
+  // ------------------------------------------------- add pictures from phone
+
+  final _visit = ValueNotifier<FamilyVisit?>(null);
+  @override
+  ValueListenable<FamilyVisit?> get visit => _visit;
+  FamilyVisitHost? _visitHost;
+
+  @override
+  Future<void> openVisit() async {
+    final needs = _needs;
+    closeVisit();
+    if (needs == null || !taking) {
+      _visit.value = const FamilyVisit(FamilyVisitStage.offline);
+      return;
+    }
+    late final FamilyVisitHost host;
+    host = _visitHost = FamilyVisitHost(
+      album: needs.album,
+      tvName: needs.name,
+      address: needs.address,
+      show: (state) {
+        if (_visitHost == host) _visit.value = state;
+      },
+      now: _now,
+    );
+    await host.open();
+  }
+
+  @override
+  void visitRoomChanged() => unawaited(_visitHost?.roomChanged());
+
+  @override
+  void closeVisit() {
+    final host = _visitHost;
+    _visitHost = null;
+    host?.close();
+    _visit.value = null;
   }
 }
 

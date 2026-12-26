@@ -2,6 +2,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- User-granted access for the explicit, one-shot TV overlay test. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <!-- V-Musik's page back on a phone's rear screen without the home screen coming up on the front (RearMusic). -->
+    <uses-permission android:name="android.permission.REORDER_TASKS"/>
     <!-- Lets the in-app "Check for Updates" feature (Settings) trigger the
          system installer on a downloaded APK. Android 8+ additionally
          requires the user to grant this app "install unknown apps" access
@@ -191,6 +193,72 @@
                 <action android:name="android.intent.action.VOICE_ASSIST"/>
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
+        </activity>
+        <!-- V-Musik on the little screen on the back of a Xiaomi (RearMusic.kt). miui.rear.policy = 1
+             is what HyperOS reads when a page is started there: on this page only, so nothing else of
+             VesperTV can end up on it. Its own task, never in the recent apps. showWhenLocked, turnScreenOn: Android
+             looks before the page's own code runs, else that screen stays dark when it was off (RearMusic.startOver). -->
+        <activity
+            android:name=".RearMusicActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="${applicationId}.rear"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:theme="@style/RearMusicTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode">
+            <meta-data
+                android:name="miui.rear.policy"
+                android:value="1"/>
+        </activity>
+        <!-- The same page three more times, each in a task of its own: the phone deletes the one in front at the
+             power button, and another takes its place (RearMusic.fill). -->
+        <activity
+            android:name=".RearMusicPage2"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="${applicationId}.rear2"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:theme="@style/RearMusicTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode">
+            <meta-data
+                android:name="miui.rear.policy"
+                android:value="1"/>
+        </activity>
+        <activity
+            android:name=".RearMusicPage3"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="${applicationId}.rear3"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:theme="@style/RearMusicTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode">
+            <meta-data
+                android:name="miui.rear.policy"
+                android:value="1"/>
+        </activity>
+        <activity
+            android:name=".RearMusicPage4"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="${applicationId}.rear4"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:theme="@style/RearMusicTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode">
+            <meta-data
+                android:name="miui.rear.policy"
+                android:value="1"/>
         </activity>
         <service
             android:name=".RecorderService"

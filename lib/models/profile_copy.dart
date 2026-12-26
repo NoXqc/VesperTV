@@ -19,6 +19,7 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
   ProfileCopy.sports: {
     AppConstants.keyGoalsAlert,
     AppConstants.keyGoalAlertDelay,
+    AppConstants.keyGoalAlertPhotos,
     AppConstants.keySportsLeagues,
     AppConstants.keySportsAddedLeagues,
     AppConstants.keySportsFavoriteLeague,
@@ -57,6 +58,7 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keyGuideTransparency,
     AppConstants.keyGuideExpanded,
     AppConstants.keyGuideRowDetails,
+    AppConstants.keyGuideFade,
     AppConstants.keyGuideChannelNumbers,
     AppConstants.keyGuideTwoLineNames,
     AppConstants.keyGuideLogosOnly,
@@ -74,6 +76,7 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keyFilament,
     AppConstants.keyFilamentBorderless,
     AppConstants.keyFilamentNumbers,
+    AppConstants.keyDunes,
     AppConstants.keyGuideTextColor,
     AppConstants.keyNowPlayingTagColor,
     AppConstants.keyWideCards,

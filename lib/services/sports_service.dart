@@ -2028,6 +2028,22 @@ const _boxCategories = {
   'goalies',
 };
 
+/// ESPN's photo of [athlete], small: the full one is 200 KB, their resizer's
+/// copy 30.
+String? _headshot(Map athlete) {
+  final href = (athlete['headshot'] as Map?)?['href']?.toString();
+  if (href == null || href.isEmpty) return null;
+  const host = 'https://a.espncdn.com';
+  return href.startsWith('$host/i/headshots/')
+      ? '$host/combiner/i?img=${href.substring(host.length)}&w=280&h=204'
+      : href;
+}
+
+/// Soccer: ESPN's drawing of the player's shirt, light outline first.
+String? _shirt(Map? athlete) =>
+    ((athlete?['jerseyImages'] as List?)?.firstOrNull as Map?)?['href']
+        ?.toString();
+
 /// Top-level so [compute] can run it on a background isolate.
 @visibleForTesting
 SportsGameSummary parseEspnSummary((String, String, String) args) {
@@ -2191,6 +2207,14 @@ SportsGameSummary parseEspnSummary((String, String, String) args) {
     if (list.isNotEmpty) injuries[teamId] = list;
   }
 
+  // Soccer: the goals' players come by id; photos and shirts are in the
+  // line-ups.
+  final lineUp = <String, Map>{
+    for (final r in (json['rosters'] as List?) ?? const [])
+      for (final a in ((r as Map)['roster'] as List?) ?? const [])
+        if ((a as Map)['athlete'] case final Map ath) '${ath['id']}': ath,
+  };
+
   // Soccer scorers.
   final goals = <SportsGoal>[];
   for (final k in (json['keyEvents'] as List?) ?? const []) {
@@ -2201,11 +2225,31 @@ SportsGameSummary parseEspnSummary((String, String, String) args) {
         ?.toString();
     if (who == null) continue;
     final type = ((m['type'] as Map?)?['text'] ?? '').toString().toLowerCase();
+    // The second player is only sometimes who assisted (a free kick lists
+    // who was fouled): the sentence says it.
+    final assisted = '${m['text']}'.contains('Assisted by');
     goals.add(SportsGoal(
       minute: ((m['clock'] as Map?)?['displayValue'] ?? '').toString(),
       scorer: who,
       teamId: (m['team'] as Map?)?['id']?.toString(),
       penalty: type.contains('penalty'),
+      players: [
+        for (final (i, x)
+            in ((m['participants'] as List?) ?? const []).indexed)
+          if (i == 0 || (i == 1 && assisted))
+            if ((x as Map)['athlete'] case final Map ath)
+              if (ath['displayName'] case final String name)
+                SportsGoalPlayer(
+                  name: name,
+                  role: i > 0
+                      ? GoalRole.assist
+                      : type.contains('own goal')
+                          ? GoalRole.ownGoal
+                          : GoalRole.goal,
+                  photoUrl: _headshot(lineUp['${ath['id']}'] ?? ath),
+                  shirtUrl: _shirt(lineUp['${ath['id']}']),
+                ),
+      ],
     ));
   }
 
@@ -2223,15 +2267,23 @@ SportsGameSummary parseEspnSummary((String, String, String) args) {
       if (kind != 'goal') continue;
       String? scorer;
       final assists = <String>[];
+      final players = <SportsGoalPlayer>[];
       for (final x in (m['participants'] as List?) ?? const []) {
         final part = x as Map;
         final ath = part['athlete'] as Map? ?? const {};
         final n = (ath['shortName'] ?? ath['displayName'])?.toString();
         if (n == null) continue;
+        final full = (ath['displayName'] ?? n).toString();
         if (part['type'] == 'scorer') {
           scorer = n;
+          players.insert(
+              0,
+              SportsGoalPlayer(
+                  name: full, role: GoalRole.goal, photoUrl: _headshot(ath)));
         } else if (part['type'] == 'assister') {
           assists.add(n);
+          players.add(SportsGoalPlayer(
+              name: full, role: GoalRole.assist, photoUrl: _headshot(ath)));
         }
       }
       if (scorer == null) continue;
@@ -2242,6 +2294,7 @@ SportsGameSummary parseEspnSummary((String, String, String) args) {
         teamId: (m['team'] as Map?)?['id']?.toString(),
         period: (m['period'] as Map?)?['displayValue']?.toString(),
         assists: assists,
+        players: players,
         score: away is num && home is num ? '$away-$home' : null,
       ));
     }
@@ -2251,6 +2304,20 @@ SportsGameSummary parseEspnSummary((String, String, String) args) {
   // ESPN's text starts with the scorer: "Josh Jacobs 1 Yd Rush (… Kick)",
   // "Tucker Kraft 12 Yd pass from Jordan Love".
   final scoringPlays = <SportsGoal>[];
+  // The plays only name the players: their photos are in the box score.
+  final photos = <String, String?>{};
+  if ((json['scoringPlays'] as List?)?.isNotEmpty ?? false) {
+    for (final t in ((json['boxscore'] as Map?)?['players'] as List?) ??
+        const []) {
+      for (final s in ((t as Map)['statistics'] as List?) ?? const []) {
+        for (final a in ((s as Map)['athletes'] as List?) ?? const []) {
+          if ((a as Map)['athlete'] case final Map ath) {
+            photos.putIfAbsent('${ath['displayName']}', () => _headshot(ath));
+          }
+        }
+      }
+    }
+  }
   for (final p in (json['scoringPlays'] as List?) ?? const []) {
     final m = p as Map;
     final type = ((m['type'] as Map?)?['text'] ?? '').toString().toLowerCase();
@@ -2260,10 +2327,11 @@ SportsGameSummary parseEspnSummary((String, String, String) args) {
             ? 'FG'
             : null;
     if (tag == null) continue;
-    final name = RegExp(r'^(.+?) \d+ (?:Yd|Yard)')
-        .firstMatch((m['text'] ?? '').toString().trim())
-        ?.group(1);
+    final text = (m['text'] ?? '').toString().trim();
+    final name = RegExp(r'^(.+?) \d+ (?:Yd|Yard)').firstMatch(text)?.group(1);
     if (name == null) continue;
+    final passer =
+        RegExp(r' pass from (.+?)(?: \(|$)').firstMatch(text)?.group(1);
     final q = (m['period'] as Map?)?['number'];
     final away = m['awayScore'], home = m['homeScore'];
     scoringPlays.add(SportsGoal(
@@ -2271,6 +2339,15 @@ SportsGameSummary parseEspnSummary((String, String, String) args) {
       scorer: '$tag: $name',
       teamId: (m['team'] as Map?)?['id']?.toString(),
       period: q is num ? (q > 4 ? 'OT' : 'Q$q') : null,
+      players: [
+        SportsGoalPlayer(
+            name: name,
+            role: tag == 'TD' ? GoalRole.touchdown : GoalRole.fieldGoal,
+            photoUrl: photos[name]),
+        if (tag == 'TD' && passer != null)
+          SportsGoalPlayer(
+              name: passer, role: GoalRole.pass, photoUrl: photos[passer]),
+      ],
       score: away is num && home is num ? '$away-$home' : null,
     ));
   }

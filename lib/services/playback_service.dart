@@ -38,6 +38,7 @@ import 'catchup_resume.dart';
 import 'catchup_session.dart';
 import 'archive_ready_watch.dart';
 import 'device_memory_service.dart';
+import 'growing_recording.dart';
 import 'display_match.dart';
 import 'archive_service.dart';
 import 'archive_playback_sources.dart';
@@ -1134,9 +1135,12 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
       // The playlist's DNS (PlaylistDns) for the player (StreamDns.java); a
       // movie / episode says so, and where it starts, before its first start
       // (VodBuffering).
-      httpHeaders: VodBuffering.withOnDemandHint(
-          PlaylistDns.instance.streamHeaders(channel), channel,
-          startMs: startHintMs),
+      // A recording that still records says so too (GrowingRecording).
+      httpHeaders: GrowingRecording.withHint(
+          VodBuffering.withOnDemandHint(
+              PlaylistDns.instance.streamHeaders(channel), channel,
+              startMs: startHintMs),
+          channel),
       closedCaptionFile: channel.subtitleUrl != null
           ? _loadCaptions(channel.subtitleUrl!)
           : null,
@@ -1979,9 +1983,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
       debugPrint('Timeshift: off ($why)');
       return;
     }
-    final cleaned = LiveTimeshift.cleaned;
-    debugPrint('Timeshift: on, ${LiveTimeshift.minutes} min kept'
-        '${cleaned == null ? '' : ' (an earlier copy deleted: $cleaned)'}');
+    debugPrint('Timeshift: on, ${LiveTimeshift.minutes} min kept');
     _timeshiftPlayer = c;
     _timeshiftNoteSaid = null;
     _timeshiftPoll = Timer.periodic(
@@ -2055,10 +2057,13 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
 
   static int _copyWaitLines = 0;
 
-  /// Send log: the thread that writes the copy holds it while it writes, and
-  /// the main thread needs it once a second. Never seen to matter (build
-  /// 1420's waits were Android's queue): this says so if it does.
+  /// Send log: how slow the box's storage is, and that the main thread
+  /// doesn't wait for it (it did up to build 1437: a 10 s write froze a
+  /// SHIELD's app for 6.6 s, LOG-8KSTZK).
   static void _noteCopyWaits(TimeshiftState s) {
+    if (s.cleaned != null) {
+      debugPrint('Timeshift: an earlier copy deleted: ${s.cleaned}');
+    }
     if (s.waitedMs < 50 && s.heldMs < 200) return;
     if (_copyWaitLines >= 30) return;
     _copyWaitLines++;
@@ -3577,6 +3582,14 @@ VideoPlayerHdrController streamController(
       allowEncodedAudio: allowEncodedAudio,
       options: videoPlayerOptions,
     );
+  }
+  // A recording that still records: its end moves while it is watched.
+  if (GrowingRecording.isIn(httpHeaders)) {
+    return GrowingRecordingController(
+        url.startsWith('/') ? Uri.file(url) : Uri.parse(url),
+        httpHeaders: httpHeaders,
+        closedCaptionFile: closedCaptionFile,
+        videoPlayerOptions: videoPlayerOptions);
   }
   // A recording (RecordingService.channelFor): a local .ts file.
   if (url.startsWith('/')) {

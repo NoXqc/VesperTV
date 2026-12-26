@@ -9,21 +9,28 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../utils/build_safe_notifier.dart';
+import '../app_storage.dart';
 import 'family_photo.dart';
 
 /// The album on this TV: the photos as files in the app's own folder, and
 /// one small list of what they are. Device only: never synced, transferred
 /// or in a backup.
 class FamilyAlbum extends ChangeNotifier with BuildSafeNotifier {
-  FamilyAlbum({Directory? directory, DateTime Function()? now, int? keep})
+  FamilyAlbum(
+      {Directory? directory,
+      DateTime Function()? now,
+      int? keep,
+      Future<int> Function()? freeBytes})
       : _directory = directory,
         _now = now ?? DateTime.now,
-        _keep = keep ?? defaultKeep;
+        _keep = keep ?? defaultKeep,
+        _freeBytes = freeBytes ?? AppStorage.freeBytes;
 
   static FamilyAlbum instance = FamilyAlbum();
 
   final Directory? _directory;
   final DateTime Function() _now;
+  final Future<int> Function() _freeBytes;
 
   /// A photo as the phone makes it is well under this (1920 px, ~0.4 MB).
   static const maxBytes = 1536 * 1024;
@@ -35,6 +42,23 @@ class FamilyAlbum extends ChangeNotifier with BuildSafeNotifier {
   /// How many photos stay. The oldest without a heart leave first.
   int get keep => _keep;
   int _keep;
+
+  /// Storage many photos at once leave free on this TV: a box that runs full
+  /// loses its guide and its catalogs first.
+  static const spareBytes = 300 * 1024 * 1024;
+
+  /// How many more photos fit before older ones leave, and whether it is the
+  /// TV's storage that says so and not [keep].
+  Future<({int places, bool lowStorage})> room() async {
+    await load();
+    final places = _keep > _photos.length ? _keep - _photos.length : 0;
+    final free = await _freeBytes();
+    if (free < 0) return (places: places, lowStorage: false); // unknown
+    final fit = free <= spareBytes ? 0 : (free - spareBytes) ~/ maxBytes;
+    return fit < places
+        ? (places: fit, lowStorage: true)
+        : (places: places, lowStorage: false);
+  }
 
   Directory? _root;
   Future<void>? _loading;
@@ -138,6 +162,14 @@ class FamilyAlbum extends ChangeNotifier with BuildSafeNotifier {
         );
         return FamilyPhotoResult.failed;
       }
+      final batch = d.batch;
+      if (batch != null) {
+        final (:places, :lowStorage) = await room();
+        // Nobody's older photos make up for a TV that runs out of storage.
+        if (places == 0 && (lowStorage || !batch.push)) {
+          return FamilyPhotoResult.full;
+        }
+      }
       final target = _file(d.id);
       final part = File('${target.path}.part');
       try {
@@ -161,13 +193,35 @@ class FamilyAlbum extends ChangeNotifier with BuildSafeNotifier {
         width: size.width,
         height: size.height,
         bytes: d.jpeg.length,
+        batch: batch,
       );
       _photos = [photo, ..._photos];
       await _trim(justIn: photo.id);
       await _write();
-      notifyListeners();
+      batch == null ? notifyListeners() : _tellSoon();
       _arrived.add(photo);
       return FamilyPhotoResult.saved;
+    });
+  }
+
+  /// One of many photos: whoever shows the album (Home, the grid) draws it
+  /// again twice a second at most, not for each of them.
+  static const _tellEvery = Duration(milliseconds: 500);
+  DateTime? _toldAt;
+  Timer? _telling;
+
+  void _tellSoon() {
+    if (_telling != null) return;
+    final now = DateTime.now();
+    final since = _toldAt == null ? _tellEvery : now.difference(_toldAt!);
+    if (since >= _tellEvery || since.isNegative) {
+      _toldAt = now;
+      return notifyListeners();
+    }
+    _telling = Timer(_tellEvery - since, () {
+      _telling = null;
+      _toldAt = DateTime.now();
+      notifyListeners();
     });
   }
 
@@ -256,13 +310,17 @@ class FamilyAlbum extends ChangeNotifier with BuildSafeNotifier {
     } catch (_) {}
   }
 
+  /// Each photo's line in the list, made once: with 500 photos the whole
+  /// list for each new one is a stutter on a slow box.
+  static final _lines = Expando<String>();
+
   Future<void> _write() async {
     try {
       final index = File('${_root!.path}/album.json');
       await index.parent.create(recursive: true);
       final part = File('${index.path}.part');
       await part.writeAsString(
-        jsonEncode([for (final p in _photos) p.toJson()]),
+        '[${_photos.map((p) => _lines[p] ??= jsonEncode(p.toJson())).join(',')}]',
         flush: true,
       );
       await part.rename(index.path);
@@ -276,6 +334,7 @@ class FamilyAlbum extends ChangeNotifier with BuildSafeNotifier {
 
   @override
   void dispose() {
+    _telling?.cancel();
     unawaited(_arrived.close());
     super.dispose();
   }

@@ -491,6 +491,7 @@ class FamilyPost extends ChangeNotifier
           state: e.state,
           heart: e.heart,
           preview: _box.path(e.photoId),
+          batch: e.batch?.id,
         ),
     ];
     return list..sort((a, b) => b.sentAt.compareTo(a.sentAt));
@@ -498,7 +499,9 @@ class FamilyPost extends ChangeNotifier
 
   @override
   Future<void> send(Uint8List jpeg,
-      {String words = '', required Iterable<String> to}) async {
+      {String words = '',
+      required Iterable<String> to,
+      FamilyBatch? batch}) async {
     await _load();
     final tvs = [
       for (final key in to.toSet())
@@ -517,6 +520,7 @@ class FamilyPost extends ChangeNotifier
         tvName: tv.name,
         words: familyText(words, FamilyPhoto.maxWords),
         sentAt: now,
+        batch: batch,
       ));
     }
     debugPrint('FamilyPhotos: a photo for ${tvs.length} TV(s) '
@@ -528,10 +532,28 @@ class FamilyPost extends ChangeNotifier
   }
 
   @override
+  Future<Map<String, int>> roomOn(Iterable<String> tvs) async {
+    await _load();
+    final rooms = <String, int>{};
+    await Future.wait([
+      for (final key in tvs.toSet())
+        // One that doesn't know this phone would ask its viewer.
+        if (_tv(key) case final tv? when tv.known && _canReach(tv))
+          _deliver(tv, FamilyLetterKind.card)
+              .timeout(const Duration(seconds: 6))
+              .then((reply) {
+            if (reply?.room case final room?) rooms[key] = room;
+          }).catchError((Object _) {}),
+    ]);
+    return rooms;
+  }
+
+  @override
   Future<void> retry() async {
     await _load();
     for (final e in _box.entries) {
       if (e.state == FamilyPostState.refused ||
+          e.state == FamilyPostState.full ||
           e.state == FamilyPostState.failed) {
         e
           ..state = FamilyPostState.waiting
@@ -714,8 +736,19 @@ class FamilyPost extends ChangeNotifier
             FamilyPostState.arrived,
           FamilyVerdict.refused => FamilyPostState.refused,
           FamilyVerdict.failed => FamilyPostState.failed,
+          FamilyVerdict.full => FamilyPostState.full,
           _ => FamilyPostState.waiting,
         });
+        if (verdict == FamilyVerdict.full) {
+          // The rest of them won't fit either.
+          for (final other in _box.entries) {
+            if (other.tvKey == tv.key &&
+                other.state == FamilyPostState.waiting &&
+                other.batch?.id == e.batch?.id) {
+              other.state = FamilyPostState.full;
+            }
+          }
+        }
         if (verdict == FamilyVerdict.refused) {
           // This phone, not this photo: the others needn't try.
           for (final other in _box.entries) {
@@ -876,6 +909,7 @@ class FamilyPost extends ChangeNotifier
       words: entry?.words ?? '',
       sentAt: entry?.sentAt.millisecondsSinceEpoch ?? 0,
       bodyKey: bodyKey,
+      batch: entry?.batch,
     );
     // Sealed once, whatever way it goes.
     Uint8List? sealed;

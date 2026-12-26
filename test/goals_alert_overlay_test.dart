@@ -15,6 +15,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
 import 'package:nox_iptv/widgets/setting_row.dart';
+import 'package:nox_iptv/widgets/bottom_taken.dart';
 import 'package:nox_iptv/widgets/game_reminder_overlay.dart';
 import 'package:nox_iptv/widgets/goals_alert_overlay.dart';
 import 'package:nox_iptv/widgets/game_score_alert_menu_tile.dart';
@@ -233,6 +234,170 @@ void main() {
     expect(find.byKey(const ValueKey('goal-alert')), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+  });
+
+  group('Player photos', () {
+    const caufield = SportsGoalPlayer(
+        name: 'Cole Caufield', role: GoalRole.goal, photoUrl: 'https://x/1');
+    const suzuki = SportsGoalPlayer(
+        name: 'Nick Suzuki', role: GoalRole.assist, photoUrl: 'https://x/2');
+    const hutson = SportsGoalPlayer(name: 'Lane Hutson', role: GoalRole.assist);
+    SportsGoal goal(List<SportsGoalPlayer> players) => SportsGoal(
+        minute: '4:06',
+        scorer: 'C. Caufield',
+        teamId: 'mtl',
+        period: '1st',
+        players: players);
+    final row = find.byKey(const ValueKey('goal-players'));
+
+    testWidgets('off by default: the name only', (tester) async {
+      await setup();
+      GoalsAlertOverlay.debugSummary = (_) async => SportsGameSummary(goals: [
+            goal(const [caufield, suzuki, hutson])
+          ]);
+      addTearDown(() => GoalsAlertOverlay.debugSummary = null);
+      await mount(tester);
+      score = '1';
+      await tick(tester, 30);
+      expect(find.text('C. Caufield · 1st 4:06'), findsOneWidget);
+      expect(row, findsNothing);
+      await tick(tester, 6);
+      expect(find.byKey(const ValueKey('goal-alert')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    testWidgets('on: who scored and who assisted, for 10 s', (tester) async {
+      await setup();
+      await storage.setGoalAlertPhotos(true);
+      GoalsAlertOverlay.debugSummary = (_) async => SportsGameSummary(goals: [
+            goal(const [caufield, suzuki, hutson])
+          ]);
+      addTearDown(() => GoalsAlertOverlay.debugSummary = null);
+      await mount(tester);
+      score = '1';
+      await tick(tester, 30);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      expect(row, findsOneWidget);
+      expect(find.text('GOAL'), findsOneWidget);
+      expect(find.text('ASSIST'), findsNWidgets(2));
+      for (final name in ['Cole Caufield', 'Nick Suzuki', 'Lane Hutson']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      // The scorer is on the left, all three in the bottom middle; the score
+      // stays in its corner, as large as without them.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final screen = tester.getSize(find.byType(MaterialApp));
+      final middle = tester.getCenter(find.text('Nick Suzuki'));
+      expect(
+          tester.getCenter(find.text('Cole Caufield')).dx, lessThan(middle.dx));
+      expect(middle.dx, moreOrLessEquals(screen.width / 2, epsilon: 1));
+      expect(middle.dy, greaterThan(screen.height * 0.9));
+      final card = tester.getRect(find.byKey(const ValueKey('goal-alert')));
+      expect(card.topLeft, const Offset(20, 20));
+      expect(card.width, 320);
+      // At rest nothing moves any more.
+      expect(tester.hasRunningAnimations, isFalse);
+      await tick(tester, 8);
+      expect(row, findsOneWidget);
+      await tick(tester, 2);
+      expect(find.byKey(const ValueKey('goal-alert')), findsNothing);
+      // They fade out.
+      expect(row, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(row, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    testWidgets('assists entered after the scorer join the card',
+        (tester) async {
+      await setup();
+      await storage.setGoalAlertPhotos(true);
+      var players = const [caufield];
+      GoalsAlertOverlay.debugSummary =
+          (_) async => SportsGameSummary(goals: [goal(players)]);
+      addTearDown(() => GoalsAlertOverlay.debugSummary = null);
+      await mount(tester);
+      score = '1';
+      await tick(tester, 30);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Cole Caufield'), findsOneWidget);
+      expect(find.text('Nick Suzuki'), findsNothing);
+      players = const [caufield, suzuki];
+      await tick(tester, 5);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Nick Suzuki'), findsOneWidget);
+      // Its 10 s start again.
+      await tick(tester, 9);
+      expect(row, findsOneWidget);
+      await tick(tester, 2);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(row, findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    testWidgets('they stand above the player bar, and come down with it',
+        (tester) async {
+      await setup();
+      await storage.setGoalAlertPhotos(true);
+      final bar = ValueNotifier<double>(0);
+      addTearDown(bar.dispose);
+      await mount(tester,
+          page: Scaffold(
+              body: ValueListenableBuilder<double>(
+                  valueListenable: bar,
+                  builder: (_, height, __) => BottomTaken(height))));
+      GoalsAlertOverlay.previewRequests.value++;
+      await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final screen = tester.getSize(find.byType(MaterialApp));
+      double names() => tester.getBottomLeft(find.text('Nick Suzuki')).dy;
+      final low = names();
+      expect(low, greaterThan(screen.height - 40));
+      bar.value = 112;
+      await tester.pump();
+      await tester.pump();
+      expect(names(), lessThan(screen.height - 112));
+      bar.value = 0;
+      await tester.pump();
+      await tester.pump();
+      expect(names(), low);
+      await tester.pump(const Duration(seconds: 8));
+      // The page with the bar goes: nothing is left behind.
+      bar.value = 200;
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(BottomTaken.tallest.value, 0);
+    });
+
+    testWidgets('the test popup shows them only when on', (tester) async {
+      await setup();
+      await mount(tester);
+      GoalsAlertOverlay.previewRequests.value++;
+      await tester.pump();
+      expect(find.byKey(const ValueKey('goal-alert')), findsOneWidget);
+      expect(row, findsNothing);
+      await tester.pump(const Duration(seconds: 8));
+      await storage.setGoalAlertPhotos(true);
+      GoalsAlertOverlay.previewRequests.value++;
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Lane Hutson'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 8));
+      expect(find.byKey(const ValueKey('goal-alert')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
   });
 
   testWidgets('football: TD with the player and time, kick not yet counted',

@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/screens/family_photos/family_awake.dart';
 import 'package:nox_iptv/screens/family_photos/family_show_starter.dart';
+import 'package:nox_iptv/screens/family_photos/family_ui.dart'
+    show familyAddRoute;
 import 'package:nox_iptv/services/box_in_use.dart';
 import 'package:nox_iptv/services/screen_saver_state.dart';
 import 'package:nox_iptv/services/sleep_timer.dart';
@@ -155,6 +157,26 @@ void main() {
       expect(shows.single.inMinutes, inInclusiveRange(109, 110));
       // Not a second one while it runs.
       await later(tester, const Duration(minutes: 5));
+      expect(shows, hasLength(1));
+      end();
+      await tester.pump();
+      starter.dispose();
+    });
+
+    testWidgets('Add pictures from phone is open: not over its code',
+        (tester) async {
+      await begin(tester);
+      unawaited(navigator.currentState!.push(MaterialPageRoute<void>(
+          settings: const RouteSettings(name: familyAddRoute),
+          builder: (_) => const Scaffold())));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await later(tester, const Duration(minutes: 30));
+      expect(shows, isEmpty);
+      navigator.currentState!.pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await later(tester, const Duration(minutes: 11));
       expect(shows, hasLength(1));
       end();
       await tester.pump();

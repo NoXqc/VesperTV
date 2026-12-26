@@ -26,11 +26,14 @@ enum MusicBackdrop {
   /// The album cover itself, full screen behind the page (owner,
   /// 2026-12-10). Older builds don't know the name and keep [cover].
   art,
+
+  /// The viewer's own look, as behind the pages ([MusicLook.appTheme]).
+  theme,
 }
 
 /// V-Musik's look (owner, 2026-12-05, after a music app's Glass page): the
-/// glass of the phone's mini player and tab bar, and Now playing's
-/// background. Per profile, synced like the app's other look settings
+/// glass of the phone's mini player and tab bar, what the pages stand on and
+/// Now playing's background. Per profile, synced like the app's other look settings
 /// (StorageService `getMusicLook`).
 class MusicLook extends ChangeNotifier {
   MusicLook({StorageService? Function()? storage})
@@ -52,6 +55,7 @@ class MusicLook extends ChangeNotifier {
   Color? _tint;
   bool _edgeLight = true;
   MusicBackdrop _backdrop = MusicBackdrop.cover;
+  bool _appTheme = false;
 
   static const minBlur = 4.0;
   static const maxBlur = 40.0;
@@ -79,6 +83,10 @@ class MusicLook extends ChangeNotifier {
   bool get edgeLight => _read(() => _edgeLight);
   MusicBackdrop get backdrop => _read(() => _backdrop);
 
+  /// "Use VesperTV theme": the pages stand on the viewer's look (Settings >
+  /// Appearance > Theme) instead of black (owner, 2026-12-25).
+  bool get appTheme => _read(() => _appTheme);
+
   /// The glass V-Musik's phone bars use.
   PillGlass get glass => PillGlass(
       frost: frost,
@@ -89,7 +97,9 @@ class MusicLook extends ChangeNotifier {
 
   /// Back to how V-Musik first looked.
   bool get isDefault =>
-      glass == const PillGlass() && backdrop == MusicBackdrop.cover;
+      glass == const PillGlass() &&
+      backdrop == MusicBackdrop.cover &&
+      !appTheme;
 
   T _read<T>(T Function() value) {
     _loadIfNeeded();
@@ -108,6 +118,7 @@ class MusicLook extends ChangeNotifier {
     _tint = null;
     _edgeLight = true;
     _backdrop = MusicBackdrop.cover;
+    _appTheme = false;
     final raw = storage.getMusicLook();
     if (raw == null || raw.isEmpty) return;
     try {
@@ -126,6 +137,7 @@ class MusicLook extends ChangeNotifier {
           .where((b) => b.name == json['backdrop'])
           .firstOrNull;
       if (backdrop != null) _backdrop = backdrop;
+      if (json['theme'] is bool) _appTheme = json['theme'] as bool;
     } catch (_) {
       // A broken value: the first look.
     }
@@ -142,6 +154,7 @@ class MusicLook extends ChangeNotifier {
       if (_tint case final tint?) 'tint': tint.toARGB32(),
       'edge': _edgeLight,
       'backdrop': _backdrop.name,
+      if (_appTheme) 'theme': true,
     })));
   }
 
@@ -181,6 +194,12 @@ class MusicLook extends ChangeNotifier {
     _changed();
   }
 
+  void setAppTheme(bool on) {
+    _loadIfNeeded();
+    _appTheme = on;
+    _changed();
+  }
+
   /// Every look setting back to the first look.
   void reset() {
     _loadIfNeeded();
@@ -190,6 +209,7 @@ class MusicLook extends ChangeNotifier {
     _tint = null;
     _edgeLight = true;
     _backdrop = MusicBackdrop.cover;
+    _appTheme = false;
     _changed();
   }
 }

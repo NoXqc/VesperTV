@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../utils/filament.dart';
+import '../utils/dunes.dart';
 import '../utils/vesper_sky.dart';
 import '../utils/phone_layout.dart';
 import 'dart:convert';
@@ -13,6 +14,7 @@ import '../utils/build_safe_notifier.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/hub_look.dart';
+import '../utils/looks.dart';
 import '../utils/page_opening.dart';
 import '../utils/poster_look.dart';
 import 'sync_map.dart' show SyncMapLook, SyncMapStart;
@@ -77,6 +79,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// Full-video Timeline: a programme's details open under its row after
   /// the remote rests on it for 1 s.
   late bool guideRowDetails;
+
+  /// Live guide: its list and details fade into the picture.
+  bool guideFade = false;
 
   /// The number before each channel in the TV guide's channel list
   /// (Discord, 2026-11-20: some viewers never use numbers).
@@ -145,6 +150,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// which was on; off ('') puts it back. Another ground only changes it.
   void setFilament(String value) {
     final was = filament.isNotEmpty;
+    if (value.isNotEmpty) _dunesOff();
     filament = value;
     _storage.setFilament(value);
     if (value.isNotEmpty) {
@@ -197,6 +203,136 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
+  /// Settings > Appearance > Theme > Dunes: '' or a `DunesLook` id. Per
+  /// viewer, off until loaded.
+  String dunes = '';
+
+  /// Dunes as it shows; null = off, or another look is on.
+  DunesLook? get dunesOn =>
+      frostTheme || oledBlack || vesper.isNotEmpty || filament.isNotEmpty
+          ? null
+          : DunesLook.of(dunes);
+
+  /// Dunes on turns the look that was on off and remembers it; off ('')
+  /// puts it back. Another of its four only changes it.
+  void setDunes(String value) {
+    final was = dunes.isNotEmpty;
+    dunes = DunesLook.of(value)?.id ?? '';
+    _storage.setDunes(dunes);
+    if (dunes.isNotEmpty) {
+      final before = frostTheme
+          ? 'frost'
+          : oledBlack
+              ? 'oled'
+              : vesper.isNotEmpty
+                  ? 'deep_blue'
+                  : filament.isNotEmpty
+                      ? 'filament:$filament'
+                      : '';
+      if (!was || before.isNotEmpty) _storage.setDunesBefore(before);
+      if (frostTheme) {
+        frostTheme = false;
+        _storage.setFrostTheme(false);
+      }
+      if (oledBlack) {
+        oledBlack = false;
+        _storage.setOledBlack(false);
+      }
+      if (vesper.isNotEmpty) {
+        vesper = '';
+        _storage.setDeepBlue(false);
+      }
+      if (filament.isNotEmpty) {
+        filament = '';
+        _storage.setFilament('');
+      }
+    } else if (was) {
+      final before = _storage.getDunesBefore();
+      switch (before) {
+        case 'frost':
+          frostTheme = true;
+          _storage.setFrostTheme(true);
+        case 'oled':
+          oledBlack = true;
+          _storage.setOledBlack(true);
+        case 'deep_blue':
+          _storage.setDeepBlue(true);
+          vesper = _savedVesper(on: true);
+        case final f when f.startsWith('filament:'):
+          filament = f.substring('filament:'.length);
+          _storage.setFilament(filament);
+      }
+      _storage.setDunesBefore('');
+    }
+    notifyListeners();
+  }
+
+  /// The look as it shows ([AppLook]); OLED black counts as the standard one.
+  AppLook get look => vesperOn != null
+      ? AppLook.vesper
+      : frostTheme && !oledBlack
+          ? AppLook.frost
+          : filamentOn != null
+              ? AppLook.filament
+              : dunesOn != null
+                  ? AppLook.dunes
+                  : AppLook.standard;
+
+  /// Which of its colours is on; '' for a look without any.
+  String get lookVersion => switch (look) {
+        AppLook.vesper => vesper,
+        AppLook.filament => filament,
+        AppLook.dunes => dunes,
+        _ => '',
+      };
+
+  /// First setup's one choice for all the looks, through Settings' own
+  /// setters. Each look puts back the one before it when it goes off: here
+  /// they are taken off down to the standard one first (OLED black as the
+  /// viewer had it), so trying them all in a row leaves nothing behind.
+  void setLook(AppLook value, [String version = '']) {
+    if (look != value) {
+      for (var i = 0; i < 6 && look != AppLook.standard; i++) {
+        switch (look) {
+          case AppLook.vesper:
+            setVesper('');
+          case AppLook.frost:
+            setFrostTheme(false);
+          case AppLook.filament:
+            setFilament('');
+          case AppLook.dunes:
+            setDunes('');
+          case AppLook.standard:
+            break;
+        }
+      }
+    }
+    // The look in use, picked again without a colour: it keeps its own.
+    final pick = value
+        .known(version.isEmpty && look == value ? lookVersion : version);
+    switch (value) {
+      case AppLook.standard:
+        break;
+      case AppLook.frost:
+        if (look != value) setFrostTheme(true);
+      case AppLook.vesper:
+        setVesper(pick);
+      case AppLook.filament:
+        setFilament(pick);
+      case AppLook.dunes:
+        setDunes(pick);
+    }
+  }
+
+  /// Another look turned on while Dunes is on: it goes off (nothing to put
+  /// back).
+  void _dunesOff() {
+    if (dunes.isEmpty) return;
+    dunes = '';
+    _storage.setDunes('');
+    _storage.setDunesBefore('');
+  }
+
   /// Another look turned on while Filament is on: Filament goes off
   /// (nothing to put back).
   void _filamentOff() {
@@ -228,6 +364,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     if (ground != null) {
       _storage.setVesperGround(ground.id);
       _filamentOff();
+      _dunesOff();
       final before = frostTheme
           ? 'frost'
           : oledBlack
@@ -273,6 +410,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     _storage.setFrostTheme(value);
     if (value) _vesperOff();
     if (value) _filamentOff();
+    if (value) _dunesOff();
     if (value && oledBlack) {
       oledBlack = false;
       _storage.setOledBlack(false);
@@ -1063,6 +1201,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     guideFullVideo = _storage.getGuideFullVideo();
     guideExpanded = _storage.getGuideExpanded();
     guideRowDetails = _storage.getGuideRowDetails();
+    guideFade = _storage.getGuideFade();
     guideChannelNumbers = _storage.getGuideChannelNumbers();
     providerChannelNumbers = _storage.getProviderChannelNumbers();
     guideTwoLineNames = _storage.getGuideTwoLineNames();
@@ -1082,6 +1221,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     filament = _storage.getFilament();
     filamentBorderless = _storage.getFilamentBorderless();
     filamentNumbers = _storage.getFilamentNumbers();
+    dunes = _storage.getDunes();
     guideTextColor = _storage.getGuideTextColor();
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();
@@ -1176,6 +1316,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     guideFullVideo = _storage.getGuideFullVideo();
     guideExpanded = _storage.getGuideExpanded();
     guideRowDetails = _storage.getGuideRowDetails();
+    guideFade = _storage.getGuideFade();
     guideChannelNumbers = _storage.getGuideChannelNumbers();
     providerChannelNumbers = _storage.getProviderChannelNumbers();
     guideTwoLineNames = _storage.getGuideTwoLineNames();
@@ -1195,6 +1336,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     filament = _storage.getFilament();
     filamentBorderless = _storage.getFilamentBorderless();
     filamentNumbers = _storage.getFilamentNumbers();
+    dunes = _storage.getDunes();
     guideTextColor = _storage.getGuideTextColor();
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();
@@ -1360,6 +1502,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     _storage.setOledBeforeFrost(false);
     if (value) _vesperOff();
     if (value) _filamentOff();
+    if (value) _dunesOff();
     if (value && frostTheme) {
       frostTheme = false;
       _storage.setFrostTheme(false);
@@ -1445,6 +1588,12 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   void setGuideRowDetails(bool value) {
     guideRowDetails = value;
     _storage.setGuideRowDetails(value);
+    notifyListeners();
+  }
+
+  void setGuideFade(bool value) {
+    guideFade = value;
+    _storage.setGuideFade(value);
     notifyListeners();
   }
 

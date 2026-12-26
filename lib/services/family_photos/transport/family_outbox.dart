@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../family_photo.dart';
 import '../family_post.dart';
+import 'family_wire.dart' show familyBatch;
 
 /// One photo for one TV, as the phone keeps it until (and after) it arrived.
 class FamilyOutboxEntry {
@@ -21,6 +22,7 @@ class FamilyOutboxEntry {
     DateTime? queuedAt,
     this.state = FamilyPostState.waiting,
     this.heart = false,
+    this.batch,
   }) : queuedAt = queuedAt ?? sentAt;
 
   final String id, photoId, words;
@@ -31,6 +33,9 @@ class FamilyOutboxEntry {
   DateTime queuedAt;
   FamilyPostState state;
   bool heart;
+
+  /// The photos it was sent with.
+  final FamilyBatch? batch;
 
   Map<String, Object?> toJson() => {
         'i': id,
@@ -48,6 +53,11 @@ class FamilyOutboxEntry {
           _ => state.name,
         },
         if (heart) 'l': true,
+        if (batch case final batch?) ...{
+          'g': batch.id,
+          'c': batch.count,
+          if (batch.push) 'u': true,
+        },
       };
 
   static FamilyOutboxEntry? fromJson(Object? json) {
@@ -75,6 +85,7 @@ class FamilyOutboxEntry {
               .firstOrNull ??
           FamilyPostState.waiting,
       heart: json['l'] == true,
+      batch: familyBatch(json['g'], json['c'], push: json['u'] == true),
     );
   }
 }

@@ -38,7 +38,7 @@ class FamilyPhotoPicker {
   static const channel = MethodChannel('vespertv/family_photos');
 
   /// At most this many at once.
-  static const most = 20;
+  static const most = 50;
 
   static Future<List<PickedPhoto>> pick() async {
     if (Platform.isAndroid || isIosTarget) {

@@ -226,8 +226,16 @@ class PlayOnTvHost {
 
   PlayOnTvAnswer _missing(PlayOnTvItem item, String from) {
     debugPrint('PlayOnTv: ${item.kind.name} not found on this TV');
-    TopNotice.show(tr('{phone} sent {title}: not on this TV',
-        {'phone': from, 'title': item.title}));
+    final args = {'phone': from, 'title': item.title};
+    // Of a playlist: maybe newer than this TV's last Update Content.
+    if (item.kind.fromPlaylist) {
+      TopNotice.show(
+          tr("{phone} sent {title}: not on this TV. If it's new, run {update} here.",
+              {...args, 'update': tr('Update Content')}),
+          duration: const Duration(seconds: 8));
+    } else {
+      TopNotice.show(tr('{phone} sent {title}: not on this TV', args));
+    }
     return PlayOnTvAnswer(PlayOnTvResult.missing, title: item.title);
   }
 

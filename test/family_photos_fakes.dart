@@ -112,7 +112,11 @@ class FakePost extends ChangeNotifier implements FamilyPhotoPost {
   bool looking = false;
   @override
   bool watched = false;
-  final sent = <({int bytes, String words, Set<String> to})>[];
+  final sent =
+      <({int bytes, String words, Set<String> to, FamilyBatch? batch})>[];
+
+  /// What the TVs say to "how many more fit".
+  Map<String, int> rooms = {};
   final calls = <String>[];
   Object? failWith;
   int failAfter = 0;
@@ -132,10 +136,18 @@ class FakePost extends ChangeNotifier implements FamilyPhotoPost {
   Future<void> lookForTvs() async => calls.add('look');
   @override
   Future<void> send(Uint8List jpeg,
-      {String words = '', required Iterable<String> to}) async {
+      {String words = '',
+      required Iterable<String> to,
+      FamilyBatch? batch}) async {
     if (failWith != null && sent.length >= failAfter) throw failWith!;
-    sent.add((bytes: jpeg.length, words: words, to: to.toSet()));
+    sent.add((bytes: jpeg.length, words: words, to: to.toSet(), batch: batch));
   }
+
+  @override
+  Future<Map<String, int>> roomOn(Iterable<String> tvs) async => {
+        for (final e in rooms.entries)
+          if (tvs.contains(e.key)) e.key: e.value,
+      };
 
   @override
   Future<void> retry() async => calls.add('retry');

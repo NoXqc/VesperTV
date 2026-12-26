@@ -73,7 +73,7 @@ void main() {
   }
 
   Future<String> arrives(WidgetTester tester,
-      {String from = 'Anna', String words = ''}) async {
+      {String from = 'Anna', String words = '', FamilyBatch? batch}) async {
     final id = 'photo-${'${n++}'.padLeft(12, '0')}';
     final r = await tester.runAsync(() => album.take(FamilyPhotoDelivery(
         id: id,
@@ -81,6 +81,7 @@ void main() {
         senderName: from,
         words: words,
         sentAt: DateTime(2026, 8),
+        batch: batch,
         jpeg: _jpeg)));
     expect(r, FamilyPhotoResult.saved);
     return id;
@@ -165,6 +166,59 @@ void main() {
     allowed = true;
     await looks(tester);
     expect(find.text('Grandpa and Anna sent you 3 photos.'), findsOneWidget);
+    await tester.pump(FamilyHello.stays);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('many at once: one pop-up, when the last one is there',
+      (tester) async {
+    await pump(tester);
+    const batch = FamilyBatch('batch-0000000001', 6);
+    for (var i = 0; i < 6; i++) {
+      expect(card, findsNothing, reason: 'after $i');
+      await arrives(tester, batch: batch);
+      // Seconds apart: a phone on a slow Wi-Fi.
+      if (i < 5) {
+        await looks(tester);
+        await looks(tester);
+      }
+    }
+    await looks(tester);
+    expect(find.text('Anna sent you 6 photos.'), findsOneWidget);
+    await tester.pump(FamilyHello.stays);
+    await tester.pumpAndSettle();
+    await looks(tester);
+    expect(card, findsNothing);
+  });
+
+  testWidgets('the phone is gone half way: what came is said, once',
+      (tester) async {
+    await pump(tester);
+    const batch = FamilyBatch('batch-0000000001', 9);
+    await arrives(tester, batch: batch);
+    await arrives(tester, batch: batch);
+    await tester.pump(const Duration(seconds: 28));
+    expect(card, findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Anna sent you 2 photos.'), findsOneWidget);
+    await tester.pump(FamilyHello.stays);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('added at this TV with its code: no pop-up at all',
+      (tester) async {
+    await pump(tester);
+    const batch = FamilyBatch('batch-0000000001', 2, watched: true);
+    await arrives(tester, batch: batch);
+    await arrives(tester, batch: batch);
+    await tester.pump(const Duration(minutes: 1));
+    expect(card, findsNothing);
+    expect(album.freshCount, 2, reason: 'new in the album all the same');
+    // Somebody else's, meanwhile, is said.
+    await arrives(tester, from: 'Mom');
+    await looks(tester);
+    expect(find.text('Mom sent you a photo.'), findsOneWidget);
     await tester.pump(FamilyHello.stays);
     await tester.pumpAndSettle();
   });

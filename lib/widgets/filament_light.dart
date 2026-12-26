@@ -14,6 +14,7 @@ import '../utils/filament.dart';
 import '../utils/filament_digits.dart';
 import '../utils/refined_finish.dart' show GlassBlur;
 import 'baked_backdrop.dart';
+import 'guide_fade.dart';
 
 /// Filament's ground (utils/filament.dart), painted once into a small image
 /// (CLAUDE.md §10 rule 19); plain black needs none.
@@ -345,7 +346,8 @@ class _FilamentStageState extends State<FilamentStage>
           hours: _place(stage, widget.hoursKey),
           divider: _place(stage, widget.dividerKey),
         ).computeMetrics().firstOrNull,
-        focus);
+        focus,
+        fades: FadingRow.of(c));
   }
 
   @override
@@ -424,9 +426,12 @@ Path filamentWay({
 }
 
 class _Way {
-  const _Way(this.line, this.focus);
+  const _Way(this.line, this.focus, {this.fades = false});
   final ui.PathMetric? line;
   final Rect focus;
+
+  /// Its box has no right end ([FadingRow]).
+  final bool fades;
 }
 
 class _RunPainter extends CustomPainter {
@@ -445,10 +450,24 @@ class _RunPainter extends CustomPainter {
     const early = 0.08, flare = 0.95;
     final lit = run.since + early;
     if (lit > 0 && lit < flare) {
+      final around = way.focus.inflate(EclipseGlow.margin);
+      if (way.fades) canvas.saveLayer(around, Paint());
       EclipseGlow.paintHalo(canvas, way.focus, 0,
           near: light,
           far: light,
           strength: 0.9 * math.sin(lit / flare * math.pi));
+      if (way.fades) {
+        canvas
+          ..drawRect(
+              around,
+              Paint()
+                ..blendMode = BlendMode.dstIn
+                ..shader = ui.Gradient.linear(
+                    way.focus.centerLeft,
+                    way.focus.centerRight - const Offset(60, 0),
+                    const [Colors.white, Color(0x00FFFFFF)]))
+          ..restore();
+      }
     }
     final line = way.line;
     if (line == null) return;

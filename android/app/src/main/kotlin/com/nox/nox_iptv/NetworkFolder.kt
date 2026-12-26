@@ -368,6 +368,32 @@ object NetworkFolder {
         }
     }
 
+    /** One file of the folder, read at any place while it may still be written. */
+    class Reader internal constructor(private val mount: Mount, private val file: SmbFile) : Closeable {
+        /** Asked from the server each time. */
+        fun length(): Long = file.fileInformation.standardInformation.endOfFile
+
+        fun read(position: Long, buffer: ByteArray, offset: Int, count: Int): Int =
+            file.read(buffer, position, offset, count)
+
+        override fun close() {
+            try { file.close() } catch (_: Exception) {}
+            mount.close()
+        }
+    }
+
+    /** Opens [url] for [Reader]; one connection until it is closed. */
+    fun reader(context: Context, url: String): Reader {
+        val loc = parse(url) ?: throw java.io.IOException("bad network path")
+        val m = mount(context, loc)
+        try {
+            return Reader(m, openForRead(m.share, loc.path))
+        } catch (e: Throwable) {
+            m.close()
+            throw e
+        }
+    }
+
     /** Settings' Test button: connect, write a probe, report the space. */
     fun test(context: Context, config: Config): Map<String, Any> = try {
         val loc = parse(config.base) ?: throw java.io.IOException("bad address")

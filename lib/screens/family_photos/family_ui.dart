@@ -21,6 +21,9 @@ const familyButton = Color(0xFF26262C);
 const familyBox = Color(0xFF16161A);
 const familyLine = Color(0xFF2C2C33);
 
+/// The page of Add pictures from phone.
+const familyAddRoute = 'family-add';
+
 /// When the photo was sent. A phone (or this TV) with a wrong clock: when it
 /// arrived.
 DateTime familyWhen(FamilyPhoto p) => p.sentAt.year < 2020 ||

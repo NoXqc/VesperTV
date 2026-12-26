@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<title>VesperTV</title>
+<!--
+  The phone side of Family photos > Add pictures from phone: served by the TV
+  itself over home Wi-Fi (http://<tv-ip>:<port>/vtv-photo/add/<visit>#<key>,
+  lib/services/family_photos/transport/family_visit_host.dart). Any phone's
+  browser picks many photos; each one is made small here (1920 px, so nothing
+  of the camera's file but the picture leaves the phone), sealed with the key
+  from the QR code and sent, one after another. Nothing goes through the
+  internet.
+  An http page is no secure context: no WebCrypto, no wake lock.
+  Keep it dependency-free like pair.html: no CDN, no fonts, nothing that
+  phones home. The TV fills in VTV_STRINGS and VTV_LANG (FamilyVisitPage).
+-->
+<style>
+  :root { --bg:#0b0b0d; --card:#17171b; --line:#2c2c33; --text:#f4f1ea; --muted:#a49f95; --gold:#e3b34c; --err:#ff7f84; --ok:#6fd08c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:480px; margin:0 auto; padding:24px 16px 48px; overflow-wrap:anywhere; }
+  h1 { font-size:24px; line-height:1.25; margin:8px 0 6px; }
+  p { margin:0; }
+  .muted { color:var(--muted); }
+  .small { font-size:14px; }
+  label.name { display:block; margin:24px 0 6px; font-weight:600; }
+  input[type=text] { width:100%; padding:14px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; }
+  input[type=text]:focus { outline:2px solid var(--gold); }
+  input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
+  .pick { display:block; margin-top:20px; padding:26px 16px; border-radius:14px; border:1px dashed var(--gold); background:var(--card); font-weight:600; font-size:18px; text-align:center; }
+  input[type=file]:focus-visible + .pick { outline:2px solid var(--gold); }
+  .pick small { display:block; color:var(--muted); font-weight:400; font-size:14px; margin-top:4px; }
+  .room { margin-top:12px; }
+  button { width:100%; margin-top:20px; padding:16px; border:0; border-radius:12px; background:var(--gold); color:#1a1408; font:inherit; font-weight:700; font-size:17px; }
+  button.quiet { background:var(--card); color:var(--text); border:1px solid var(--line); }
+  .note { margin-top:16px; padding:14px; border-radius:12px; background:var(--card); border-left:4px solid var(--gold); }
+  .note.err { border-color:var(--err); }
+  .note.ok { border-color:var(--ok); font-weight:600; font-size:18px; }
+  .note ul { margin:8px 0; padding-left:20px; font-size:14px; }
+  .going { margin-top:28px; text-align:center; }
+  .going canvas { display:block; margin:0 auto; max-width:100%; height:200px; border-radius:12px; background:var(--card); }
+  .count { font-size:28px; font-weight:700; margin-top:16px; font-variant-numeric:tabular-nums; }
+  .bar { height:8px; margin:12px 0; border-radius:4px; background:var(--line); overflow:hidden; }
+  .bar div { height:100%; width:0; background:var(--gold); transition:width .2s; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main id="main" hidden>
+  <h1 id="title"></h1>
+  <p class="muted" id="lead"></p>
+  <section id="choose">
+    <label class="name" for="name" id="name-label"></label>
+    <input type="text" id="name" maxlength="40" autocomplete="given-name">
+    <input type="file" id="files" accept="image/*" multiple>
+    <label class="pick" for="files"><span id="pick"></span><small id="pick-hint"></small></label>
+    <p class="room muted small" id="room"></p>
+    <div class="note" id="fits" hidden></div>
+    <button type="button" id="send" hidden></button>
+  </section>
+  <section id="going" class="going" hidden>
+    <canvas id="preview" width="300" height="200"></canvas>
+    <div class="count" id="count" aria-live="polite"></div>
+    <div class="bar"><div id="bar"></div></div>
+    <p class="muted" id="stay"></p>
+  </section>
+  <section id="end" hidden></section>
+</main>
+<script>
+'use strict';
+const STRINGS = /*VTV_STRINGS*/{};
+const LANG = /*VTV_LANG*/'en';
+
+function t(en, args) {
+  let s = Object.prototype.hasOwnProperty.call(STRINGS, en) ? STRINGS[en] : en;
+  for (const k in (args || {})) s = s.split('{' + k + '}').join(String(args[k]));
+  return s;
+}
+
+/** One or many, as the app's trPlural (French: 0 too; Polish and Ukrainian have a word for 2-4). */
+function tp(n, one, other) {
+  const last = n % 10, last2 = n % 100;
+  let key = (LANG === 'fr' ? n < 2 : n === 1) ? one : other;
+  if (key === other && (LANG === 'pl' || LANG === 'uk') && last >= 2 && last <= 4 && (last2 < 12 || last2 > 14)) {
+    key = other + '#few';
+  }
+  return t(key, {n});
+}
+
+// ------------------------------------------------------ ChaCha20-Poly1305
+// RFC 8439 in plain JavaScript, made for photos of a megabyte (the web
+// remote's takes a second for one on a phone). Checked against node's own in
+// test/family_photos_page.test.mjs.
+
+function chachaState(key, nonce) {
+  const s = new Int32Array(16);
+  s.set([0x61707865, 0x3320646e, 0x79622d32, 0x6b206574]);
+  const word = (b, i) => b[i] | b[i + 1] << 8 | b[i + 2] << 16 | b[i + 3] << 24;
+  for (let i = 0; i < 8; i++) s[4 + i] = word(key, i * 4);
+  for (let i = 0; i < 3; i++) s[13 + i] = word(nonce, i * 4);
+  return s;
+}
+
+/** Block s[12] into [x]. Written out: a photo is twenty thousand of them. */
+function chachaBlock(s, x) {
+  let x0 = s[0], x1 = s[1], x2 = s[2], x3 = s[3], x4 = s[4], x5 = s[5], x6 = s[6], x7 = s[7],
+    x8 = s[8], x9 = s[9], x10 = s[10], x11 = s[11], x12 = s[12], x13 = s[13], x14 = s[14], x15 = s[15];
+  for (let i = 0; i < 10; i++) {
+    x0 = x0 + x4 | 0; x12 ^= x0; x12 = x12 << 16 | x12 >>> 16; x8 = x8 + x12 | 0; x4 ^= x8; x4 = x4 << 12 | x4 >>> 20;
+    x0 = x0 + x4 | 0; x12 ^= x0; x12 = x12 << 8 | x12 >>> 24; x8 = x8 + x12 | 0; x4 ^= x8; x4 = x4 << 7 | x4 >>> 25;
+    x1 = x1 + x5 | 0; x13 ^= x1; x13 = x13 << 16 | x13 >>> 16; x9 = x9 + x13 | 0; x5 ^= x9; x5 = x5 << 12 | x5 >>> 20;
+    x1 = x1 + x5 | 0; x13 ^= x1; x13 = x13 << 8 | x13 >>> 24; x9 = x9 + x13 | 0; x5 ^= x9; x5 = x5 << 7 | x5 >>> 25;
+    x2 = x2 + x6 | 0; x14 ^= x2; x14 = x14 << 16 | x14 >>> 16; x10 = x10 + x14 | 0; x6 ^= x10; x6 = x6 << 12 | x6 >>> 20;
+    x2 = x2 + x6 | 0; x14 ^= x2; x14 = x14 << 8 | x14 >>> 24; x10 = x10 + x14 | 0; x6 ^= x10; x6 = x6 << 7 | x6 >>> 25;
+    x3 = x3 + x7 | 0; x15 ^= x3; x15 = x15 << 16 | x15 >>> 16; x11 = x11 + x15 | 0; x7 ^= x11; x7 = x7 << 12 | x7 >>> 20;
+    x3 = x3 + x7 | 0; x15 ^= x3; x15 = x15 << 8 | x15 >>> 24; x11 = x11 + x15 | 0; x7 ^= x11; x7 = x7 << 7 | x7 >>> 25;
+    x0 = x0 + x5 | 0; x15 ^= x0; x15 = x15 << 16 | x15 >>> 16; x10 = x10 + x15 | 0; x5 ^= x10; x5 = x5 << 12 | x5 >>> 20;
+    x0 = x0 + x5 | 0; x15 ^= x0; x15 = x15 << 8 | x15 >>> 24; x10 = x10 + x15 | 0; x5 ^= x10; x5 = x5 << 7 | x5 >>> 25;
+    x1 = x1 + x6 | 0; x12 ^= x1; x12 = x12 << 16 | x12 >>> 16; x11 = x11 + x12 | 0; x6 ^= x11; x6 = x6 << 12 | x6 >>> 20;
+    x1 = x1 + x6 | 0; x12 ^= x1; x12 = x12 << 8 | x12 >>> 24; x11 = x11 + x12 | 0; x6 ^= x11; x6 = x6 << 7 | x6 >>> 25;
+    x2 = x2 + x7 | 0; x13 ^= x2; x13 = x13 << 16 | x13 >>> 16; x8 = x8 + x13 | 0; x7 ^= x8; x7 = x7 << 12 | x7 >>> 20;
+    x2 = x2 + x7 | 0; x13 ^= x2; x13 = x13 << 8 | x13 >>> 24; x8 = x8 + x13 | 0; x7 ^= x8; x7 = x7 << 7 | x7 >>> 25;
+    x3 = x3 + x4 | 0; x14 ^= x3; x14 = x14 << 16 | x14 >>> 16; x9 = x9 + x14 | 0; x4 ^= x9; x4 = x4 << 12 | x4 >>> 20;
+    x3 = x3 + x4 | 0; x14 ^= x3; x14 = x14 << 8 | x14 >>> 24; x9 = x9 + x14 | 0; x4 ^= x9; x4 = x4 << 7 | x4 >>> 25;
+  }
+  x[0] = x0 + s[0]; x[1] = x1 + s[1]; x[2] = x2 + s[2]; x[3] = x3 + s[3];
+  x[4] = x4 + s[4]; x[5] = x5 + s[5]; x[6] = x6 + s[6]; x[7] = x7 + s[7];
+  x[8] = x8 + s[8]; x[9] = x9 + s[9]; x[10] = x10 + s[10]; x[11] = x11 + s[11];
+  x[12] = x12 + s[12]; x[13] = x13 + s[13]; x[14] = x14 + s[14]; x[15] = x15 + s[15];
+}
+
+/** XORs [data] in place, from block 1. */
+function chacha20(s, data) {
+  const x = new Int32Array(16);
+  for (let at = 0, block = 1; at < data.length; at += 64, block++) {
+    s[12] = block;
+    chachaBlock(s, x);
+    const end = Math.min(64, data.length - at);
+    for (let i = 0; i < end; i++) data[at + i] ^= x[i >> 2] >>> ((i & 3) << 3);
+  }
+}
+
+/** 16 bytes at [i] as ten limbs of 13 bits, added to [h]. */
+function addLimbs(h, b, i, high) {
+  const w = k => b[i + k * 2] | b[i + k * 2 + 1] << 8;
+  const t0 = w(0), t1 = w(1), t2 = w(2), t3 = w(3), t4 = w(4), t5 = w(5), t6 = w(6), t7 = w(7);
+  h[0] += t0 & 0x1fff;
+  h[1] += (t0 >>> 13 | t1 << 3) & 0x1fff;
+  h[2] += (t1 >>> 10 | t2 << 6) & 0x1fff;
+  h[3] += (t2 >>> 7 | t3 << 9) & 0x1fff;
+  h[4] += (t3 >>> 4 | t4 << 12) & 0x1fff;
+  h[5] += t4 >>> 1 & 0x1fff;
+  h[6] += (t4 >>> 14 | t5 << 2) & 0x1fff;
+  h[7] += (t5 >>> 11 | t6 << 5) & 0x1fff;
+  h[8] += (t6 >>> 8 | t7 << 8) & 0x1fff;
+  h[9] += t7 >>> 5 | high;
+}
+
+/** The tag over [parts], each filled up with zeros to 16 bytes. */
+function poly1305(key, parts) {
+  const half = key.slice(0, 16);
+  for (const i of [3, 7, 11, 15]) half[i] &= 15;
+  for (const i of [4, 8, 12]) half[i] &= 252;
+  const r = new Float64Array(10), h = new Float64Array(10), d = new Float64Array(10);
+  addLimbs(r, half, 0, 0);
+  // r, with what goes past 2^130 five times over in front of it.
+  const m = new Float64Array(20);
+  for (let i = 0; i < 10; i++) { m[i] = 5 * r[i]; m[10 + i] = r[i]; }
+  for (const part of parts) {
+    for (let at = 0; at < part.length; at += 16) {
+      if (at + 16 <= part.length) {
+        addLimbs(h, part, at, 2048);
+      } else {
+        const last = new Uint8Array(16);
+        last.set(part.subarray(at));
+        addLimbs(h, last, 0, 2048);
+      }
+      let c = 0;
+      for (let i = 0; i < 10; i++) {
+        const k = 10 + i;
+        const sum = c + h[0] * m[k] + h[1] * m[k - 1] + h[2] * m[k - 2] + h[3] * m[k - 3] + h[4] * m[k - 4] +
+          h[5] * m[k - 5] + h[6] * m[k - 6] + h[7] * m[k - 7] + h[8] * m[k - 8] + h[9] * m[k - 9];
+        c = Math.floor(sum / 8192);
+        d[i] = sum - c * 8192;
+      }
+      d[0] += c * 5;
+      c = Math.floor(d[0] / 8192);
+      d[0] -= c * 8192;
+      d[1] += c;
+      h.set(d);
+    }
+  }
+  let sum = 0n, s = 0n;
+  for (let i = 9; i >= 0; i--) sum = (sum << 13n) + BigInt(h[i]);
+  for (let i = 31; i >= 16; i--) s = s << 8n | BigInt(key[i]);
+  sum = sum % ((1n << 130n) - 5n) + s;
+  const out = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) { out[i] = Number(sum & 255n); sum >>= 8n; }
+  return out;
+}
+
+const utf8 = s => new TextEncoder().encode(s);
+
+/** `[nonce 12][ciphertext][tag 16]` of [parts], one after another. */
+function seal(key, nonce, parts, aad) {
+  const length = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(12 + length + 16);
+  out.set(nonce);
+  let at = 12;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  const s = chachaState(key, nonce), x = new Int32Array(16);
+  chachaBlock(s, x);
+  const once = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) once[i] = x[i >> 2] >>> ((i & 3) << 3);
+  const body = out.subarray(12, 12 + length);
+  chacha20(s, body);
+  const lengths = new Uint8Array(16), dv = new DataView(lengths.buffer);
+  dv.setUint32(0, aad.length, true);
+  dv.setUint32(8, length, true);
+  out.set(poly1305(once, [aad, body, lengths]), 12 + length);
+  return out;
+}
+
+/** What the TV reads: `[n16][words, JSON][photo]`, sealed for [what]. */
+function letter(key, nonce, visit, what, words, photo) {
+  const w = utf8(JSON.stringify(words));
+  const parts = [Uint8Array.of(w.length >> 8, w.length & 255), w];
+  if (photo) parts.push(photo);
+  return seal(key, nonce, parts, utf8('vtv-photo/add/' + visit + '/' + what));
+}
+
+function b64u(bytes) {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** The key after the '#', or null. */
+function keyOf(hash) {
+  const text = String(hash || '').replace(/^#/, '');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(text)) return null;
+  const bin = atob(text.replace(/-/g, '+').replace(/_/g, '/') + '=');
+  return Uint8Array.from(bin, c => c.charCodeAt(0));
+}
+
+// ---------------------------------------------------------------- sending
+
+/**
+ * The photos of one press on Send. Each has its id from the start: one that
+ * is sent again after a cut (its answer got lost) is there once.
+ *
+ * state: going, lost (trying again), done, full, ended (the code), gone (the
+ * TV stopped answering). Each photo: wait, in, unread, unsaved.
+ */
+class Batch {
+  constructor(o) {
+    this.o = o;
+    this.id = o.id();
+    this.items = [...o.files].map(file => ({file, id: o.id(), state: 'wait'}));
+    this.state = 'going';
+  }
+
+  names(state) { return this.items.filter(i => i.state === state).map(i => i.file.name || ''); }
+  count(state) { return this.items.filter(i => i.state === state).length; }
+
+  words(item, over) {
+    return {
+      ...(item ? {i: item.id} : {}),
+      n: this.o.name, s: this.o.phone, b: this.id, c: this.items.length,
+      l: over ? 0 : this.count('wait') - (item ? 1 : 0),
+      x: this.count('unread') + this.count('unsaved'),
+    };
+  }
+
+  set(state) {
+    this.state = state;
+    this.o.onChange(this);
+  }
+
+  /** From the first photo that isn't there yet; again after 'gone'. */
+  async run() {
+    this.set('going');
+    const make = i => i ? this.o.make(i.file).catch(() => null) : null;
+    const waiting = this.items.filter(i => i.state === 'wait');
+    let ahead = make(waiting[0]);
+    for (let n = 0; n < waiting.length; n++) {
+      const item = waiting[n], photo = await ahead;
+      // The next one is made while this one travels.
+      ahead = make(waiting[n + 1]);
+      if (!photo) {
+        item.state = 'unread';
+        this.o.onChange(this);
+        continue;
+      }
+      this.o.onPhoto(item);
+      const stop = await this.deliver(item, photo);
+      if (stop === 'full') return this.close('full');
+      if (stop) return this.set(stop);
+      this.o.onChange(this);
+    }
+    return this.close('done');
+  }
+
+  /** Nothing more comes, and which ones couldn't be read: the TV hears it. */
+  async close(state) {
+    this.set(state);
+    await this.o.post('hello', this.words(null, true));
+  }
+
+  /** Null when the photo is there (or never will be), else why to stop. */
+  async deliver(item, photo) {
+    const since = this.o.now();
+    for (let turn = 0; ; turn++) {
+      const {status, answer} = await this.o.post('photo', this.words(item), photo);
+      if (status === 200) {
+        if (this.state === 'lost') this.state = 'going';
+        const r = answer && answer.r;
+        if (r === 'full') return 'full';
+        item.state = r === 'saved' || r === 'duplicate' ? 'in' : 'unsaved';
+        return null;
+      }
+      if (status === 413) { item.state = 'unsaved'; return null; }
+      if (status === 410 || status === 404 || status === 403) return 'ended';
+      // Nothing, or the TV is busy: a while, then it says what is missing.
+      if (this.o.now() - since > 90000) return 'gone';
+      if (turn > 0 && this.state !== 'lost') this.set('lost');
+      await this.o.wait(Math.min(1000 * (turn + 1), 5000));
+    }
+  }
+}
+
+/** The size a photo is sent at. */
+function sizeFor(w, h, side) {
+  const k = Math.min(1, side / Math.max(w, h));
+  return {w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k))};
+}
+
+const SIDE = 1920, MAX_BYTES = 1400 * 1024;
+
+// ------------------------------------------------------------------- page
+
+function start() {
+  const $ = id => document.getElementById(id);
+  const visit = location.pathname.split('/').pop(), key = keyOf(location.hash);
+  const random = n => crypto.getRandomValues(new Uint8Array(n));
+  const id = () => b64u(random(18));
+  const keep = {
+    get(k) { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
+  };
+  let phone = keep.get('vtv_photo_phone');
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(phone)) keep.set('vtv_photo_phone', phone = id());
+
+  let tv = 'VesperTV', room = null, low = false, chosen = [], batch = null, ended = !key;
+  document.documentElement.lang = LANG;
+
+  async function post(what, words, photo) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), photo ? 60000 : 10000);
+    try {
+      const res = await fetch(location.pathname + '/' + what, {
+        method: 'POST', cache: 'no-store', signal: stop.signal,
+        headers: {'content-type': 'application/octet-stream'},
+        body: letter(key, random(12), visit, what, words, photo),
+      });
+      const answer = res.status === 200 ? await res.json() : null;
+      if (answer) { tv = answer.tv || tv; room = answer.room; low = !!answer.low; }
+      return {status: res.status, answer};
+    } catch (_) {
+      return {status: 0};
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function hello() {
+    if (ended || batch) return;
+    const {status} = await post('hello', {n: $('name').value.trim()});
+    if (status === 410 || status === 404 || status === 403) ended = true;
+    if (!batch) draw();
+  }
+
+  /** Reads any picture this browser can show (Safari: HEIC too), upright. */
+  function read(file) {
+    return new Promise((yes, no) => {
+      const img = new Image();
+      img.onload = () => yes(img);
+      img.onerror = no;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  function painted(source, w, h) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const g = canvas.getContext('2d');
+    // See-through parts become white paper.
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, w, h);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(source, 0, 0, w, h);
+    return canvas;
+  }
+
+  async function make(file) {
+    const img = await read(file);
+    let canvas;
+    try {
+      const {w, h} = sizeFor(img.naturalWidth, img.naturalHeight, SIDE);
+      canvas = painted(img, w, h);
+    } finally {
+      URL.revokeObjectURL(img.src);
+      img.src = '';
+    }
+    try {
+      for (let q = 0.85; ;) {
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', q));
+        if (!blob) return null;
+        if (blob.size <= MAX_BYTES || q <= 0.25) {
+          const small = sizeFor(canvas.width, canvas.height, 400);
+          thumbs.set(file, painted(canvas, small.w, small.h));
+          return blob.size <= MAX_BYTES ? new Uint8Array(await blob.arrayBuffer()) : null;
+        }
+        if (q > 0.6) {
+          q -= 0.1;
+        } else {
+          // Grain all over: fewer pixels do more than a worse picture.
+          const less = painted(canvas, Math.round(canvas.width * 0.8), Math.round(canvas.height * 0.8));
+          canvas.width = 0;
+          canvas = less;
+          q -= 0.05;
+        }
+      }
+    } finally {
+      canvas.width = 0; // an iPhone counts canvases, not garbage
+    }
+  }
+  const thumbs = new Map();
+
+  function show(item) {
+    const small = thumbs.get(item.file), view = $('preview');
+    if (!small) return;
+    view.width = small.width;
+    view.height = small.height;
+    view.getContext('2d').drawImage(small, 0, 0);
+    small.width = 0;
+    thumbs.delete(item.file);
+  }
+
+  function note(kind, text, names, after) {
+    const box = document.createElement('div');
+    box.className = 'note ' + kind;
+    const p = document.createElement('p');
+    p.textContent = text;
+    box.append(p);
+    if (names && names.length) {
+      const list = document.createElement('ul');
+      for (const name of names) {
+        const li = document.createElement('li');
+        li.textContent = name;
+        list.append(li);
+      }
+      box.append(list);
+    }
+    if (after) {
+      const more = document.createElement('p');
+      more.className = 'muted small';
+      more.textContent = after;
+      box.append(more);
+    }
+    $('end').append(box);
+  }
+
+  function button(text, quiet, press) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    if (quiet) b.className = 'quiet';
+    b.onclick = press;
+    $('end').append(b);
+  }
+
+  const roomText = () => (low ? t('This TV is low on storage.') + ' ' : '') + (room > 0
+    ? tp(room, 'Room for {n} more photo on this TV', 'Room for {n} more photos on this TV')
+    : t('The album on this TV is full.'));
+
+  function draw() {
+    const going = batch && (batch.state === 'going' || batch.state === 'lost');
+    const over = batch ? !going : ended;
+    $('title').textContent = t('Add photos to {tv}', {tv});
+    $('lead').hidden = !!batch || ended;
+    $('choose').hidden = !!batch || ended;
+    $('going').hidden = !going;
+    $('end').hidden = !over;
+    $('main').hidden = false;
+    if (going) return drawGoing();
+    if (over) return drawEnd();
+
+    $('room').hidden = room == null;
+    if (room != null) $('room').textContent = roomText();
+    const n = chosen.length, fit = room == null ? n : Math.min(n, room);
+    $('fits').hidden = fit === n;
+    if (fit < n) {
+      $('fits').textContent = tp(n, '{n} photo chosen', '{n} photos chosen') + '. ' +
+        t('Older photos stay where they are. You can make more room on the TV.');
+    }
+    $('send').hidden = fit === 0;
+    $('send').textContent = fit < n ? tp(fit, 'Send only the first one', 'Send only the first {n}')
+      : tp(n, 'Send {n} photo', 'Send {n} photos');
+  }
+
+  function drawGoing() {
+    const n = batch.items.length, done = n - batch.count('wait');
+    $('count').textContent = t('{i} of {n}', {i: Math.min(done + 1, n), n});
+    $('bar').style.width = 100 * done / n + '%';
+    $('stay').textContent = batch.state === 'lost'
+      ? t("The TV doesn't answer. Trying again…")
+      : t('Keep this page open until they are all there.');
+  }
+
+  function drawEnd() {
+    $('end').textContent = '';
+    if (batch) {
+      const there = batch.count('in'), left = batch.count('wait');
+      const unread = batch.names('unread'), unsaved = batch.names('unsaved');
+      if (there) note('ok', '✓ ' + tp(there, '{n} photo is on the TV', '{n} photos are on the TV'));
+      if (unread.length) note('err', t("This browser can't read these:"), unread, t('Photos saved as JPEG work.'));
+      if (unsaved.length) note('err', t("The TV couldn't save these:"), unsaved);
+      if (left) {
+        note('err', tp(left, "{n} photo didn't arrive:", "{n} photos didn't arrive:"), batch.names('wait'),
+          batch.state === 'full' ? roomText()
+            : batch.state === 'gone' ? t('Check that this phone is on the same Wi-Fi as the TV.') : '');
+      }
+      if (batch.state === 'gone') return button(t('Try again'), false, () => batch.run());
+    }
+    if (ended || (batch && batch.state === 'ended')) {
+      ended = true;
+      return note('err', t('This code has ended'), null, t('Scan the new code on the TV to go on.'));
+    }
+    button(t('Choose more photos'), true, () => { batch = null; chosen = []; thumbs.clear(); $('files').value = ''; draw(); hello(); });
+  }
+
+  $('lead').textContent = t('They go straight from this phone to the TV over your Wi-Fi and are saved nowhere else. Location and camera details are removed first.');
+  $('name-label').textContent = t('Your name');
+  $('name').value = keep.get('vtv_photo_name');
+  $('pick').textContent = t('Choose photos');
+  $('pick-hint').textContent = t('As many as you like at once');
+  $('files').onchange = e => { chosen = [...e.target.files]; draw(); hello(); };
+  $('send').onclick = () => {
+    const files = room == null ? chosen : chosen.slice(0, room);
+    if (!files.length || batch) return;
+    const name = $('name').value.trim();
+    keep.set('vtv_photo_name', name);
+    batch = new Batch({
+      files, name, phone, id, post, make,
+      now: () => Date.now(),
+      wait: ms => new Promise(r => setTimeout(r, ms)),
+      onChange: draw, onPhoto: show,
+    });
+    batch.run();
+  };
+  // The TV may make more room, or end the code, while this page is looked at.
+  setInterval(() => { if (!document.hidden) hello(); }, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) hello(); });
+  draw();
+  hello();
+}
+
+if (typeof document !== 'undefined') start();
+</script>
+</body>
+</html>

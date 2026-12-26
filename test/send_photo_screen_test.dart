@@ -34,7 +34,7 @@ void main() {
       (File('${folder.path}/$i.jpg')..writeAsBytesSync(samplePhoto(i))).path;
 
   FamilyPosted posted(int photo, String name, FamilyPostState state,
-          {bool heart = false, String words = ''}) =>
+          {bool heart = false, String words = '', String? batch}) =>
       FamilyPosted(
           id: '$photo-$name',
           photoId: 'p$photo',
@@ -44,6 +44,7 @@ void main() {
           preview: preview(photo),
           sentAt: DateTime.now().subtract(Duration(hours: photo)),
           state: state,
+          batch: batch,
           heart: heart);
 
   /// What the picker gives next, and the files it was told to delete.
@@ -85,6 +86,12 @@ void main() {
     await tester.tap(what);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+  }
+
+  /// A menu has come or gone; a spinner behind it never settles.
+  Future<void> later(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
   }
 
   bool canSend(WidgetTester tester) =>
@@ -213,6 +220,142 @@ void main() {
       for (final i in [2, 1, 0]) samplePhoto(i).length
     ]);
     expect({for (final s in post.sent) s.words}, {'Holiday'});
+    final batches = {for (final s in post.sent) s.batch!.id};
+    expect(batches, hasLength(1), reason: 'the TV says "3 photos", once');
+    expect(post.sent.first.batch!.count, 3);
+    expect(post.sent.first.batch!.push, isFalse);
+
+    // One on its own is sent as ever, and asks nothing.
+    post.sent.clear();
+    post.rooms = {'tv-Living room': 0};
+    chosen = [
+      [1]
+    ];
+    await tap(tester, find.text('Choose photos'));
+    await settleImages(tester);
+    await tap(tester, find.byType(FilledButton));
+    await tester.pump();
+    expect(post.sent.single.batch, isNull);
+  });
+
+  testWidgets('more than fits: older photos only leave after a yes',
+      (tester) async {
+    final post = FakePost(tvs: [tv('Living room'), tv('Cabin')]);
+    post.rooms = {'tv-Living room': 40, 'tv-Cabin': 1};
+    Future<void> three() async {
+      post.sent.clear();
+      chosen = [
+        [0, 1, 2]
+      ];
+      await tap(tester, find.text('Choose photos'));
+      await settleImages(tester);
+      await tap(tester, find.byType(FilledButton));
+      await later(tester);
+    }
+
+    await show(tester, post);
+    await tap(tester, find.text('Living room'));
+    await tap(tester, find.text('Cabin'));
+    await three();
+    expect(post.sent, isEmpty);
+    expect(find.text('Cabin: 1 more photo fits there'), findsOneWidget);
+    expect(
+        find.text('To send all of them, the 2 oldest photos without a heart '
+            'leave that TV for good.'),
+        findsOneWidget);
+    await shot(tester, 'send_room');
+    await tap(tester, find.text('Cancel'));
+    await later(tester);
+    expect(post.sent, isEmpty);
+    expect(canSend(tester), isTrue, reason: 'they are still there');
+
+    await tap(tester, find.byType(FilledButton));
+    await later(tester);
+    await tap(tester, find.text('Send only the first one'));
+    await later(tester);
+    expect(post.sent.single.bytes, samplePhoto(0).length);
+    expect(post.sent.single.batch, isNull);
+
+    post.rooms = {'tv-Cabin': 0};
+    await three();
+    expect(find.text('Cabin: the album there is full'), findsOneWidget);
+    expect(find.textContaining('Send only'), findsNothing);
+    await tap(tester, find.text('Send all 3'));
+    await later(tester);
+    expect(post.sent, hasLength(3));
+    expect(post.sent.first.batch!.push, isTrue);
+
+    // It fits, or a TV that can't be asked: no question.
+    for (final rooms in [
+      {'tv-Living room': 3, 'tv-Cabin': 3},
+      <String, int>{},
+    ]) {
+      post.rooms = rooms;
+      await three();
+      expect(post.sent, hasLength(3), reason: '$rooms');
+      expect(post.sent.first.batch!.push, isFalse);
+    }
+  });
+
+  testWidgets('photos sent together: one card, one line per TV',
+      (tester) async {
+    const batch = 'batch-0000000001';
+    final post = FakePost(tvs: [
+      tv('Living room')
+    ], posted: [
+      for (var i = 0; i < 5; i++) ...[
+        posted(
+            i,
+            'Living room',
+            i < 2
+                ? FamilyPostState.arrived
+                : i == 2
+                    ? FamilyPostState.sending
+                    : FamilyPostState.waiting,
+            words: 'Holiday',
+            batch: batch),
+        posted(i, 'Cabin', FamilyPostState.arrived,
+            words: 'Holiday', batch: batch),
+      ],
+      posted(7, 'Living room', FamilyPostState.arrived),
+    ]);
+    await show(tester, post, size: const Size(390, 1500));
+    expect(find.text('5 photos'), findsOneWidget);
+    expect(find.text('Holiday'), findsOneWidget);
+    expect(find.text('Living room: on its way · 2 of 5'), findsOneWidget);
+    expect(find.text('Cabin: arrived'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Living room: arrived'), findsOneWidget,
+        reason: 'the one on its own, as before');
+    await shot(tester, 'send_together');
+
+    post.posted = [
+      for (var i = 0; i < 4; i++)
+        posted(i, 'Living room',
+            i < 3 ? FamilyPostState.arrived : FamilyPostState.full,
+            batch: batch),
+    ];
+    post.changed();
+    await tester.pump();
+    expect(find.text('Living room: the album there is full · 3 of 4'),
+        findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    post.posted = [
+      for (var i = 0; i < 4; i++)
+        posted(i, 'Living room', FamilyPostState.arrived,
+            batch: batch, heart: i < 2),
+    ];
+    post.changed();
+    await tester.pump();
+    expect(find.text('Living room: 2 hearts came back'), findsOneWidget);
+    // Taken off the list: all of them.
+    await tap(tester, find.byIcon(Icons.close).last);
+    await later(tester);
+    if (post.calls.where((c) => c.startsWith('forget')).isEmpty) {
+      await tap(tester, find.text('Remove').last);
+      await later(tester);
+    }
+    expect(post.calls.where((c) => c.startsWith('forget')), hasLength(4));
   });
 
   testWidgets('one that can\'t be read is left out and said; none at all too',

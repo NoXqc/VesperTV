@@ -19,6 +19,7 @@ import '../services/playlist_edits.dart';
 import '../services/stream_probe.dart';
 import '../services/display_match.dart';
 import '../services/epg_service.dart';
+import '../services/growing_recording.dart';
 import '../services/multiview_presets.dart';
 import '../services/multiview_sports.dart';
 import '../services/playback_service.dart'
@@ -1720,7 +1721,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   List<RecordingEntry> _recordings() => RecordingService.supported
       ? [
           for (final r in RecordingService.instance.items)
-            if (!r.isDownload && r.playable) r
+            if (!r.isDownload &&
+                r.playable &&
+                // A past show still coming from the catch-up: once it's in.
+                (!r.isCatchup || r.state.finished))
+              r
         ]
       : const [];
 
@@ -2212,6 +2217,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       setState(() => cell.controller = null);
       await old!.dispose();
     }
+    // A recording in the network folder: the player can't open its smb://
+    // address, the app's own local one instead, as the main player does.
+    final recorded = Channel.isRecordingId(channel.rawId);
+    final url =
+        (recorded ? await PlaybackService.openUrlFor?.call(channel) : null) ??
+            channel.url;
+    if (!mounted) return;
     // mixWithOthers: true — defaults to false, which lets this new
     // controller's own initialize()/play() request *exclusive* Android
     // audio focus even though it's about to be muted for every cell but
@@ -2222,10 +2234,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     // not a random sibling, which pointed at audio focus rather than
     // the video decode/rendering path itself.
     final newController = streamController(
-      channel.url,
+      url,
       // The playlist's headers + DRM (StreamDrm), a Dispatcharr key, its
-      // DNS (PlaylistDns).
-      httpHeaders: PlaylistDns.instance.streamHeaders(channel),
+      // DNS (PlaylistDns); a recording that still records says so.
+      httpHeaders: GrowingRecording.withHint(
+          PlaylistDns.instance.streamHeaders(channel), channel),
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
       allowEncodedAudio: false,
     );

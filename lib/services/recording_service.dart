@@ -11,10 +11,14 @@ import '../models/channel.dart';
 import '../models/epg_program.dart';
 import '../models/playlist_profile.dart';
 import '../models/sports.dart';
+import 'catchup_save.dart';
 import 'network_files.dart';
 import 'network_share.dart';
 import 'playback_service.dart';
+import 'player_user_agent.dart';
+import 'playlist_dns.dart';
 import 'playlist_user_agent.dart';
+import 'playlist_wireguard.dart';
 import 'sports_channel_matcher.dart';
 import 'sports_service.dart';
 import 'programme_reminders.dart' show programmeKey;
@@ -38,7 +42,12 @@ class RecordingService extends ChangeNotifier {
         _desktop = platformSupported == null && Platform.isWindows,
         _supportDirectory = supportDirectory ?? getApplicationSupportDirectory,
         _now = now ?? DateTime.now;
-  static final instance = RecordingService._();
+  static RecordingService get instance => debugInstance ?? _instance;
+  static final _instance = RecordingService._();
+
+  /// Tests: instead of the device's.
+  @visibleForTesting
+  static RecordingService? debugInstance;
 
   @visibleForTesting
   RecordingService.forTesting(Directory directory, {DateTime Function()? now})
@@ -180,13 +189,14 @@ class RecordingService extends ChangeNotifier {
   /// Home's Recent recordings row: recordings (not downloads) with
   /// something to play, plus one still recording (its REC cue), newest
   /// first, at most [limit]. Scheduled ones, missed ones and failures with
-  /// nothing recorded never show.
+  /// nothing recorded never show, nor a past programme still being saved.
   static List<RecordingEntry> recentForHome(Iterable<RecordingEntry> items,
       {int limit = 20}) {
     final list = [
       for (final r in items)
         if (!r.isDownload &&
-            (r.state == RecState.recording || (r.state.finished && r.playable)))
+            ((r.state == RecState.recording && !r.isCatchup) ||
+                (r.state.finished && r.playable)))
           r,
     ]..sort((a, b) => b.startAt.compareTo(a.startAt));
     return list.take(limit).toList();
@@ -331,20 +341,21 @@ class RecordingService extends ChangeNotifier {
     if (planned) await _save();
     // Downloads cut short (process killed, box restarted) carry on.
     if (planned ||
-        _items.any((r) => r.isDownload && r.state == RecState.interrupted)) {
+        _items.any((r) => r.isFetched && r.state == RecState.interrupted)) {
       await _push();
     }
     _armProgrammeStart();
+    _startTunnels();
     // While anything is recording, keep sizes/states fresh for the tab.
     var ticks = 0;
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
-      // What's playing, again every minute while a download runs: the
-      // recorder forgets it after 3 min (an app that died mid-play).
-      if (++ticks % 12 == 0 &&
-          _items.any((r) =>
-              r.isDownload &&
-              (r.state == RecState.recording || r.state == RecState.queued))) {
+      // What's playing, again every minute while a download runs or is
+      // about to start: the recorder forgets it after 3 min (an app that
+      // died mid-play).
+      final now = _now();
+      if (++ticks % 12 == 0 && _items.any((r) => asksWhatPlays(r, now))) {
         unawaited(_sendPolicy(force: true));
+        _startTunnels();
       }
       if (_items.any((r) =>
           r.state == RecState.recording ||
@@ -683,7 +694,7 @@ class RecordingService extends ChangeNotifier {
   /// Entries saved before [RecordingEntry.gameEnd] existed: a programme was
   /// recorded for its exact times, a game with the margins of then.
   void _ownTimesOf(RecordingEntry r) {
-    if (r.gameEnd != null || r.isDownload || r.state.finished) return;
+    if (r.gameEnd != null || r.isFetched || r.state.finished) return;
     if (r.programmeKey.isNotEmpty) {
       r.gameEnd = r.endAt;
     } else if (r.gameKey.isNotEmpty) {
@@ -719,7 +730,7 @@ class RecordingService extends ChangeNotifier {
         !r.startAt.isAfter(now.add(const Duration(seconds: 3)));
     final live = [
       for (final r in _items)
-        if (!r.isDownload &&
+        if (!r.isFetched &&
             (r.state == RecState.recording ||
                 r.state == RecState.scheduled ||
                 r.state == RecState.waiting))
@@ -948,6 +959,8 @@ class RecordingService extends ChangeNotifier {
     DateTime endOf(RecordingEntry r) => r.gameEnd ?? r.endAt;
     final overlaps = _items
         .where((r) =>
+            // A past programme being saved gives way by itself.
+            !r.isCatchup &&
             r.playlistId == channel.playlistId &&
             (r.state == RecState.scheduled ||
                 r.state == RecState.recording ||
@@ -1086,7 +1099,8 @@ class RecordingService extends ChangeNotifier {
   Future<void> stop(RecordingEntry r) async {
     if (r.state == RecState.recording ||
         r.state == RecState.queued ||
-        (r.isDownload && r.state == RecState.interrupted)) {
+        (r.isFetched && r.state == RecState.interrupted) ||
+        (r.isCatchup && r.state == RecState.scheduled && r.bytes > 0)) {
       try {
         await _invoke('stop', {'id': r.id});
       } catch (_) {}
@@ -1150,6 +1164,10 @@ class RecordingService extends ChangeNotifier {
   Future<bool> _push({bool strict = false}) async {
     if (!_running) return true;
     final now = _now();
+    // First what plays: one that is due opens its connection right there.
+    if (_items.any((r) => asksWhatPlays(r, now))) {
+      await _sendPolicy(force: true);
+    }
     final cap = settings.capGb * 1024 * 1024 * 1024;
     final room = cap - usedBytes;
     if (_devicePath == null && _items.any((r) => r.onNetwork)) {
@@ -1158,7 +1176,7 @@ class RecordingService extends ChangeNotifier {
     final device = _devicePath;
     final due = [
       for (final r in _items)
-        if (r.isDownload
+        if (r.isFetched
             // A download stays with the native scheduler until it's done,
             // so a reboot or a killed app picks it up again.
             ? const {
@@ -1181,7 +1199,7 @@ class RecordingService extends ChangeNotifier {
                 : r.title,
             'startAt': r.startAt.millisecondsSinceEpoch,
             // A download has no end: it runs until the file is complete.
-            'endAt': r.isDownload ? 0 : r.endAt.millisecondsSinceEpoch,
+            'endAt': r.isFetched ? 0 : r.endAt.millisecondsSinceEpoch,
             'account': r.playlistId,
             // The channel's own User-Agent, else its playlist's choice
             // (PlaylistUserAgent); none = the recorder's default.
@@ -1195,7 +1213,7 @@ class RecordingService extends ChangeNotifier {
             // The network folder has its own disk.
             if (!r.onNetwork)
               'maxBytes': room + r.bytes > 0 ? room + r.bytes : 1,
-            if (r.onNetwork && !r.isDownload && device != null)
+            if (r.onNetwork && !r.isFetched && device != null)
               'fallbackPath': '$device/${r.path.split('/').last}',
             if (r.isDownload) ...{
               'kind': 'download',
@@ -1206,6 +1224,25 @@ class RecordingService extends ChangeNotifier {
               'maxConnections': r.maxConnections,
               'durationSec': r.durationSec,
             },
+            if (r.isCatchup) ...{
+              'kind': 'catchup',
+              // As the replay asks: the channel's own agent, its playlist's,
+              // else the player's.
+              'headers': TuliproxSession.withSession(
+                  PlaylistUserAgent.withAgent(
+                      r.headers,
+                      PlaylistUserAgent.instance.forPlaylist(r.playlistId) ??
+                          (_desktop ? null : PlayerUserAgent.value)),
+                  r.url),
+              'maxConnections': r.maxConnections,
+              'durationSec': r.durationSec,
+              if (r.alt.isNotEmpty) 'alt': r.alt,
+              if (r.later.isNotEmpty)
+                'later': [
+                  for (final (at, link) in r.later) [at, link]
+                ],
+              ...PlaylistDns.instance.recorderRoute(r.playlistId, r.url),
+            },
             if (r.onNetwork) 'details': jsonEncode(detailsOf(r)),
           },
     ];
@@ -1215,7 +1252,7 @@ class RecordingService extends ChangeNotifier {
     // connection they give up.
     final ends = {
       for (final r in _items)
-        if (!r.isDownload &&
+        if (!r.isFetched &&
             (r.state == RecState.recording ||
                 (r.state == RecState.scheduled && !r.startAt.isAfter(now))) &&
             _sentEnds[r.id] != null &&
@@ -1274,6 +1311,8 @@ class RecordingService extends ChangeNotifier {
           r.totalBytes = (m['total'] as num?)?.toInt() ?? r.totalBytes;
           r.note = m['note'] as String? ?? '';
           r.error = m['error'] as String? ?? '';
+          r.savedSec = (m['sec'] as num?)?.toInt() ?? r.savedSec;
+          r.shortSec = (m['short'] as num?)?.toInt() ?? 0;
           if (m['path'] case final String p when p.isNotEmpty) r.path = p;
           final s = RecState.fromNative(m['state'] as String? ?? '');
           // "recording" in the file but not running = the process died.
@@ -1442,7 +1481,7 @@ class RecordingService extends ChangeNotifier {
     final limit = profile?.maxConnections ?? 1;
     // A download gives its connection back to the player by itself.
     final mine = _items.where((r) =>
-        !r.isDownload &&
+        !r.isFetched &&
         r.state == RecState.recording &&
         r.playlistId == channel.playlistId);
     if (mine.any((r) => r.channelId == channel.id)) return null;
@@ -1455,7 +1494,7 @@ class RecordingService extends ChangeNotifier {
   RecordingEntry? recordingOf(Channel channel) {
     RecordingEntry? last;
     for (final r in _items) {
-      if (r.isDownload ||
+      if (r.isFetched ||
           r.state != RecState.recording ||
           r.channelId != channel.id) {
         continue;
@@ -1566,16 +1605,126 @@ class RecordingService extends ChangeNotifier {
   /// Starts a stopped / failed / scheduled download again now (or at
   /// [at]), from where it stopped.
   Future<void> resumeDownload(RecordingEntry r, {DateTime? at}) async {
-    if (!r.isDownload) return;
+    if (!r.isFetched) return;
     r
       ..state = RecState.scheduled
       ..note = ''
       ..error = ''
-      ..startAt = at ?? _now()
-      ..endAt = (at ?? _now()).add(const Duration(days: 14));
+      ..startAt = at ?? _now();
+    // A save keeps its own end: when it leaves the archive.
+    if (r.isDownload) r.endAt = r.startAt.add(const Duration(days: 14));
     await _save();
     await _push();
+    _startTunnels();
     notifyListeners();
+  }
+
+  // ----------------------------------------- past programmes (catch-up)
+
+  /// Past programmes can be saved here: where downloads work.
+  static bool get catchupSupported => downloadsSupported;
+
+  /// The save of [programme] from [channel]'s catch-up, if any.
+  RecordingEntry? catchupFor(Channel channel, EpgProgram programme) {
+    if (_items.isEmpty) return null;
+    return _items
+        .where((r) =>
+            r.isCatchup &&
+            r.channelId == channel.id &&
+            r.gameStart.isAtSameMomentAs(programme.start) &&
+            r.state != RecState.cancelled)
+        .firstOrNull;
+  }
+
+  /// Saves a past programme ([CatchupSavePlan]) into the recordings, now or
+  /// at [at] (never before the archive has all of it): a download from the
+  /// channel's catch-up, in a line of its own. It uses one of the
+  /// playlist's connections and gives it back when the player, a recording
+  /// or a Multiview screen needs it. One already saved or on its way stays
+  /// as it is; one that stopped carries on.
+  Future<RecordingEntry> saveCatchup(CatchupSavePlan plan,
+      {DateTime? at, int maxConnections = 1}) async {
+    if (!_running) throw UnsupportedError('Saving is not supported here');
+    await init();
+    final before = catchupFor(plan.live, plan.programme);
+    if (before != null &&
+        !(before.state == RecState.missed ||
+            (before.state == RecState.failed && before.bytes == 0))) {
+      if (before.canSaveRest) await resumeDownload(before, at: at);
+      return before;
+    }
+    final vol = await currentVolume();
+    if (!_roomOn(vol) || _file == null) {
+      throw StateError('Recording storage unavailable');
+    }
+    if (before != null) await delete(before);
+    final now = _now();
+    var start = at != null && at.isAfter(now) ? at : now;
+    if (plan.ready.isAfter(start)) start = plan.ready;
+    final live = plan.live;
+    final title = plan.programme.title.trim().isEmpty
+        ? live.name
+        : plan.programme.title.trim();
+    final id = 'cu${now.microsecondsSinceEpoch.toRadixString(36)}'
+        '_${_items.length}';
+    final begins = plan.programme.start.toLocal();
+    final entry = RecordingEntry(
+      id: id,
+      title: title,
+      league: live.name,
+      gameKey: '',
+      leagueId: '',
+      gameStart: begins,
+      gameEnd: plan.programme.stop.toLocal(),
+      startAt: start.toLocal(),
+      // Out of the archive by then: not started = missed.
+      endAt: plan.leaves.toLocal(),
+      channelId: live.id,
+      channelName: live.name,
+      playlistId: live.playlistId,
+      url: plan.links.first,
+      alt: plan.links.length > 1 ? plan.links[1] : '',
+      later: plan.later,
+      headers: PlaylistUserAgent.ownAgentHeaders(live),
+      path: '${vol!.path}/${_fileName(title, begins, id)}',
+      program: title,
+      channelLogo: live.logoUrl,
+      kind: 'catchup',
+      durationSec: plan.span.inSeconds,
+      maxConnections: maxConnections < 1 ? 1 : maxConnections,
+    );
+    _items.add(entry);
+    debugPrint('CatchupSave: ${live.name}, ${plan.span.inMinutes} min · '
+        '${live.catchupKind?.name} · ${plan.links.length} link(s), '
+        '${plan.later.length} later');
+    await _save();
+    await _push();
+    _startTunnels();
+    notifyListeners();
+    return entry;
+  }
+
+  /// A save of a playlist with a WireGuard tunnel waits for it, never
+  /// direct: starts the ones needed (the engine runs with the app).
+  void _startTunnels() {
+    if (!PlaylistWireGuard.supported) return;
+    final wg = PlaylistWireGuard.instance;
+    final now = _now();
+    for (final id in {
+      for (final r in _items)
+        if (r.isCatchup &&
+            (r.state == RecState.recording ||
+                r.state == RecState.queued ||
+                r.state == RecState.interrupted ||
+                (r.state == RecState.scheduled && !r.startAt.isAfter(now))))
+          r.playlistId
+    }) {
+      final tunnel = wg.tunnelFor(id);
+      if (tunnel == null || wg.isRunning(tunnel.id)) continue;
+      unawaited(wg.engineFor(tunnel).then<void>((_) {}, onError: (Object e) {
+        debugPrint('CatchupSave: the tunnel did not start: ${e.runtimeType}');
+      }));
+    }
   }
 
   // ------------------------------------------- what the app is playing
@@ -1584,6 +1733,20 @@ class RecordingService extends ChangeNotifier {
   bool _mainPlaying = false;
   List<String> _multiview = const [];
   String _sentPolicy = '';
+
+  /// A download, or a past programme being saved, that runs, waits or
+  /// starts within 2 minutes: the recorder has to know what plays here by
+  /// then. It started beside the player on a one-connection account once
+  /// the same channel had been on for 3 minutes (test build 1438).
+  @visibleForTesting
+  static bool asksWhatPlays(RecordingEntry r, DateTime now) =>
+      r.isFetched &&
+      switch (r.state) {
+        RecState.recording || RecState.queued || RecState.interrupted => true,
+        RecState.scheduled =>
+          r.startAt.isBefore(now.add(const Duration(minutes: 2))),
+        _ => false,
+      };
 
   /// Tells the downloads what the player plays (main.dart, on every
   /// change): its account's connection, and that the network is busy.
@@ -1628,24 +1791,26 @@ class RecordingService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Before the player opens [channel]: a download using that account's
-  /// last free connection lets go of it first (the provider would kick
-  /// one of the two). Quick when nothing is downloading from it.
+  /// Before the player opens [channel]: a download (or a past programme
+  /// being saved) using that account's last free connection lets go of it
+  /// first (the provider would kick one of the two). Quick when nothing is
+  /// downloading from it.
   Future<void> yieldConnection(Channel channel) async {
     if (!_running || channel.playlistId.isEmpty) return;
-    final download = _items
+    final fetching = _items
         .where((r) =>
-            r.isDownload &&
+            r.isFetched &&
             r.state == RecState.recording &&
             r.playlistId == channel.playlistId)
-        .firstOrNull;
-    if (download == null) return;
+        .toList();
+    if (fetching.isEmpty) return;
+    final download = fetching.first;
     final limit = download.maxConnections > 0 ? download.maxConnections : 1;
-    final used = 1 +
+    final used = fetching.length +
         _multiview.where((a) => a == channel.playlistId).length +
         _items
             .where((r) =>
-                !r.isDownload &&
+                !r.isFetched &&
                 r.state == RecState.recording &&
                 r.playlistId == channel.playlistId)
             .length;
@@ -2071,7 +2236,7 @@ enum RecState {
   recording,
 
   /// A download waiting its turn, or for a free provider connection
-  /// ([RecordingEntry.note] says which).
+  /// ([RecordingEntry.note] says which); a past programme's save too.
   queued,
   done,
   stopped,
@@ -2139,6 +2304,10 @@ class RecordingEntry {
     this.detailsSaved = false,
     this.seriesId = '',
     this.episode = '',
+    this.alt = '',
+    this.later = const [],
+    this.savedSec = 0,
+    this.shortSec = 0,
   });
 
   final String id;
@@ -2192,8 +2361,19 @@ class RecordingEntry {
   final String seriesId;
   final String episode;
 
-  /// '' = a recording, 'download' = a movie / episode download.
+  /// '' = a recording, 'download' = a movie / episode download, 'catchup' =
+  /// a past programme saved from its channel's catch-up.
   final String kind;
+
+  /// Catch-up: the link to ask when [url] is refused, and the links that
+  /// start later ([CatchupSavePlan]); saved until it's all there.
+  final String alt;
+  final List<(int, String)> later;
+
+  /// Catch-up: seconds saved so far, and at the end how many of the asked
+  /// ones are missing.
+  int savedSec;
+  int shortSec;
 
   /// Download: the poster, the length (for the Like watching speed), the
   /// file's size once the server said it, its request headers and the
@@ -2204,8 +2384,9 @@ class RecordingEntry {
   final Map<String, String> headers;
   final int maxConnections;
 
-  /// Why a queued download waits: 'queue' (another one first) or
-  /// 'connection' (the account's connection is in use).
+  /// Why a queued download waits: 'queue' (another one first),
+  /// 'connection' (the account's connection is in use) or 'tunnel' (its
+  /// playlist's WireGuard tunnel isn't up).
   String note;
 
   /// A file in the network folder: its details file for other devices is
@@ -2214,8 +2395,24 @@ class RecordingEntry {
 
   bool get isDownload => kind == 'download';
 
+  /// A past programme saved from its channel's catch-up. A recording to the
+  /// viewer; fetched like a download.
+  bool get isCatchup => kind == 'catchup';
+
+  /// The downloader's work, not a live recording.
+  bool get isFetched => isDownload || isCatchup;
+
   /// A plain channel recording (no game behind it).
   bool get isChannel => gameKey.isEmpty && !isDownload;
+
+  /// A save that ended before it had everything there was: it can carry on
+  /// from there while the archive has it.
+  bool get canSaveRest =>
+      isCatchup &&
+      (state == RecState.stopped ||
+          state == RecState.interrupted ||
+          state == RecState.failed ||
+          (state == RecState.done && shortSec > 0 && error.isNotEmpty));
 
   bool get onNetwork => path.startsWith(RecordingService.networkScheme);
 
@@ -2268,6 +2465,13 @@ class RecordingEntry {
         if (detailsSaved) 'detailsSaved': true,
         if (seriesId.isNotEmpty) 'seriesId': seriesId,
         if (episode.isNotEmpty) 'episode': episode,
+        if (alt.isNotEmpty) 'alt': alt,
+        if (later.isNotEmpty && !(state == RecState.done && !canSaveRest))
+          'later': [
+            for (final (at, link) in later) [at, link]
+          ],
+        if (savedSec > 0) 'savedSec': savedSec,
+        if (shortSec > 0) 'shortSec': shortSec,
       };
 
   factory RecordingEntry.fromJson(Map<String, dynamic> m) {
@@ -2316,6 +2520,13 @@ class RecordingEntry {
       detailsSaved: m['detailsSaved'] == true,
       seriesId: m['seriesId'] as String? ?? '',
       episode: m['episode'] as String? ?? '',
+      alt: m['alt'] as String? ?? '',
+      later: [
+        for (final l in m['later'] as List? ?? const [])
+          if (l is List && l.length == 2) ((l[0] as num).toInt(), '${l[1]}'),
+      ],
+      savedSec: (m['savedSec'] as num?)?.toInt() ?? 0,
+      shortSec: (m['shortSec'] as num?)?.toInt() ?? 0,
     );
   }
 }

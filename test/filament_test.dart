@@ -140,8 +140,9 @@ void main() {
         ]) {
           expect(words[s], isNotNull, reason: '$code: $s');
         }
+        // The setting's text and first setup's.
         expect(words.keys.where((k) => k.startsWith('Thin lines and big type')),
-            hasLength(1),
+            hasLength(2),
             reason: code);
         expect(words.keys.where((k) => k.startsWith('Filament without its')),
             hasLength(1),

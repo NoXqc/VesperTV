@@ -566,6 +566,10 @@ void main() {
     expect((s.waitedMs, s.heldMs), (310, 1840));
     expect(TimeshiftState.fromMap(const {'on': true, 'behindMs': 1000}), s,
         reason: 'not a change to show');
+    expect(
+        TimeshiftState.fromMap(
+            const {'on': false, 'cleaned': '79 files in 6876 ms'}).cleaned,
+        '79 files in 6876 ms');
   });
 
   test('state from the native map, labels', () {

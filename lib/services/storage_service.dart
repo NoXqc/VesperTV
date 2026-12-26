@@ -25,6 +25,7 @@ import '../utils/app_store.dart';
 import '../utils/constants.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/group_hides.dart';
+import '../utils/seek_keys.dart';
 import 'auto_start.dart';
 
 /// Wraps [SharedPreferences] for small settings values, and the OS temp
@@ -1581,6 +1582,11 @@ class StorageService {
   Future<void> setMusicQueue(String? json) => json == null
       ? _prefs.remove(_vk(AppConstants.keyMusicQueue))
       : _prefs.setString(_vk(AppConstants.keyMusicQueue), json);
+  List<String> getMusicSearches() =>
+      _prefs.getStringList(_vk(AppConstants.keyMusicSearches)) ?? const [];
+  Future<void> setMusicSearches(List<String> searches) => searches.isEmpty
+      ? _prefs.remove(_vk(AppConstants.keyMusicSearches))
+      : _prefs.setStringList(_vk(AppConstants.keyMusicSearches), searches);
   String? getMusicSettings() =>
       _prefs.getString(_vk(AppConstants.keyMusicSettings));
   Future<void> setMusicSettings(String json) =>
@@ -1595,6 +1601,19 @@ class StorageService {
   String? getMusicSound() => _prefs.getString(AppConstants.keyMusicSound);
   Future<void> setMusicSound(String json) =>
       _prefs.setString(AppConstants.keyMusicSound, json);
+  // V-Musik on the phone's rear screen (MusicRearScreen): this device's.
+  bool getMusicRearScreen() =>
+      _prefs.getBool(AppConstants.keyMusicRearScreen) ?? false;
+  Future<void> setMusicRearScreen(bool value) =>
+      _prefs.setBool(AppConstants.keyMusicRearScreen, value);
+  bool getMusicRearLocked() =>
+      _prefs.getBool(AppConstants.keyMusicRearLocked) ?? false;
+  Future<void> setMusicRearLocked(bool value) =>
+      _prefs.setBool(AppConstants.keyMusicRearLocked, value);
+  bool getMusicRearLit() =>
+      _prefs.getBool(AppConstants.keyMusicRearLit) ?? false;
+  Future<void> setMusicRearLit(bool value) =>
+      _prefs.setBool(AppConstants.keyMusicRearLit, value);
 
   bool getHideArchive() =>
       _prefs.getBool(_vk(AppConstants.keyHideArchive)) ?? false;
@@ -2142,6 +2161,13 @@ class StorageService {
   Future<void> setGoalAlertDelay(int seconds) =>
       _prefs.setInt(_vk(AppConstants.keyGoalAlertDelay), seconds);
 
+  /// The goal popup's players with their pictures (owner, 2026-12-25). Off
+  /// until turned on, per viewer.
+  bool getGoalAlertPhotos() =>
+      _prefs.getBool(_vk(AppConstants.keyGoalAlertPhotos)) ?? false;
+  Future<void> setGoalAlertPhotos(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyGoalAlertPhotos), value);
+
   /// Reminder and goal-alert popups without their fill (outline only).
   bool getTransparentPopups() =>
       _prefs.getBool(AppConstants.keyTransparentPopups) ?? false;
@@ -2292,6 +2318,10 @@ class StorageService {
       _guideBool(AppConstants.keyGuideRowDetails) ?? true;
   Future<void> setGuideRowDetails(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideRowDetails), value);
+  bool getGuideFade() =>
+      _prefs.getBool(_vk(AppConstants.keyGuideFade)) ?? false;
+  Future<void> setGuideFade(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyGuideFade), value);
   bool getGuideChannelNumbers() =>
       _guideBool(AppConstants.keyGuideChannelNumbers) ?? true;
   Future<void> setGuideChannelNumbers(bool value) =>
@@ -2444,6 +2474,16 @@ class StorageService {
       _prefs.getString(_vk(AppConstants.keyVesperGround)) ?? '';
   Future<void> setVesperGround(String value) =>
       _prefs.setString(_vk(AppConstants.keyVesperGround), value);
+
+  /// See [AppConstants.keyDunes].
+  String getDunes() => _prefs.getString(_vk(AppConstants.keyDunes)) ?? '';
+  Future<void> setDunes(String value) =>
+      _prefs.setString(_vk(AppConstants.keyDunes), value);
+  String getDunesBefore() =>
+      _prefs.getString(_vk(AppConstants.keyDunesBefore)) ?? '';
+  Future<void> setDunesBefore(String value) => value.isEmpty
+      ? _prefs.remove(_vk(AppConstants.keyDunesBefore))
+      : _prefs.setString(_vk(AppConstants.keyDunesBefore), value);
 
   /// See [AppConstants.keyFilament].
   String getFilament() =>
@@ -2882,6 +2922,17 @@ class StorageService {
   int getSkipSeconds() => _prefs.getInt(AppConstants.keySkipSeconds) ?? 10;
   Future<void> setSkipSeconds(int seconds) =>
       _prefs.setInt(AppConstants.keySkipSeconds, seconds);
+
+  /// A computer keyboard's longer skips in a movie or an episode.
+  SeekKeys getSeekKeys() => SeekKeys(
+      arrows: _prefs.getInt(AppConstants.keySeekArrowSeconds) ??
+          SeekKeys.defaultArrows,
+      pages: _prefs.getInt(AppConstants.keySeekPageSeconds) ??
+          SeekKeys.defaultPages);
+  Future<void> setSeekArrowSeconds(int seconds) =>
+      _prefs.setInt(AppConstants.keySeekArrowSeconds, seconds);
+  Future<void> setSeekPageSeconds(int seconds) =>
+      _prefs.setInt(AppConstants.keySeekPageSeconds, seconds);
 
   bool getMergePlaylists() =>
       _prefs.getBool(AppConstants.keyMergePlaylists) ?? false;
@@ -3915,6 +3966,10 @@ class StorageService {
     // V-Musik's equalizer and output: tuned to this device's speakers and
     // headphones (another device's output names mean nothing here).
     AppConstants.keyMusicSound,
+    // Only this phone has that screen.
+    AppConstants.keyMusicRearScreen,
+    AppConstants.keyMusicRearLocked,
+    AppConstants.keyMusicRearLit,
   ];
 
   static bool _transferable(String key) =>

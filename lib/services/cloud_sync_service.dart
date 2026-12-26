@@ -993,6 +993,26 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
     if (_status == SyncStatus.on) unawaited(syncNow());
   }
 
+  /// This device stops being the mother ship (the page asks first): none is
+  /// until a device takes it. The locks go too: only a mother ship can take
+  /// one off, so a locked device would stay locked.
+  Future<void> stopMothership() async {
+    final own = ownSlot;
+    if (own == null || !isMothership) return;
+    final at = DateTime.now().millisecondsSinceEpoch;
+    for (final e in _storage.getSyncDeviceChoices().entries) {
+      if (!e.value.locked) continue;
+      await _storage.setSyncDeviceChoice(
+          e.key, e.value.copyWith(locked: false, by: own, at: at));
+    }
+    await _storage.setSyncMothership(null);
+    debugPrint('Sync: this device is no longer the mother ship');
+    // Should a sync be running already: sent after it.
+    noteLocalChange();
+    notifyListeners();
+    if (_status == SyncStatus.on) unawaited(syncNow());
+  }
+
   /// Joins the sync that refused this device again, once a place is free.
   /// Throws [SyncDeviceLimit] when it's still full.
   Future<void> joinAgain() async {

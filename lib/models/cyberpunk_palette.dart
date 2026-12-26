@@ -41,6 +41,14 @@ class CyberpunkPalette {
   /// [trueBlack] on black: the accent stays as given, nothing seeded.
   final Color? surface;
 
+  /// Its colours as a swatch. Platinum ([isMinimal]) keeps the brand gold in
+  /// primary / secondary for the wordmark only; its focus outline, tab and
+  /// badges are white (tv_theme.dart), so its swatch is silver (owner,
+  /// 2026-12-11: "the platinum palette shows gold but it's actually silver").
+  List<Color> get swatch => isMinimal
+      ? const [Color(0xFFF4F5F7), Color(0xFF9AA0A8)]
+      : [primary, secondary];
+
   /// Stored in prefs — stable even if [label] wording changes later.
   final String id;
   final String label;

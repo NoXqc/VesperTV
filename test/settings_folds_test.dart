@@ -116,6 +116,7 @@ void main() {
       'vesper_theme',
       'frost_theme',
       'filament',
+      'dunes',
       'refined_finish',
       'focus_style',
     ]);

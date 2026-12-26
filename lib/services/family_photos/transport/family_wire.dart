@@ -56,6 +56,7 @@ class FamilyLetter {
     this.words = '',
     this.sentAt = 0,
     this.bodyKey,
+    this.batch,
   });
 
   final FamilyLetterKind kind;
@@ -70,6 +71,9 @@ class FamilyLetter {
   /// Opens the photo behind this letter.
   final List<int>? bodyKey;
 
+  /// The photos it was sent with; an older VesperTV doesn't say or read it.
+  final FamilyBatch? batch;
+
   Map<String, Object?> toJson() => {
         'v': kFamilyVersion,
         'q': kind.name,
@@ -79,6 +83,11 @@ class FamilyLetter {
         if (words.isNotEmpty) 'w': words,
         if (sentAt > 0) 't': sentAt,
         if (bodyKey != null) 'b': familyB64(bodyKey!),
+        if (batch case final batch?) ...{
+          'g': batch.id,
+          'c': batch.count,
+          if (batch.push) 'p': true,
+        },
       };
 
   static FamilyLetter? fromJson(Map<String, Object?>? json) {
@@ -106,9 +115,21 @@ class FamilyLetter {
           json['w'] is String ? json['w'] as String : '', FamilyPhoto.maxWords),
       sentAt: json['t'] is num ? (json['t'] as num).toInt() : 0,
       bodyKey: body,
+      batch: familyBatch(json['g'], json['c'], push: json['p'] == true),
     );
   }
 }
+
+/// A batch from outside, or null when that isn't one.
+FamilyBatch? familyBatch(Object? id, Object? count,
+        {bool push = false, bool watched = false}) =>
+    id is String &&
+            FamilyPhoto.validId(id) &&
+            count is num &&
+            count >= 1 &&
+            count <= FamilyBatch.most
+        ? FamilyBatch(id, count.toInt(), push: push, watched: watched)
+        : null;
 
 /// What the TV made of a letter. [name] is the wire code.
 enum FamilyVerdict {
@@ -127,6 +148,9 @@ enum FamilyVerdict {
   /// Not a photo, or no room for it.
   failed,
 
+  /// One of many, and the album is full: older photos would have to leave.
+  full,
+
   /// The TV is asking about another phone, or has its hands full.
   busy,
 
@@ -144,6 +168,7 @@ enum FamilyVerdict {
         FamilyPhotoResult.duplicate => duplicate,
         FamilyPhotoResult.refused => refused,
         FamilyPhotoResult.failed => failed,
+        FamilyPhotoResult.full => full,
       };
 }
 
@@ -196,7 +221,7 @@ class FamilyCard {
 
 /// The TV's answer.
 class FamilyReply {
-  const FamilyReply(this.verdict, {this.card, this.hearts});
+  const FamilyReply(this.verdict, {this.card, this.hearts, this.room});
   final FamilyVerdict verdict;
 
   /// With every answer to a phone that is let in: its name or place may
@@ -206,10 +231,14 @@ class FamilyReply {
   /// News: the photos of this phone with a heart.
   final Set<String>? hearts;
 
+  /// Card: how many photos fit before older ones leave.
+  final int? room;
+
   Map<String, Object?> toJson() => {
         'r': verdict.name,
         if (card != null) 'c': card!.toJson(),
         if (hearts != null) 'h': hearts!.toList(),
+        if (room != null) 'm': room,
       };
 
   static FamilyReply? fromJson(Map<String, Object?>? json) {
@@ -224,6 +253,7 @@ class FamilyReply {
                 if (h is String) h,
             }
           : null,
+      room: json['m'] is num ? (json['m'] as num).toInt() : null,
     );
   }
 }
@@ -291,6 +321,10 @@ abstract final class FamilyAad {
   static String answer(String id) => 'vtv-photo/answer/$id';
 
   static String body(String photoId) => 'vtv-photo/body/$photoId';
+
+  /// [what] a phone's browser says to the TV's page [visit].
+  static String visit(String visit, String what) =>
+      'vtv-photo/add/$visit/$what';
 }
 
 Future<Uint8List> sealFamilyJson(
@@ -326,7 +360,13 @@ Future<Uint8List> sealFamilyPhoto(
 
 /// [sealFamilyPhoto]'s photo, or null.
 Future<Uint8List?> openFamilyPhoto(
-    List<int> key, Uint8List sealed, String photoId) async {
+        List<int> key, Uint8List sealed, String photoId) =>
+    openFamilyBox(key, sealed, FamilyAad.body(photoId));
+
+/// `[nonce 12][ciphertext][tag 16]`, ChaCha20-Poly1305, opened away from the
+/// UI's thread; null when it doesn't open.
+Future<Uint8List?> openFamilyBox(
+    List<int> key, Uint8List sealed, String aad) async {
   if (sealed.length <= 28 || sealed.length > kFamilyMaxRequest) return null;
   // A view on the request's bytes would send all of them along.
   final own = Uint8List.fromList(sealed);
@@ -338,7 +378,7 @@ Future<Uint8List?> openFamilyPhoto(
             nonce: Uint8List.sublistView(own, 0, 12),
             mac: Mac(Uint8List.sublistView(own, end))),
         secretKey: SecretKey(key),
-        aad: utf8.encode(FamilyAad.body(photoId)),
+        aad: utf8.encode(aad),
       );
       return clear is Uint8List ? clear : Uint8List.fromList(clear);
     } catch (_) {

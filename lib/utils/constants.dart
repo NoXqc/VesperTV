@@ -276,6 +276,11 @@ class AppConstants {
   /// Fast-forward jumps (5, 10, 15, 30 or 60; 10 by default).
   static const String keySkipSeconds = 'vesper_skip_seconds';
 
+  /// Computers: how far Up / Down and Page Up / Page Down skip in a movie or
+  /// an episode, seconds ([SeekKeys]).
+  static const String keySeekArrowSeconds = 'vesper_seek_arrow_seconds';
+  static const String keySeekPageSeconds = 'vesper_seek_page_seconds';
+
   /// Device-only, off by default: the TV tab's "Recently added" group.
   static const String keyRecentChannelsGroup = 'vesper_recent_channels_group';
 
@@ -569,10 +574,23 @@ class AppConstants {
   static const String keyMusicSettings = 'vesper_music_settings';
   static const String keyMusicLook = 'vesper_music_look';
 
+  /// V-Musik's recent searches (per viewer, latest first; synced with V-Musik).
+  static const String keyMusicSearches = 'vesper_music_searches';
+
   /// V-Musik's sound (equalizer, saved presets, output device, audio
   /// quality; MusicSound): this device's, for every profile; never synced or
   /// transferred, kept by a backup (StorageService._transferOnlySkipPrefixes).
   static const String keyMusicSound = 'vesper_music_sound';
+
+  /// V-Musik on this phone's rear screen (MusicRearScreen): this device's,
+  /// like [keyMusicSound].
+  static const String keyMusicRearScreen = 'vesper_music_rear_screen';
+
+  /// Its page also on a locked phone (needs Display over other apps).
+  static const String keyMusicRearLocked = 'vesper_music_rear_locked';
+
+  /// ... and lit again after the power button, while music plays.
+  static const String keyMusicRearLit = 'vesper_music_rear_lit';
   static const String keyHideCatchupGroup = 'vesper_hide_catchup_group';
   // The TV tab's History group (per viewer, like the Tabs switches).
   static const String keyHideHistoryGroup = 'vesper_hide_history_group';
@@ -1076,6 +1094,7 @@ class AppConstants {
   static const String keySportsChannelPicks = 'vesper_sports_channel_picks';
   static const String keyGoalsAlert = 'vesper_goals_alert';
   static const String keyGoalAlertDelay = 'vesper_goal_alert_delay';
+  static const String keyGoalAlertPhotos = 'vesper_goal_alert_photos';
   static const String keyTransparentPopups = 'vesper_transparent_popups';
   static const String keyMatchScoreAlerts = 'vesper_match_score_alerts';
   static const String keyLeagueGoalAlerts = 'vesper_league_goal_alerts';
@@ -1238,6 +1257,10 @@ class AppConstants {
   /// Full-video Timeline: resting on a programme opens its details under
   /// the row (per viewer, on by default).
   static const String keyGuideRowDetails = 'vesper_guide_row_details';
+
+  /// The Live guide's list and details fade into the picture instead of
+  /// standing on dark boxes (per viewer, off).
+  static const String keyGuideFade = 'vesper_guide_fade';
   static const String keyGuideChannelNumbers = 'vesper_guide_channel_numbers';
 
   /// Settings > Appearance > Live TV > Your provider's channel numbers (per
@@ -1349,6 +1372,15 @@ class AppConstants {
   /// What Filament turned off (per viewer): 'frost', 'oled' or 'deep_blue'
   /// (the Vesper theme); Filament off puts it back.
   static const String keyFilamentBefore = 'vesper_filament_before';
+
+  /// Settings > Appearance > Theme > Dunes (per viewer): '' = off, or a
+  /// `DunesLook` id: 'night_tan', 'night_blue', 'night_white', 'black_sun'
+  /// (utils/dunes.dart).
+  static const String keyDunes = 'vesper_dunes';
+
+  /// What Dunes turned off (per viewer): as [keyFilamentBefore], or
+  /// 'filament:' and its ground; Dunes off puts it back.
+  static const String keyDunesBefore = 'vesper_dunes_before';
 
   /// Settings > Appearance > Guide text (per viewer): the Timeline guide's
   /// programme titles and channel names. '' = white, 'accent' = the

@@ -2,6 +2,7 @@ import 'baked_backdrop.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../utils/dunes.dart';
 import '../utils/filament.dart';
 import '../utils/oled_black.dart';
 import '../utils/refined_finish.dart';
@@ -18,6 +19,7 @@ import '../services/home_wallpaper.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/reveal_on_screen.dart';
 import '../utils/vesper_sky.dart';
+import 'dunes_sand.dart';
 import 'filament_light.dart';
 import 'vesper_backdrop.dart';
 
@@ -425,6 +427,10 @@ class _SettingsBackdropState extends State<SettingsBackdrop> {
     if (Filament.effective(context) case final ground?) {
       return FilamentBackdrop(ground);
     }
+    // Dunes (utils/dunes.dart): its ground, darker under small text.
+    if (Dunes.effective(context) case final look?) {
+      return DunesBackdrop(look, dim: 0.35);
+    }
     return BakedBackdrop(layers: [
       BoxDecoration(
         color: Colors.black,
@@ -477,6 +483,10 @@ class _SettingsGradientBackground extends StatelessWidget {
     // Filament (utils/filament.dart): its ground.
     if (Filament.effective(context) case final ground?) {
       return FilamentBackdrop(ground);
+    }
+    // Dunes (utils/dunes.dart): its ground, darker under small text.
+    if (Dunes.effective(context) case final look?) {
+      return DunesBackdrop(look, dim: 0.35);
     }
     // OLED black (the TV home): pure black, no palette light.
     if (!RefinedFinish.of(context) || OledBlack.of(context)) {

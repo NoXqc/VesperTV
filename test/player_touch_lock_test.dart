@@ -12,6 +12,7 @@ import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
+import 'package:nox_iptv/services/remote_buttons.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:nox_iptv/widgets/player_side_panel.dart';
@@ -154,6 +155,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('player-touch-unlock')), findsOneWidget);
   }
+
+  // Settings > Remote buttons > Back / Ahead 1 or 10 minutes.
+  testWidgets('a button set to a jump: gathered, then one seek',
+      (tester) async {
+    final player = await open(tester);
+    // The test font is twice as wide as a real one: room for the cue.
+    tester.view.physicalSize = const Size(900, 900);
+    await tester.pumpAndSettle();
+    final target = RemoteButtons.instance.player!;
+    target.skipBy(const Duration(minutes: 10));
+    await tester.pump(const Duration(milliseconds: 100));
+    target.skipBy(const Duration(minutes: -1));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(player.controller.seeks, 0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(player.controller.seeks, 1);
+    expect(player.controller.value.position, const Duration(minutes: 14));
+  });
 
   for (final live in [false, true]) {
     testWidgets('phone lock blocks controls, swipes and Back; live=$live',

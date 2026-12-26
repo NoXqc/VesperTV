@@ -1,5 +1,6 @@
 import '../services/perf_diagnostics.dart';
 import 'music/music_screen.dart' show openMusic;
+import '../widgets/dunes_sand.dart';
 import '../widgets/filament_light.dart';
 import '../utils/phone_layout.dart';
 import '../widgets/frost_glass.dart';
@@ -2655,6 +2656,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final ownSky = widget.embedded ? null : vesper;
     // Filament (utils/filament.dart): its ground the same way.
     final ground = prefs.filamentOn;
+    // Dunes (utils/dunes.dart): the same.
+    final dunes = prefs.dunesOn;
     // Made here, not in the LayoutBuilder below: that one runs again on every
     // frame while the profiles or the top pill change height, and handing it
     // the same widgets leaves the rows and their cards alone.
@@ -2663,7 +2666,8 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
     return Scaffold(
       backgroundColor:
-          (vesper != null || ground != null) && widget.embedded
+          (vesper != null || ground != null || dunes != null) &&
+                  widget.embedded
               ? Colors.transparent
               : Colors.black,
       body: VesperSky(
@@ -2688,6 +2692,7 @@ class _HomeScreenState extends State<HomeScreen> {
             else ...[
             if (ownSky != null) VesperBackdrop(ownSky),
             if (ground != null && !widget.embedded) FilamentBackdrop(ground),
+            if (dunes != null && !widget.embedded) DunesBackdrop(dunes),
             RepaintBoundary(
               child: ListenableBuilder(
                 listenable: Listenable.merge([_focusTick, _spotUp]),

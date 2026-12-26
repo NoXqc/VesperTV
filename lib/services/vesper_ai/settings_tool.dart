@@ -673,6 +673,25 @@ final List<_AiSetting> _aiSettings = [
           'profile; only shows with Filament on).',
       (b) => b.prefs.filamentNumbers,
       (b, on) => b.prefs.setFilamentNumbers(on)),
+  // Owner, 2026-12-24 (utils/dunes.dart).
+  _AiSetting(
+      'dunes',
+      'look',
+      'Dunes',
+      'A desert at night: what the remote is on is a strip of rippled sand '
+          'whose end the wind blows away when the remote rests; three sands '
+          'under two moons, or white sand under a black sun. TVs and '
+          'computers. Turns Frost, OLED black, the Vesper theme and Filament '
+          'off; off puts back the one it turned off (this profile).',
+      choices: const [
+        ('off', 'Off'),
+        ('night_tan', 'Night, tan sand'),
+        ('night_blue', 'Night, blue sand'),
+        ('night_white', 'Night, white sand'),
+        ('black_sun', 'Black sun, white sand'),
+      ],
+      read: (b) => b.prefs.dunes.isEmpty ? 'off' : b.prefs.dunes,
+      write: (b, v) async => b.prefs.setDunes(v == 'off' ? '' : '$v')),
   // Owner, 2026-12-11: the guide's writing, like Settings.
   _AiSetting(
       'guide_text_color',
@@ -804,6 +823,14 @@ final List<_AiSetting> _aiSettings = [
           'description under the row.',
       (b) => b.prefs.guideRowDetails,
       (b, on) => b.prefs.setGuideRowDetails(on)),
+  _switch(
+      'guide_fade',
+      'guide',
+      'Fade the guide into the picture',
+      'With guide_layout live: the channel list and the details fade into '
+          'the picture instead of standing on dark boxes.',
+      (b) => b.prefs.guideFade,
+      (b, on) => b.prefs.setGuideFade(on)),
   _switch(
       'guide_channel_numbers',
       'guide',
@@ -1234,6 +1261,14 @@ final List<_AiSetting> _aiSettings = [
       read: (b) => '${b.storage.getGoalAlertDelay()}',
       write: (b, v) => b.storage.setGoalAlertDelay(int.parse('$v')),
       shown: (v) => v == '0' ? tr('No delay') : tr('{n} seconds', {'n': '$v'})),
+  _switch(
+      'goal_alert_photos',
+      'sports',
+      'Player photos',
+      'With the goal popup, who scored and who assisted show with their '
+          'pictures in the bottom middle of the screen.',
+      (b) => b.storage.getGoalAlertPhotos(),
+      (b, on) => b.storage.setGoalAlertPhotos(on)),
   _switch(
       'redzone_button',
       'sports',

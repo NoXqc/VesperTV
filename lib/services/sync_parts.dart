@@ -132,6 +132,8 @@ const Map<String, SyncPart> _partPrefixes = {
   AppConstants.keyAudioDelayMs: SyncPart.playback,
   AppConstants.keyLiveBufferMs: SyncPart.playback,
   AppConstants.keySkipSeconds: SyncPart.playback,
+  AppConstants.keySeekArrowSeconds: SyncPart.playback,
+  AppConstants.keySeekPageSeconds: SyncPart.playback,
   AppConstants.keySkipSegments: SyncPart.playback,
   AppConstants.keyUpNextMode: SyncPart.playback,
   AppConstants.keyCatchupKeepPlaying: SyncPart.playback,
@@ -186,6 +188,7 @@ const Map<String, SyncPart> _partPrefixes = {
   'vesper_sports_': SyncPart.sports,
   AppConstants.keyGoalsAlert: SyncPart.sports,
   AppConstants.keyGoalAlertDelay: SyncPart.sports,
+  AppConstants.keyGoalAlertPhotos: SyncPart.sports,
   AppConstants.keyLeagueGoalAlerts: SyncPart.sports,
   // ---- V-Musik
   'vesper_music_': SyncPart.music,

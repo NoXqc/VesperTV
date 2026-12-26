@@ -20,6 +20,7 @@ import '../../widgets/glass_menu.dart';
 import '../../widgets/play_on_tv_sheet.dart';
 import '../../widgets/top_notice_overlay.dart';
 import '../../widgets/tv_dialog_option.dart';
+import 'music_ground.dart';
 import 'music_menus.dart';
 import 'music_screen.dart' show MusicHoldKeys, MusicMiniPlayer, MusicTvMiniBar;
 import 'music_widgets.dart';
@@ -434,8 +435,8 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
         ),
       );
     }
-    return Scaffold(
-      backgroundColor: MusicStyle.background,
+    return MusicScaffold(
+      alive: true,
       body: SafeArea(
         // What's playing stays at hand on every page (Square): a TV's as a
         // small pill over the page's bottom (the list ends with room for it).
@@ -529,22 +530,14 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
       SizedBox(
         height: height,
         child: Stack(fit: StackFit.expand, children: [
-          CachedNetworkImage(
-            imageUrl: page.banner!,
-            fit: BoxFit.cover,
-            alignment: const Alignment(0, -0.35),
-            memCacheWidth: (size.width * dpr).round(),
-            fadeInDuration: const Duration(milliseconds: 200),
-            errorWidget: (_, __, ___) => const SizedBox.shrink(),
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: [0.35, 1],
-                colors: [Colors.transparent, MusicStyle.background],
-              ),
+          MusicBannerFade(
+            child: CachedNetworkImage(
+              imageUrl: page.banner!,
+              fit: BoxFit.cover,
+              alignment: const Alignment(0, -0.35),
+              memCacheWidth: (size.width * dpr).round(),
+              fadeInDuration: const Duration(milliseconds: 200),
+              errorWidget: (_, __, ___) => const SizedBox.shrink(),
             ),
           ),
           Positioned(
@@ -847,6 +840,7 @@ Widget musicItemCard(BuildContext context, Object item,
     {required FocusNode node,
     required double size,
     required VoidCallback onFocus,
+    VoidCallback? onOpen,
     List<MusicTrack>? songsAround}) {
   if (item is MusicTrack) {
     return MusicCard(
@@ -857,7 +851,10 @@ Widget musicItemCard(BuildContext context, Object item,
       subtitle: item.artistLine,
       image: item.thumbnailAt(400),
       icon: Icons.music_note,
-      onTap: () => unawaited(MusicPlayer.instance.playSong(item)),
+      onTap: () {
+        onOpen?.call();
+        unawaited(MusicPlayer.instance.playSong(item));
+      },
       onHold: () => unawaited(showSongMenu(context, item)),
     );
   }
@@ -871,6 +868,9 @@ Widget musicItemCard(BuildContext context, Object item,
     image: c.thumbnail,
     round: c.kind == MusicCollectionKind.artist,
     icon: c.kind == MusicCollectionKind.artist ? Icons.person : Icons.album,
-    onTap: () => unawaited(openMusicPage(context, c)),
+    onTap: () {
+      onOpen?.call();
+      unawaited(openMusicPage(context, c));
+    },
   );
 }

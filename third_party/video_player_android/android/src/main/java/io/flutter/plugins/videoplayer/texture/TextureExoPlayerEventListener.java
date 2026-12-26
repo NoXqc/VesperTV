@@ -81,7 +81,7 @@ public final class TextureExoPlayerEventListener extends ExoPlayerEventListener 
         }
       }
     }
-    events.onInitialized(width, height, exoPlayer.getDuration(), rotationCorrection.getDegrees());
+    events.onInitialized(width, height, shownDurationMs(), rotationCorrection.getDegrees());
   }
 
   @OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)

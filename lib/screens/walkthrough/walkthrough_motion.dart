@@ -5,9 +5,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../services/app_preferences.dart';
+import '../../utils/dunes.dart';
+import '../../utils/filament.dart';
+import '../../utils/looks.dart';
 import '../../utils/refined_finish.dart';
+import '../../utils/vesper_sky.dart';
 import '../../widgets/baked_backdrop.dart';
+import '../../widgets/dunes_sand.dart';
+import '../../widgets/filament_light.dart';
+import '../../widgets/frost_glass.dart';
+import '../../widgets/vesper_backdrop.dart';
 
 /// The first-setup walkthrough's motion (owner, 2026-12-11: "transitions
 /// between pages and maybe some effects ... a little more 2026"): a dark
@@ -84,7 +94,9 @@ final List<_Star> _stars = () {
 
 /// A dark evening sky behind the walkthrough: a soft glow, a few gold stars
 /// that twinkle for a few seconds after each page change and then rest, and a
-/// shooting star when a new section starts.
+/// shooting star when a new section starts. In one of the app's looks its
+/// ground instead ("Pick your look" shows what was picked at once); the stars
+/// only over the Vesper theme's, a night sky too.
 class WalkthroughSky extends StatefulWidget {
   const WalkthroughSky({
     super.key,
@@ -120,6 +132,15 @@ class _WalkthroughSkyState extends State<WalkthroughSky>
   bool _reduce = false;
   bool _started = false;
 
+  /// The stars show in the look in use.
+  bool _shown = true;
+  static bool _starry(AppLook? look) =>
+      look == null || look == AppLook.standard || look == AppLook.vesper;
+
+  void _wake() {
+    if (!_reduce) _c.forward(from: 0);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -128,14 +149,14 @@ class _WalkthroughSkyState extends State<WalkthroughSky>
       _c.value = 1;
     } else if (!_started) {
       _started = true;
-      _c.forward();
+      if (_starry(context.read<AppPreferences?>()?.look)) _c.forward();
     }
   }
 
   @override
   void didUpdateWidget(WalkthroughSky old) {
     super.didUpdateWidget(old);
-    if (widget.serial != old.serial && !_reduce) _c.forward(from: 0);
+    if (widget.serial != old.serial && _shown) _wake();
   }
 
   @override
@@ -145,49 +166,79 @@ class _WalkthroughSkyState extends State<WalkthroughSky>
     super.dispose();
   }
 
+  /// The look's own ground; null = the walkthrough's evening sky.
+  static Widget? _ground(AppPreferences? prefs) {
+    if (prefs == null) return null;
+    final version = prefs.lookVersion;
+    return switch (prefs.look) {
+      AppLook.standard => null,
+      AppLook.vesper =>
+        VesperBackdrop(VesperGround.of(version)!, shootingStars: false),
+      AppLook.frost => RepaintBoundary(
+          child: FrostBackdrop(
+              primary: prefs.palette.primary,
+              secondary: prefs.palette.secondary)),
+      AppLook.filament => FilamentBackdrop(FilamentGround.of(version)!),
+      AppLook.dunes =>
+        RepaintBoundary(child: DunesBackdrop(DunesLook.of(version)!)),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final glint = walkthroughGlint(context);
+    final prefs = context.watch<AppPreferences?>();
+    final ground = _ground(prefs);
+    final starry = _starry(prefs?.look);
+    if (starry && !_shown) {
+      // Back to a sky: its stars wake up as after a page change.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _wake();
+      });
+    }
+    _shown = starry;
     return IgnorePointer(
       child: ExcludeSemantics(
         child: Stack(
           fit: StackFit.expand,
           children: [
             const ColoredBox(color: Colors.black),
-            // Painted once into a small image (§10 (19)).
-            BakedBackdrop(layers: [
-              BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.35),
-                  radius: 0.85,
-                  colors: [
-                    primary.withValues(alpha: 0.10),
-                    primary.withValues(alpha: 0.0),
-                  ],
+            // Painted once into a small image (§10 (19)), as every look's.
+            ground ??
+                BakedBackdrop(layers: [
+                  BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0, -0.35),
+                      radius: 0.85,
+                      colors: [
+                        primary.withValues(alpha: 0.10),
+                        primary.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                  BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0, 1.25),
+                      radius: 0.9,
+                      colors: [
+                        primary.withValues(alpha: 0.13),
+                        primary.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ]),
+            if (starry)
+              RepaintBoundary(
+                child: CustomPaint(
+                  painter: _SkyPainter(
+                    t: _frame,
+                    color: glint,
+                    direction: widget.direction,
+                    shooting: widget.shooting,
+                  ),
                 ),
               ),
-              BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, 1.25),
-                  radius: 0.9,
-                  colors: [
-                    primary.withValues(alpha: 0.13),
-                    primary.withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
-            ]),
-            RepaintBoundary(
-              child: CustomPaint(
-                painter: _SkyPainter(
-                  t: _frame,
-                  color: glint,
-                  direction: widget.direction,
-                  shooting: widget.shooting,
-                ),
-              ),
-            ),
           ],
         ),
       ),

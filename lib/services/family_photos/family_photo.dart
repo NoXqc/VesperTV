@@ -22,6 +22,7 @@ class FamilyPhoto {
     required this.bytes,
     this.heart = false,
     this.fresh = true,
+    this.batch,
   });
 
   /// Made by the phone (16 random bytes, base64url): the same photo sent
@@ -43,6 +44,10 @@ class FamilyPhoto {
 
   /// Not looked at yet (the NEW tag).
   final bool fresh;
+
+  /// The photos it was sent with. Only on one that has just arrived
+  /// (`FamilyAlbum.arrived`), never saved.
+  final FamilyBatch? batch;
 
   static const maxWords = 140;
 
@@ -100,6 +105,27 @@ class FamilyPhoto {
       RegExp(r'^[A-Za-z0-9_-]{16,64}$').hasMatch(id);
 }
 
+/// Photos sent together, "34 photos": one pop-up for all of them, and none of
+/// them pushes older photos out of a full album unless whoever sent them was
+/// told ([push]).
+class FamilyBatch {
+  const FamilyBatch(this.id, this.count,
+      {this.push = false, this.watched = false});
+
+  /// Made like a photo's id.
+  final String id;
+  final int count;
+
+  /// The sender chose it: older photos without a heart leave to make room.
+  final bool push;
+
+  /// Somebody stands at this TV and sees them come in (its QR code page): no
+  /// pop-up at all.
+  final bool watched;
+
+  static const most = 1000;
+}
+
 /// A photo as it arrives, opened and checked by the door
 /// ([FamilyPhotoDoor]), for the album to keep.
 class FamilyPhotoDelivery {
@@ -110,11 +136,15 @@ class FamilyPhotoDelivery {
     this.words = '',
     required this.sentAt,
     required this.jpeg,
+    this.batch,
   });
 
   final String id, senderKey, senderName, words;
   final DateTime sentAt;
   final Uint8List jpeg;
+
+  /// Null: a photo on its own.
+  final FamilyBatch? batch;
 }
 
 /// What became of a photo on the TV: the answer the phone gets.
@@ -129,7 +159,11 @@ enum FamilyPhotoResult {
   refused,
 
   /// Not a photo, too large, or the TV has no room for it.
-  failed;
+  failed,
+
+  /// One of a [FamilyBatch] that may not push older photos out, and the album
+  /// (or the TV's storage) is full.
+  full;
 
   bool get arrived => this == saved || this == duplicate;
 }

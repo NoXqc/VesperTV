@@ -62,6 +62,11 @@ const Map<String, String> kEl = {
   "Compact guide": "Συμπαγής οδηγός",
   "Shorter Timeline rows so more channels fit in the same space.":
       "Πιο χαμηλές γραμμές στο χρονοδιάγραμμα για περισσότερα κανάλια.",
+  // The Live guide over the player (2026-12-24).
+  "Fade the guide into the picture":
+      "Ο οδηγός σβήνει μέσα στην εικόνα",
+  "The channel list and the details fade softly into the picture instead of sitting in dark boxes. Just for this profile.":
+      "Η λίστα καναλιών και οι λεπτομέρειες σβήνουν απαλά μέσα στην εικόνα αντί να είναι σε σκούρα πλαίσια. Μόνο για αυτό το προφίλ.",
   "Preview on highlight": "Προεπισκόπηση με επισήμανση",
   "The channel you stop on plays in the preview and in Home's mini player, without pressing OK. OK again opens it full screen.":
       "Το κανάλι στο οποίο σταματάτε παίζει στην προεπισκόπηση και στο μίνι player της αρχικής, χωρίς να πατήσετε OK. Με OK ξανά ανοίγει σε πλήρη οθόνη.",
@@ -1937,6 +1942,7 @@ const Map<String, String> kEl = {
   "Watch live": "Παρακολούθηση ζωντανά",
   "Play from the start": "Αναπαραγωγή από την αρχή",
   "What has been recorded so far": "Ό,τι έχει εγγραφεί μέχρι τώρα",
+  "Keeps going while it records": "Συνεχίζει όσο γίνεται η εγγραφή",
   "Stop recording": "Διακοπή εγγραφής",
   "Keeps what has been recorded": "Κρατά ό,τι έχει εγγραφεί",
   "Cancel recording": "Ακύρωση εγγραφής",
@@ -3351,6 +3357,45 @@ const Map<String, String> kEl = {
       "Το VesperTV πρέπει να είναι ανοιχτό τότε (ελαχιστοποιημένο αρκεί).",
   // Series recording (2026-11-10).
   "Record this show": "Εγγραφή αυτής της εκπομπής",
+  "Record now": "Εγγραφή τώρα",
+  "With the extra minutes: {from} - {to}":
+      "Με τα επιπλέον λεπτά: {from} - {to}",
+  "Save the rest": "Αποθήκευση του υπολοίπου",
+  "Saving from catch-up": "Εγγραφή από το catch-up",
+  "Saving {title} from the catch-up. It shows in Recordings.":
+      "Εγγράφεται από το catch-up: {title}. Θα εμφανιστεί στις Εγγραφές.",
+  "Saving {title} from the catch-up. It shows in Downloads.":
+      "Εγγράφεται από το catch-up: {title}. Θα εμφανιστεί στις Λήψεις.",
+  "{title} is set for {when}. It shows in Recordings.":
+      "{title}: ορίστηκε για {when}. Θα εμφανιστεί στις Εγγραφές.",
+  "{title} is set for {when}. It shows in Downloads.":
+      "{title}: ορίστηκε για {when}. Θα εμφανιστεί στις Λήψεις.",
+  "Already recorded. It shows in Recordings.":
+      "Έχει ήδη εγγραφεί. Θα το βρείτε στις Εγγραφές.",
+  "Already recorded. It shows in Downloads.":
+      "Έχει ήδη εγγραφεί. Θα το βρείτε στις Λήψεις.",
+  "It is saved from the channel's catch-up over one connection to your provider. On an account with only one, it waits while you watch and carries on after.":
+      "Αποθηκεύεται από το catch-up του καναλιού με μία σύνδεση στον πάροχό σας. Αν ο λογαριασμός σας έχει μόνο μία, περιμένει όσο βλέπετε και συνεχίζει μετά.",
+  "The beginning already left the catch-up: the recording starts at {time}.":
+      "Η αρχή δεν υπάρχει πια στο catch-up: η εγγραφή ξεκινά στις {time}.",
+  "In the catch-up until {when}": "Στο catch-up έως {when}",
+  "This show is still on. It can be recorded once it has ended.":
+      "Αυτή η εκπομπή προβάλλεται ακόμη. Θα μπορεί να εγγραφεί μόλις τελειώσει.",
+  "Catch-up  ·  OK to watch from the start  ·  Hold OK to record":
+      "Catch-up  ·  OK για προβολή από την αρχή  ·  Κρατήστε το OK για εγγραφή",
+  "Hold OK to record what the catch-up still has":
+      "Κρατήστε το OK για εγγραφή όσων έχει ακόμη το catch-up",
+  "Waits for WireGuard": "Περιμένει το WireGuard",
+  "{m} min missing": "Λείπουν {m} λεπτά",
+  "{m} min are missing: the catch-up did not have them.":
+      "Λείπουν {m} λεπτά: το catch-up δεν τα είχε.",
+  "This channel's catch-up can't be saved.":
+      "Το catch-up αυτού του καναλιού δεν μπορεί να αποθηκευτεί.",
+  "Recording size cap reached": "Συμπληρώθηκε το όριο χώρου για εγγραφές",
+  "Storage almost full": "Ο χώρος αποθήκευσης σχεδόν γέμισε",
+  "The provider refused the recording (HTTP {code})":
+      "Ο πάροχος αρνήθηκε την εγγραφή (HTTP {code})",
+  "The connection was cut.": "Η σύνδεση διακόπηκε.",
   "Record series…": "Εγγραφή σειράς…",
   "Record series": "Εγγραφή σειράς",
   "Every showing of {title} on this channel":
@@ -3583,6 +3628,27 @@ const Map<String, String> kEl = {
   "Player bar": "Γραμμή αναπαραγωγής",
   "Back to the guide": "Πίσω στον οδηγό",
   "Nothing": "Τίποτα",
+  // Keyboard skips and keys (computers).
+  "Back 1 minute": "Πίσω 1 λεπτό",
+  "Ahead 1 minute": "Μπροστά 1 λεπτό",
+  "Back 10 minutes": "Πίσω 10 λεπτά",
+  "Ahead 10 minutes": "Μπροστά 10 λεπτά",
+  "Up / Down keys": "Πλήκτρα Πάνω / Κάτω",
+  "How far the Up and Down arrows jump in a movie, an episode or a recording. Left and Right follow Skip buttons above. On a live channel, Up and Down change the channel.":
+      "Πόσο μεταπηδούν τα βέλη Πάνω και Κάτω σε μια ταινία, ένα επεισόδιο ή μια εγγραφή. Τα Αριστερά και Δεξιά ακολουθούν τα Κουμπιά μεταπήδησης παραπάνω. Σε ζωντανό κανάλι, τα Πάνω και Κάτω αλλάζουν κανάλι.",
+  "Page Up / Page Down keys": "Πλήκτρα Page Up / Page Down",
+  "How far Page Up and Page Down jump in a movie, an episode or a recording. On a live channel, they change the channel.":
+      "Πόσο μεταπηδούν τα Page Up και Page Down σε μια ταινία, ένα επεισόδιο ή μια εγγραφή. Σε ζωντανό κανάλι, αλλάζουν κανάλι.",
+  "Keyboard and remote buttons": "Κουμπιά πληκτρολογίου και τηλεχειριστηρίου",
+  "Give keys and buttons a job": "Δώστε δουλειά σε πλήκτρα και κουμπιά",
+  "Press a key on your keyboard or a button on your remote, then choose what a short press and a hold do: skip 1 or 10 minutes, open the sources or the guide, change the audio track, record... For this profile on this device.":
+      "Πατήστε ένα πλήκτρο στο πληκτρολόγιο ή ένα κουμπί στο τηλεχειριστήριο και επιλέξτε τι κάνουν ένα σύντομο και ένα παρατεταμένο πάτημα: μεταπήδηση 1 ή 10 λεπτών, άνοιγμα πηγών ή οδηγού, αλλαγή κομματιού ήχου, εγγραφή... Για αυτό το προφίλ σε αυτή τη συσκευή.",
+  "Give keys on your keyboard, or your remote's spare buttons, a job in {app}: a short press and a hold each. They work while {app} is open, for this profile on this device.":
+      "Δώστε μια δουλειά στο {app} σε πλήκτρα του πληκτρολογίου ή στα ελεύθερα κουμπιά του τηλεχειριστηρίου: ένα σύντομο και ένα παρατεταμένο πάτημα το καθένα. Λειτουργούν όσο το {app} είναι ανοιχτό, για αυτό το προφίλ σε αυτή τη συσκευή.",
+  "Press the key or button now...": "Πατήστε τώρα το πλήκτρο ή το κουμπί...",
+  "Add a key or button": "Προσθήκη πλήκτρου ή κουμπιού",
+  "Enter, Esc and the arrows keep their jobs (Settings > Playback sets how far they skip). A key set here only does what you set: a hold you leave on Nothing does nothing.":
+      "Το Enter, το Esc και τα βέλη κρατούν τη δουλειά τους (Ρυθμίσεις > Αναπαραγωγή ορίζει πόσο μεταπηδούν). Ένα πλήκτρο που ορίζεται εδώ κάνει μόνο ό,τι επιλέξατε: ένα παρατεταμένο πάτημα στο Τίποτα δεν κάνει τίποτα.",
   "Fast forward": "Γρήγορη προώθηση",
   "Rewind": "Γρήγορη επιστροφή",
   "Last": "Τελευταίο",
@@ -3662,6 +3728,12 @@ const Map<String, String> kEl = {
       "Μια εφαρμογή AI θέλει να αποσυνδέσει {count} κανάλια από τον οδηγό TV.",
   "An AI app wants to undo its TV guide change.":
       "Μια εφαρμογή AI θέλει να αναιρέσει την αλλαγή της στον οδηγό TV.",
+  "Player photos": "Φωτογραφίες παικτών",
+  "In the bottom middle of the screen: who scored and who assisted, with their pictures. Hockey and American football have photos, soccer mostly the player's shirt. They come with the scorer's name, up to half a minute after the goal.":
+      "Κάτω στη μέση της οθόνης: ποιος σκόραρε και ποιος έδωσε την ασίστ, με τη φωτογραφία τους. Το χόκεϊ και το αμερικανικό ποδόσφαιρο έχουν φωτογραφίες, το ποδόσφαιρο συνήθως τη φανέλα του παίκτη. Έρχονται μαζί με το όνομα του σκόρερ, έως μισό λεπτό μετά το γκολ.",
+  "Own goal": "Αυτογκόλ",
+  "Assist": "Ασίστ",
+  "Pass": "Πάσα",
   "Goals alert delay": "Καθυστέρηση ειδοποίησης γκολ",
   "Wait before showing a goal, so the popup doesn't come before you see it. Streams in HLS often run 20 to 30 seconds behind. Saved for this viewer.":
       "Αναμονή πριν εμφανιστεί ένα γκολ, ώστε η ειδοποίηση να μην έρθει πριν το δείτε. Οι ροές HLS συχνά καθυστερούν 20 έως 30 δευτερόλεπτα. Αποθηκεύεται για αυτό το προφίλ.",
@@ -5297,8 +5369,10 @@ const Map<String, String> kEl = {
       "Προαιρετικό: οι δικές σας Γρήγορες επιλογές, λίστες και βιβλιοθήκη",
   "Sound, equalizer and what plays next":
       "Ήχος, ισοσταθμιστής και τι παίζει μετά",
-  "Glass, the bars and Now playing":
-      "Γυαλί, γραμμές και Παίζει τώρα",
+  "Theme, glass, the bars and Now playing":
+      "Θέμα, γυαλί, γραμμές και Παίζει τώρα",
+  "Theme and Now playing":
+      "Θέμα και Παίζει τώρα",
   "What V-Musik keeps, and cleaning up":
       "Τι κρατά το V-Musik και καθαρισμός",
   "App":
@@ -5341,6 +5415,45 @@ const Map<String, String> kEl = {
       "Το φόντο πίσω από το τραγούδι",
   "Background":
       "Φόντο",
+  'Rear screen': 'Πίσω οθόνη',
+  'The small screen on the back of this phone':
+      'Η μικρή οθόνη στο πίσω μέρος αυτού του τηλεφώνου',
+  'Show the song on the rear screen':
+      'Εμφάνιση του τραγουδιού στην πίσω οθόνη',
+  'While music plays: the cover, the lyrics and the buttons. It can only open while the phone is unlocked. Swipe up on it to close it.':
+      'Όσο παίζει μουσική: το εξώφυλλο, οι στίχοι και τα κουμπιά. Ανοίγει μόνο όταν το τηλέφωνο είναι ξεκλείδωτο. Σύρετε προς τα πάνω για να κλείσει.',
+  'Also when the phone is locked':
+      'Και με κλειδωμένο τηλέφωνο',
+  'Wake the rear screen to change the song without unlocking the phone. Android must allow "Display over other apps" for VesperTV.':
+      'Ανάψτε την πίσω οθόνη για να αλλάξετε τραγούδι χωρίς να ξεκλειδώσετε το τηλέφωνο. Το Android πρέπει να επιτρέπει στο VesperTV την «Εμφάνιση πάνω από άλλες εφαρμογές».',
+  'Until then the song leaves the rear screen when the phone locks.':
+      'Μέχρι τότε το τραγούδι φεύγει από την πίσω οθόνη όταν κλειδώνει το τηλέφωνο.',
+  'Keep it lit while music plays':
+      'Να μένει αναμμένη όσο παίζει μουσική',
+  'After the power button the rear screen goes dark for a second, then the song comes back. It goes dark when you pause. Uses more battery.':
+      'Μετά το κουμπί λειτουργίας η πίσω οθόνη σβήνει για ένα δευτερόλεπτο και το τραγούδι επιστρέφει. Σβήνει στην παύση. Καταναλώνει περισσότερη μπαταρία.',
+  // V-Musik on VesperTV's own look (2026-12-25).
+  "The background behind V-Musik's pages":
+      "Το φόντο των σελίδων του V-Musik",
+  "Use VesperTV theme":
+      "Χρήση του θέματος του VesperTV",
+  "The look you picked in Settings > Appearance > Theme, instead of plain black.":
+      "Η εμφάνιση που επιλέξατε στις Ρυθμίσεις > Εμφάνιση > Θέμα, αντί για σκέτο μαύρο.",
+  "VesperTV theme":
+      "Θέμα του VesperTV",
+  'Send to rear screen':
+      'Αποστολή στην πίσω οθόνη',
+  'Take off the rear screen':
+      'Αφαίρεση από την πίσω οθόνη',
+  "The same button is in V-Musik's player. The song stays there until you take it off, also with the first switch off.":
+      'Το ίδιο κουμπί υπάρχει στον player του V-Musik. Το τραγούδι μένει εκεί μέχρι να το αφαιρέσετε, ακόμη και με τον πρώτο διακόπτη κλειστό.',
+  'Look at the back of the phone.':
+      'Κοιτάξτε το πίσω μέρος του τηλεφώνου.',
+  'Play a song first.': 'Παίξτε πρώτα ένα τραγούδι.',
+  "This phone didn't let V-Musik open on its rear screen.":
+      'Αυτό το τηλέφωνο δεν άφησε το V-Musik να ανοίξει στην πίσω οθόνη.',
+  'Previous song': 'Προηγούμενο τραγούδι',
+  'Next song': 'Επόμενο τραγούδι',
   "The cover's colours":
       "Τα χρώματα του εξωφύλλου",
   "Lighter":
@@ -5616,6 +5729,12 @@ const Map<String, String> kEl = {
   "From {phone}: {title}": "Από {phone}: {title}",
   "{phone} sent {title}: not on this TV":
       "Το {phone} έστειλε {title}: δεν υπάρχει σε αυτή την τηλεόραση",
+  "{phone} sent {title}: not on this TV. If it's new, run {update} here.":
+      "Το {phone} έστειλε {title}: δεν υπάρχει σε αυτή την τηλεόραση. Αν είναι καινούριο, κάντε «{update}» εδώ.",
+  "{tv} doesn't have this. If it's new, run {update} on the TV, then try again.":
+      "Το {tv} δεν το έχει. Αν είναι καινούριο, κάντε «{update}» στην τηλεόραση και δοκιμάστε ξανά.",
+  "{tv} hasn't answered yet. Look at the TV.":
+      "Το {tv} δεν έχει απαντήσει ακόμα. Δείτε την τηλεόραση.",
   "Phones can send what to play here":
       "Τα κινητά μπορούν να στείλουν τι θα παίξει εδώ",
   "A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.":
@@ -6722,6 +6841,9 @@ const Map<String, String> kEl = {
   "The own {part} of {device} will be replaced by the synced one.": "Ό,τι έχει το {device} στο «{part}» θα αντικατασταθεί από τη συγχρονισμένη έκδοση.",
   "At least one profile stays on {device}.": "Τουλάχιστον ένα προφίλ μένει στο {device}.",
   "Make this the mother ship": "Κάντε το μητρικό σκάφος",
+  "Stop being the mother ship": "Να μην είναι πλέον το μητρικό σκάφος",
+  "Each device then changes its own choices again.": "Κάθε συσκευή αλλάζει τότε ξανά τις δικές της επιλογές.",
+  "No device is the mother ship after this. Devices you locked are unlocked and can change their own choices again. What each device syncs now stays the same.": "Μετά από αυτό, καμία συσκευή δεν είναι το μητρικό σκάφος. Οι συσκευές που κλειδώσατε ξεκλειδώνουν και μπορούν να αλλάξουν ξανά τις επιλογές τους. Αυτό που συγχρονίζει τώρα κάθε συσκευή μένει ίδιο.",
   "The mother ship can change what every device syncs and lock it. Each device can still change its own unless it is locked.": "Το μητρικό σκάφος μπορεί να αλλάξει τι συγχρονίζει κάθε συσκευή και να το κλειδώσει. Κάθε συσκευή μπορεί ακόμα να αλλάξει τα δικά της, εκτός αν είναι κλειδωμένη.",
   "What this device syncs": "Τι συγχρονίζει αυτή η συσκευή",
   "What {device} syncs": "Τι συγχρονίζει το {device}",
@@ -7221,8 +7343,22 @@ const Map<String, String> kEl = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Νήμα φωτός",
-  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Vesper theme off. Just for this profile.":
-      "Λεπτές γραμμές και μεγάλα γράμματα αντί για πλαίσια, σε μαύρο, πολύ σκούρο κόκκινο, πράσινο ή μπλε. Όταν το τηλεχειριστήριο μένει ακίνητο, μια σπίθα τρέχει στις γραμμές ως εκεί που βρίσκεστε. Για τηλεοράσεις και υπολογιστές. Απενεργοποιεί το Θέμα παγωμένου γυαλιού, το Μαύρο OLED και το Θέμα Vesper. Μόνο για αυτό το προφίλ.",
+  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.":
+      "Λεπτές γραμμές και μεγάλα γράμματα αντί για πλαίσια, σε μαύρο, πολύ σκούρο κόκκινο, πράσινο ή μπλε. Όταν το τηλεχειριστήριο μένει ακίνητο, μια σπίθα τρέχει στις γραμμές ως εκεί που βρίσκεστε. Για τηλεοράσεις και υπολογιστές. Απενεργοποιεί τις άλλες εμφανίσεις. Μόνο για αυτό το προφίλ.",
+  "Dunes":
+      "Αμμόλοφοι",
+  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile.":
+      "Μια έρημος τη νύχτα: το επιλεγμένο στοιχείο είναι μια λωρίδα κυματιστής άμμου και, όταν το τηλεχειριστήριο μένει ακίνητο, ο άνεμος παίρνει την άκρη της. Διαλέξτε το χρώμα της άμμου. Για τηλεοράσεις και υπολογιστές. Απενεργοποιεί τις άλλες εμφανίσεις. Μόνο για αυτό το προφίλ.",
+  "Dunes off":
+      "Ανενεργό",
+  "Night, tan sand":
+      "Νύχτα, ξανθή άμμος",
+  "Night, blue sand":
+      "Νύχτα, μπλε άμμος",
+  "Night, white sand":
+      "Νύχτα, λευκή άμμος",
+  "Black sun, white sand":
+      "Μαύρος ήλιος, λευκή άμμος",
   "Filament off":
       "Ανενεργό",
   "Oxblood (very dark red)":
@@ -7247,8 +7383,8 @@ const Map<String, String> kEl = {
       "Θέμα Vesper",
   "Deep blue":
       "Βαθύ μπλε",
-  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns Frost theme, OLED black and Filament off. Just for this profile.":
-      "Η αρχική εμφάνιση κάτω από έναν νυχτερινό ουρανό με χρυσά αστέρια και, πού και πού, ένα πεφταστέρι: απόλυτο μαύρο, πολύ σκούρο κόκκινο, πολύ σκούρο πράσινο ή βαθύ μπλε. Απενεργοποιεί το Θέμα παγωμένου γυαλιού, το Μαύρο OLED και το Νήμα φωτός. Μόνο για αυτό το προφίλ.",
+  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.":
+      "Η αρχική εμφάνιση κάτω από έναν νυχτερινό ουρανό με χρυσά αστέρια και, πού και πού, ένα πεφταστέρι: απόλυτο μαύρο, πολύ σκούρο κόκκινο, πολύ σκούρο πράσινο ή βαθύ μπλε. Απενεργοποιεί τις άλλες εμφανίσεις. Μόνο για αυτό το προφίλ.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "Το ESPN απέρριψε και τον βοηθό VPN: στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN (split tunneling).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
@@ -7536,7 +7672,60 @@ const Map<String, String> kEl = {
   "It hasn't arrived everywhere yet.": "Δεν έχει φτάσει ακόμα παντού.",
   "Keep sending": "Συνέχιση αποστολής",
   "Don't send it": "Να μη σταλεί",
-  "Send a photo": "Αποστολή φωτογραφίας",
+  // Family photos: many at once (from a phone's browser, and from VesperTV on a phone).
+  "Add photos to {tv}": "Προσθήκη φωτογραφιών: {tv}",
+  "They go straight from this phone to the TV over your Wi-Fi and are saved nowhere else. Location and camera details are removed first.": "Πηγαίνουν απευθείας από αυτό το κινητό στην τηλεόραση μέσω του Wi-Fi σας και δεν αποθηκεύονται πουθενά αλλού. Η τοποθεσία και τα στοιχεία της κάμερας αφαιρούνται πρώτα.",
+  "As many as you like at once": "Όσες θέλετε μαζί",
+  "{n} photo chosen": "{n} επιλεγμένη φωτογραφία",
+  "{n} photos chosen": "{n} επιλεγμένες φωτογραφίες",
+  "Older photos stay where they are. You can make more room on the TV.": "Οι παλαιότερες φωτογραφίες μένουν εκεί που είναι. Μπορείτε να κάνετε περισσότερο χώρο στην τηλεόραση.",
+  "Send {n} photo": "Αποστολή {n} φωτογραφίας",
+  "Send {n} photos": "Αποστολή {n} φωτογραφιών",
+  "Send only the first one": "Αποστολή μόνο της πρώτης",
+  "Send only the first {n}": "Αποστολή μόνο των πρώτων {n}",
+  "Keep this page open until they are all there.": "Κρατήστε αυτή τη σελίδα ανοιχτή μέχρι να φτάσουν όλες.",
+  "The TV doesn't answer. Trying again…": "Η τηλεόραση δεν απαντά. Νέα προσπάθεια…",
+  "{n} photo is on the TV": "{n} φωτογραφία είναι στην τηλεόραση",
+  "{n} photos are on the TV": "{n} φωτογραφίες είναι στην τηλεόραση",
+  "This browser can't read these:": "Αυτό το πρόγραμμα περιήγησης δεν μπορεί να διαβάσει αυτές:",
+  "Photos saved as JPEG work.": "Οι φωτογραφίες σε μορφή JPEG λειτουργούν.",
+  "The TV couldn't save these:": "Η τηλεόραση δεν μπόρεσε να αποθηκεύσει αυτές:",
+  "{n} photo didn't arrive:": "{n} φωτογραφία δεν έφτασε:",
+  "{n} photos didn't arrive:": "{n} φωτογραφίες δεν έφτασαν:",
+  "Check that this phone is on the same Wi-Fi as the TV.": "Ελέγξτε ότι αυτό το κινητό είναι στο ίδιο Wi-Fi με την τηλεόραση.",
+  "Scan the new code on the TV to go on.": "Σαρώστε τον νέο κωδικό στην τηλεόραση για να συνεχίσετε.",
+  "Choose more photos": "Επιλογή κι άλλων φωτογραφιών",
+  "This TV is low on storage.": "Αυτή η τηλεόραση έχει λίγο αποθηκευτικό χώρο.",
+  "Room for {n} more photo on this TV": "Χώρος για {n} ακόμη φωτογραφία σε αυτή την τηλεόραση",
+  "Room for {n} more photos on this TV": "Χώρος για {n} ακόμη φωτογραφίες σε αυτή την τηλεόραση",
+  "The album on this TV is full.": "Το άλμπουμ σε αυτή την τηλεόραση είναι γεμάτο.",
+  "Make room for up to {n} photos": "Χώρος για έως {n} φωτογραφίες",
+  "Photos are still coming in": "Έρχονται ακόμη φωτογραφίες",
+  "Leaving this page ends the code: the ones that are not here yet stay on the phone.": "Αν φύγετε από αυτή τη σελίδα, ο κωδικός λήγει: όσες δεν έχουν φτάσει μένουν στο κινητό.",
+  "Stay here": "Παραμονή εδώ",
+  "Add pictures from phone": "Προσθήκη από κινητό",
+  "Pick as many photos as you like and tap Send.": "Διαλέξτε όσες φωτογραφίες θέλετε και πατήστε Αποστολή.",
+  "They land in the album on this TV and are saved nowhere else. The phone needs no VesperTV.": "Φτάνουν στο άλμπουμ σε αυτή την τηλεόραση και δεν αποθηκεύονται πουθενά αλλού. Το κινητό δεν χρειάζεται VesperTV.",
+  "The phone has stopped sending. Its page has to stay open, on the same Wi-Fi.": "Το κινητό σταμάτησε να στέλνει. Η σελίδα του πρέπει να μένει ανοιχτή, στο ίδιο Wi-Fi.",
+  "Page does not open on the phone? A VPN on this TV can block it: turn the VPN off while you send the photos.": "Η σελίδα δεν ανοίγει στο κινητό; Ένα VPN σε αυτή την τηλεόραση μπορεί να τη μπλοκάρει: απενεργοποιήστε το VPN όσο στέλνετε τις φωτογραφίες.",
+  "{n} photo is on this TV now": "{n} φωτογραφία είναι τώρα σε αυτή την τηλεόραση",
+  "{n} photos are on this TV now": "{n} φωτογραφίες είναι τώρα σε αυτή την τηλεόραση",
+  "{n} more is on its way": "{n} ακόμη είναι καθ' οδόν",
+  "{n} more are on their way": "{n} ακόμη είναι καθ' οδόν",
+  "{n} photo couldn't be added. The phone shows which one.": "{n} φωτογραφία δεν μπόρεσε να προστεθεί. Το κινητό δείχνει ποια.",
+  "{n} photos couldn't be added. The phone shows which ones.": "{n} φωτογραφίες δεν μπόρεσαν να προστεθούν. Το κινητό δείχνει ποιες.",
+  "Shows a QR code. Any phone on the same Wi-Fi opens it and picks many photos at once, with or without VesperTV on it.": "Εμφανίζει έναν κωδικό QR. Οποιοδήποτε κινητό στο ίδιο Wi-Fi τον ανοίγει και διαλέγει πολλές φωτογραφίες μαζί, με ή χωρίς VesperTV.",
+  "{tv}: the album there is full": "{tv}: το άλμπουμ εκεί είναι γεμάτο",
+  "Send all {n}": "Αποστολή και των {n}",
+  "Send photos": "Αποστολή φωτογραφιών",
+  "Up to {n} at once": "Έως {n} μαζί",
+  "{tv}: {n} hearts came back": "{tv}: επέστρεψαν {n} καρδιές",
+  "{tv}: {n} more photo fits there": "{tv}: χωράει {n} ακόμη φωτογραφία εκεί",
+  "{tv}: {n} more photos fit there": "{tv}: χωράνε {n} ακόμη φωτογραφίες εκεί",
+  "To send all of them, the oldest photo without a heart leaves that TV for good.": "Για να σταλούν όλες, η παλαιότερη φωτογραφία χωρίς καρδιά φεύγει οριστικά από εκείνη την τηλεόραση.",
+  "To send all of them, the {n} oldest photos without a heart leave that TV for good.": "Για να σταλούν όλες, οι {n} παλαιότερες φωτογραφίες χωρίς καρδιά φεύγουν οριστικά από εκείνη την τηλεόραση.",
+  "{n} photo": "{n} φωτογραφία",
+  "{n} photos": "{n} φωτογραφίες",
   "Choose photos": "Επιλογή φωτογραφιών",
   "A few words, if you like": "Δυο λόγια, αν θέλετε",
   "Which TV?": "Ποια τηλεόραση;",
@@ -7571,6 +7760,35 @@ const Map<String, String> kEl = {
   "On their TV: Family photos > Settings > Let someone send photos. Type the six digits it shows.": "Στην τηλεόρασή τους: Οικογενειακές φωτογραφίες > Ρυθμίσεις > Επιτρέψτε σε κάποιον να στέλνει φωτογραφίες. Πληκτρολογήστε τα έξι ψηφία που δείχνει.",
   "Redraw the whole TV screen on every change": "Επανασχεδίαση όλης της οθόνης TV σε κάθε αλλαγή",
   "Off by default: the TV screen only redraws when something on it changed, so the remote answers faster. Turn it on if the guide, the preview or the tabs keep showing something old, and send us a log. Applies at once. This device only.": "Ανενεργό από προεπιλογή: η οθόνη TV επανασχεδιάζεται μόνο όταν κάτι σε αυτήν άλλαξε, ώστε το τηλεχειριστήριο να αποκρίνεται πιο γρήγορα. Ενεργοποιήστε το αν ο οδηγός, η προεπισκόπηση ή οι καρτέλες συνεχίζουν να δείχνουν κάτι παλιό και στείλτε μας ένα αρχείο καταγραφής. Εφαρμόζεται αμέσως. Μόνο σε αυτήν τη συσκευή.",
+  // Setup walkthrough: the looks and the guide.
+  "Pick your look":
+      "Διαλέξτε την εμφάνισή σας",
+  "Each one dresses the whole app, and the screen changes as you pick. You can switch any time: Settings > Appearance > Theme.":
+      "Καθεμία ντύνει όλη την εφαρμογή και η οθόνη αλλάζει καθώς διαλέγετε. Μπορείτε να αλλάξετε όποτε θέλετε: Ρυθμίσεις > Εμφάνιση > Θέμα.",
+  "Black, with outlines in your colour.":
+      "Μαύρο, με περιγράμματα στο χρώμα σας.",
+  "A night sky with golden stars, and now and then a shooting star.":
+      "Νυχτερινός ουρανός με χρυσά αστέρια και πού και πού ένα πεφταστέρι.",
+  "Frosted glass over a soft glow in your colours.":
+      "Παγωμένο γυαλί πάνω από μια απαλή λάμψη στα χρώματά σας.",
+  "Thin lines and big type, with a light that runs to what you are on.":
+      "Λεπτές γραμμές και μεγάλα γράμματα, με ένα φως που τρέχει ως το επιλεγμένο στοιχείο.",
+  "A desert at night: what you are on is a strip of sand, and the wind takes its end.":
+      "Μια έρημος τη νύχτα: το επιλεγμένο στοιχείο είναι μια λωρίδα άμμου και ο άνεμος παίρνει την άκρη της.",
+  "How should the guide look?":
+      "Πώς θέλετε τον οδηγό;",
+  "Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
+      "Οι συμπαγείς γραμμές χωρούν περισσότερα κανάλια. Αυτό που βλέπετε μπορεί να παίζει σε μικρή εικόνα πάνω από τον οδηγό ή να γεμίζει την οθόνη πίσω του.",
+  "Normal rows":
+      "Κανονικές γραμμές",
+  "Compact rows":
+      "Συμπαγείς γραμμές",
+  "A desert at night, behind every page.":
+      "Μια έρημος τη νύχτα, πίσω από κάθε σελίδα.",
+  "Small picture":
+      "Μικρή εικόνα",
+  "Picture behind the guide":
+      "Εικόνα πίσω από τον οδηγό",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

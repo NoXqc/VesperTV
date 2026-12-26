@@ -62,6 +62,11 @@ const Map<String, String> kEs = {
   "Compact guide": "Guía compacta",
   "Shorter Timeline rows so more channels fit in the same space.":
       "Filas más cortas en la línea de tiempo para ver más canales.",
+  // The Live guide over the player (2026-12-24).
+  "Fade the guide into the picture":
+      "Fundir la guía con la imagen",
+  "The channel list and the details fade softly into the picture instead of sitting in dark boxes. Just for this profile.":
+      "La lista de canales y los detalles se funden suavemente con la imagen en lugar de estar en recuadros oscuros. Solo para este perfil.",
   "Preview on highlight": "Vista previa al resaltar",
   "The channel you stop on plays in the preview and in Home's mini player, without pressing OK. OK again opens it full screen.":
       "El canal en el que te detienes se reproduce en la vista previa y en el minirreproductor de Inicio, sin pulsar OK. OK otra vez lo abre en pantalla completa.",
@@ -1981,6 +1986,7 @@ const Map<String, String> kEs = {
   "Watch live": "Ver en directo",
   "Play from the start": "Reproducir desde el principio",
   "What has been recorded so far": "Lo grabado hasta ahora",
+  "Keeps going while it records": "Sigue mientras se graba",
   "Stop recording": "Detener la grabación",
   "Keeps what has been recorded": "Conserva lo grabado",
   "Cancel recording": "Cancelar la grabación",
@@ -3381,6 +3387,46 @@ const Map<String, String> kEs = {
       "VesperTV tiene que estar abierto entonces (minimizado vale).",
   // Series recording (2026-11-10).
   "Record this show": "Grabar este programa",
+  "Record now": "Grabar ahora",
+  "With the extra minutes: {from} - {to}":
+      "Con los minutos extra: {from} - {to}",
+  "Save the rest": "Guardar el resto",
+  "Saving from catch-up": "Grabando desde el diferido",
+  "Saving {title} from the catch-up. It shows in Recordings.":
+      "{title} se graba desde el diferido. Aparece en Grabaciones.",
+  "Saving {title} from the catch-up. It shows in Downloads.":
+      "{title} se graba desde el diferido. Aparece en Descargas.",
+  "{title} is set for {when}. It shows in Recordings.":
+      "{title}: programado para {when}. Aparece en Grabaciones.",
+  "{title} is set for {when}. It shows in Downloads.":
+      "{title}: programado para {when}. Aparece en Descargas.",
+  "Already recorded. It shows in Recordings.":
+      "Ya está grabado. Aparece en Grabaciones.",
+  "Already recorded. It shows in Downloads.":
+      "Ya está grabado. Aparece en Descargas.",
+  "It is saved from the channel's catch-up over one connection to your provider. On an account with only one, it waits while you watch and carries on after.":
+      "Se guarda desde el diferido del canal con una conexión a tu proveedor. Si tu cuenta solo tiene una, espera mientras ves la tele y sigue después.",
+  "The beginning already left the catch-up: the recording starts at {time}.":
+      "El principio ya no está en el diferido: la grabación empieza a las {time}.",
+  "In the catch-up until {when}": "En el diferido hasta {when}",
+  "This show is still on. It can be recorded once it has ended.":
+      "Este programa aún se está emitiendo. Se podrá grabar cuando termine.",
+  "Catch-up  ·  OK to watch from the start  ·  Hold OK to record":
+      "Diferido  ·  OK para ver desde el principio  ·  Mantén OK para grabar",
+  "Hold OK to record what the catch-up still has":
+      "Mantén OK para grabar lo que aún queda en el diferido",
+  "Waits for WireGuard": "Espera a WireGuard",
+  "{m} min missing": "Faltan {m} min",
+  "{m} min are missing: the catch-up did not have them.":
+      "Faltan {m} min: el diferido no los tenía.",
+  "This channel's catch-up can't be saved.":
+      "El diferido de este canal no se puede guardar.",
+  "Recording size cap reached":
+      "Se alcanzó el límite de espacio para grabaciones",
+  "Storage almost full": "Almacenamiento casi lleno",
+  "The provider refused the recording (HTTP {code})":
+      "El proveedor rechazó la grabación (HTTP {code})",
+  "The connection was cut.": "Se cortó la conexión.",
   "Record series…": "Grabar la serie…",
   "Record series": "Grabar la serie",
   "Every showing of {title} on this channel":
@@ -3615,6 +3661,27 @@ const Map<String, String> kEs = {
   "Player bar": "Barra del reproductor",
   "Back to the guide": "Volver a la guía",
   "Nothing": "Nada",
+  // Keyboard skips and keys (computers).
+  "Back 1 minute": "Atrás 1 minuto",
+  "Ahead 1 minute": "Adelante 1 minuto",
+  "Back 10 minutes": "Atrás 10 minutos",
+  "Ahead 10 minutes": "Adelante 10 minutos",
+  "Up / Down keys": "Teclas Arriba / Abajo",
+  "How far the Up and Down arrows jump in a movie, an episode or a recording. Left and Right follow Skip buttons above. On a live channel, Up and Down change the channel.":
+      "Cuánto saltan las flechas Arriba y Abajo en una película, un episodio o una grabación. Izquierda y Derecha siguen los Botones de salto de arriba. En un canal en directo, Arriba y Abajo cambian de canal.",
+  "Page Up / Page Down keys": "Teclas Re Pág / Av Pág",
+  "How far Page Up and Page Down jump in a movie, an episode or a recording. On a live channel, they change the channel.":
+      "Cuánto saltan Re Pág y Av Pág en una película, un episodio o una grabación. En un canal en directo, cambian de canal.",
+  "Keyboard and remote buttons": "Botones del teclado y del mando",
+  "Give keys and buttons a job": "Da una función a teclas y botones",
+  "Press a key on your keyboard or a button on your remote, then choose what a short press and a hold do: skip 1 or 10 minutes, open the sources or the guide, change the audio track, record... For this profile on this device.":
+      "Pulsa una tecla del teclado o un botón del mando y elige qué hacen una pulsación corta y una larga: saltar 1 o 10 minutos, abrir las fuentes o la guía, cambiar la pista de audio, grabar... Para este perfil en este dispositivo.",
+  "Give keys on your keyboard, or your remote's spare buttons, a job in {app}: a short press and a hold each. They work while {app} is open, for this profile on this device.":
+      "Da una función en {app} a teclas de tu teclado o a los botones libres de tu mando: una pulsación corta y una larga cada uno. Funcionan mientras {app} está abierto, para este perfil en este dispositivo.",
+  "Press the key or button now...": "Pulsa ahora la tecla o el botón...",
+  "Add a key or button": "Añadir una tecla o un botón",
+  "Enter, Esc and the arrows keep their jobs (Settings > Playback sets how far they skip). A key set here only does what you set: a hold you leave on Nothing does nothing.":
+      "Intro, Esc y las flechas mantienen su función (Ajustes > Reproducción fija cuánto saltan). Una tecla configurada aquí solo hace lo que elijas: una pulsación larga en Nada no hace nada.",
   "Fast forward": "Avance rápido",
   "Rewind": "Retroceso",
   "Last": "Último",
@@ -3695,6 +3762,12 @@ const Map<String, String> kEs = {
       "Una app de IA quiere desvincular {count} canales de la guía de TV.",
   "An AI app wants to undo its TV guide change.":
       "Una app de IA quiere deshacer su cambio en la guía de TV.",
+  "Player photos": "Fotos de los jugadores",
+  "In the bottom middle of the screen: who scored and who assisted, with their pictures. Hockey and American football have photos, soccer mostly the player's shirt. They come with the scorer's name, up to half a minute after the goal.":
+      "Abajo, en el centro de la pantalla: quién marcó y quién asistió, con su foto. El hockey y el fútbol americano tienen fotos; el fútbol, casi siempre la camiseta del jugador. Llegan con el nombre del goleador, hasta medio minuto después del gol.",
+  "Own goal": "Gol en propia puerta",
+  "Assist": "Asistencia",
+  "Pass": "Pase",
   "Goals alert delay": "Retraso de la alerta de goles",
   "Wait before showing a goal, so the popup doesn't come before you see it. Streams in HLS often run 20 to 30 seconds behind. Saved for this viewer.":
       "Esperar antes de mostrar un gol, para que el aviso no llegue antes de verlo. Las emisiones en HLS suelen ir de 20 a 30 segundos por detrás. Se guarda para este perfil.",
@@ -5320,8 +5393,10 @@ const Map<String, String> kEs = {
       "Opcional: tus Selecciones rápidas, listas y biblioteca",
   "Sound, equalizer and what plays next":
       "Sonido, ecualizador y qué suena después",
-  "Glass, the bars and Now playing":
-      "Cristal, barras y Reproduciendo ahora",
+  "Theme, glass, the bars and Now playing":
+      "Tema, cristal, barras y Reproduciendo ahora",
+  "Theme and Now playing":
+      "Tema y Reproduciendo ahora",
   "What V-Musik keeps, and cleaning up":
       "Lo que guarda V-Musik y cómo limpiarlo",
   "App":
@@ -5364,6 +5439,45 @@ const Map<String, String> kEs = {
       "El fondo detrás de la canción",
   "Background":
       "Fondo",
+  'Rear screen': 'Pantalla trasera',
+  'The small screen on the back of this phone':
+      'La pantalla pequeña en la parte de atrás de este teléfono',
+  'Show the song on the rear screen':
+      'Mostrar la canción en la pantalla trasera',
+  'While music plays: the cover, the lyrics and the buttons. It can only open while the phone is unlocked. Swipe up on it to close it.':
+      'Mientras suena la música: la portada, la letra y los botones. Solo puede abrirse con el teléfono desbloqueado. Deslízala hacia arriba para cerrarla.',
+  'Also when the phone is locked':
+      'También con el teléfono bloqueado',
+  'Wake the rear screen to change the song without unlocking the phone. Android must allow "Display over other apps" for VesperTV.':
+      'Enciende la pantalla trasera para cambiar de canción sin desbloquear el teléfono. Android debe permitir a VesperTV «Mostrar sobre otras aplicaciones».',
+  'Until then the song leaves the rear screen when the phone locks.':
+      'Hasta entonces la canción desaparece de la pantalla trasera cuando se bloquea el teléfono.',
+  'Keep it lit while music plays':
+      'Mantenerla encendida mientras suena la música',
+  'After the power button the rear screen goes dark for a second, then the song comes back. It goes dark when you pause. Uses more battery.':
+      'Tras pulsar el botón de encendido, la pantalla trasera se apaga un segundo y la canción vuelve. Se apaga al poner pausa. Gasta más batería.',
+  // V-Musik on VesperTV's own look (2026-12-25).
+  "The background behind V-Musik's pages":
+      "El fondo de las páginas de V-Musik",
+  "Use VesperTV theme":
+      "Usar el tema de VesperTV",
+  "The look you picked in Settings > Appearance > Theme, instead of plain black.":
+      "El estilo que elegiste en Ajustes > Apariencia > Tema, en lugar del negro liso.",
+  "VesperTV theme":
+      "Tema de VesperTV",
+  'Send to rear screen':
+      'Enviar a la pantalla trasera',
+  'Take off the rear screen':
+      'Quitar de la pantalla trasera',
+  "The same button is in V-Musik's player. The song stays there until you take it off, also with the first switch off.":
+      'El mismo botón está en el reproductor de V-Musik. La canción se queda ahí hasta que la quites, también con el primer ajuste desactivado.',
+  'Look at the back of the phone.':
+      'Mira la parte de atrás del teléfono.',
+  'Play a song first.': 'Primero reproduce una canción.',
+  "This phone didn't let V-Musik open on its rear screen.":
+      'Este teléfono no dejó que V-Musik se abriera en su pantalla trasera.',
+  'Previous song': 'Canción anterior',
+  'Next song': 'Canción siguiente',
   "The cover's colours":
       "Los colores de la carátula",
   "Lighter":
@@ -5640,6 +5754,12 @@ const Map<String, String> kEs = {
   "From {phone}: {title}": "De {phone}: {title}",
   "{phone} sent {title}: not on this TV":
       "{phone} envió {title}: no está en esta TV",
+  "{phone} sent {title}: not on this TV. If it's new, run {update} here.":
+      "{phone} envió {title}: no está en esta TV. Si es nuevo, usa «{update}» aquí.",
+  "{tv} doesn't have this. If it's new, run {update} on the TV, then try again.":
+      "{tv} no tiene esto. Si es nuevo, usa «{update}» en la TV e inténtalo de nuevo.",
+  "{tv} hasn't answered yet. Look at the TV.":
+      "{tv} aún no ha respondido. Mira la TV.",
   "Phones can send what to play here":
       "Los teléfonos pueden enviar qué reproducir aquí",
   "A phone with VesperTV on the same Wi-Fi asks once: OK on this screen allows it. Your devices linked with Sync work from anywhere. Only while VesperTV is open.":
@@ -6746,6 +6866,9 @@ const Map<String, String> kEs = {
   "The own {part} of {device} will be replaced by the synced one.": "Lo que {device} tiene en «{part}» se sustituirá por la versión sincronizada.",
   "At least one profile stays on {device}.": "Al menos un perfil se queda en {device}.",
   "Make this the mother ship": "Convertir en nave nodriza",
+  "Stop being the mother ship": "Dejar de ser la nave nodriza",
+  "Each device then changes its own choices again.": "Cada dispositivo vuelve a cambiar sus propias elecciones.",
+  "No device is the mother ship after this. Devices you locked are unlocked and can change their own choices again. What each device syncs now stays the same.": "Después de esto, ningún dispositivo es la nave nodriza. Los dispositivos que bloqueaste se desbloquean y pueden volver a cambiar sus elecciones. Lo que cada dispositivo sincroniza ahora no cambia.",
   "The mother ship can change what every device syncs and lock it. Each device can still change its own unless it is locked.": "La nave nodriza puede cambiar lo que sincroniza cada dispositivo y bloquearlo. Cada dispositivo aún puede cambiar lo suyo, salvo que esté bloqueado.",
   "What this device syncs": "Qué sincroniza este dispositivo",
   "What {device} syncs": "Qué sincroniza {device}",
@@ -7245,8 +7368,22 @@ const Map<String, String> kEs = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Filamento",
-  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Vesper theme off. Just for this profile.":
-      "Líneas finas y letras grandes en lugar de recuadros, sobre negro o un rojo, verde o azul muy oscuro. Cuando el mando descansa, una chispa recorre las líneas hasta donde estás. Para televisores y ordenadores. Desactiva Tema escarchado, Negro OLED y Tema Vesper. Solo para este perfil.",
+  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.":
+      "Líneas finas y letras grandes en lugar de recuadros, sobre negro o un rojo, verde o azul muy oscuro. Cuando el mando descansa, una chispa recorre las líneas hasta donde estás. Para televisores y ordenadores. Desactiva los demás aspectos. Solo para este perfil.",
+  "Dunes":
+      "Dunas",
+  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile.":
+      "Un desierto de noche: lo que tienes seleccionado es una franja de arena ondulada y, cuando el mando descansa, el viento se lleva su extremo. Elige el color de la arena. Para televisores y ordenadores. Desactiva los demás aspectos. Solo para este perfil.",
+  "Dunes off":
+      "Desactivado",
+  "Night, tan sand":
+      "Noche, arena dorada",
+  "Night, blue sand":
+      "Noche, arena azul",
+  "Night, white sand":
+      "Noche, arena blanca",
+  "Black sun, white sand":
+      "Sol negro, arena blanca",
   "Filament off":
       "Desactivado",
   "Oxblood (very dark red)":
@@ -7271,8 +7408,8 @@ const Map<String, String> kEs = {
       "Tema Vesper",
   "Deep blue":
       "Azul profundo",
-  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns Frost theme, OLED black and Filament off. Just for this profile.":
-      "El aspecto original bajo un cielo nocturno con estrellas doradas y, de vez en cuando, una estrella fugaz: negro puro, rojo muy oscuro, verde muy oscuro o azul profundo. Desactiva Tema escarchado, Negro OLED y Filamento. Solo para este perfil.",
+  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.":
+      "El aspecto original bajo un cielo nocturno con estrellas doradas y, de vez en cuando, una estrella fugaz: negro puro, rojo muy oscuro, verde muy oscuro o azul profundo. Desactiva los demás aspectos. Solo para este perfil.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "ESPN también rechazó el asistente VPN: en tu app de VPN, deja VesperTV VPN helper fuera del VPN (túnel dividido).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
@@ -7560,7 +7697,60 @@ const Map<String, String> kEs = {
   "It hasn't arrived everywhere yet.": "Todavía no ha llegado a todos los sitios.",
   "Keep sending": "Seguir enviando",
   "Don't send it": "No enviarla",
-  "Send a photo": "Enviar una foto",
+  // Family photos: many at once (from a phone's browser, and from VesperTV on a phone).
+  "Add photos to {tv}": "Añadir fotos a {tv}",
+  "They go straight from this phone to the TV over your Wi-Fi and are saved nowhere else. Location and camera details are removed first.": "Van directas de este teléfono a la TV por tu Wi-Fi y no se guardan en ningún otro sitio. Antes se quitan la ubicación y los datos de la cámara.",
+  "As many as you like at once": "Todas las que quieras a la vez",
+  "{n} photo chosen": "{n} foto elegida",
+  "{n} photos chosen": "{n} fotos elegidas",
+  "Older photos stay where they are. You can make more room on the TV.": "Las fotos más antiguas se quedan donde están. Puedes hacer más espacio en la TV.",
+  "Send {n} photo": "Enviar {n} foto",
+  "Send {n} photos": "Enviar {n} fotos",
+  "Send only the first one": "Enviar solo la primera",
+  "Send only the first {n}": "Enviar solo las {n} primeras",
+  "Keep this page open until they are all there.": "Deja esta página abierta hasta que estén todas allí.",
+  "The TV doesn't answer. Trying again…": "La TV no responde. Intentándolo de nuevo…",
+  "{n} photo is on the TV": "{n} foto está en la TV",
+  "{n} photos are on the TV": "{n} fotos están en la TV",
+  "This browser can't read these:": "Este navegador no puede leer estas:",
+  "Photos saved as JPEG work.": "Las fotos guardadas como JPEG funcionan.",
+  "The TV couldn't save these:": "La TV no pudo guardar estas:",
+  "{n} photo didn't arrive:": "{n} foto no llegó:",
+  "{n} photos didn't arrive:": "{n} fotos no llegaron:",
+  "Check that this phone is on the same Wi-Fi as the TV.": "Comprueba que este teléfono esté en el mismo Wi-Fi que la TV.",
+  "Scan the new code on the TV to go on.": "Escanea el código nuevo en la TV para seguir.",
+  "Choose more photos": "Elegir más fotos",
+  "This TV is low on storage.": "A esta TV le queda poco almacenamiento.",
+  "Room for {n} more photo on this TV": "Cabe {n} foto más en esta TV",
+  "Room for {n} more photos on this TV": "Caben {n} fotos más en esta TV",
+  "The album on this TV is full.": "El álbum de esta TV está lleno.",
+  "Make room for up to {n} photos": "Hacer sitio para hasta {n} fotos",
+  "Photos are still coming in": "Todavía están llegando fotos",
+  "Leaving this page ends the code: the ones that are not here yet stay on the phone.": "Al salir de esta página el código caduca: las que aún no están aquí se quedan en el teléfono.",
+  "Stay here": "Quedarse aquí",
+  "Add pictures from phone": "Añadir desde el teléfono",
+  "Pick as many photos as you like and tap Send.": "Elige todas las fotos que quieras y toca Enviar.",
+  "They land in the album on this TV and are saved nowhere else. The phone needs no VesperTV.": "Llegan al álbum de esta TV y no se guardan en ningún otro sitio. El teléfono no necesita VesperTV.",
+  "The phone has stopped sending. Its page has to stay open, on the same Wi-Fi.": "El teléfono ha dejado de enviar. Su página debe seguir abierta, en el mismo Wi-Fi.",
+  "Page does not open on the phone? A VPN on this TV can block it: turn the VPN off while you send the photos.": "¿La página no se abre en el teléfono? Una VPN en esta TV puede bloquearla: desactiva la VPN mientras envías las fotos.",
+  "{n} photo is on this TV now": "{n} foto ya está en esta TV",
+  "{n} photos are on this TV now": "{n} fotos ya están en esta TV",
+  "{n} more is on its way": "{n} más está en camino",
+  "{n} more are on their way": "{n} más están en camino",
+  "{n} photo couldn't be added. The phone shows which one.": "No se pudo añadir {n} foto. El teléfono muestra cuál.",
+  "{n} photos couldn't be added. The phone shows which ones.": "No se pudieron añadir {n} fotos. El teléfono muestra cuáles.",
+  "Shows a QR code. Any phone on the same Wi-Fi opens it and picks many photos at once, with or without VesperTV on it.": "Muestra un código QR. Cualquier teléfono en el mismo Wi-Fi lo abre y elige muchas fotos a la vez, con o sin VesperTV.",
+  "{tv}: the album there is full": "{tv}: el álbum allí está lleno",
+  "Send all {n}": "Enviar las {n}",
+  "Send photos": "Enviar fotos",
+  "Up to {n} at once": "Hasta {n} a la vez",
+  "{tv}: {n} hearts came back": "{tv}: volvieron {n} corazones",
+  "{tv}: {n} more photo fits there": "{tv}: cabe {n} foto más allí",
+  "{tv}: {n} more photos fit there": "{tv}: caben {n} fotos más allí",
+  "To send all of them, the oldest photo without a heart leaves that TV for good.": "Para enviarlas todas, la foto más antigua sin corazón sale de esa TV para siempre.",
+  "To send all of them, the {n} oldest photos without a heart leave that TV for good.": "Para enviarlas todas, las {n} fotos más antiguas sin corazón salen de esa TV para siempre.",
+  "{n} photo": "{n} foto",
+  "{n} photos": "{n} fotos",
   "Choose photos": "Elegir fotos",
   "A few words, if you like": "Unas palabras, si quieres",
   "Which TV?": "¿Qué TV?",
@@ -7595,6 +7785,35 @@ const Map<String, String> kEs = {
   "On their TV: Family photos > Settings > Let someone send photos. Type the six digits it shows.": "En su TV: Fotos de familia > Ajustes > Dejar que alguien envíe fotos. Escribe los seis dígitos que muestra.",
   "Redraw the whole TV screen on every change": "Redibujar toda la pantalla de TV con cada cambio",
   "Off by default: the TV screen only redraws when something on it changed, so the remote answers faster. Turn it on if the guide, the preview or the tabs keep showing something old, and send us a log. Applies at once. This device only.": "Desactivado por defecto: la pantalla de TV solo se redibuja cuando algo en ella ha cambiado, para que el mando responda más rápido. Actívalo si la guía, la vista previa o las pestañas siguen mostrando algo antiguo, y envíanos un registro. Se aplica al instante. Solo en este dispositivo.",
+  // Setup walkthrough: the looks and the guide.
+  "Pick your look":
+      "Elige tu estilo",
+  "Each one dresses the whole app, and the screen changes as you pick. You can switch any time: Settings > Appearance > Theme.":
+      "Cada uno viste toda la aplicación, y la pantalla cambia al elegir. Puedes cambiarlo cuando quieras: Ajustes > Apariencia > Tema.",
+  "Black, with outlines in your colour.":
+      "Negro, con contornos en tu color.",
+  "A night sky with golden stars, and now and then a shooting star.":
+      "Un cielo nocturno con estrellas doradas y, de vez en cuando, una estrella fugaz.",
+  "Frosted glass over a soft glow in your colours.":
+      "Cristal esmerilado sobre un suave resplandor en tus colores.",
+  "Thin lines and big type, with a light that runs to what you are on.":
+      "Líneas finas y letras grandes, con una luz que corre hasta el elemento elegido.",
+  "A desert at night: what you are on is a strip of sand, and the wind takes its end.":
+      "Un desierto de noche: el elemento elegido es una franja de arena y el viento se lleva su extremo.",
+  "How should the guide look?":
+      "¿Cómo quieres ver la guía?",
+  "Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
+      "Las filas compactas muestran más canales. Lo que ves puede reproducirse en una imagen pequeña encima de la guía o llenar la pantalla detrás de ella.",
+  "Normal rows":
+      "Filas normales",
+  "Compact rows":
+      "Filas compactas",
+  "A desert at night, behind every page.":
+      "Un desierto de noche, detrás de cada página.",
+  "Small picture":
+      "Imagen pequeña",
+  "Picture behind the guide":
+      "Imagen detrás de la guía",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

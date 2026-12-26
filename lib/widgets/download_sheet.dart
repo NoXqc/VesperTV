@@ -58,6 +58,19 @@ String downloadStartLabel(DateTime at, DateTime now) {
       : tr('Tomorrow at {time}', {'time': time});
 }
 
+/// "Change the time", under a start time the remote's Left / Right move. The
+/// strings begin with ◀ ▶, which Android draws as orange emoji (owner,
+/// 2026-10-18): [changeTimeArrows] are the arrows.
+String changeTimeHint() {
+  final text = tr('◀ ▶ change the time').replaceFirst('◀ ▶', '').trim();
+  return text[0].toUpperCase() + text.substring(1);
+}
+
+const Widget changeTimeArrows = Row(mainAxisSize: MainAxisSize.min, children: [
+  Icon(Icons.chevron_left),
+  Icon(Icons.chevron_right),
+]);
+
 /// The sheet before a download: what it costs (a provider connection,
 /// Wi-Fi), the advice to download overnight with the time (Left / Right
 /// change it), Download now and Cancel. Then queues [items]. True when
@@ -245,10 +258,10 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                 icon: Icons.nightlight_round,
                 title: downloadStartLabel(start, DateTime.now()),
                 subtitle: television
-                    ? tr('◀ ▶ change the time')
+                    ? changeTimeHint()
                     : tr('Tap the arrows to change the time'),
                 trailing: television
-                    ? null
+                    ? changeTimeArrows
                     : Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(
                             icon: const Icon(Icons.chevron_left),

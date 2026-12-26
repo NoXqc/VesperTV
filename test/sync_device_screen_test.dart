@@ -4,6 +4,7 @@
 // Settings > Sync > What this device syncs / Devices on this sync > a device.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/screens/settings/sync_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
@@ -24,6 +25,7 @@ class _FakeSync extends CloudSyncService {
   String? ship;
   bool locked = false;
   int shipTaken = 0;
+  int shipStopped = 0;
 
   @override
   String? get ownSlot => 'me';
@@ -54,6 +56,13 @@ class _FakeSync extends CloudSyncService {
   Future<void> makeMothership() async {
     shipTaken++;
     ship = 'me';
+    notifyListeners();
+  }
+
+  @override
+  Future<void> stopMothership() async {
+    shipStopped++;
+    ship = null;
     notifyListeners();
   }
 }
@@ -172,5 +181,92 @@ void main() {
     await tester.pumpAndSettle();
     expect(sync.shipTaken, 1);
     expect(find.text('This device is the mother ship'), findsOneWidget);
+  });
+
+  /// The row for being the mother ship has the remote.
+  bool shipRowFocused(WidgetTester tester) =>
+      tester
+          .widget<TvMenuTile>(find.byKey(const ValueKey('sync-mothership')))
+          .focusNode
+          ?.hasFocus ??
+      false;
+
+  Future<void> ok(WidgetTester tester) async {
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('and stop, with the remote: asked first, Cancel changes nothing',
+      (tester) async {
+    final sync = await pump(
+        tester, const SyncDeviceScreen(slot: 'me', name: 'This device'));
+    sync.ship = 'me';
+    sync.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('Make this the mother ship'), findsNothing);
+    // Down from the last part.
+    tester
+        .widget<TvSwitchListTile>(find.byType(TvSwitchListTile).last)
+        .focusNode!
+        .requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(shipRowFocused(tester), isTrue);
+    await ok(tester);
+    expect(
+        find.textContaining('Devices you locked are unlocked'), findsOneWidget);
+    // Cancel has the remote.
+    await ok(tester);
+    expect(sync.shipStopped, 0);
+    expect(find.text('This device is the mother ship'), findsOneWidget);
+
+    await ok(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await ok(tester);
+    expect(sync.shipStopped, 1);
+    expect(find.text('This device is the mother ship'), findsNothing);
+    expect(find.text('Make this the mother ship'), findsOneWidget);
+    expect(shipRowFocused(tester), isTrue);
+  });
+
+  testWidgets('with a parental PIN, stopping asks it', (tester) async {
+    final sync = await pump(
+        tester, const SyncDeviceScreen(slot: 'me', name: 'This device'));
+    await tester.runAsync(() => tester
+        .element(find.byType(SyncDeviceScreen))
+        .read<ParentalPin>()
+        .setPin('1234'));
+    sync.ship = 'me';
+    sync.notifyListeners();
+    await tester.pumpAndSettle();
+    Future<void> toThePin() async {
+      final stop = find.byKey(const ValueKey('sync-mothership'));
+      await tester.ensureVisible(stop);
+      await tester.tap(stop);
+      await tester.pumpAndSettle();
+      await tester.tap(
+          find.widgetWithText(TvMenuTile, 'Stop being the mother ship').last);
+      await tester.pumpAndSettle();
+    }
+
+    await toThePin();
+    expect(sync.shipStopped, 0);
+    // Out of the PIN pad: still the mother ship.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(sync.shipStopped, 0);
+    expect(find.text('This device is the mother ship'), findsOneWidget);
+
+    await toThePin();
+    for (final d in ['1', '2', '3', '4']) {
+      await tester.tap(find.text(d).last);
+      await tester.pump();
+    }
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    expect(sync.shipStopped, 1);
   });
 }

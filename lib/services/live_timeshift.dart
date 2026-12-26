@@ -19,6 +19,7 @@ class TimeshiftState {
     this.wentBack,
     this.waitedMs = 0,
     this.heldMs = 0,
+    this.cleaned,
   });
 
   factory TimeshiftState.fromMap(Map<Object?, Object?> m) {
@@ -33,6 +34,7 @@ class TimeshiftState {
       note: m['note'] as String?,
       waitedMs: (m['waitedMs'] as num?)?.toInt() ?? 0,
       heldMs: (m['heldMs'] as num?)?.toInt() ?? 0,
+      cleaned: m['cleaned'] as String?,
     );
   }
 
@@ -70,10 +72,14 @@ class TimeshiftState {
   final bool? wentBack;
 
   /// Send log: how long this question waited, on Android's main thread, for
-  /// the thread that writes the copy; and that thread's longest write since
-  /// the question before (it holds the copy meanwhile).
+  /// the thread that writes the copy; and that thread's longest write to
+  /// storage since the question before (nobody waits for it).
   final int waitedMs;
   final int heldMs;
+
+  /// Send log: what the copy deleted of an earlier run's before it started,
+  /// and how long that took ("140 files in 90 ms"). With one answer only.
+  final String? cleaned;
 
   /// This state as [PlaybackService] follows it.
   TimeshiftState tracked(Duration ownDelay, {required bool wentBack}) =>
@@ -145,11 +151,8 @@ class LiveTimeshift {
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  /// Send log: what the last [arm] deleted of an earlier run's copy, and how
-  /// long that took ("140 files in 90 ms"). Null = nothing was left.
-  static String? cleaned;
-
-  /// Switches the copy on for [c]'s live channel. Null when on, else why not
+  /// Switches the copy on for [c]'s live channel: it starts as soon as the
+  /// box's storage is ready ([state] says when). Null = accepted, else why not
   /// (for Send log). [tile]: a Multiview screen in full screen (the native
   /// player keeps the copy to the main player otherwise).
   static Future<String?> arm(VideoPlayerHdrController c,
@@ -163,7 +166,6 @@ class LiveTimeshift {
         if (tile) 'tile': true,
       });
       if (r == null) return 'no answer';
-      cleaned = r['cleaned'] as String?;
       return r['on'] == true ? null : (r['reason'] as String? ?? 'off');
     } on MissingPluginException {
       return 'not in this player';

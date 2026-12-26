@@ -13,6 +13,7 @@ import '../services/external_player.dart';
 import '../services/remote_buttons.dart';
 import '../services/screen_saver_state.dart';
 import '../l10n/l10n.dart';
+import 'bottom_taken.dart';
 
 /// Replaces the earlier "Live Island" floating pill (see git history on
 /// the `backup/live-island-attempt` branch for that whole attempt) —
@@ -514,7 +515,13 @@ Widget resumePillPositioned(BuildContext context, Widget pill,
   return switch (LiveResumeHint.pillPlace.value) {
     'right' => Positioned(bottom: bottom, right: 24, child: body),
     'left' => Positioned(bottom: bottom, left: 24, child: body),
-    _ =>
-      Positioned(bottom: bottom, left: 0, right: 0, child: Center(child: body)),
+    _ => Positioned(
+        bottom: bottom,
+        left: 0,
+        right: 0,
+        child: Stack(alignment: Alignment.center, children: [
+          BottomTaken(bottom + 44),
+          body,
+        ])),
   };
 }

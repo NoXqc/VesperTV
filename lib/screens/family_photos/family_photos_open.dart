@@ -11,6 +11,7 @@ import '../../services/family_photos/family_album.dart';
 import '../../services/family_photos/family_photo.dart';
 import '../../services/family_photos/family_photo_settings.dart';
 import '../../services/viewer_profile_service.dart';
+import 'family_add_screen.dart';
 import 'family_album_screen.dart';
 import 'family_photo_settings_screen.dart';
 import 'family_photo_view.dart';
@@ -32,6 +33,9 @@ Route<void> _album(BuildContext context) => MaterialPageRoute<void>(
     builder: (context) => FamilyPhotos.keepsAlbum
         ? FamilyAlbumScreen(
             kids: _kids(context),
+            onAdd: FamilyPhotos.instance.door == null
+                ? null
+                : () => unawaited(openFamilyAdd(context)),
             onSettings: () => unawaited(_albumSettings(context)))
         : SendPhotoScreen(post: FamilyPhotos.instance.post!));
 
@@ -46,6 +50,14 @@ Future<void> _albumSettings(BuildContext album) async {
 Future<void> openFamilyPhotoSettings(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => const FamilyPhotoSettingsScreen()));
+
+/// Add pictures from phone: the QR code.
+Future<void> openFamilyAdd(BuildContext context) async {
+  final photos = FamilyPhotos.instance;
+  final door = photos.door;
+  if (door == null || !photos.takes) return;
+  await Navigator.of(context).push(FamilyAddScreen.route(door));
+}
 
 bool _kids(BuildContext context) =>
     context.read<ViewerProfileService?>()?.active.isRestricted ?? false;

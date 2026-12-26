@@ -16,6 +16,7 @@ import '../../services/music/music_library.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_taste.dart';
 import '../../widgets/tv_text_field_gate.dart';
+import 'music_ground.dart';
 import 'music_screen.dart' show MusicHoldKeys;
 import 'music_widgets.dart';
 
@@ -346,8 +347,7 @@ class _MusicPersonalizeState extends State<MusicPersonalizeScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) unawaited(_save());
       },
-      child: Scaffold(
-        backgroundColor: MusicStyle.background,
+      child: MusicScaffold(
         body: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

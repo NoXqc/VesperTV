@@ -1,7 +1,7 @@
 name: nox_iptv
 description: "VesperTV - an M3U/EPG IPTV player for Android phones, boxes, and Firesticks."
 publish_to: 'none'
-version: 1.0.78+1437
+version: 1.0.78+1453
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -153,6 +153,8 @@ flutter:
     # Add Playlist > File on a TV: the phone picks the playlist file and
     # sends it to the TV over Wi-Fi (PlaylistUploadServer).
     - assets/pair/upload.html
+    # The page a TV serves for Family photos > Add pictures from phone.
+    - assets/pair/photos.html
     - assets/editor/editor.html
     - assets/dashboard/dashboard.html
     # Vesper Remote on the web: the TV serves this page to the phones on its
@@ -164,10 +166,13 @@ flutter:
     # (docs/news-feeds.json) is merged over it once a day.
     - assets/news/news-feeds.json
     - assets/vesper_ai/phone.html
+    # Dunes's desert and sand (utils/dunes.dart; made by tools/dunes).
+    - assets/dunes/
   # Filament's own typefaces (utils/filament.dart), cut down to Latin; the
   # licences are beside them (SIL OFL). Vesper Mono is IBM Plex Mono under
   # another name: its licence reserves "Plex" for the untouched font. Other
   # scripts (Greek, Cyrillic, Arabic...) fall back to the system's font.
+  # Jost is Dunes's (utils/dunes.dart).
   fonts:
     - family: Anton
       fonts:
@@ -175,6 +180,9 @@ flutter:
     - family: Archivo
       fonts:
         - asset: assets/fonts/Archivo.ttf
+    - family: Jost
+      fonts:
+        - asset: assets/fonts/Jost.ttf
     - family: VesperMono
       fonts:
         - asset: assets/fonts/VesperMono.ttf

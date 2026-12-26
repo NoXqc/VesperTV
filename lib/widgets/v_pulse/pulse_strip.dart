@@ -427,11 +427,15 @@ class PulseEntrance extends StatefulWidget {
     super.key,
     required this.turn,
     required this.child,
+    this.fade = false,
   });
 
   /// When it rises, from the left; null = the entrance is over.
   final Duration? turn;
   final Widget child;
+
+  /// Fades in while it rises (the goals alert's players).
+  final bool fade;
 
   static const stagger = Duration(milliseconds: 110);
   static const rise = Duration(milliseconds: 320);
@@ -489,7 +493,10 @@ class _PulseEntranceState extends State<PulseEntrance>
               parent: rise ?? kAlwaysCompleteAnimation,
               curve: Curves.easeOutCubic)),
       // Not drawn before its turn: it showed under the screen's edge.
-      child: Opacity(opacity: _up ? 1 : 0, child: widget.child),
+      child: widget.fade
+          ? FadeTransition(
+              opacity: rise ?? kAlwaysCompleteAnimation, child: widget.child)
+          : Opacity(opacity: _up ? 1 : 0, child: widget.child),
     );
   }
 }

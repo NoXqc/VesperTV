@@ -324,6 +324,50 @@ void main() {
           own);
     });
 
+    test('no longer the mother ship: none is, and the locks go with it',
+        () async {
+      if (relay == null) return markTestSkipped('python not found');
+      await pair();
+      final own = phone.ownSlot!;
+      SyncDeviceChoice onBox(String slot) => SyncDeviceChoice.decode(
+          (box.values[entryKey(slot)] as Map)['v'] as String)!;
+      // A round that was already running leaves the last change for the next.
+      Future<void> until(bool Function() there) async {
+        for (var n = 0; n < 20 && !there(); n++) {
+          await phone.syncNow();
+          await box.engine.sync();
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      }
+
+      // Not the mother ship: nothing to stop.
+      await phone.setPartsOff(own, {SyncPart.music});
+      await phone.stopMothership();
+      expect(phone.choiceOf(own).off, {SyncPart.music});
+
+      await phone.makeMothership();
+      await phone.setPartsOff(box.slot, {SyncPart.history});
+      await phone.setProfilesHiddenOn(box.slot, {'kid'});
+      await phone.setLocked(box.slot, true);
+      await until(() =>
+          box.values.containsKey(entryKey(box.slot)) && onBox(box.slot).locked);
+      expect(onBox(box.slot).locked, isTrue);
+
+      await phone.stopMothership();
+      expect(phone.isMothership, isFalse);
+      expect(phone.mothership, isNull);
+      expect(phone.canEdit(own), isTrue);
+      expect(phone.canEdit(box.slot), isFalse);
+      await until(
+          () => !box.values.containsKey(AppConstants.keySyncMothership));
+      expect(box.values.containsKey(AppConstants.keySyncMothership), isFalse);
+      final there = onBox(box.slot);
+      expect(there.locked, isFalse, reason: 'nobody could unlock it later');
+      expect(there.off, {SyncPart.history}, reason: 'what it syncs stays');
+      expect(there.profilesHidden, {'kid'});
+      expect(onBox(own).off, {SyncPart.music});
+    });
+
     test(
         'Playlists off here: removing a playlist and the playlists-off list '
         'here deletes nothing on the box', () async {

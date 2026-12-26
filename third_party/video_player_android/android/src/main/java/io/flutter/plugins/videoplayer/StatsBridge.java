@@ -48,6 +48,7 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
     boolean thin = "setFrameThinning".equals(call.method);
     boolean rest = "setPictureRest".equals(call.method);
     boolean readAhead = "setReadAhead".equals(call.method);
+    boolean recording = "recordingLength".equals(call.method);
     boolean timeshift = "setTimeshift".equals(call.method)
         || "timeshiftJump".equals(call.method)
         || "timeshiftState".equals(call.method);
@@ -58,7 +59,7 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
       return;
     }
     if (!finite && !onDemand && !liveBuffer && !thin && !rest && !readAhead && !timeshift
-        && !"getStats".equals(call.method)) {
+        && !recording && !"getStats".equals(call.method)) {
       result.notImplemented();
       return;
     }
@@ -66,6 +67,20 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
     VideoPlayer player = idArg == null ? null : players.get(idArg.longValue());
     if (player == null) {
       result.error("no_player", "No player " + idArg, null);
+      return;
+    }
+    if (recording) {
+      // A recording watched while it still records (GrowingRecording); null for anything else.
+      GrowingRecording g = player.growing();
+      if (g == null) {
+        result.success(null);
+        return;
+      }
+      Map<String, Object> r = new HashMap<>();
+      // In this order: a length read before it said "ended" may not be the whole one.
+      r.put("growing", g.isGrowing());
+      r.put("ms", g.availableMs());
+      result.success(r);
       return;
     }
     if (thin) {
@@ -114,9 +129,6 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
         Map<String, Object> r = new HashMap<>();
         r.put("on", why == null);
         if (why != null) r.put("reason", why);
-        Timeshift copy = player.timeshift();
-        String cleaned = why != null || copy == null ? null : copy.cleaned();
-        if (cleaned != null) r.put("cleaned", cleaned);
         result.success(r);
       } else if ("timeshiftJump".equals(call.method)) {
         Number ms = call.argument("deltaMs");

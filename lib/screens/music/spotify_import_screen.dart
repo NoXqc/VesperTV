@@ -18,6 +18,7 @@ import '../../services/music/spotify_export.dart';
 import '../../services/music/spotify_file_server.dart';
 import '../../services/music/spotify_library_import.dart';
 import '../../services/music/ytm_account.dart';
+import 'music_ground.dart';
 import 'music_menus.dart' show importFromSpotify;
 import 'music_settings_screen.dart' show openMusicAccount;
 import 'music_widgets.dart';
@@ -34,7 +35,7 @@ Future<void> openSpotifyImport(BuildContext context) =>
 bool _tvOf(BuildContext context) =>
     context.read<AppPreferences?>()?.isTelevision ?? false;
 
-/// A page of V-Musik's import: black, a title, centred on a wide screen.
+/// A page of V-Musik's import: a title, centred on a wide screen.
 class _Page extends StatelessWidget {
   const _Page({required this.title, required this.children});
 
@@ -42,13 +43,8 @@ class _Page extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: MusicStyle.background,
-        appBar: AppBar(
-          backgroundColor: MusicStyle.background,
-          foregroundColor: Colors.white,
-          title: Text(title),
-        ),
+  Widget build(BuildContext context) => MusicScaffold(
+        title: title,
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),

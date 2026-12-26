@@ -43,7 +43,7 @@ public final class PlatformViewExoPlayerEventListener extends ExoPlayerEventList
     if (videoFormat == null) {
       // VesperTV: audio-only stream (a radio channel). Unplayable video never gets here, see
       // ExoPlayerEventListener.sendInitializedOrReportUnplayable.
-      events.onInitialized(0, 0, exoPlayer.getDuration(), RotationDegrees.ROTATE_0.getDegrees());
+      events.onInitialized(0, 0, shownDurationMs(), RotationDegrees.ROTATE_0.getDegrees());
       return;
     }
     RotationDegrees rotationCorrection = RotationDegrees.fromDegrees(videoFormat.rotationDegrees);
@@ -71,6 +71,6 @@ public final class PlatformViewExoPlayerEventListener extends ExoPlayerEventList
       rotationCorrection = RotationDegrees.fromDegrees(0);
     }
 
-    events.onInitialized(width, height, exoPlayer.getDuration(), rotationCorrection.getDegrees());
+    events.onInitialized(width, height, shownDurationMs(), rotationCorrection.getDegrees());
   }
 }

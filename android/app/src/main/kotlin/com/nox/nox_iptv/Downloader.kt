@@ -81,12 +81,18 @@ object DownloadPolicy {
         return r
     }
 
-    /** Why [d] must wait (a note for the Recordings tab), or null. */
+    /**
+     * Why [d] must wait (a note for the Recordings tab), or null. On one account a programme saved
+     * from catch-up goes before a movie: it leaves the archive one day, a movie doesn't.
+     */
     fun blocked(d: Download): String? {
         if (d.account.isEmpty()) return null
         val limit = if (d.maxConnections > 0) d.maxConnections else 1
         val used = (streams[d.account] ?: 0) +
-            RecorderService.active.values.count { it.account == d.account }
+            RecorderService.active.values.count { it.account == d.account } +
+            RecorderService.downloads.values.count {
+                it.saving != d.saving && it.account == d.account && it.wantsConnection
+            }
         return if (used >= limit) "connection" else null
     }
 }
@@ -97,8 +103,10 @@ object DownloadPolicy {
  * drop, a pause or a reboot. Runs on its own thread; downloads go one at a
  * time ([RecorderService.turnOf]). State goes to [statusPath] like a
  * recording's: queued / downloading / paused / done / stopped / failed.
+ *
+ * [CatchupSave] is one too: a past programme from catch-up.
  */
-class Download(
+open class Download(
     private val context: Context,
     item: JSONObject,
     private val onChange: (Download) -> Unit,
@@ -113,17 +121,22 @@ class Download(
     val maxConnections: Int = item.optInt("maxConnections", 1)
     val durationSec: Long = item.optLong("durationSec", 0L)
     val startAt: Long = item.optLong("startAt", 0L)
-    private val minFreeBytes = item.optLong("minFreeBytes", 1L shl 30)
-    private val maxBytes = item.optLong("maxBytes", 0L)
-    private val headers: Map<String, String> = item.optJSONObject("headers")?.let { h ->
-        h.keys().asSequence().associateWith { h.optString(it) }
-    } ?: emptyMap()
+    protected val minFreeBytes = item.optLong("minFreeBytes", 1L shl 30)
+    protected val maxBytes = item.optLong("maxBytes", 0L)
+    @Volatile protected var headers: Map<String, String> = headersOf(item)
 
     /** Title, poster… written beside a finished file in the network folder. */
     private val details: String? = item.optString("details", "").ifEmpty { null }
 
     /** Copying a file from the network folder to this device. */
     val fromNetwork = NetworkFolder.isSmb(url)
+
+    /** A past programme from catch-up ([CatchupSave]), not a movie's file. */
+    open val saving: Boolean get() = false
+
+    /** It downloads now; a save waiting for its connection counts too ([DownloadPolicy.blocked]). */
+    val wantsConnection: Boolean
+        get() = if (saving) !finished && note != "queue" && note != "tunnel" else state == "downloading"
 
     @Volatile var bytes = 0L
     @Volatile var total = 0L
@@ -139,14 +152,56 @@ class Download(
     val thread = Thread({ run() }, "dl-$id")
 
     /** Thrown to close the connection and wait (policy says no). */
-    private class Pause : IOException()
+    protected class Pause : IOException(), NotACut
 
     /** A problem retrying won't fix. */
-    private class Fatal(msg: String) : IOException(msg)
+    protected class Fatal(msg: String) : IOException(msg), NotACut
+
+    protected fun headersOf(item: JSONObject): Map<String, String> =
+        item.optJSONObject("headers")?.let { h ->
+            h.keys().asSequence().associateWith { h.optString(it) }
+        } ?: emptyMap()
+
+    /** A reason of its own to wait, or null. */
+    protected open fun ownWait(): String? = null
+
+    /** What came is worth keeping when the rest can't be had. */
+    protected open fun keepsWhatCame() = false
+
+    /** Closes the connection now. */
+    protected open fun abort() {
+        try { conn?.disconnect() } catch (_: Exception) {}
+    }
+
+    /** The failure in plain words, for the Recordings tab. */
+    protected open fun describe(e: Throwable): String = when {
+        (NetworkFolder.isSmb(path) || fromNetwork) && e !is IOException -> NetworkFolder.describe(e)
+        e is IOException && !e.message.isNullOrBlank() -> e.message!!
+        else -> e.toString()
+    }
+
+    /** More in the `.status` file. */
+    protected open fun readExtra(o: JSONObject) {}
+    protected open fun writeExtra(o: JSONObject) {}
+
+    /** Waiting or stopped: no request goes out. */
+    protected fun allowed() {
+        if (stopReason != null) throw InterruptedException()
+        if ((DownloadPolicy.blocked(this) ?: ownWait()) != null) throw Pause()
+    }
+
+    /** Every 3 s: [check] the room, write the status. */
+    protected fun checkpoint(now: Long, check: () -> Unit) {
+        if (now - lastStatusAt <= 3000) return
+        lastStatusAt = now
+        check()
+        writeStatus()
+        onChange(this)
+    }
 
     fun stop(reason: String) {
         if (stopReason == null) stopReason = reason
-        try { conn?.disconnect() } catch (_: Exception) {}
+        abort()
         thread.interrupt()
     }
 
@@ -157,7 +212,7 @@ class Download(
         var bytesAtFailure = -1L
         var stateBefore = ""
         while (stopReason == null) {
-            val reason = if (!RecorderService.turnOf(this)) "queue" else DownloadPolicy.blocked(this)
+            val reason = if (!RecorderService.turnOf(this)) "queue" else DownloadPolicy.blocked(this) ?: ownWait()
             if (reason != null) {
                 state = if (reason == "queue") "queued" else "paused"
                 note = reason
@@ -184,27 +239,25 @@ class Download(
                 // Back to the top: waits until the connection is free.
             } catch (e: Fatal) {
                 error = e.message ?: "failed"
-                state = "failed"
+                state = if (keepsWhatCame()) "done" else "failed"
                 break
             } catch (e: InterruptedException) {
                 break
             } catch (e: Throwable) {
                 if (stopReason != null) break
-                error = when {
-                    (NetworkFolder.isSmb(path) || fromNetwork) && e !is IOException ->
-                        NetworkFolder.describe(e)
-                    e is IOException && !e.message.isNullOrBlank() -> e.message!!
-                    else -> e.toString()
-                }
+                error = describe(e)
                 // Only failures in a row count: a link that drops every few
                 // minutes but keeps delivering never gives up.
                 if (bytes > bytesAtFailure) failures = 0
                 bytesAtFailure = bytes
                 failures++
-                Log.w(RecorderService.TAG, "$id: ${e.javaClass.simpleName} ${e.message} (try $failures)")
+                Log.w(
+                    RecorderService.TAG,
+                    "$id: ${e.javaClass.simpleName} ${if (saving) error else e.message} (try $failures)"
+                )
                 // A dropped link or a NAS that went to sleep: retry for ~20 min.
                 if (failures > 40) {
-                    state = "failed"
+                    state = if (keepsWhatCame()) "done" else "failed"
                     break
                 }
                 if (!sleep(if (failures <= 3) 2000L else 30_000L)) break
@@ -230,6 +283,7 @@ class Download(
             if (!f.exists()) return
             val o = JSONObject(f.readText())
             total = o.optLong("total", 0L)
+            readExtra(o)
         } catch (_: Exception) {}
     }
 
@@ -290,8 +344,12 @@ class Download(
         return true
     }
 
-    /** One connection's worth; true when the whole file is written. */
-    private fun transfer(target: RecTarget): Boolean {
+    /** One connection's worth; returns when the whole file is written. */
+    protected open fun transfer(target: RecTarget) {
+        fetch(target)
+    }
+
+    private fun fetch(target: RecTarget): Boolean {
         bytes = try { target.length() } catch (e: IOException) { throw e } catch (e: Throwable) {
             throw IOException(NetworkFolder.describe(e))
         }
@@ -424,6 +482,7 @@ class Download(
                 .put("updatedAt", now)
                 .put("error", error)
             if (finished) o.put("endedAt", now)
+            writeExtra(o)
             val f = File(statusPath)
             f.parentFile?.mkdirs()
             val tmp = File("$statusPath.tmp")

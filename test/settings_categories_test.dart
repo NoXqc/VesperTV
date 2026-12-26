@@ -122,8 +122,8 @@ void main() {
     await pump(tester);
     await key(tester, LogicalKeyboardKey.arrowDown); // Appearance
     await key(tester, LogicalKeyboardKey.arrowRight); // Theme color
-    // OLED black, Vesper theme, Frost theme, Filament, Refined finish.
-    for (var i = 0; i < 5; i++) {
+    // OLED black, Vesper theme, Frost theme, Filament, Dunes, Refined finish.
+    for (var i = 0; i < 6; i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
     }
     expect(focusedLabel(), 'Refined finish');

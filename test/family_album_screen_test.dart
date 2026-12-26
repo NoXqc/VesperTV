@@ -211,11 +211,44 @@ void main() {
     expect(a.freshCount, 0);
   });
 
-  testWidgets('a Kids profile has no Settings', (tester) async {
+  testWidgets('Add pictures from phone: between the show and Settings',
+      (tester) async {
+    final a = await album(tester);
+    var adds = 0;
+    await showPage(tester,
+        FamilyAlbumScreen(album: a, onAdd: () => adds++, onSettings: () {}));
+    await press(tester, [up, up, right]);
+    expect(lit(tester), 'Add pictures from phone');
+    double middle(String text) => tester.getCenter(find.text(text)).dy;
+    expect(middle('Settings'), closeTo(middle('Family photos'), 6),
+        reason: 'one line, as long as it fits');
+    await press(tester, [ok]);
+    expect(adds, 1);
+    await press(tester, [right, right]);
+    expect(lit(tester), 'Settings');
+    await shot(tester, 'album_add');
+    // Nothing there yet: it is what the remote starts on.
+    final none = (await tester.runAsync(() =>
+        makeAlbum(Directory('${folder.path}/none'), count: 0, now: now)))!;
+    await tester.pumpWidget(const SizedBox());
+    await showPage(tester,
+        FamilyAlbumScreen(album: none, onAdd: () => adds++, onSettings: () {}));
+    expect(lit(tester), 'Add pictures from phone');
+    expect(middle('Settings'), closeTo(middle('Family photos'), 6));
+    await press(tester, [ok]);
+    expect(adds, 2);
+    await shot(tester, 'album_add_empty');
+  });
+
+  testWidgets('a Kids profile has no Settings and adds nothing',
+      (tester) async {
     final a = await album(tester);
     await showPage(
-        tester, FamilyAlbumScreen(album: a, onSettings: () {}, kids: true));
+        tester,
+        FamilyAlbumScreen(
+            album: a, onAdd: () {}, onSettings: () {}, kids: true));
     expect(find.text('Settings'), findsNothing);
+    expect(find.text('Add pictures from phone'), findsNothing);
     expect(find.text('Start the show'), findsOneWidget);
   });
 
@@ -253,7 +286,8 @@ void main() {
       ('album_large_text', const Size(960, 540), 1.6, true),
       ('album_computer', const Size(1600, 900), 1.0, true),
     ]) {
-      await showPage(tester, FamilyAlbumScreen(album: a, onSettings: () {}),
+      await showPage(
+          tester, FamilyAlbumScreen(album: a, onAdd: () {}, onSettings: () {}),
           size: size, text: text, tv: tv);
       await settleImages(tester, rounds: 14);
       expect(tester.takeException(), isNull, reason: name);

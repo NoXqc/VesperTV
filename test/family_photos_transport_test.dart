@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nox_iptv/services/family_photos/family_album.dart';
+import 'package:nox_iptv/services/family_photos/family_photo.dart';
 import 'package:nox_iptv/services/family_photos/family_post.dart';
 import 'package:nox_iptv/services/family_photos/transport/family_door.dart';
 import 'package:nox_iptv/services/family_photos/transport/family_notes.dart';
@@ -125,6 +126,75 @@ void main() {
         expect(text, isNot(contains(secret)));
       }
       expect(text, contains('FamilyPhotos: a photo over the Wi-Fi'));
+    });
+
+    test('many at once: room first, nothing pushed out unasked', () async {
+      final t = await tv(syncs: [await access(homeSecret, 'tv-device-0001')]);
+      final mine = [await access(homeSecret, 'phone-device-01')];
+      final p = phone(syncs: mine, near: [t]);
+      await t.album.setKeep(4);
+      await p.post.lookForTvs();
+      final to = [p.post.tvs.single.key];
+      for (final words in ['old 1', 'old 2']) {
+        await p.post.send(_photo(3000), words: words, to: to);
+        await p.settled();
+      }
+      expect(await p.post.roomOn(to), {to.single: 2});
+      expect(await p.post.roomOn(['nobody']), isEmpty);
+
+      const batch = FamilyBatch('batch-of-four-0001', 4);
+      for (var i = 0; i < 4; i++) {
+        await p.post.send(_photo(3000 + i), to: to, batch: batch);
+      }
+      await p.settled();
+      List<String> old() => [
+            for (final p in t.album.photos)
+              if (p.words.isNotEmpty) p.words,
+          ];
+      expect(t.album.photos, hasLength(4));
+      expect(old(), ['old 2', 'old 1'], reason: 'nobody said they may go');
+      Map<FamilyPostState, int> states(FamilyPost post) => {
+            for (final s in FamilyPostState.values)
+              if (post.posted.where((e) => e.batch != null && e.state == s)
+                  case final some when some.isNotEmpty)
+                s: some.length,
+          };
+      expect(states(p.post),
+          {FamilyPostState.arrived: 2, FamilyPostState.full: 2});
+      expect({for (final e in p.post.posted) e.batch}, {batch.id, null});
+
+      // The app starts again, the TV has more room, Try again: all there.
+      final q = phone(syncs: mine, near: [t]);
+      await q.post.lookForTvs();
+      expect(states(q.post),
+          {FamilyPostState.arrived: 2, FamilyPostState.full: 2});
+      await t.album.setKeep(100);
+      await q.post.retry();
+      await q.settled();
+      expect(states(q.post), {FamilyPostState.arrived: 4});
+      expect(t.album.photos, hasLength(6));
+
+      // "Send all": the oldest leave, as with one photo.
+      await t.album.setKeep(6);
+      const all = FamilyBatch('batch-of-two-00001', 2, push: true);
+      for (var i = 0; i < 2; i++) {
+        await q.post.send(_photo(5000 + i), to: to, batch: all);
+      }
+      await q.settled();
+      expect(t.album.photos, hasLength(6));
+      expect(old(), isEmpty);
+      expect(q.post.posted.where((e) => e.state != FamilyPostState.arrived),
+          isEmpty);
+    });
+
+    test('how much fits is not asked where it would ask the viewer', () async {
+      final t = await tv();
+      final p = phone(near: [t]);
+      await p.post.lookForTvs();
+      final key = p.post.tvs.single.key;
+      expect(p.post.tvs.single.known, isFalse);
+      expect(await p.post.roomOn([key]), isEmpty);
+      expect(t.asked, isEmpty);
     });
 
     test('anyone else is asked for once; being allowed to play is no yes',

@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Executor;
 
 @OptIn(markerClass = UnstableApi.class)
 final class Timeshift {
@@ -82,14 +83,32 @@ final class Timeshift {
   /** Tests: the clock (ms) and storage room. */
   @VisibleForTesting Clock clock = System::currentTimeMillis;
   @VisibleForTesting long usableOverride = -1;
+  /** Tests: runs before each storage write / delete (a box whose storage crawls or is full). */
+  @Nullable @VisibleForTesting DiskHook beforeDisk;
+  /** Where {@link #prepare} runs: never the main thread (tests: at once). */
+  @VisibleForTesting Executor worker = r -> {
+    Thread t = new Thread(r, "vesper-timeshift-prepare");
+    t.setDaemon(true);
+    t.start();
+  };
 
   interface Clock {
     long nowMs();
   }
 
+  interface DiskHook {
+    void run() throws IOException;
+  }
+
   // ---------------------------------------------------------------- state (under lock)
+  // The main thread takes the lock once a second ([state]) and on every jump and channel change:
+  // nothing that touches storage or the network may happen while it is held. On a box whose
+  // storage crawls one write took 10 s and one clean-up 6.9 s, and Android closed the app as "not
+  // responding" (Kal-el23, SHIELD 2017 just after it started, LOG-8KSTZK, 2026-12-25).
   private volatile boolean armed;
   private volatile boolean released;
+  /** {@link #prepare} is on its way: on once the storage is ready. */
+  private boolean preparing;
   /**
    * Released because the player moves on (a channel change, a movie, closing), not switched off:
    * the reading load is about to be cancelled, so it waits for that instead of reconnecting.
@@ -108,8 +127,17 @@ final class Timeshift {
   @Nullable private File dir;
 
   private final ArrayList<Chunk> chunks = new ArrayList<>();
-  /** The block being written (the newest), kept open. */
-  @Nullable private FileChannel writeChannel;
+  /**
+   * The writer is in {@link #store}, without the lock. One thread at a time: a new writer
+   * ([restartWriter]) and the clean-up after [release] wait for it ({@link #awaitStored}).
+   */
+  private boolean storing;
+  /**
+   * The block being written (the newest), kept open. Only [store] and, once nothing writes any
+   * more, the clean-up touch it. Not a FileChannel: interrupting a thread that writes one closes
+   * it on the interrupting (main) thread, which then waits for the write.
+   */
+  @Nullable private RandomAccessFile writeOpen;
   @Nullable private File writeFile;
   private long tail;
   private long head;
@@ -134,10 +162,13 @@ final class Timeshift {
   private int reconnects;
   private int trims;
   @Nullable private String note;
-  /** The writer's longest hold of the lock since the last {@link #state} (Send log). */
-  private long heldNs;
-  /** What {@link #arm} deleted of an earlier run, and how long it took (Send log). */
-  @Nullable private volatile String cleaned;
+  /** The longest write to storage since the last {@link #state} (Send log). */
+  private long storedNs;
+  /**
+   * What {@link #prepare} deleted of an earlier run, and how long it took (Send log, once with
+   * the next {@link #state}).
+   */
+  @Nullable private String cleaned;
 
   private static final class Chunk {
     final long start;
@@ -198,8 +229,10 @@ final class Timeshift {
   // ---------------------------------------------------------------- arming
 
   /**
-   * Switches the rolling copy on for this stream, keeping [minutes] at most. Null when on, else
-   * why not. The copy starts at the player's next read (its connection becomes the writer's).
+   * Switches the rolling copy on for this stream, keeping [minutes] at most. Null when it goes
+   * on, else why not. Called on the main thread: the storage is made ready on another one
+   * ({@link #prepare}), and the copy starts at the player's next read after that (its connection
+   * becomes the writer's).
    */
   @Nullable
   String arm(int minutes) {
@@ -207,33 +240,68 @@ final class Timeshift {
       if (released) return "released";
       if (minutes <= 0) return "off";
       windowUs = minutes * 60L * 1_000_000L;
-      if (armed) return null;
-      cleaned = cleanOldRings();
+      if (armed || preparing) return null;
+      preparing = true;
+    }
+    worker.execute(this::prepare);
+    return null;
+  }
+
+  /** [arm]'s storage work: an earlier run's copy goes, the room is measured, a folder is made. */
+  private void prepare() {
+    File d = null;
+    try {
+      String went = cleanOldRings();
       long usable = usable();
       long room = usable - DISK_RESERVE;
       if (room >= MIN_DISK) {
-        memoryOnly = false;
-        capBytes = Math.min(MAX_DISK, room);
-        File d = new File(root, "ring-" + nextId.incrementAndGet() + "-" + clock.nowMs());
-        if (!d.mkdirs() && !d.isDirectory()) {
-          memoryOnly = true;
-        } else {
-          dir = d;
-          synchronized (activeDirs) {
-            activeDirs.add(d);
-          }
+        d = new File(root, "ring-" + nextId.incrementAndGet() + "-" + clock.nowMs());
+        synchronized (activeDirs) {
+          activeDirs.add(d);
         }
-      } else {
-        memoryOnly = true;
+        if (!d.mkdirs() && !d.isDirectory()) {
+          forget(d);
+          d = null;
+        }
       }
-      if (memoryOnly) {
-        capBytes = Math.min(MEMORY_CAP, Runtime.getRuntime().maxMemory() / 8);
-        note = "memory only (" + (usable / (1024 * 1024)) + " MB free on storage)";
+      synchronized (lock) {
+        preparing = false;
+        if (!released) {
+          cleaned = went;
+          dir = d;
+          memoryOnly = d == null;
+          if (memoryOnly) {
+            capBytes = Math.min(MEMORY_CAP, Runtime.getRuntime().maxMemory() / 8);
+            note = "memory only (" + (usable / (1024 * 1024)) + " MB free on storage)";
+          } else {
+            capBytes = Math.min(MAX_DISK, room);
+          }
+          armed = true;
+          Log.i(TAG, String.format(Locale.ROOT, "on: %d min, %s, cap %d MB",
+              windowUs / 60_000_000L, memoryOnly ? "memory" : "storage",
+              capBytes / (1024 * 1024)));
+          return;
+        }
       }
-      armed = true;
-      Log.i(TAG, String.format(Locale.ROOT, "on: %d min, %s, cap %d MB", minutes,
-          memoryOnly ? "memory" : "storage", capBytes / (1024 * 1024)));
-      return null;
+    } catch (RuntimeException e) {
+      // Never end the app over this (see writeLoop): the channel plays without a copy.
+      Log.w(TAG, "not on: " + e);
+      synchronized (lock) {
+        preparing = false;
+        note = "not on: " + e.getClass().getSimpleName();
+      }
+    }
+    // The player moved on meanwhile.
+    if (d != null) {
+      //noinspection ResultOfMethodCallIgnored
+      d.delete();
+      forget(d);
+    }
+  }
+
+  private static void forget(File d) {
+    synchronized (activeDirs) {
+      activeDirs.remove(d);
     }
   }
 
@@ -256,7 +324,7 @@ final class Timeshift {
 
   /**
    * Rings left by an earlier run (killed app): deleted once per process. Returns what went and
-   * how long that held the caller (the main thread), null when nothing was left.
+   * how long that took, null when nothing was left.
    */
   @Nullable
   private String cleanOldRings() {
@@ -275,27 +343,31 @@ final class Timeshift {
   }
 
   /** Returns how many files it held. */
-  private static int deleteDir(File d) {
+  private int deleteDir(File d) {
     File[] files = d.listFiles();
     if (files != null) {
-      for (File f : files) {
-        //noinspection ResultOfMethodCallIgnored
-        f.delete();
-      }
+      for (File f : files) deleteFile(f);
     }
     //noinspection ResultOfMethodCallIgnored
     d.delete();
     return files == null ? 0 : files.length;
   }
 
-  private static long msSince(long fromNs) {
-    return (System.nanoTime() - fromNs) / 1_000_000;
+  private void deleteFile(File f) {
+    DiskHook hook = beforeDisk;
+    if (hook != null) {
+      try {
+        hook.run();
+      } catch (IOException ignored) {
+        // Tests only: a delete doesn't fail this way.
+      }
+    }
+    //noinspection ResultOfMethodCallIgnored
+    f.delete();
   }
 
-  /** Send log: see {@link #cleanOldRings}. Without the lock: the main thread asks. */
-  @Nullable
-  String cleaned() {
-    return cleaned;
+  private static long msSince(long fromNs) {
+    return (System.nanoTime() - fromNs) / 1_000_000;
   }
 
   // ---------------------------------------------------------------- writer
@@ -345,6 +417,7 @@ final class Timeshift {
     // A stuck writer may be reopening the stream itself: one request at a time.
     stopWriter(oldWriter);
     if (old != null) closeQuietly(old);
+    awaitStored();
     if (spec == null) throw new IOException("timeshift: no stream to reopen");
     Log.i(TAG, "reopening the stream (" + why + ")");
     DataSource fresh = upstreamFactory.createDataSource();
@@ -412,22 +485,23 @@ final class Timeshift {
         n = 0;
         error = new IOException("read failed: " + e, e);
       }
+      byte[] fresh = buf;
+      int len = n;
+      boolean mine;
       synchronized (lock) {
-        if (released || gen != writerGen) {
-          closeQuietly(source);
-          return;
+        mine = !released && gen == writerGen;
+        // After our reopen the provider's server can resend what came last: never twice.
+        if (mine && n > 0 && !resend.filter(buf, 0, n)) {
+          fresh = resend.out();
+          len = resend.outLen();
         }
-        if (n > 0) {
-          // After our reopen the provider's server can resend what came last: never twice.
-          if (resend.filter(buf, 0, n)) {
-            append(buf, n);
-          } else if (resend.outLen() > 0) {
-            append(resend.out(), resend.outLen());
-          }
-          continue;
-        }
-        if (n == 0 && error == null) continue;
       }
+      if (mine && n > 0 && len > 0) mine = append(gen, fresh, len);
+      if (!mine) {
+        closeQuietly(source);
+        return;
+      }
+      if (n > 0 || (n == 0 && error == null)) continue;
       // The server closed the stream or the read failed: reopen from "now" (LiveReconnect's
       // retries), the new bytes follow the old ones.
       closeQuietly(source);
@@ -449,12 +523,12 @@ final class Timeshift {
         if (released || gen != writerGen) return;
         spec = liveSpec;
       }
-      DataSource fresh = upstreamFactory.createDataSource();
+      DataSource next = upstreamFactory.createDataSource();
       try {
         if (spec == null) throw new IOException("no stream to reopen");
-        fresh.open(spec);
+        next.open(spec);
       } catch (IOException e) {
-        closeQuietly(fresh);
+        closeQuietly(next);
         synchronized (lock) {
           if (gen == writerGen) {
             failure = e;
@@ -469,55 +543,127 @@ final class Timeshift {
       }
       synchronized (lock) {
         if (released || gen != writerGen) {
-          closeQuietly(fresh);
+          closeQuietly(next);
           return;
         }
-        writerSource = fresh;
-        headers = fresh.getResponseHeaders();
+        writerSource = next;
+        headers = next.getResponseHeaders();
         reconnects++;
         index.resync();
         resend.reopened();
       }
-      source = fresh;
+      source = next;
     }
   }
 
-  /** Under lock: [n] new bytes at the head. */
-  private void append(byte[] buf, int n) {
-    long from = System.nanoTime();
+  /**
+   * The writer thread: [n] new bytes at the head. Storage is written and old blocks are deleted
+   * without the lock; [head] moves once the bytes are there, so no reader gets ahead of them.
+   * False = this writer is no longer the copy's (released, or replaced).
+   */
+  private boolean append(int gen, byte[] buf, int n) {
     long now = clock.nowMs();
-    index.feed(buf, 0, n, head, now);
     int done = 0;
     while (done < n) {
-      Chunk c = chunks.isEmpty() ? null : chunks.get(chunks.size() - 1);
-      if (c == null || c.len >= c.capacity()) c = newChunk();
-      int k = Math.min(n - done, c.capacity() - c.len);
-      if (!writeChunk(c, buf, done, k)) {
-        // Storage refused (full): this block goes to memory and so does the rest.
-        c = newChunk();
+      Chunk c;
+      int k;
+      synchronized (lock) {
+        if (released || gen != writerGen) return false;
+        c = chunks.isEmpty() ? null : chunks.get(chunks.size() - 1);
+        // (After a refused write the newest block, on storage, is left as it is.)
+        if (c == null || c.len >= c.capacity() || (c.mem == null && diskFailed)) c = newChunk();
         k = Math.min(n - done, c.capacity() - c.len);
-        writeChunk(c, buf, done, k);
+        if (c.mem != null) {
+          System.arraycopy(buf, done, c.mem, c.len, k);
+          arrived(c, buf, done, k, now);
+          done += k;
+          continue;
+        }
+        storing = true;
       }
-      c.len += k;
-      head += k;
-      done += k;
+      long from = System.nanoTime();
+      Throwable failed = null;
+      try {
+        // Only this thread moves c.len, and it is still the newest block or its bytes are dropped.
+        store(c.file, c.len, buf, done, k);
+      } catch (Throwable t) {
+        failed = t;
+      }
+      boolean dropFile = false;
+      synchronized (lock) {
+        storing = false;
+        storedNs = Math.max(storedNs, System.nanoTime() - from);
+        if (waiting > 0) lock.notifyAll();
+        if (released || gen != writerGen) return false;
+        boolean still = !chunks.isEmpty() && chunks.get(chunks.size() - 1) == c;
+        if (failed != null) {
+          // Storage refused (full): these bytes go to memory and so does the rest.
+          Log.w(TAG, "storage write failed, memory from now on: " + failed);
+          diskFailed = true;
+          note = "storage full: memory only";
+          capBytes = Math.min(capBytes, head - tail + MEMORY_CAP);
+          if (still && c.len == 0) {
+            chunks.remove(c);
+            dropFile = true;
+          }
+        } else if (still) {
+          arrived(c, buf, done, k, now);
+          done += k;
+        }
+        // Else the system cleared the cache meanwhile ([lostFile]): once more, in memory.
+      }
+      if (dropFile) deleteFile(c.file);
     }
-    lastWriteMs = now;
-    sinceSpaceCheck += n;
-    if (!memoryOnly && !diskFailed && sinceSpaceCheck >= 64L * 1024 * 1024) {
-      sinceSpaceCheck = 0;
-      // Other apps fill the storage too: never take its last gigabyte.
-      long room = usable() - DISK_RESERVE;
+    boolean measure = false;
+    synchronized (lock) {
+      if (released || gen != writerGen) return false;
+      sinceSpaceCheck += n;
+      if (!memoryOnly && !diskFailed && sinceSpaceCheck >= 64L * 1024 * 1024) {
+        sinceSpaceCheck = 0;
+        measure = true;
+      }
+    }
+    // Other apps fill the storage too: never take its last gigabyte.
+    long room = measure ? usable() - DISK_RESERVE : 0;
+    List<File> old;
+    synchronized (lock) {
+      if (released || gen != writerGen) return false;
       if (room < 0) capBytes = Math.max(DISK_CHUNK, head - tail + room);
+      old = trim();
     }
-    trim();
-    // Up to ~1000 blocks a second come in: only wake a player that waits for one.
-    if (waiting > 0) lock.notifyAll();
-    heldNs = Math.max(heldNs, System.nanoTime() - from);
+    for (File f : old) deleteFile(f);
+    return true;
   }
 
-  /** Under lock: reads waiting for new bytes. */
+  /** Under lock: [k] bytes are in the newest block. */
+  private void arrived(Chunk c, byte[] buf, int off, int k, long now) {
+    index.feed(buf, off, k, head, now);
+    c.len += k;
+    head += k;
+    lastWriteMs = clock.nowMs();
+    // Up to ~1000 blocks a second come in: only wake a player that waits for one.
+    if (waiting > 0) lock.notifyAll();
+  }
+
+  /** Under lock: threads waiting for new bytes, or for the write in progress ([awaitStored]). */
   private int waiting;
+
+  /** Waits for the write in progress. Never on the main thread. */
+  private void awaitStored() throws InterruptedIOException {
+    synchronized (lock) {
+      while (storing) {
+        waiting++;
+        try {
+          lock.wait(250);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new InterruptedIOException();
+        } finally {
+          waiting--;
+        }
+      }
+    }
+  }
 
   private Chunk newChunk() {
     Chunk c;
@@ -531,55 +677,46 @@ final class Timeshift {
     return c;
   }
 
-  private boolean writeChunk(Chunk c, byte[] buf, int off, int k) {
-    if (c.mem != null) {
-      System.arraycopy(buf, off, c.mem, c.len, k);
-      return true;
-    }
-    File f = c.file;
+  /** Without the lock, [storing] set: [k] bytes at [at] of block file [f]. */
+  private void store(File f, long at, byte[] buf, int off, int k) throws IOException {
     try {
-      FileChannel ch = writeChannel;
-      if (ch == null || !f.equals(writeFile)) {
-        closeWriteChannel();
-        ch = new RandomAccessFile(f, "rw").getChannel();
-        writeChannel = ch;
+      RandomAccessFile w = writeOpen;
+      if (w == null || !f.equals(writeFile)) {
+        closeWriteFile();
+        w = new RandomAccessFile(f, "rw");
+        writeOpen = w;
         writeFile = f;
       }
-      ByteBuffer bb = ByteBuffer.wrap(buf, off, k);
-      long p = c.len;
-      while (bb.hasRemaining()) p += ch.write(bb, p);
-      return true;
-    } catch (IOException e) {
-      Log.w(TAG, "storage write failed, memory from now on: " + e);
-      closeWriteChannel();
-      diskFailed = true;
-      note = "storage full: memory only";
-      capBytes = Math.min(capBytes, head - tail + MEMORY_CAP);
-      if (c.len == 0) {
-        chunks.remove(c);
-        //noinspection ResultOfMethodCallIgnored
-        f.delete();
-      }
-      return false;
+      DiskHook hook = beforeDisk;
+      if (hook != null) hook.run();
+      if (w.getFilePointer() != at) w.seek(at);
+      w.write(buf, off, k);
+    } catch (IOException | RuntimeException | Error e) {
+      closeWriteFile();
+      throw e;
     }
   }
 
-  /** Under lock. */
-  private void closeWriteChannel() {
-    FileChannel ch = writeChannel;
-    writeChannel = null;
+  /** While nothing else writes: see {@link #writeOpen}. */
+  private void closeWriteFile() {
+    RandomAccessFile w = writeOpen;
+    writeOpen = null;
     writeFile = null;
-    if (ch != null) {
+    if (w != null) {
       try {
-        ch.close();
+        w.close();
       } catch (IOException ignored) {
         // Already gone.
       }
     }
   }
 
-  /** Under lock: drops the oldest blocks past the window or the byte cap. */
-  private void trim() {
+  /**
+   * Under lock: drops the oldest blocks past the window or the byte cap. Returns their files, to
+   * delete without the lock.
+   */
+  private List<File> trim() {
+    List<File> gone = Collections.emptyList();
     long newest = index.newestUs();
     while (chunks.size() > 1) {
       Chunk first = chunks.get(0);
@@ -591,13 +728,14 @@ final class Timeshift {
       if (!overBytes && !tooOld) break;
       chunks.remove(0);
       if (first.file != null) {
-        //noinspection ResultOfMethodCallIgnored
-        first.file.delete();
+        if (gone.isEmpty()) gone = new ArrayList<>();
+        gone.add(first.file);
       }
       tail = end;
       trims++;
     }
     index.dropBefore(tail);
+    return gone;
   }
 
   // ---------------------------------------------------------------- reading
@@ -615,8 +753,9 @@ final class Timeshift {
       if (writer == null) {
         restart = true;
         why = failure == null ? "no connection" : "after " + reasonOf(failure);
-      } else if (loadablePosition == 0 && pendingStart < 0
+      } else if (loadablePosition == 0 && pendingStart < 0 && !storing
           && clock.nowMs() - lastWriteMs > STALL_MS && readerPos >= head) {
+        // (Bytes on their way to a storage that crawls: the connection is fine.)
         restart = true;
         why = "no data for " + (clock.nowMs() - lastWriteMs) / 1000 + " s";
       }
@@ -737,8 +876,8 @@ final class Timeshift {
       note = "cache cleared: memory only";
       capBytes = Math.min(capBytes, MEMORY_CAP);
       for (int i = 0; i <= at; i++) {
+        // (Its file, when it is the one being written, closes with the copy.)
         Chunk gone = chunks.remove(0);
-        if (gone.file != null && gone.file.equals(writeFile)) closeWriteChannel();
         tail = gone.start + gone.len;
       }
       index.dropBefore(tail);
@@ -801,15 +940,18 @@ final class Timeshift {
 
   /**
    * For Dart: on, how far behind live the picture is, how much can be rewound. Asked on the main
-   * thread, which waits here while the writer has the lock ("waitedMs", "heldMs": Send log).
+   * thread. For Send log: "waitedMs" = the wait for the lock, "heldMs" = the longest write to
+   * storage since the last question (without the lock), "cleaned" = see {@link #cleaned}.
    */
   Map<String, Object> state(long bufferedMs) {
     java.util.HashMap<String, Object> m = new java.util.HashMap<>();
     long from = System.nanoTime();
     synchronized (lock) {
       m.put("waitedMs", msSince(from));
-      m.put("heldMs", heldNs / 1_000_000);
-      heldNs = 0;
+      m.put("heldMs", storedNs / 1_000_000);
+      storedNs = 0;
+      if (cleaned != null) m.put("cleaned", cleaned);
+      cleaned = null;
       boolean on = armed && !released && started && !index.isEmpty();
       m.put("on", on);
       m.put("armed", armed && !released);
@@ -860,23 +1002,23 @@ final class Timeshift {
       d = dir;
       dir = null;
       chunks.clear();
-      closeWriteChannel();
       lock.notifyAll();
     }
     stopWriter(oldWriter);
-    // Closing a connection may touch the network: not on the caller's (main) thread.
+    // Closing a connection may touch the network, the files wait for the write in progress: not
+    // on the caller's (main) thread.
     final DataSource close = source;
     final File drop = d;
     Thread t = new Thread(() -> {
       try {
         if (close != null) closeQuietly(close);
+        awaitStored();
+        closeWriteFile();
         if (drop != null) {
           deleteDir(drop);
-          synchronized (activeDirs) {
-            activeDirs.remove(drop);
-          }
+          forget(drop);
         }
-      } catch (RuntimeException e) {
+      } catch (IOException | RuntimeException e) {
         // Never end the app over a cleanup (see writeLoop).
         Log.w(TAG, "release cleanup: " + e);
       }
@@ -914,10 +1056,22 @@ final class Timeshift {
 
   @VisibleForTesting
   void appendForTest(byte[] buf, int n) {
+    int gen;
     synchronized (lock) {
       started = true;
-      append(buf, n);
+      gen = writerGen;
     }
+    append(gen, buf, n);
+  }
+
+  /** As if the system had just cleared the app's cache under a reader. */
+  @VisibleForTesting
+  void loseNewestForTest() {
+    Chunk c;
+    synchronized (lock) {
+      c = chunks.get(chunks.size() - 1);
+    }
+    lostFile(c);
   }
 
   @VisibleForTesting
@@ -934,8 +1088,8 @@ final class Timeshift {
    * one-connection account every request that got through cut the new channel, whose own reopen
    * then outlived the next zap (GitHub #68: Preview on highlight + Live pause, the streams froze
    * while flicking through channels). The interrupt ends those waits. Called after the
-   * generation changed under the lock, so that writer never appends again (its FileChannel
-   * writes, which an interrupt would close, only happen after that check).
+   * generation changed under the lock, so that writer never appends again; a write in progress
+   * ends on its own ({@link #writeOpen}).
    */
   private static void stopWriter(@Nullable Thread w) {
     if (w != null && w != Thread.currentThread()) w.interrupt();

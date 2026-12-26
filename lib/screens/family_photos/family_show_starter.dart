@@ -15,6 +15,7 @@ import '../../widgets/pin_pad.dart' show pinPadRoute;
 import '../../widgets/vesper_keyboard.dart';
 import 'family_awake.dart';
 import 'family_show.dart';
+import 'family_ui.dart' show familyAddRoute;
 
 /// Whether the photos start by themselves now, and whether the TV's own
 /// screen saver is held back for them: only facts in, no clock and no
@@ -358,7 +359,9 @@ class FamilyShowStarter with WidgetsBindingObserver {
     final nav = navigatorKey.currentState;
     if (nav == null) return true; // the splash, Who's watching
     final top = topRoute(nav);
-    return top is PopupRoute || top?.settings.name == pinPadRoute;
+    final name = top?.settings.name;
+    // Add pictures from phone: its code is being scanned, or a phone sends.
+    return top is PopupRoute || name == pinPadRoute || name == familyAddRoute;
   }
 
   /// The system's keyboard: a field that takes letters has the focus.

@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../models/channel.dart';
 import '../services/archive_playback_sources.dart';
+import '../widgets/bottom_taken.dart';
 import '../widgets/archive_source_drawer.dart';
 import '../widgets/live_source_drawer.dart';
 import '../widgets/episode_drawer.dart';
@@ -46,6 +47,7 @@ import '../utils/channel_name_matching.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/scrub_steps.dart';
+import '../utils/seek_keys.dart';
 import '../utils/tv_theme.dart';
 import '../utils/video_fit.dart';
 import '../widgets/channel_schedule_panel.dart';
@@ -1809,7 +1811,10 @@ class _PlayerScreenState extends State<PlayerScreen>
               ? 5
               : 15;
 
-  void _skipKey(int sign) {
+  ///
+  /// [by] = a jump of its own length instead (a button set to Back 1
+  /// minute...), signed.
+  void _skipKey(int sign, {Duration? by}) {
     if (_panelOpen || _scheduleOpen) return;
     final controller = _playback.controller;
     if (controller == null) return;
@@ -1821,21 +1826,22 @@ class _PlayerScreenState extends State<PlayerScreen>
       _skipLive = false;
       // The shortcut can't tell a held key's repeat from a new press:
       // ScrubSteps guesses from the time between them.
-      final step = _scrubSteps.next();
+      final step = by?.abs() ?? _scrubSteps.next();
       if (step == null) return;
       final from = _skipTarget ?? controller.value.position;
-      final next = from + step * sign;
-      _skipTarget = next < Duration.zero
-          ? Duration.zero
-          : next > duration
-              ? duration
-              : next;
+      _skipTarget = by != null
+          ? SeekKeys.land(from, by, duration)
+          : switch (from + step * sign) {
+              final next when next < Duration.zero => Duration.zero,
+              final next when next > duration => duration,
+              final next => next,
+            };
     } else if (_playback.catchup == null &&
         _playback.timeshift.value?.on == true) {
       // Live pause & rewind: steps inside the copy (a tap = the Skip
       // buttons setting, held = bigger), one jump 700 ms after the last
       // press; past the copy, catch-up on a catch-up channel.
-      final step = _scrubSteps.next();
+      final step = by?.abs() ?? _scrubSteps.next();
       if (step == null) return;
       _playback.timeshiftNudge(step * sign);
       _resetHideTimer();
@@ -1845,8 +1851,9 @@ class _PlayerScreenState extends State<PlayerScreen>
       if (sign > 0 || !live.isLive || !live.hasCatchup) return;
       if (!_skipLive) _skipTarget = null;
       _skipLive = true;
+      final own = Duration(minutes: _liveStepMinutes(_skipSteps++));
       final back = (_skipTarget ?? Duration.zero) +
-          Duration(minutes: _liveStepMinutes(_skipSteps++));
+          (by != null && by.abs() > own ? by.abs() : own);
       final most = Duration(days: live.catchupDays);
       _skipTarget = back > most ? most : back;
     }
@@ -2073,6 +2080,18 @@ class _PlayerScreenState extends State<PlayerScreen>
   void zap(int step) => _zapChannel(step);
   @override
   void skip(int step) => _skipKey(step);
+  @override
+  void skipBy(Duration amount) =>
+      _skipKey(amount.isNegative ? -1 : 1, by: amount);
+  @override
+  void openSources() {
+    if (widget.sources != null) {
+      unawaited(_openSources());
+    } else {
+      PlayerOptionsOrder.activate('live_sources');
+    }
+  }
+
   @override
   void showInfo() => _toggleInfoCard();
   @override
@@ -3344,6 +3363,17 @@ class _PlayerScreenState extends State<PlayerScreen>
                                       ? null
                                       : _watchFocus.requestFocus,
                                 ),
+
+                              Positioned(
+                                left: 0,
+                                bottom: 0,
+                                child: BottomTaken(
+                                    _bottomVisible || infoBarShown
+                                        ? _bottomBarHeight
+                                        : _optionsVisible
+                                            ? _optionsRowHeight
+                                            : 0),
+                              ),
 
                               if (!touchLocked)
                                 WatchGameButton(

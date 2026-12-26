@@ -122,6 +122,7 @@ class NewsReadService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        if (RearMusic.isRearTask(rootIntent)) return
         Log.i(TAG, "off (task removed)")
         onStopRequested?.invoke()
         releaseWakeLock()

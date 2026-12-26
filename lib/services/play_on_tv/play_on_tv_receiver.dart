@@ -188,9 +188,11 @@ class PlayOnTvReceiver {
 
   bool get running => _running;
 
-  /// Message ids already handled (the relay path; the Wi-Fi path is
-  /// bound to one-time challenges).
-  final _seen = <String>[];
+  /// The answers to the messages already taken, by id (the last 200): the
+  /// same message again (a phone that tried the relay after a slow Wi-Fi
+  /// answer, a copy) gets the first one's answer and plays nothing. It was
+  /// "refused" before, which the phone showed as the TV saying no.
+  final _answers = <String, Future<PlayOnTvAnswer>>{};
 
   /// Challenges handed out by `hello`: one use, 60 s.
   final _challenges = <String, DateTime>{};
@@ -643,12 +645,17 @@ class PlayOnTvReceiver {
   }
 
   Future<PlayOnTvAnswer> _handle(PlayOnTvMessage message,
+      {required String via, required String trust, String? viewer}) {
+    final first = _answers[message.id];
+    if (first != null) return first;
+    final answer = _play(message, via: via, trust: trust, viewer: viewer);
+    _answers[message.id] = answer;
+    if (_answers.length > 200) _answers.remove(_answers.keys.first);
+    return answer;
+  }
+
+  Future<PlayOnTvAnswer> _play(PlayOnTvMessage message,
       {required String via, required String trust, String? viewer}) async {
-    if (_seen.contains(message.id)) {
-      return const PlayOnTvAnswer(PlayOnTvResult.refused);
-    }
-    _seen.add(message.id);
-    if (_seen.length > 200) _seen.removeAt(0);
     if (!ready()) return _notReady(message.fromName);
     if (viewer != null && !viewerOnScreen(viewer)) {
       log('PlayOnTv: through a profile\'s sync, another profile on screen');
@@ -716,9 +723,8 @@ class PlayOnTvReceiver {
     var failures = 0;
     try {
       while (_running && gen == _generation && _polls[syncId] == gen) {
-        final access = (await _allAccesses())
-            .where((a) => a.syncId == syncId)
-            .firstOrNull;
+        final access =
+            (await _allAccesses()).where((a) => a.syncId == syncId).firstOrNull;
         final root = access?.relayRoot;
         if (access == null || root == null) return;
         Duration? wait;

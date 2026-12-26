@@ -14,6 +14,7 @@ import '../../services/music/music_library.dart';
 import '../../services/music/music_look.dart';
 import '../../services/music/music_player.dart';
 import '../../widgets/top_notice_overlay.dart';
+import 'music_ground.dart';
 import 'music_settings_parts.dart';
 import 'music_widgets.dart';
 
@@ -127,11 +128,7 @@ class _MusicStorageScreenState extends State<MusicStorageScreen> {
     return MusicSettingsPage(
       title: tr('Storage'),
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: MusicStyle.card,
-            borderRadius: BorderRadius.circular(24),
-          ),
+        MusicPanel(
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(

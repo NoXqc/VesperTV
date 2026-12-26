@@ -58,6 +58,7 @@ import '../../services/faster_downloads.dart';
 import '../../widgets/mode_button.dart';
 import '../../services/live_timeshift.dart';
 import '../../utils/skip_step.dart';
+import '../../utils/seek_keys.dart';
 import '../../utils/subtitle_style.dart';
 import '../../utils/app_store.dart';
 import '../../utils/constants.dart';
@@ -720,7 +721,7 @@ class SettingsCatalog {
               icon: Icons.nights_stay_outlined,
               title: tr('Vesper theme'),
               help: tr(
-                  'The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns Frost theme, OLED black and Filament off. Just for this profile.'),
+                  'The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.'),
               options: [
                 SettingsOption('', tr('Vesper theme off')),
                 SettingsOption('black', tr('OLED black')),
@@ -747,7 +748,7 @@ class SettingsCatalog {
               icon: Icons.electric_bolt_outlined,
               title: tr('Filament'),
               help: tr(
-                  'Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns Frost theme, OLED black and Vesper theme off. Just for this profile.'),
+                  'Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.'),
               options: [
                 SettingsOption('', tr('Filament off')),
                 SettingsOption('black', tr('Black')),
@@ -776,6 +777,23 @@ class SettingsCatalog {
                 value: prefs.filamentNumbers,
                 onChanged: prefs.setFilamentNumbers),
           ],
+          // Owner, 2026-12-24 (utils/dunes.dart): "Build all four as
+          // different options".
+          SettingsChoice(
+              id: 'dunes',
+              icon: Icons.landscape_outlined,
+              title: tr('Dunes'),
+              help: tr(
+                  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile."),
+              options: [
+                SettingsOption('', tr('Dunes off')),
+                SettingsOption('night_tan', tr('Night, tan sand')),
+                SettingsOption('night_blue', tr('Night, blue sand')),
+                SettingsOption('night_white', tr('Night, white sand')),
+                SettingsOption('black_sun', tr('Black sun, white sand')),
+              ],
+              selected: prefs.dunes,
+              onPick: prefs.setDunes),
           SettingsToggle(
               id: 'refined_finish',
               icon: Icons.auto_awesome_outlined,
@@ -1287,6 +1305,16 @@ class SettingsCatalog {
               ],
               selected: prefs.guideViewMode,
               onPick: prefs.setGuideViewMode),
+          // The Live guide's list stands over the player.
+          if (!timeline)
+            SettingsToggle(
+                id: 'guide_fade',
+                icon: Icons.gradient,
+                title: tr('Fade the guide into the picture'),
+                help: tr(
+                    'The channel list and the details fade softly into the picture instead of sitting in dark boxes. Just for this profile.'),
+                value: prefs.guideFade,
+                onChanged: prefs.setGuideFade),
           // Remote and keyboard only: a touch screen has no highlight to
           // follow (a tap already previews).
           if (prefs.isTelevision || isDesktopTarget)
@@ -1688,6 +1716,40 @@ class SettingsCatalog {
                     await _storage.setSkipSeconds(sec);
                     SkipStep.seconds = sec;
                   })),
+          // A keyboard: Left / Right are the Skip buttons above.
+          if (isDesktopTarget) ...[
+            SettingsChoice(
+                id: 'seek_arrows',
+                icon: Icons.unfold_more,
+                title: tr('Up / Down keys'),
+                help: tr(
+                    'How far the Up and Down arrows jump in a movie, an episode or a recording. Left and Right follow Skip buttons above. On a live channel, Up and Down change the channel.'),
+                options: [
+                  for (final sec in SeekKeys.arrowChoices)
+                    SettingsOption(
+                        '$sec',
+                        sec < 60
+                            ? tr('{seconds} s', {'seconds': '$sec'})
+                            : tr('{min} min', {'min': '${sec ~/ 60}'})),
+                ],
+                selected: '${_storage.getSeekKeys().arrows}',
+                onPick: (v) =>
+                    _save(() => _storage.setSeekArrowSeconds(int.parse(v)))),
+            SettingsChoice(
+                id: 'seek_pages',
+                icon: Icons.keyboard_double_arrow_up,
+                title: tr('Page Up / Page Down keys'),
+                help: tr(
+                    'How far Page Up and Page Down jump in a movie, an episode or a recording. On a live channel, they change the channel.'),
+                options: [
+                  for (final sec in SeekKeys.pageChoices)
+                    SettingsOption(
+                        '$sec', tr('{min} min', {'min': '${sec ~/ 60}'})),
+                ],
+                selected: '${_storage.getSeekKeys().pages}',
+                onPick: (v) =>
+                    _save(() => _storage.setSeekPageSeconds(int.parse(v)))),
+          ],
           // TV boxes: VesperTV's PiP window or Android's own (TvSystemPip).
           if (TvPip.supported)
             SettingsChoice(
@@ -2423,6 +2485,15 @@ class SettingsCatalog {
                     'Show a top-left popup when a team in My Teams scores. Alerts follow the score feed and pause when scores are hidden.'),
                 value: prefs.goalsAlert,
                 onChanged: prefs.setGoalsAlert),
+            SettingsToggle(
+                id: 'goal_alert_photos',
+                icon: Icons.portrait,
+                title: tr('Player photos'),
+                help: tr(
+                    'In the bottom middle of the screen: who scored and who assisted, with their pictures. Hockey and American football have photos, soccer mostly the player\'s shirt. They come with the scorer\'s name, up to half a minute after the goal.'),
+                value: _storage.getGoalAlertPhotos(),
+                onChanged: (v) =>
+                    _saveViewer(() => _storage.setGoalAlertPhotos(v))),
             SettingsChoice(
                 id: 'goal_alert_delay',
                 icon: Icons.timer_outlined,
@@ -3291,7 +3362,7 @@ class SettingsCatalog {
                       'Your phone as the remote: scan a code, no app needed'),
                   page: (_) => const WebRemoteQrScreen()),
             ]),
-          if (_prefs.isTelevision) _remote(),
+          if (_prefs.isTelevision || isDesktopTarget) _remote(),
         ],
       );
 
@@ -3364,10 +3435,17 @@ class SettingsCatalog {
             id: 'remote_buttons',
             floating: true,
             icon: Icons.settings_remote_outlined,
-            title: tr('Remote buttons'),
-            subtitle: tr('Give spare buttons a job'),
-            help: tr(
-                'Press a button on your remote, then choose what a short press and a hold do: open Favourites or the guide, change the audio track, record... For this profile on this device.'),
+            title: tr(isDesktopTarget
+                ? 'Keyboard and remote buttons'
+                : 'Remote buttons'),
+            subtitle: tr(isDesktopTarget
+                ? 'Give keys and buttons a job'
+                : 'Give spare buttons a job'),
+            help: isDesktopTarget
+                ? tr(
+                    'Press a key on your keyboard or a button on your remote, then choose what a short press and a hold do: skip 1 or 10 minutes, open the sources or the guide, change the audio track, record... For this profile on this device.')
+                : tr(
+                    'Press a button on your remote, then choose what a short press and a hold do: open Favourites or the guide, change the audio track, record... For this profile on this device.'),
             value: count == 0 ? null : '$count',
             page: (_) => const RemoteButtonsScreen()),
       if (!usesMediaKitTarget)
@@ -3391,7 +3469,10 @@ class SettingsCatalog {
             ],
             selected: _storage.getResumeArrow(),
             onPick: (v) => unawaited(_pickResumeArrow(v))),
-      for (final arrow in PlayerArrow.values) ...[
+      // A computer's arrows have their own jobs (Settings > Playback).
+      for (final arrow in isDesktopTarget
+          ? const <PlayerArrow>[]
+          : PlayerArrow.values) ...[
         SettingsChoice(
             id: 'player_arrow_${arrow.name}',
             icon: switch (arrow) {
@@ -4137,7 +4218,9 @@ class SettingsCatalog {
     }
     if (!context.mounted) return;
     final playback = context.read<PlaybackService>();
-    await context.read<AppPreferences>().storage.clearRecentSearches();
+    final storage = context.read<AppPreferences>().storage;
+    await storage.clearRecentSearches();
+    await storage.setMusicSearches(const []);
     await playback.clearRecentlyPlayed(live: true);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

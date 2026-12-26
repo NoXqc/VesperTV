@@ -9,9 +9,12 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/programme_reminders.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/recording_service.dart';
 import 'package:nox_iptv/widgets/channel_schedule_panel.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'catchup_save_fakes.dart';
 
 /// The player's Channel schedule (OK, Up, OK): opens on the programme
 /// playing, OK on a past one = catch-up from its start, OK on the one on
@@ -74,13 +77,15 @@ void main() {
     playlists.dispose();
   });
 
-  Future<void> pump(WidgetTester tester, {DateTime? at}) async {
+  Future<void> pump(WidgetTester tester,
+      {DateTime? at, RecordingService? recordings}) async {
     reminders = ProgrammeReminders(storage);
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MultiProvider(
       providers: [
+        Provider.value(value: storage),
         ChangeNotifierProvider<EpgService>.value(value: epg),
         ChangeNotifierProvider<ProgrammeReminders>.value(value: reminders),
         ChangeNotifierProvider<PlaylistManager>.value(value: playlists),
@@ -90,6 +95,7 @@ void main() {
           body: ChannelSchedulePanel(
             channel: _cu,
             at: at,
+            recordings: recordings,
             onClose: () => closed++,
             onCatchup: caught.add,
             onLive: () => live++,
@@ -193,5 +199,83 @@ void main() {
     await tester.pumpAndSettle();
     expect(reminders.isSet(_cu, next), isTrue);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'channel-schedule');
+  });
+
+  group('a past show can be recorded', () {
+    late FakeRecordings recordings;
+    setUp(() {
+      recordings = FakeRecordings();
+      RecordingService.debugDownloadsSupported = true;
+    });
+    tearDown(() => RecordingService.debugDownloadsSupported = null);
+
+    Future<void> hold(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+      for (var i = 0; i < 14; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('OK held opens the record sheet, playing nothing',
+        (tester) async {
+      await pump(tester, recordings: recordings);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(find.textContaining('Hold OK to record'), findsOneWidget);
+      await hold(tester);
+      expect(find.text('Record now'), findsOneWidget);
+      // Letting go isn't a press on it.
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(recordings.saved, isEmpty);
+      expect(caught, isEmpty);
+      expect(closed, 0);
+
+      await press(tester, LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(recordings.saved.single.$1.programme.start,
+          epg.rows[onNow() - 2].start);
+      expect(find.text('Record now'), findsNothing);
+      expect(
+          FocusManager.instance.primaryFocus?.debugLabel, 'channel-schedule');
+      expect(caught, isEmpty);
+    });
+
+    testWidgets('a press still plays it, a late key-up too', (tester) async {
+      await pump(tester, recordings: recordings);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+      // A busy box: the release comes long after, with no repeat.
+      await tester.pump(const Duration(seconds: 2));
+      expect(caught, isEmpty);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(caught, [epg.rows[onNow() - 2].start]);
+      expect(closed, 1);
+      expect(find.text('Record now'), findsNothing);
+    });
+
+    testWidgets('a long press on a touch screen', (tester) async {
+      await pump(tester, recordings: recordings);
+      await tester.longPress(find.text('Show ${onNow() - 2}'));
+      await tester.pumpAndSettle();
+      expect(find.text('Record now'), findsOneWidget);
+      expect(caught, isEmpty);
+    });
+
+    testWidgets('no recorder here: as before, on the press', (tester) async {
+      RecordingService.debugDownloadsSupported = false;
+      await pump(tester, recordings: recordings);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(
+          find.text('Catch-up  ·  OK to watch from the start'), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+      expect(caught, hasLength(1));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+    });
   });
 }

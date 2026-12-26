@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +17,7 @@ import '../services/recording_service.dart';
 import '../services/playlist_manager.dart';
 import '../utils/refined_finish.dart';
 import '../utils/time_format.dart';
+import 'catchup_save_sheet.dart';
 import 'guide_updating_cue.dart';
 import 'player_side_panel.dart';
 import 'programme_actions.dart';
@@ -23,8 +26,9 @@ import 'programme_actions.dart';
 /// "Channel schedule", OK; owner + a user's TiviMate picture, 2026-10-28):
 /// programmes on the left, the selected one's details on the right. Opens
 /// on the programme playing; OK on a past programme the channel keeps in
-/// catch-up plays it from the start, OK on the one on now goes back to
-/// live. Back closes it (PlayerScreen's PopScope).
+/// catch-up plays it from the start (a held OK records it: [openCatchupSave],
+/// where recording works), OK on the one on now goes back to live. Back
+/// closes it (PlayerScreen's PopScope).
 ///
 /// One Focus node, the selected row only drawn highlighted (no node per
 /// row, CLAUDE.md §10); the selection is kept by start time, so rows
@@ -72,6 +76,14 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
   int _centredFor = -1;
   bool _menuOpen = false;
 
+  /// OK went down on a past programme that can be recorded: letting go
+  /// plays it, holding records it. A hold is the time and the remote's own
+  /// repeats, as in HoldToActivate.
+  DateTime? _okOn;
+  Timer? _okTimer;
+  bool _okRepeats = false;
+  bool _okLong = false;
+
   @override
   void initState() {
     super.initState();
@@ -82,6 +94,7 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
 
   @override
   void dispose() {
+    _okTimer?.cancel();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -149,6 +162,45 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
     }
   }
 
+  bool _recordable(EpgProgram p, DateTime now) =>
+      p.stop.isBefore(now) &&
+      offersCatchupSave(widget.channel, p, now, widget.recordings);
+
+  Future<void> _record(EpgProgram p) async {
+    if (_menuOpen) return;
+    _menuOpen = true;
+    try {
+      await openCatchupSave(context, widget.channel, p,
+          service: widget.recordings, inPlayer: true);
+    } finally {
+      _menuOpen = false;
+      if (mounted) _focus.requestFocus();
+    }
+  }
+
+  void _okDown(List<EpgProgram> list) {
+    final i = _indexOf(list);
+    final p = i < 0 ? null : list[i];
+    if (p == null || !_recordable(p, DateTime.now())) {
+      _activate(list);
+      return;
+    }
+    _okTimer?.cancel();
+    _okOn = p.start;
+    _okRepeats = _okLong = false;
+    _okTimer = Timer(const Duration(milliseconds: 550), () {
+      _okLong = true;
+      _okHeld(list);
+    });
+  }
+
+  void _okHeld(List<EpgProgram> list) {
+    if (!mounted || !_okRepeats || !_okLong) return;
+    final p = list.where((p) => p.start == _okOn).firstOrNull;
+    _okOn = null;
+    if (p != null) unawaited(_record(p));
+  }
+
   Future<void> _actions(EpgProgram programme) async {
     if (_menuOpen) return;
     _menuOpen = true;
@@ -211,12 +263,26 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
       // Play/Pause, CH+/CH-… reach the player.
       return KeyEventResult.ignored;
     }
-    if (event is KeyUpEvent) return KeyEventResult.handled;
+    if (event is KeyUpEvent) {
+      if (select && _okOn != null) {
+        _okTimer?.cancel();
+        final still = _indexOf(list);
+        final same = still >= 0 && list[still].start == _okOn;
+        _okOn = null;
+        if (same) _activate(list);
+      }
+      return KeyEventResult.handled;
+    }
     if (key == LogicalKeyboardKey.escape) {
       if (event is KeyDownEvent) widget.onClose();
     } else if (select) {
       // Down only: the OK that opened this mustn't play a row.
-      if (event is KeyDownEvent) _activate(list);
+      if (event is KeyDownEvent) {
+        _okDown(list);
+      } else if (_okOn != null) {
+        _okRepeats = true;
+        _okHeld(list);
+      }
     } else if (key == LogicalKeyboardKey.arrowUp) {
       _move(list, -1);
     } else if (key == LogicalKeyboardKey.arrowDown) {
@@ -285,7 +351,9 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
                                 programme: list[index],
                                 playhead: _playhead,
                                 replayable:
-                                    _replayable(list[index], DateTime.now())),
+                                    _replayable(list[index], DateTime.now()),
+                                recordable:
+                                    _recordable(list[index], DateTime.now())),
                           ),
                         ),
                 ),
@@ -392,6 +460,12 @@ class _ChannelSchedulePanelState extends State<ChannelSchedulePanel> {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: InkWell(
         canRequestFocus: false,
+        onLongPress: past && _recordable(p, now)
+            ? () {
+                setState(() => _selected = p.start);
+                unawaited(_record(p));
+              }
+            : null,
         onTap: () {
           setState(() => _selected = p.start);
           _activate(list);
@@ -452,11 +526,15 @@ class _Details extends StatelessWidget {
   const _Details(
       {required this.programme,
       required this.playhead,
-      required this.replayable});
+      required this.replayable,
+      required this.recordable});
 
   final EpgProgram programme;
   final DateTime playhead;
   final bool replayable;
+
+  /// Holding OK records it from the catch-up.
+  final bool recordable;
 
   @override
   Widget build(BuildContext context) {
@@ -470,11 +548,16 @@ class _Details extends StatelessWidget {
         ? null
         : onNow
             ? tr('On now  ·  OK to watch live')
-            : replayable
-                ? tr('Catch-up  ·  OK to watch from the start')
-                : p.start.isAfter(now)
-                    ? tr('Upcoming  ·  OK to remind or record')
-                    : null;
+            : recordable
+                ? replayable
+                    ? tr(
+                        'Catch-up  ·  OK to watch from the start  ·  Hold OK to record')
+                    : tr('Hold OK to record what the catch-up still has')
+                : replayable
+                    ? tr('Catch-up  ·  OK to watch from the start')
+                    : p.start.isAfter(now)
+                        ? tr('Upcoming  ·  OK to remind or record')
+                        : null;
     final progress = playing && p.stop.isAfter(p.start)
         ? (playhead.difference(p.start).inSeconds /
                 p.stop.difference(p.start).inSeconds)

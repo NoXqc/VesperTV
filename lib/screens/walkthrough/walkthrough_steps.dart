@@ -36,7 +36,9 @@ List<WalkthroughStep> walkthroughSteps() => [
       // look (The Spartan)
       const LookTabsStep(),
       const LookSizeStep(),
+      const LookThemeStep(),
       const LookColourStep(),
+      const LookGuideStep(),
       // profile + home (SONNET): profile_ask, profile, profile_kids,
       // startup, home_rows, home_wallpaper
       ...profileWalkthroughSteps(),

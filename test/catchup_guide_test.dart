@@ -13,6 +13,7 @@ import 'package:nox_iptv/services/catchup_resume.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
+import 'package:nox_iptv/services/recording_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
@@ -22,6 +23,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+import 'catchup_save_fakes.dart';
 
 /// The Timeline guide's catch-up: Left into the past on a catch-up row,
 /// Back = back to now, OK on a past programme = catch-up.
@@ -69,6 +72,9 @@ class _Epg extends EpgService {
   final Map<String, List<EpgProgram>> _rows = {};
   int shift = 0;
 
+  /// No listing before now, as on a channel the guide barely knows.
+  bool pastUnlisted = false;
+
   /// Moves every programme by [minutes]: each block is rebuilt with a new
   /// key, like rows arriving from the database replacing placeholders.
   void reshuffle(int minutes) {
@@ -78,7 +84,14 @@ class _Epg extends EpgService {
   }
 
   @override
-  List<EpgProgram> getPrograms(String channelId) =>
+  List<EpgProgram> getPrograms(String channelId) => pastUnlisted
+      ? [
+          for (final p in _listed(channelId))
+            if (p.stop.isAfter(DateTime.now())) p
+        ]
+      : _listed(channelId);
+
+  List<EpgProgram> _listed(String channelId) =>
       _rows.putIfAbsent(channelId, () {
         final now = DateTime.now();
         final base = DateTime(now.year, now.month, now.day, now.hour)
@@ -493,6 +506,108 @@ void main() {
     expect(find.text('Now'), findsNothing);
     await playback.stop();
     await tester.pump(const Duration(seconds: 20));
+  });
+
+  // Owner, 2026-12-24: "add catch-up recordings".
+  group('hold OK on a show that has ended', () {
+    tearDown(() => RecordingService.debugDownloadsSupported = null);
+
+    Future<void> holdOk(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+      for (var i = 0; i < 14; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+    }
+
+    Finder focusedText(String text) => find.descendant(
+        of: find.byElementPredicate(
+            (e) => e == FocusManager.instance.primaryFocus?.context),
+        matching: find.text(text));
+
+    testWidgets('Record this show, first; OK alone still plays it',
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+        (tester) async {
+      RecordingService.debugDownloadsSupported = true;
+      await pumpHome(tester);
+      await intoGuide(tester);
+      await holdLeft(tester);
+      await key(tester, LogicalKeyboardKey.arrowLeft, times: 3);
+      await holdOk(tester);
+      expect(find.text('Record this show'), findsOneWidget);
+      expect(focusedText('Record this show'), findsOneWidget);
+      expect(find.text('Watch from the start'), findsOneWidget);
+      expect(opened, isEmpty);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(focusedScope(), 'timeline-grid');
+      await key(tester, LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(seconds: 1));
+      expect(playback.catchup, isNotNull);
+      await playback.stop();
+      await tester.pump(const Duration(seconds: 20));
+    });
+
+    testWidgets('its sheet saves that show; an hour without a listing too',
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+        (tester) async {
+      final recordings = FakeRecordings();
+      RecordingService.debugDownloadsSupported = true;
+      RecordingService.debugInstance = recordings;
+      addTearDown(() => RecordingService.debugInstance = null);
+      await pumpHome(tester);
+      await intoGuide(tester);
+      await holdLeft(tester);
+      await key(tester, LogicalKeyboardKey.arrowLeft, times: 3);
+      await holdOk(tester);
+      await key(tester, LogicalKeyboardKey.select);
+      expect(find.text('Record now'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.select);
+      final show = recordings.saved.single.$1.programme;
+      expect(show.title, startsWith('cu.ca #'));
+      expect(show.stop.isAfter(DateTime.now()), isFalse);
+      expect(focusedScope(), 'timeline-grid');
+
+      recordings.saved.clear();
+      epgRef.pastUnlisted = true;
+      epgRef.reshuffle(0);
+      await tester.pumpAndSettle();
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusedScope(), 'timeline-grid');
+      await holdOk(tester);
+      expect(focusedText('Record this show'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.select);
+      await key(tester, LogicalKeyboardKey.select);
+      final hour = recordings.saved.single.$1.programme;
+      expect(hour.title, '');
+      expect(hour.stop.difference(hour.start), const Duration(hours: 1));
+      expect(opened, isEmpty);
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('not on the show on now, nor where nothing records',
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+        (tester) async {
+      RecordingService.debugDownloadsSupported = true;
+      await pumpHome(tester);
+      await intoGuide(tester);
+      await holdOk(tester);
+      expect(find.text('Record this show'), findsNothing);
+      expect(focusedText('Add to Favourites'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      RecordingService.debugDownloadsSupported = false;
+      await holdLeft(tester);
+      await key(tester, LogicalKeyboardKey.arrowLeft, times: 3);
+      await holdOk(tester);
+      expect(find.text('Record this show'), findsNothing);
+      expect(focusedText('Add to Favourites'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    });
   });
 
   testWidgets('first catch-up OK keeps focus in the guide (full video)',

@@ -60,6 +60,9 @@ object RecorderScheduler {
         return arm(context)
     }
 
+    /** Downloads and programmes saved from catch-up: they stay listed until they finish. */
+    fun isFetched(item: JSONObject): Boolean = item.optString("kind") in setOf("download", "catchup")
+
     /** Sets an alarm for every stored item; starts those already due. */
     fun arm(context: Context): Boolean {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -72,7 +75,7 @@ object RecorderScheduler {
             val startAt = item.optLong("startAt")
             val endAt = item.optLong("endAt")
             if (endAt in 1..now) continue
-            val download = item.optString("kind") == "download"
+            val download = isFetched(item)
             if (startAt <= now) {
                 RecorderService.start(context, item)
                 // A download stays listed until it finishes, so a reboot
@@ -99,7 +102,7 @@ object RecorderScheduler {
             val item = items.getJSONObject(i)
             if (item.optString("id") == id) {
                 RecorderService.start(context, item)
-                if (item.optString("kind") == "download") keep.put(item)
+                if (isFetched(item)) keep.put(item)
             } else {
                 keep.put(item)
             }
@@ -184,7 +187,9 @@ class RecorderBridge(private val activity: Activity) {
                         val until = System.currentTimeMillis() + 4000
                         while (System.currentTimeMillis() < until &&
                             RecorderService.downloads.values.any {
-                                it.account == account && it.state == "downloading"
+                                it.account == account && it.state == "downloading" &&
+                                    // One the account still has room for carries on.
+                                    (!it.saving || DownloadPolicy.blocked(it) != null)
                             }
                         ) {
                             Thread.sleep(150)

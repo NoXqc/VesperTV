@@ -12,8 +12,9 @@ import '../../widgets/phone_pill_bar.dart';
 import 'music_settings_parts.dart';
 
 /// V-Musik settings > Look (owner, 2026-12-05, after a music app's Glass
-/// page): the glass of the phone's mini player and tab bar with a live
-/// preview, the merged bars, and Now playing's background.
+/// page): VesperTV's theme behind the pages, the glass of the phone's mini
+/// player and tab bar with a live preview, the merged bars, and Now playing's
+/// background.
 class MusicLookScreen extends StatelessWidget {
   const MusicLookScreen({super.key});
 
@@ -28,6 +29,23 @@ class MusicLookScreen extends StatelessWidget {
       builder: (context, _) => MusicSettingsPage(
         title: tr('Look'),
         children: [
+          MusicSettingsCard(
+            id: 'look-theme',
+            icon: Icons.wallpaper,
+            title: tr('Theme'),
+            subtitle: tr("The background behind V-Musik's pages"),
+            initiallyOpen: true,
+            autofocus: tv,
+            children: [
+              MusicSettingSwitch(
+                title: tr('Use VesperTV theme'),
+                subtitle: tr(
+                    "The look you picked in Settings > Appearance > Theme, instead of plain black."),
+                value: look.appTheme,
+                onChanged: look.setAppTheme,
+              ),
+            ],
+          ),
           if (phone) ...[
             MusicGlassPreview(glass: look.glass),
             const SizedBox(height: 14),
@@ -111,7 +129,6 @@ class MusicLookScreen extends StatelessWidget {
             title: tr('Now playing'),
             subtitle: tr('The background behind the song'),
             initiallyOpen: !phone,
-            autofocus: tv,
             children: [
               MusicSettingChoice<MusicBackdrop>(
                 title: tr('Background'),
@@ -120,6 +137,7 @@ class MusicLookScreen extends StatelessWidget {
                   (MusicBackdrop.bright, tr('Lighter')),
                   (MusicBackdrop.black, tr('Black')),
                   (MusicBackdrop.art, tr('Album art')),
+                  (MusicBackdrop.theme, tr('VesperTV theme')),
                 ],
                 value: look.backdrop,
                 onChanged: look.setBackdrop,

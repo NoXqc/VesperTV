@@ -58,7 +58,18 @@ List<String>? playOnTvFeatures(Object? json) => json is List
     : null;
 
 /// What a phone sends: the kinds a TV knows how to find.
-enum PlayOnTvKind { live, movie, episode, show, hub, music }
+enum PlayOnTvKind {
+  live,
+  movie,
+  episode,
+  show,
+  hub,
+  music;
+
+  /// From one of the viewer's playlists: Update Content on the TV can bring
+  /// it there (Media Hub's titles and music come from elsewhere).
+  bool get fromPlaylist => this != hub && this != music;
+}
 
 /// What the TV did with a message. [name] is the wire code.
 enum PlayOnTvResult {
@@ -102,7 +113,12 @@ enum PlayOnTvResult {
   unreachable,
 
   /// The TV's VesperTV is too old for what was picked: not sent.
-  update;
+  update,
+
+  /// The TV took it, but its answer didn't come in time (a slow box still
+  /// looking it up). It may still play it, or say on its own screen that it
+  /// doesn't have it.
+  noanswer;
 
   static PlayOnTvResult parse(Object? code) => PlayOnTvResult.values
       .firstWhere((r) => r.name == code, orElse: () => PlayOnTvResult.failed);

@@ -11,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -42,8 +43,11 @@ object WireGuardEngine {
     }
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
-    // Only touched on [worker].
-    private val running = HashMap<String, Running>()
+    // Only changed on [worker].
+    private val running = ConcurrentHashMap<String, Running>()
+
+    /** Tunnel [id]'s control port and token while it is up (CatchupSave.kt asks from its own thread). */
+    fun current(id: String): Pair<Int, String>? = running[id]?.let { Pair(it.control, it.token) }
 
     /** The app's channel, for the engine's log lines (null while no engine is attached). */
     @Volatile

@@ -26,6 +26,9 @@ class MusicStyle {
 
   static const background = Color(0xFF050505);
   static const card = Color(0xFF161616);
+
+  /// [card] on the viewer's own look: the ground shows through.
+  static const cardOnLook = Color(0xA01E1E1E);
   static const muted = Color(0xFF9A9A9A);
   static const corner = 14.0;
 

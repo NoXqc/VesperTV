@@ -15,6 +15,7 @@ import '../../services/music/music_sound.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/top_notice_overlay.dart';
 import '../../widgets/tv_dialog_option.dart';
+import 'music_ground.dart';
 import 'music_menus.dart' show askMusicName;
 import 'music_widgets.dart';
 
@@ -270,13 +271,8 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: _onKey,
-      child: Scaffold(
-        backgroundColor: MusicStyle.background,
-        appBar: AppBar(
-          backgroundColor: MusicStyle.background,
-          foregroundColor: Colors.white,
-          title: Text(tr('Equalizer')),
-        ),
+      child: MusicScaffold(
+        title: tr('Equalizer'),
         body:
             SafeArea(top: false, child: _wide ? _wideBody(tv) : _tallBody(tv)),
       ),
@@ -351,10 +347,7 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
 
   Widget _switchRow() {
     final sound = _sound;
-    return Material(
-      // Its own Material: the row's ink and focus show on it.
-      color: MusicStyle.card,
-      borderRadius: BorderRadius.circular(24),
+    return MusicPanel(
       child: MusicTile(
         focusNode: _switchNode,
         radius: 24,
@@ -528,66 +521,67 @@ class _MusicEqualizerScreenState extends State<MusicEqualizerScreen> {
     final on = sound.eqOn;
     final bands = sound.bands;
     final accent = Theme.of(context).colorScheme.primary;
-    return Container(
-      decoration: BoxDecoration(
-          color: MusicStyle.card, borderRadius: BorderRadius.circular(24)),
-      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-      child: LayoutBuilder(builder: (context, c) {
-        const gap = 12.0;
-        // The preamp's column is a little wider: its name is longer.
-        final col = (c.maxWidth - gap) / 11.6;
-        final pre = col * 1.6;
-        return Stack(children: [
-          Positioned(
-            left: pre + gap,
-            width: col * 10,
-            top: _valueHeight,
-            bottom: _labelHeight,
-            child: IgnorePointer(
-              child: CustomPaint(
-                painter: _CurvePainter(
-                    bands: bands,
-                    color: on ? accent : Colors.white.withValues(alpha: 0.25)),
-              ),
-            ),
-          ),
-          Row(children: [
-            SizedBox(
-              width: pre,
-              child: _BandSlider(
-                node: _sliderNodes[0],
-                value: sound.preamp,
-                label: tr('Preamp'),
-                enabled: on,
-                onFocus: () => _lastSlider = 0,
-                onChanged: sound.setPreamp,
-              ),
-            ),
-            SizedBox(
-              width: gap,
-              child: Center(
-                child: Container(
-                  width: 1,
-                  margin: const EdgeInsets.symmetric(vertical: _valueHeight),
-                  color: Colors.white12,
+    return MusicPanel(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+        child: LayoutBuilder(builder: (context, c) {
+          const gap = 12.0;
+          // The preamp's column is a little wider: its name is longer.
+          final col = (c.maxWidth - gap) / 11.6;
+          final pre = col * 1.6;
+          return Stack(children: [
+            Positioned(
+              left: pre + gap,
+              width: col * 10,
+              top: _valueHeight,
+              bottom: _labelHeight,
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _CurvePainter(
+                      bands: bands,
+                      color:
+                          on ? accent : Colors.white.withValues(alpha: 0.25)),
                 ),
               ),
             ),
-            for (var i = 0; i < musicEqBands.length; i++)
+            Row(children: [
               SizedBox(
-                width: col,
+                width: pre,
                 child: _BandSlider(
-                  node: _sliderNodes[i + 1],
-                  value: bands[i],
-                  label: musicEqBandLabel(musicEqBands[i]),
+                  node: _sliderNodes[0],
+                  value: sound.preamp,
+                  label: tr('Preamp'),
                   enabled: on,
-                  onFocus: () => _lastSlider = i + 1,
-                  onChanged: (db) => sound.setBand(i, db),
+                  onFocus: () => _lastSlider = 0,
+                  onChanged: sound.setPreamp,
                 ),
               ),
-          ]),
-        ]);
-      }),
+              SizedBox(
+                width: gap,
+                child: Center(
+                  child: Container(
+                    width: 1,
+                    margin: const EdgeInsets.symmetric(vertical: _valueHeight),
+                    color: Colors.white12,
+                  ),
+                ),
+              ),
+              for (var i = 0; i < musicEqBands.length; i++)
+                SizedBox(
+                  width: col,
+                  child: _BandSlider(
+                    node: _sliderNodes[i + 1],
+                    value: bands[i],
+                    label: musicEqBandLabel(musicEqBands[i]),
+                    enabled: on,
+                    onFocus: () => _lastSlider = i + 1,
+                    onChanged: (db) => sound.setBand(i, db),
+                  ),
+                ),
+            ]),
+          ]);
+        }),
+      ),
     );
   }
 }

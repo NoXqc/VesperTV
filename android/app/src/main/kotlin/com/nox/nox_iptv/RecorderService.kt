@@ -77,9 +77,12 @@ class RecorderService : Service() {
             )
         }
 
-        /** Downloads run one at a time, oldest start time first. */
+        /**
+         * Downloads run one at a time, oldest start time first; programmes saved from catch-up have
+         * a line of their own.
+         */
         fun turnOf(d: Download): Boolean {
-            val first = downloads.values.filter { !it.finished }
+            val first = downloads.values.filter { !it.finished && it.saving == d.saving }
                 .minWithOrNull(compareBy<Download>({ it.startAt }, { it.id }))
             return first == null || first.id == d.id
         }
@@ -113,8 +116,9 @@ class RecorderService : Service() {
 
     private fun begin(item: JSONObject) {
         val id = item.getString("id")
+        (downloads[id] as? CatchupSave)?.update(item)
         if (active.containsKey(id) || downloads.containsKey(id)) return
-        if (item.optString("kind") == "download") return beginDownload(item)
+        if (RecorderScheduler.isFetched(item)) return beginDownload(item)
         val endAt = item.optLong("endAt", 0L)
         if (endAt in 1..System.currentTimeMillis()) {
             Log.i(TAG, "$id: end time already passed, not starting")
@@ -159,18 +163,20 @@ class RecorderService : Service() {
 
     private fun beginDownload(item: JSONObject) {
         DownloadPolicy.load(applicationContext)
-        val d = Download(
-            applicationContext, item,
-            onChange = { updateNotification() },
-            onDone = { d ->
-                downloads.remove(d.id)
-                // Finished for good: a reboot mustn't start it again. An
-                // interrupted one stays scheduled and resumes.
-                if (d.finished) RecorderScheduler.remove(applicationContext, d.id)
-                updateNotification()
-                if (active.isEmpty() && downloads.isEmpty()) finish()
-            },
-        )
+        val onChange = { _: Download -> updateNotification() }
+        val onDone = { d: Download ->
+            downloads.remove(d.id)
+            // Finished for good: a reboot mustn't start it again. An
+            // interrupted one stays scheduled and resumes.
+            if (d.finished) RecorderScheduler.remove(applicationContext, d.id)
+            updateNotification()
+            if (active.isEmpty() && downloads.isEmpty()) finish()
+        }
+        val d = if (item.optString("kind") == "catchup") {
+            CatchupSave(applicationContext, item, onChange, onDone)
+        } else {
+            Download(applicationContext, item, onChange, onDone)
+        }
         downloads[d.id] = d
         acquireLocks()
         updateNotification()
@@ -211,7 +217,8 @@ class RecorderService : Service() {
         }
         if (waiting > 0) parts.add("$waiting waiting")
         val text = if (parts.isEmpty()) "Starting…" else parts.joinToString(" · ")
-        val heading = if (titles.isEmpty() && downloads.isNotEmpty()) "VesperTV · Downloading" else "VesperTV · Recording"
+        val heading = if (titles.isEmpty() && downloads.values.any { !it.saving }) "VesperTV · Downloading"
+            else "VesperTV · Recording"
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
             it.putExtra(AppFront.EXTRA, "recorder_notification")
             PendingIntent.getActivity(

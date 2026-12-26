@@ -23,6 +23,7 @@ import '../widgets/download_sheet.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/hd_network_image.dart';
 import '../utils/image_urls.dart';
+import '../widgets/catchup_save_sheet.dart';
 import '../widgets/settings_scaffold.dart';
 import '../widgets/sports_widgets.dart';
 import '../widgets/tv_menu_tile.dart';
@@ -33,19 +34,24 @@ import '../utils/refined_finish.dart';
 
 /// OK on a recording (the Recordings tab, Home's Recent recordings): one
 /// still recording plays live from the recorder's tap, a finished one from
-/// its file. False = nothing to play (the caller shows its menu).
+/// its file, and a past show saved from catch-up always from its file.
+/// False = nothing to play (the caller shows its menu).
 Future<bool> playRecording(BuildContext context, RecordingEntry r) async {
-  if (r.state == RecState.recording) {
-    // Live, from the recorder's tap (PlaybackService.openUrlFor).
-    await _pushRecording(context, recordingLiveChannel(r));
-    return true;
-  }
-  if (r.playable) {
-    await _pushRecording(context, RecordingService.instance.channelFor(r));
-    return true;
-  }
-  return false;
+  final channel = recordingToPlay(r);
+  if (channel == null) return false;
+  await _pushRecording(context, channel);
+  return true;
 }
+
+/// What [playRecording] plays: null = nothing.
+@visibleForTesting
+Channel? recordingToPlay(RecordingEntry r) =>
+    r.state == RecState.recording && !r.isCatchup
+        // Live, from the recorder's tap (PlaybackService.openUrlFor).
+        ? recordingLiveChannel(r)
+        : r.playable
+            ? RecordingService.instance.channelFor(r)
+            : null;
 
 /// The channel a recording in progress records (Watch live).
 Channel recordingLiveChannel(RecordingEntry r) {
@@ -260,6 +266,10 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     if (r.isDownload) {
       return r.complete ? playDownload(context, r) : downloadMenu(context, r);
     }
+    // Still coming in, stopped or to come: what can be done about it.
+    if (r.isCatchup && r.state != RecState.done) {
+      return catchupSaveMenu(context, r);
+    }
     if (!await playRecording(context, r) && mounted) await _menu(r);
   }
 
@@ -269,6 +279,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
 
   Future<void> _menu(RecordingEntry r) async {
     if (r.isDownload) return downloadMenu(context, r);
+    if (r.isCatchup) return catchupSaveMenu(context, r);
     final action = await showGlassMenu<String>(
       context: context,
       builder: (context) => SwallowHeldActivate(
@@ -291,7 +302,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                     TvMenuTile(
                       icon: Icons.replay,
                       title: tr('Play from the start'),
-                      subtitle: tr('What has been recorded so far'),
+                      subtitle: tr('Keeps going while it records'),
                       onTap: () => Navigator.of(context).pop('play'),
                     ),
                   TvMenuTile(
@@ -416,8 +427,15 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     final all =
         _service.items.where((r) => r.state != RecState.cancelled).toList();
     final now = all
-        .where((r) => !r.isDownload && r.state == RecState.recording)
+        .where((r) => !r.isFetched && r.state == RecState.recording)
         .toList();
+    // Past shows on their way from a channel's catch-up.
+    final saving = all
+        .where((r) =>
+            r.isCatchup &&
+            (r.state == RecState.recording || r.state == RecState.queued))
+        .toList()
+      ..sort((a, b) => a.startAt.compareTo(b.startAt));
     // Oldest start first: the order the recorder takes them in.
     final downloading = all
         .where((r) =>
@@ -559,6 +577,8 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                 ),
               ),
             if (now.isNotEmpty) section(tr('Recording now'), now),
+            if (saving.isNotEmpty)
+              section(tr('Saving from catch-up'), saving),
             if (downloading.isNotEmpty) section(tr('Downloading'), downloading),
             if (upcoming.isNotEmpty) section(tr('Scheduled'), upcoming),
             if (series.isNotEmpty) seriesSection(),
@@ -1390,6 +1410,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
 
   String _status(RecordingEntry r) {
     if (r.isDownload) return _downloadStatus(r);
+    if (r.isCatchup) return catchupSaveStatus(r, DateTime.now());
     return switch (r.state) {
       RecState.recording => tr('REC · {size}', {'size': _size(r.bytes)}),
       RecState.queued => tr('Waiting'),
@@ -1686,7 +1707,8 @@ class _RecordingCardState extends State<_RecordingCard> {
     final game = picture?.game;
     final scheme = Theme.of(context).colorScheme;
     final r = widget.entry;
-    final rec = r.state == RecState.recording;
+    // No red dot on a past show being saved: nothing records live.
+    final rec = r.state == RecState.recording && !r.isCatchup;
     final bad = r.state == RecState.failed ||
         r.state == RecState.missed ||
         r.state == RecState.interrupted;
@@ -1899,14 +1921,18 @@ class _RecordingCardState extends State<_RecordingCard> {
                                 shape: BoxShape.circle,
                                 color: Colors.redAccent),
                           ),
-                        Text(widget.status,
-                            maxLines: 1,
-                            style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: rec || bad
-                                    ? Colors.redAccent
-                                    : Colors.white)),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 200),
+                          child: Text(widget.status,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: rec || bad
+                                      ? Colors.redAccent
+                                      : Colors.white)),
+                        ),
                       ]),
                       const Spacer(),
                       body,

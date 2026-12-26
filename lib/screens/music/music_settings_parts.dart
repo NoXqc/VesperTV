@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import 'music_ground.dart';
 import 'music_widgets.dart';
 
 /// V-Musik settings in sections (owner, 2026-12-05, with a music app's
@@ -18,13 +19,8 @@ class MusicSettingsPage extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: MusicStyle.background,
-        appBar: AppBar(
-          backgroundColor: MusicStyle.background,
-          foregroundColor: Colors.white,
-          title: Text(title),
-        ),
+  Widget build(BuildContext context) => MusicScaffold(
+        title: title,
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
@@ -107,10 +103,7 @@ class MusicSettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Material(
-          // Its own Material: the rows' ink and focus show on it.
-          color: MusicStyle.card,
-          borderRadius: BorderRadius.circular(24),
+        child: MusicPanel(
           child: MusicTile(
             focusNode: focusNode,
             autofocus: autofocus,
@@ -173,10 +166,7 @@ class _MusicSettingsCardState extends State<MusicSettingsCard> {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Material(
-          // Its own Material: the rows' ink and focus show on it.
-          color: MusicStyle.card,
-          borderRadius: BorderRadius.circular(24),
+        child: MusicPanel(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             MusicTile(
               autofocus: widget.autofocus,

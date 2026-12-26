@@ -12,6 +12,8 @@ import '../../l10n/l10n.dart';
 import '../../models/cyberpunk_palette.dart' show vesperGold;
 import '../../services/family_photos/family_photo.dart';
 import '../../services/family_photos/family_post.dart';
+import '../../services/play_on_tv/play_on_tv_protocol.dart'
+    show randomPlayOnTvId;
 import '../../widgets/glass_menu.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_dialog_option.dart';
@@ -167,15 +169,30 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
     if (!_post.named && !await _rename()) return;
     if (!mounted || !_ready) return;
     final to = _picked, words = _words.text.trim();
-    final photos = [for (final c in _chosen) c.jpeg!];
     FocusScope.of(context).unfocus();
+    var push = false;
+    if (_chosen.length > 1) {
+      setState(() => _sending = true);
+      final all = await _fits(to, _chosen.length);
+      if (_gone) return;
+      setState(() => _sending = false);
+      if (all == null) return;
+      push = all.push;
+      if (all.first < _chosen.length) {
+        setState(() => _chosen.removeRange(all.first, _chosen.length));
+      }
+    }
+    final photos = [for (final c in _chosen) c.jpeg!];
+    final batch = photos.length > 1
+        ? FamilyBatch(randomPlayOnTvId(), photos.length, push: push)
+        : null;
     setState(() => _sending = true);
     var left = photos.length;
     try {
       // The last one first: they arrive one by one and the newest is on top
       // of the album, so there they stand in the order they were chosen.
       for (final jpeg in photos.reversed) {
-        await _post.send(jpeg, words: words, to: to);
+        await _post.send(jpeg, words: words, to: to, batch: batch);
         left--;
       }
     } catch (e) {
@@ -194,6 +211,60 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
     if (left > 0) {
       _say(tr('This phone could not save the photo. Is it full?'));
     }
+  }
+
+  /// Many photos: do they fit in the albums they go to? Older ones never
+  /// leave for them without a yes. How many of them go then; null = none.
+  Future<({int first, bool push})?> _fits(Set<String> to, int count) async {
+    final rooms = await _post.roomOn(to);
+    if (!mounted) return null;
+    final least = rooms.entries.fold<MapEntry<String, int>?>(
+        null, (a, b) => a == null || b.value < a.value ? b : a);
+    if (least == null || least.value >= count) {
+      return (first: count, push: false);
+    }
+    final room = least.value;
+    final tv = _post.tvs.where((t) => t.key == least.key).firstOrNull?.name;
+    return showGlassMenu<({int first, bool push})>(
+      context: context,
+      builder: (context) => GlassMenuDialog(
+        maxWidth: 420,
+        title: Text(room == 0
+            ? tr('{tv}: the album there is full', {'tv': tv ?? 'TV'})
+            : trPlural(room, '{tv}: {n} more photo fits there',
+                '{tv}: {n} more photos fit there', {'tv': tv ?? 'TV'})),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Text(
+              trPlural(
+                  count - room,
+                  'To send all of them, the oldest photo without a heart leaves that TV for good.',
+                  'To send all of them, the {n} oldest photos without a heart leave that TV for good.'),
+              style: const TextStyle(color: Colors.white70),
+            ),
+          ),
+          if (room > 0)
+            TvDialogOption(
+              autofocus: true,
+              onPressed: () =>
+                  Navigator.of(context).pop((first: room, push: false)),
+              child: Text(trPlural(
+                  room, 'Send only the first one', 'Send only the first {n}')),
+            ),
+          TvDialogOption(
+            onPressed: () =>
+                Navigator.of(context).pop((first: count, push: true)),
+            child: Text(tr('Send all {n}', {'n': count})),
+          ),
+          TvDialogOption(
+            autofocus: room == 0,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Cancel')),
+          ),
+        ],
+      ),
+    );
   }
 
   // --------------------------------------------------------------------- TVs
@@ -382,7 +453,7 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              tr('Send a photo'),
+              tr('Send photos'),
               style: const TextStyle(
                   fontSize: 23, fontWeight: FontWeight.w700, color: familyText),
             ),
@@ -444,6 +515,13 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                         color: familyText),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    tr('Up to {n} at once', {'n': FamilyPhotoPicker.most}),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 14, height: 1.35, color: familyMuted),
                   ),
                 ],
               ),
@@ -663,9 +741,19 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
                 ?.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           child: _sending || (making && _chosen.isNotEmpty)
-              ? const SizedBox.square(
-                  dimension: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2.5))
+              ? Row(mainAxisSize: MainAxisSize.min, children: [
+                  const SizedBox.square(
+                      dimension: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5)),
+                  // Many photos take a while to be made ready.
+                  if (making && _chosen.length > 1) ...[
+                    const SizedBox(width: 12),
+                    Text(tr('{i} of {n}', {
+                      'i': _chosen.where((c) => c.jpeg != null).length,
+                      'n': _chosen.length,
+                    })),
+                  ],
+                ])
               : Text(
                   one != null
                       ? tr('Send to {tv}', {'tv': one})
@@ -695,13 +783,14 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
   List<Widget> _sent(BuildContext context) {
     final posted = _post.posted;
     if (posted.isEmpty) return const [];
-    // A photo once, with every TV it went to.
+    // A photo once, with every TV it went to; the ones sent together are one.
     final photos = <String, List<FamilyPosted>>{};
     for (final p in posted) {
-      (photos[p.photoId] ??= []).add(p);
+      (photos[p.batch ?? p.photoId] ??= []).add(p);
     }
     final again = posted.any((p) =>
         p.state == FamilyPostState.waiting ||
+        p.state == FamilyPostState.full ||
         p.state == FamilyPostState.failed);
     return [
       Row(children: [
@@ -719,9 +808,9 @@ class _SendPhotoScreenState extends State<SendPhotoScreen> {
             child: Text(tr('Try again')),
           ),
       ]),
-      for (final p in photos.values)
+      for (final MapEntry(:key, value: p) in photos.entries)
         _SentPhoto(
-          key: ValueKey('sent-${p.first.photoId}'),
+          key: ValueKey('sent-$key'),
           photo: p,
           onForget: () => unawaited(_forget(p)),
         ),
@@ -826,7 +915,8 @@ class _TvCard extends StatelessWidget {
   }
 }
 
-/// One photo that was sent: how it is doing on each TV.
+/// One photo that was sent, or the ones that were sent together: how they are
+/// doing on each TV.
 class _SentPhoto extends StatelessWidget {
   const _SentPhoto({super.key, required this.photo, required this.onForget});
   final List<FamilyPosted> photo;
@@ -865,13 +955,49 @@ class _SentPhoto extends StatelessWidget {
           Icons.error_outline,
           tr('{tv}: couldn\'t be saved there', tv)
         ),
+      FamilyPostState.full => (
+          Icons.error_outline,
+          tr('{tv}: the album there is full', tv)
+        ),
     };
+  }
+
+  /// Photos sent together, on one TV: hearts, what stands in the way of the
+  /// ones that aren't there, and how many are.
+  static (IconData, String) _together(List<FamilyPosted> on) {
+    final tv = {'tv': on.first.tvName};
+    final hearts = on.where((p) => p.heart).length;
+    if (hearts == 1) return _state(on.firstWhere((p) => p.heart));
+    if (hearts > 1) {
+      return (
+        Icons.favorite,
+        tr('{tv}: {n} hearts came back', {...tv, 'n': hearts})
+      );
+    }
+    final there = on.where((p) => p.state == FamilyPostState.arrived).length;
+    if (there == on.length) return _state(on.first);
+    for (final s in const [
+      FamilyPostState.asking,
+      FamilyPostState.sending,
+      FamilyPostState.refused,
+      FamilyPostState.full,
+      FamilyPostState.waiting,
+    ]) {
+      final p = on.where((p) => p.state == s).firstOrNull;
+      if (p != null) return _state(p);
+    }
+    return _state(on.firstWhere((p) => p.state == FamilyPostState.failed));
   }
 
   @override
   Widget build(BuildContext context) {
     final first = photo.first;
     final px = (56 * MediaQuery.devicePixelRatioOf(context)).round();
+    final count = {for (final p in photo) p.photoId}.length;
+    final tvs = <String, List<FamilyPosted>>{};
+    for (final p in photo) {
+      (tvs[p.tvKey] ??= []).add(p);
+    }
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -903,28 +1029,11 @@ class _SentPhoto extends StatelessWidget {
               style: const TextStyle(
                   fontSize: 16, fontWeight: FontWeight.w600, color: familyText),
             ),
-            for (final p in photo)
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Icon(_state(p).$1,
-                          size: 15, color: p.heart ? vesperGold : familyMuted),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(_state(p).$2,
-                          style: TextStyle(
-                              fontSize: 14,
-                              height: 1.35,
-                              color: p.heart ? familyText : familyMuted)),
-                    ),
-                  ],
-                ),
-              ),
+            if (count > 1)
+              Text(trPlural(count, '{n} photo', '{n} photos'),
+                  style: const TextStyle(
+                      fontSize: 14, height: 1.35, color: familySoft)),
+            for (final on in tvs.values) _onTv(context, on),
           ],
         ),
       ),
@@ -934,6 +1043,58 @@ class _SentPhoto extends StatelessWidget {
         icon: const Icon(Icons.close, size: 20, color: familyMuted),
       ),
     ]);
+  }
+
+  /// One TV's line; many photos on their way have their bar under it.
+  Widget _onTv(BuildContext context, List<FamilyPosted> on) {
+    final (icon, text) = on.length == 1 ? _state(on.single) : _together(on);
+    final heart = on.any((p) => p.heart);
+    final there = on.where((p) => p.state == FamilyPostState.arrived).length;
+    final under = on.length > 1 && there < on.length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(icon,
+                    size: 15, color: heart ? vesperGold : familyMuted),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                    under
+                        ? '$text · ${tr('{i} of {n}', {
+                                'i': there,
+                                'n': on.length
+                              })}'
+                        : text,
+                    style: TextStyle(
+                        fontSize: 14,
+                        height: 1.35,
+                        color: heart ? familyText : familyMuted)),
+              ),
+            ],
+          ),
+          if (under)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(21, 5, 0, 3),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(
+                    value: there / on.length,
+                    minHeight: 4,
+                    color: Theme.of(context).colorScheme.primary,
+                    backgroundColor: familyLine),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 

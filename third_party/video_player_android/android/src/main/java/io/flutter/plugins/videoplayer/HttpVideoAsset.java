@@ -58,6 +58,10 @@ final class HttpVideoAsset extends VideoAsset {
   private final boolean dolbyWanted;
   @Nullable private DolbyVisionProfile7.Status dolby;
 
+  // VesperTV patch: a recording that is still being written (GrowingRecording), taken out of the
+  // headers. Null for everything else, finished recordings too.
+  @Nullable private final GrowingRecording growing;
+
   /** The header's value: the start position in ms ("0" = the beginning); else 0. */
   static long startOf(@Nullable String hint) {
     if (hint == null) return 0;
@@ -104,6 +108,7 @@ final class HttpVideoAsset extends VideoAsset {
     this.onDemand = onDemandHint != null;
     this.startMs = startOf(onDemandHint);
     this.dolbyWanted = httpHeaders.remove(DolbyVisionProfile7.HEADER) != null;
+    this.growing = GrowingRecording.take(httpHeaders);
     if (drm != null) android.util.Log.i("VesperDrm", "stream DRM: " + drm);
     this.httpHeaders = httpHeaders;
     this.userAgent = takeUserAgent(httpHeaders, userAgent);
@@ -112,6 +117,7 @@ final class HttpVideoAsset extends VideoAsset {
     Uri fileUri = assetUrl == null ? null : Uri.parse(assetUrl);
     stats = new StreamStats(streamingFormat == StreamingFormat.UNKNOWN && fileUri != null
         && Util.inferContentType(fileUri) == C.CONTENT_TYPE_OTHER ? fileUri : null);
+    stats.growing = growing;
   }
 
   /**
@@ -179,6 +185,17 @@ final class HttpVideoAsset extends VideoAsset {
   @VisibleForTesting
   MediaSource.Factory getMediaSourceFactory(
       Context context, DefaultHttpDataSource.Factory initialFactory) {
+    final GrowingRecording recording = growing;
+    if (recording != null) {
+      // Read from the file itself, past the end it had when it was opened.
+      return new DefaultMediaSourceFactory(
+          () -> {
+            DataSource reader = new GrowingRecording.Reader(recording);
+            reader.addTransferListener(stats);
+            return reader;
+          },
+          GrowingTsExtractor.only(liveCaptionExtractors(), recording));
+    }
     unstableUpdateDataSourceFactory(initialFactory, httpHeaders, userAgent,
         onDemand ? VOD_READ_TIMEOUT_MS : LIVE_READ_TIMEOUT_MS);
     // The playlist's DNS (StreamDns): OkHttp with the same agent, headers and timeouts; every

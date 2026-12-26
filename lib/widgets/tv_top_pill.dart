@@ -4,10 +4,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../utils/dunes.dart';
 import '../utils/eclipse_glow.dart';
 import '../utils/filament.dart';
 import '../utils/focus_look.dart';
 import '../utils/frost_look.dart';
+import 'dunes_sand.dart';
 import 'frost_glass.dart';
 import 'hold_to_activate.dart';
 import 'phone_pill_bar.dart';
@@ -356,12 +358,16 @@ class _TvTopPillState extends State<TvTopPill> {
         child: _withSub(PhonePillShell(
           bar: true,
           child: Row(
-              // Filament: a bar across the screen, the clock at its end.
-              mainAxisSize:
-                  Filament.isOn(context) ? MainAxisSize.max : MainAxisSize.min,
+              // Filament, Dunes: a bar across the screen, the clock at its
+              // end.
+              mainAxisSize: Filament.isOn(context) || Dunes.isOn(context)
+                  ? MainAxisSize.max
+                  : MainAxisSize.min,
               children: [
                 Flexible(
-                  fit: Filament.isOn(context) ? FlexFit.tight : FlexFit.loose,
+                  fit: Filament.isOn(context) || Dunes.isOn(context)
+                      ? FlexFit.tight
+                      : FlexFit.loose,
                   child: SingleChildScrollView(
                     controller: _scroll,
                     scrollDirection: Axis.horizontal,
@@ -495,6 +501,9 @@ class _TvPillSlot extends StatefulWidget {
 class _TvPillSlotState extends State<_TvPillSlot> {
   bool _focused = false;
 
+  /// Dunes: above and under a tab's word, the crest's room.
+  static const double _dunesPad = 8;
+
   /// Frost theme: [slot] on its glass tile (white focused, lighter when it's
   /// the tab in use), the old margin around it.
   Widget _frostSlot(bool frost, Widget slot) => frost
@@ -534,12 +543,26 @@ class _TvPillSlotState extends State<_TvPillSlot> {
     // Filament: words only, the open tab a cream block.
     final filament = FocusLook.of(context) ? null : Filament.of(context);
     final block = filament != null && item.selected && !_focused;
-    final plain = widget.small || filament != null;
+    // Dunes: words only, a crest under the open tab, sand under the remote's.
+    final dunes = FocusLook.of(context) ? null : Dunes.of(context);
+    final plain = widget.small || filament != null || dunes != null;
+    final dunesSize = widget.small ? _TvTopPillState._subFontSize - 0.5 : 11.0;
     final labelText = Text(
-      filament != null ? item.label.toUpperCase() : item.label,
+      filament != null || dunes != null
+          ? item.label.toUpperCase()
+          : item.label,
       maxLines: 1,
       softWrap: false,
-      style: filament != null
+      style: dunes != null
+          ? Dunes.text(dunesSize,
+              weight: lit ? 600 : 500,
+              spacing: dunesSize * 0.13,
+              color: _focused
+                  ? dunes.on
+                  : item.selected
+                      ? dunes.mark
+                      : dunes.ink)
+          : filament != null
           ? Filament.text(widget.small ? _TvTopPillState._subFontSize : 11.5,
               weight: block ? 800 : 700,
               spacing: 0.5,
@@ -567,7 +590,10 @@ class _TvPillSlotState extends State<_TvPillSlot> {
     final boldPainter = TextPainter(
       text: TextSpan(
           text: labelText.data,
-          style: DefaultTextStyle.of(context).style.merge(filament != null
+          style: DefaultTextStyle.of(context).style.merge(dunes != null
+              ? Dunes.text(dunesSize,
+                  weight: 600, spacing: dunesSize * 0.13, color: dunes.ink)
+              : filament != null
               // The open tab's weight, the widest: nothing moves.
               ? Filament.text(labelText.style!.fontSize!,
                   weight: 800, spacing: 0.5)
@@ -578,10 +604,17 @@ class _TvPillSlotState extends State<_TvPillSlot> {
     )..layout();
     final boldWidth = boldPainter.width;
     boldPainter.dispose();
-    final steadyLabel = SizedBox(
+    final centred = SizedBox(
       width: boldWidth.ceilToDouble(),
       child: Center(child: labelText),
     );
+    final steadyLabel = dunes == null
+        ? centred
+        : CustomPaint(
+            painter: DunesCrest(
+                item.selected && !_focused ? dunes.mark : null,
+                drop: _dunesPad),
+            child: centred);
     final slot = Semantics(
       selected: item.selected,
       button: true,
@@ -601,17 +634,25 @@ class _TvPillSlotState extends State<_TvPillSlot> {
             child: _frostSlot(
                 frost,
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
+                  // Sand has nothing between here and there.
+                  duration: dunes != null
+                      ? Duration.zero
+                      : const Duration(milliseconds: 120),
                   width: plain ? null : widget.width,
                   margin: frost
                       ? EdgeInsets.zero
                       : EdgeInsets.symmetric(
-                          horizontal: 2, vertical: filament != null ? 3 : 2),
+                          horizontal: 2,
+                          vertical: filament != null || dunes != null ? 3 : 2),
                   // The border is 1 px at rest and 2 focused: the padding gives
                   // the difference back, so a slot is the same size either way
                   // and the pill never changes height as the remote moves
                   // along it.
-                  padding: plain
+                  padding: dunes != null
+                      // The slab's loose end is past the word.
+                      ? const EdgeInsets.fromLTRB(
+                          10, _dunesPad, 13, _dunesPad)
+                      : plain
                       ? EdgeInsets.symmetric(
                           horizontal: _focused ? 14 : 15,
                           vertical: (filament != null ? 7 : 6) -
@@ -626,6 +667,13 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                                   ? accent
                                   : Colors.transparent,
                               width: _focused ? 2 : 1))
+                      : dunes != null
+                      ? (_focused
+                          ? SandDecoration(dunes, maxTail: 10)
+                          : BoxDecoration(
+                              color: item.onMoveStep != null
+                                  ? accent.withValues(alpha: 0.2)
+                                  : null))
                       : block
                           ? BoxDecoration(
                               color: Filament.cream,

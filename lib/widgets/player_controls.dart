@@ -20,6 +20,8 @@ import '../services/epg_service.dart';
 import '../services/display_match.dart';
 import '../services/perf_diagnostics.dart';
 import '../services/playback_service.dart';
+import '../services/recording_service.dart';
+import 'catchup_save_sheet.dart';
 import 'tv_pip_panel.dart';
 import '../services/tv_pip.dart';
 import '../services/playlist_manager.dart';
@@ -818,6 +820,23 @@ class PlayerControls extends StatelessWidget {
               if (now != null) {
                 playback?.playCatchup(channel!, now.start);
               }
+            },
+          )
+        ),
+      // A replay: the show at the playhead into Recordings (owner,
+      // 2026-12-24).
+      if (playback?.catchup case final replay?
+          when RecordingService.catchupSupported)
+        (
+          'record',
+          LabeledIconButton(
+            icon: Icons.radio_button_checked,
+            label: tr('Record this show'),
+            shortLabel: tr('Record'),
+            onPressed: () {
+              onActivity?.call();
+              openReplaySave(context, replay.live,
+                  replay.playhead(controller.value.position));
             },
           )
         ),

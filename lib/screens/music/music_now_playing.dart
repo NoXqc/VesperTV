@@ -19,10 +19,13 @@ import '../../services/music/music_look.dart';
 import '../../services/music/music_lyrics.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
+import '../../services/music/music_rear_screen.dart';
 import '../../utils/refined_finish.dart';
 import '../../widgets/top_notice_overlay.dart';
+import 'music_ground.dart';
 import 'music_menus.dart';
 import 'music_page_screen.dart';
+import 'music_rear_settings.dart';
 import 'music_video_screen.dart';
 import 'music_widgets.dart';
 
@@ -269,6 +272,24 @@ class _MusicNowPlayingState extends State<MusicNowPlaying> {
             label: tr('Close'),
             onTap: () => Navigator.of(context).maybePop(),
           ),
+          // A Xiaomi with a small screen on its back: the song goes there
+          // when the viewer wants it to (owner, 2026-12-25).
+          if (MusicRearScreen.instance.available)
+            ListenableBuilder(
+              key: const ValueKey('music-rear-button'),
+              listenable: MusicRearScreen.instance,
+              builder: (context, _) {
+                final there = MusicRearScreen.instance.there;
+                return _RoundButton(
+                  icon: Icons.mobile_screen_share,
+                  label: there
+                      ? tr('Take off the rear screen')
+                      : tr('Send to rear screen'),
+                  lit: there,
+                  onTap: () => unawaited(sendToRearScreen()),
+                );
+              },
+            ),
           Expanded(
             child: Column(children: [
               Text(tr('Playing from').toUpperCase(),
@@ -857,9 +878,10 @@ class _Backdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // V-Musik settings > Look > Now playing: the cover's colours, lighter,
-    // plain black, or the album art.
+    // plain black, the album art, or VesperTV's theme.
     final look = MusicLook.instance.backdrop;
     if (look == MusicBackdrop.art) return _art(context);
+    if (look == MusicBackdrop.theme) return _theme();
     final link = look == MusicBackdrop.black ? null : song?.thumbnailAt(60);
     return Stack(fit: StackFit.expand, children: [
       if (link != null)
@@ -893,6 +915,22 @@ class _Backdrop extends StatelessWidget {
       ),
     ]);
   }
+
+  /// The viewer's own look, darker to the bottom, where the title, the seek
+  /// bar and the buttons sit.
+  Widget _theme() => const Stack(fit: StackFit.expand, children: [
+        MusicThemeGround(alive: true),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.3, 1],
+              colors: [Color(0x00000000), Color(0x8C000000)],
+            ),
+          ),
+        ),
+      ]);
 
   /// The cover at a real size: asked at 1280 px, decoded at the screen's
   /// width in device pixels (at most 1920), cropped to fill.

@@ -13,6 +13,8 @@ import '../services/sports_service.dart';
 import '../services/viewer_profile_service.dart';
 import '../services/v_pulse_session.dart';
 import 'game_reminder_overlay.dart';
+import 'goal_players.dart';
+import 'sports_widgets.dart' show sportsTeamColor;
 
 /// App-wide, non-interactive score card. Never requests focus or touches playback.
 class GoalsAlertOverlay extends StatefulWidget {
@@ -54,6 +56,10 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
   /// Who scored ("C. Caufield · 2nd 12:34"), from the game's summary, once
   /// it lists this goal (owner, 1.0.51). Null = the card without it.
   String? _scorer;
+
+  /// The scorer and who assisted, with their pictures (Player photos on):
+  /// their own cards in the bottom middle ([GoalPlayers]).
+  List<SportsGoalPlayer> _players = const [];
 
   /// ESPN's summary lists a goal ~20-30 s after the scoreboard counts it
   /// (measured on NHL, 2026-11-03), so the scorer lookup retries and the
@@ -143,8 +149,8 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
 
   void _enqueue(List<GoalAlertNotice> notices) {
     // V-Pulse: its card flashes for the goal, no pop-up over it.
-    _queue.addAll(notices.where(
-        (n) => _service!.isCurrent(n) && !VPulseSession.shows(n.game)));
+    _queue.addAll(notices
+        .where((n) => _service!.isCurrent(n) && !VPulseSession.shows(n.game)));
     // Show the most recent scores if several leagues update together.
     if (_queue.length > 8) _queue.removeRange(0, _queue.length - 8);
     if (_notice != null && !_service!.isCurrent(_notice!)) {
@@ -155,14 +161,35 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
     }
   }
 
-  void _showPreview() {
+  /// The sample card's players (ESPN's own photos, as on a real goal).
+  static final _previewPlayers = [
+    for (final (name, role, id) in const [
+      ('Cole Caufield', GoalRole.goal, 4565236),
+      ('Nick Suzuki', GoalRole.assist, 4233594),
+      ('Lane Hutson', GoalRole.assist, 5080230),
+    ])
+      SportsGoalPlayer(
+          name: name,
+          role: role,
+          photoUrl: 'https://a.espncdn.com/combiner/i?img=/i/headshots/nhl/'
+              'players/full/$id.png&w=280&h=204'),
+  ];
+
+  Future<void> _showPreview() async {
     if (!mounted) return;
+    final photos = _service?.storage.getGoalAlertPhotos() ?? false;
+    if (photos) {
+      await GoalPlayers.warm(context, _previewPlayers);
+      if (!mounted) return;
+    }
     _hide?.cancel();
     const home = SportsTeam(
         id: 'preview-home',
         name: 'Montreal',
         shortName: 'Montreal',
         abbreviation: 'MTL',
+        logoUrl: 'https://a.espncdn.com/i/teamlogos/nhl/500/mtl.png',
+        color: 'c41230',
         score: '2');
     const away = SportsTeam(
         id: 'preview-away',
@@ -182,6 +209,7 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
     setState(() {
       _preview = true;
       _scorer = 'C. Caufield · 2nd 12:34';
+      _players = photos ? _previewPlayers : const [];
       _notice = GoalAlertNotice(
           viewerId: _viewer ?? '',
           game: game,
@@ -207,6 +235,7 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
     setState(() {
       _notice = next;
       _scorer = null;
+      _players = const [];
     });
     if (next != null) {
       _hide = Timer(const Duration(seconds: 8), _timeUp);
@@ -228,6 +257,9 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
   /// ~40 s: the summary trails the scoreboard. A found name keeps
   /// the card up 6 s more; giving up after the 8 s ends the card.
   /// Football: "TD: Josh Jacobs · Q2 6:33" (or FG), see [_footballPlay].
+  /// With Player photos on, the players come with the name, once their
+  /// pictures are loaded, and stay 10 s; a goal without an assist is asked
+  /// again meanwhile (the league often enters the assists after the scorer).
   Future<void> _lookupScorer(GoalAlertNotice notice) async {
     final score = int.tryParse(notice.team.score ?? '');
     if (score == null || score <= 0) {
@@ -241,7 +273,10 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
     final retry = league.sportsDbId == null &&
         !league.isCfl &&
         (football || league.sport == 'hockey' || league.sport == 'soccer');
+    final photos = _service!.storage.getGoalAlertPhotos();
     var retries = retry ? _scorerRetries : 0;
+    var assistRetries = photos && retry && !football ? 2 : 0;
+    var found = false;
     while (true) {
       SportsGoal? goal;
       try {
@@ -250,7 +285,10 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
                 SportsService.instance.gameSummary(notice.game, fresh: true));
         if (!mounted || _notice != notice) return;
         // No summary at all (feed down, nothing cached): don't wait on it.
-        if (summary == null) break;
+        if (summary == null) {
+          if (found) return;
+          break;
+        }
         if (football) {
           goal = _footballPlay(summary.scoringPlays, notice, score);
         } else {
@@ -272,14 +310,35 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
             .whereType<String>()
             .where((s) => s.isNotEmpty)
             .join(' ');
-        _waitingScorer = false;
-        setState(() =>
-            _scorer = when.isEmpty ? goal!.scorer : '${goal!.scorer} · $when');
-        _hide?.cancel();
-        _hide = Timer(const Duration(seconds: 6), _showNext);
-        return;
+        final players = photos ? goal.players : const <SportsGoalPlayer>[];
+        if (!found || players.length > _players.length) {
+          if (players.isNotEmpty) {
+            await GoalPlayers.warm(context, players);
+            if (!mounted || _notice != notice) return;
+          }
+          found = true;
+          _waitingScorer = false;
+          setState(() {
+            _scorer = when.isEmpty ? goal!.scorer : '${goal!.scorer} · $when';
+            _players = players;
+          });
+          _hide?.cancel();
+          _hide = Timer(
+              Duration(
+                  seconds: players.isEmpty
+                      ? 6
+                      : players.length == 1 && assistRetries > 0
+                          ? 12
+                          : 10),
+              _showNext);
+        }
+        if (players.length != 1) return;
       }
-      if (retries-- <= 0) break;
+      if (found) {
+        if (assistRetries-- <= 0) return;
+      } else if (retries-- <= 0) {
+        break;
+      }
       await Future<void>.delayed(const Duration(seconds: 5));
       if (!mounted || _notice != notice) return;
     }
@@ -338,153 +397,178 @@ class _GoalsAlertOverlayState extends State<GoalsAlertOverlay>
   @override
   Widget build(BuildContext context) {
     final notice = _notice;
-    if (!_active ||
-        notice == null ||
-        (!_preview && !_service!.isCurrent(notice))) {
-      _report(0);
-      return const SizedBox.shrink();
-    }
+    final shown =
+        _active && notice != null && (_preview || _service!.isCurrent(notice));
+    return IgnorePointer(
+      child: ExcludeFocus(
+        child: Stack(children: [
+          Positioned.fill(
+              child: shown ? _scoreCard(context, notice) : _nothing()),
+          // They fade in by themselves ([GoalPlayers]) and out together.
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: Duration.zero,
+              reverseDuration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 260),
+              child: shown && _players.isNotEmpty
+                  ? KeyedSubtree(
+                      key: ObjectKey(notice),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: GoalPlayers(
+                            key: const ValueKey('goal-players'),
+                            players: _players,
+                            color: sportsTeamColor(notice.team.color)),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _nothing() {
+    _report(0);
+    return const SizedBox.shrink();
+  }
+
+  /// The score, in the top-left corner.
+  Widget _scoreCard(BuildContext context, GoalAlertNotice notice) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final box = _boxKey.currentContext?.findRenderObject();
       _report(box is RenderBox && box.hasSize ? box.size.height + 12 : 0);
     });
     final game = notice.game;
     final accent = Theme.of(context).colorScheme.primary;
-    return IgnorePointer(
-      child: ExcludeFocus(
-        child: SafeArea(
-          child: ValueListenableBuilder<double>(
-            valueListenable: GameReminderOverlay.occupiedHeight,
-            builder: (context, reminderHeight, _) => Align(
-              alignment: Alignment.topLeft,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                    20,
-                    20 +
-                        (MediaQuery.sizeOf(context).width < 800
-                            ? reminderHeight
-                            : 0),
-                    20,
-                    20),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: Semantics(
-                    key: _boxKey,
-                    liveRegion: true,
-                    child: Material(
-                      key: const ValueKey('goal-alert'),
-                      color: transparentPopups(context)
-                          ? Colors.transparent
-                          : RefinedFinish.surface(
-                              context, const Color(0xFA15171C)),
-                      elevation: transparentPopups(context) ? 0 : 12,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        side: transparentPopups(context)
-                            ? BorderSide.none
-                            : BorderSide(color: accent.withValues(alpha: 0.55)),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: PopupTextShadow(
-                          child: Stack(children: [
-                        if (notice.team.logoUrl?.isNotEmpty == true)
-                          Positioned(
-                              top: -12,
-                              bottom: -12,
-                              right: -8,
-                              width: 115,
-                              child: Opacity(
-                                  opacity: 0.16,
-                                  child: _ScoreLogo(
-                                      url: notice.team.logoUrl, size: 100))),
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(children: [
-                                  _ScoreLogo(
-                                      key: const ValueKey('goal-league-logo'),
-                                      url: game.league.logoUrl,
-                                      size: 22),
-                                  const SizedBox(width: 7),
-                                  Expanded(
-                                      child: Text(game.league.name,
+    return SafeArea(
+      child: ValueListenableBuilder<double>(
+        valueListenable: GameReminderOverlay.occupiedHeight,
+        builder: (context, reminderHeight, _) => Align(
+          alignment: Alignment.topLeft,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                20,
+                20 +
+                    (MediaQuery.sizeOf(context).width < 800
+                        ? reminderHeight
+                        : 0),
+                20,
+                20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Semantics(
+                key: _boxKey,
+                liveRegion: true,
+                child: Material(
+                  key: const ValueKey('goal-alert'),
+                  color: transparentPopups(context)
+                      ? Colors.transparent
+                      : RefinedFinish.surface(context, const Color(0xFA15171C)),
+                  elevation: transparentPopups(context) ? 0 : 12,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    side: transparentPopups(context)
+                        ? BorderSide.none
+                        : BorderSide(color: accent.withValues(alpha: 0.55)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: PopupTextShadow(
+                      child: Stack(children: [
+                    if (notice.team.logoUrl?.isNotEmpty == true)
+                      Positioned(
+                          top: -12,
+                          bottom: -12,
+                          right: -8,
+                          width: 115,
+                          child: Opacity(
+                              opacity: 0.16,
+                              child: _ScoreLogo(
+                                  url: notice.team.logoUrl, size: 100))),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              _ScoreLogo(
+                                  key: const ValueKey('goal-league-logo'),
+                                  url: game.league.logoUrl,
+                                  size: 22),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                  child: Text(game.league.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 12))),
+                            ]),
+                            const SizedBox(height: 8),
+                            Row(children: [
+                              _ScoreLogo(
+                                  key: const ValueKey('goal-team-logo'),
+                                  url: notice.team.logoUrl,
+                                  size: 44),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                  child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                    Text(
+                                        notice.overturned
+                                            ? notice.overturnedText
+                                            : tr('{team} scored!', {
+                                                'team': notice.team.shortName
+                                              }),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            color: accent,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800)),
+                                    if (_scorer case final scorer?)
+                                      Text(scorer,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600)),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                        tr(
+                                            '{first} {firstScore} – {secondScore} {second}',
+                                            {
+                                              'first': game.first.abbreviation,
+                                              'firstScore': game.first.score!,
+                                              'secondScore': game.second.score!,
+                                              'second':
+                                                  game.second.abbreviation,
+                                            }),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.bold)),
+                                    if (game.statusText.isNotEmpty)
+                                      Text(game.statusText,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                               color: Colors.white70,
-                                              fontSize: 12))),
-                                ]),
-                                const SizedBox(height: 8),
-                                Row(children: [
-                                  _ScoreLogo(
-                                      key: const ValueKey('goal-team-logo'),
-                                      url: notice.team.logoUrl,
-                                      size: 44),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                      child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                        Text(
-                                            notice.overturned
-                                                ? notice.overturnedText
-                                                : tr('{team} scored!', {
-                                                    'team':
-                                                        notice.team.shortName
-                                                  }),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                                color: accent,
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w800)),
-                                        if (_scorer case final scorer?)
-                                          Text(scorer,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600)),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                            tr(
-                                                '{first} {firstScore} – {secondScore} {second}',
-                                                {
-                                                  'first':
-                                                      game.first.abbreviation,
-                                                  'firstScore':
-                                                      game.first.score!,
-                                                  'secondScore':
-                                                      game.second.score!,
-                                                  'second':
-                                                      game.second.abbreviation,
-                                                }),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.bold)),
-                                        if (game.statusText.isNotEmpty)
-                                          Text(game.statusText,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                  color: Colors.white70,
-                                                  fontSize: 11)),
-                                      ])),
-                                ]),
-                              ]),
-                        ),
-                      ])),
+                                              fontSize: 11)),
+                                  ])),
+                            ]),
+                          ]),
                     ),
-                  ),
+                  ])),
                 ),
               ),
             ),

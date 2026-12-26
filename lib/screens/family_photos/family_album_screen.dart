@@ -32,12 +32,16 @@ class FamilyAlbumScreen extends StatefulWidget {
   const FamilyAlbumScreen({
     super.key,
     this.album,
+    this.onAdd,
     this.onSettings,
     this.kids = false,
   });
 
   /// The app's own when null.
   final FamilyAlbum? album;
+
+  /// Opens Add pictures from phone. Null: no button.
+  final VoidCallback? onAdd;
 
   /// Opens Settings > Family photos. Null: no button.
   final VoidCallback? onSettings;
@@ -82,7 +86,29 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
   double _row = 1;
 
   bool get _settings => widget.onSettings != null && !widget.kids;
-  int get _buttons => (_photos.isEmpty ? 0 : 1) + (_settings ? 1 : 0);
+  bool get _add => widget.onAdd != null && !widget.kids;
+
+  /// The buttons at the top, left to right.
+  List<({String label, IconData? icon, VoidCallback press})> get _buttons => [
+        if (_photos.isNotEmpty)
+          (
+            label: tr('Start the show'),
+            icon: Icons.play_arrow_outlined,
+            press: _startShow,
+          ),
+        if (_add)
+          (
+            label: tr('Add pictures from phone'),
+            icon: Icons.add_photo_alternate_outlined,
+            press: widget.onAdd!,
+          ),
+        if (_settings)
+          (
+            label: tr('Settings'),
+            icon: null,
+            press: widget.onSettings!,
+          ),
+      ];
 
   @override
   void initState() {
@@ -149,13 +175,13 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
       final same = _photos.indexWhere((p) => p.id == _onPhoto);
       if (same >= 0) index = same;
       if (_photos.isEmpty) {
-        zone = _buttons > 0 ? _Zone.top : _Zone.photos;
+        zone = _buttons.isNotEmpty ? _Zone.top : _Zone.photos;
         index = 0;
       }
     }
     if (zone == _Zone.filters && !_showFilters) zone = _Zone.photos;
     final last = switch (zone) {
-          _Zone.top => _buttons,
+          _Zone.top => _buttons.length,
           _Zone.filters => _filters.length,
           _Zone.photos => _photos.length,
         } -
@@ -225,7 +251,7 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
             : 0;
     if (step != 0) {
       final count = switch (zone) {
-        _Zone.top => _buttons,
+        _Zone.top => _buttons.length,
         _Zone.filters => _filters.length,
         _Zone.photos => _photos.length,
       };
@@ -243,7 +269,7 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
         _go(zone, index - _columns);
       } else if (zone == _Zone.photos && _showFilters) {
         _go(_Zone.filters, _filters.indexWhere((f) => f.id == _filter));
-      } else if (zone != _Zone.top && _buttons > 0) {
+      } else if (zone != _Zone.top && _buttons.isNotEmpty) {
         _go(_Zone.top, 0);
       }
       return KeyEventResult.handled;
@@ -284,11 +310,8 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
   void _press(_Zone zone, int index) {
     switch (zone) {
       case _Zone.top:
-        if (_photos.isNotEmpty && index == 0) {
-          _startShow();
-        } else if (_settings) {
-          widget.onSettings!();
-        }
+        final buttons = _buttons;
+        if (index < buttons.length) buttons[index].press();
       case _Zone.filters:
         _pick(index);
       case _Zone.photos:
@@ -409,25 +432,15 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
       ],
     );
     final buttons = [
-      if (_photos.isNotEmpty)
+      for (final (i, b) in _buttons.indexed)
         _lit(
-          (_Zone.top, 0),
+          (_Zone.top, i),
           (lit) => FamilyPill(
-            label: tr('Start the show'),
-            icon: Icons.play_arrow_outlined,
+            label: b.label,
+            icon: b.icon ?? (narrow ? Icons.settings_outlined : null),
+            iconOnly: narrow && b.icon == null,
             lit: lit,
-            onTap: _startShow,
-          ),
-        ),
-      if (_settings)
-        _lit(
-          (_Zone.top, _photos.isEmpty ? 0 : 1),
-          (lit) => FamilyPill(
-            label: tr('Settings'),
-            icon: narrow ? Icons.settings_outlined : null,
-            iconOnly: narrow,
-            lit: lit,
-            onTap: widget.onSettings!,
+            onTap: b.press,
           ),
         ),
     ];
@@ -443,7 +456,7 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
             ),
           )
         : null;
-    if (narrow) {
+    if (narrow || _squeezed(context, back != null)) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [if (back != null) back, Expanded(child: title)]),
         if (buttons.isNotEmpty) ...[
@@ -457,6 +470,38 @@ class _FamilyAlbumScreenState extends State<FamilyAlbumScreen> {
       Expanded(child: title),
       for (final b in buttons) ...[const SizedBox(width: 10), b],
     ]);
+  }
+
+  /// The title would have no line of its own beside the buttons (a long
+  /// language, large text): they go under it.
+  bool _squeezed(BuildContext context, bool back) {
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.6);
+    // What the page's texts are drawn in (here, above the Scaffold, the
+    // default style is another one).
+    final style = Theme.of(context).textTheme.bodyMedium!;
+    double wide(String text, double size, FontWeight weight) {
+      final painter = TextPainter(
+        text: TextSpan(
+            text: text,
+            style: style.copyWith(fontSize: size, fontWeight: weight)),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    var need = wide(tr('Family photos'), 28, FontWeight.w700) + (back ? 54 : 0);
+    for (final b in _buttons) {
+      // A FamilyPill: its ends, its rim, its icon, and the space before it.
+      need += wide(b.label, 14, FontWeight.w600) +
+          2 * 38 * 0.37 +
+          4 +
+          (b.icon == null ? 0 : 27) +
+          10;
+    }
+    return need > MediaQuery.sizeOf(context).width - 2 * 40;
   }
 
   /// [build] again only when the remote comes to [at] or leaves it.

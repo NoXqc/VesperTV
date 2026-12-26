@@ -240,12 +240,14 @@ class MainActivity : FlutterActivity() {
         EpisodeAlertsWork.gate.setVisible(true)
         ContentUpdateWork.gate.setVisible(true)
         SportsNotifications.onVisible(applicationContext, true)
+        RearMusic.front(true)
     }
 
     override fun onStop() {
         EpisodeAlertsWork.gate.setVisible(false)
         ContentUpdateWork.gate.setVisible(false)
         SportsNotifications.onVisible(applicationContext, false)
+        RearMusic.front(false)
         super.onStop()
         phonePip.onStop()
         AppFront.onStop()
@@ -269,6 +271,7 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         ContentUpdateWork.disconnect(flutterEngine)
         MusicLink.disconnect()
+        RearMusic.disconnect()
         // The app's Dart side is gone: so are its WireGuard tunnels (the next start makes them again).
         WireGuardEngine.channel = null
         WireGuardEngine.stopAll()
@@ -378,6 +381,8 @@ class MainActivity : FlutterActivity() {
 
         // V-Musik's player (MusicService) and the song lookups it asks Dart for.
         MusicLink.connect(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+        // ...and its page on a phone's rear screen (RearMusic.kt).
+        RearMusic.connect(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
 
         // Vesper AI: speech recognizer, text-to-speech, assistant launch.
         voiceBridge.connect(flutterEngine.dartExecutor.binaryMessenger)
@@ -456,6 +461,8 @@ class MainActivity : FlutterActivity() {
         // Sports Trak recording — see RecorderService / RecorderScheduler.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/recorder")
             .setMethodCallHandler { call, result -> recorderBridge.handle(call, result) }
+        // A recording watched while it still records — see RecordingFiles.
+        io.flutter.plugins.videoplayer.GrowingRecording.setSource(RecordingFiles(applicationContext))
 
         SportsNotifications.connect(this, flutterEngine)
         EpisodeAlertsWork.connect(applicationContext, flutterEngine,

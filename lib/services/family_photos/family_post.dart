@@ -3,6 +3,8 @@
 
 import 'package:flutter/foundation.dart';
 
+import 'family_photo.dart';
+
 /// What the pages of Family photos ask of the way a photo travels: the TV's
 /// side ([FamilyPhotoDoor]) and the phone's ([FamilyPhotoPost]). How it
 /// travels (the Wi-Fi, the relay's memory, sealed) is theirs alone.
@@ -65,6 +67,55 @@ class FamilyInvite {
   final String check;
 }
 
+enum FamilyVisitStage {
+  /// The code is being made.
+  opening,
+
+  /// The code is on screen and works.
+  open,
+
+  /// Nobody used it for a while: a new code is needed.
+  over,
+
+  /// This TV has no address on a home network.
+  offline,
+}
+
+/// "Add pictures from phone": the TV shows a QR code, any phone on the same
+/// Wi-Fi opens it in its browser and sends many photos at once.
+class FamilyVisit {
+  const FamilyVisit(
+    this.stage, {
+    this.link = '',
+    this.added = 0,
+    this.coming = 0,
+    this.missed = 0,
+    this.stalled = false,
+    this.room,
+    this.lowStorage = false,
+  });
+  final FamilyVisitStage stage;
+
+  /// What the QR code holds: this TV's page, with the key only the code
+  /// tells after its '#'.
+  final String link;
+
+  /// Photos that came in, that are still to come (as the phones say), and
+  /// that a phone couldn't read or this TV couldn't save.
+  final int added, coming, missed;
+
+  /// Photos are to come, and the phone hasn't been heard of for a while (its
+  /// page was closed, the Wi-Fi is gone).
+  final bool stalled;
+
+  /// How many more fit before older ones would have to leave (none ever does
+  /// here); null = not known yet.
+  final int? room;
+
+  /// It is the TV's storage that [room] speaks of, not the album's limit.
+  final bool lowStorage;
+}
+
 /// The TV's side: takes photos while VesperTV is open and hands them to
 /// `FamilyAlbum.take`.
 abstract interface class FamilyPhotoDoor implements Listenable {
@@ -82,6 +133,15 @@ abstract interface class FamilyPhotoDoor implements Listenable {
   /// The viewer's answer to [FamilyInviteStage.asking].
   Future<void> answerInvite(bool allow);
   void closeInvite();
+
+  /// The page with the QR code: null when it is closed. Its code works only
+  /// while it is open.
+  ValueListenable<FamilyVisit?> get visit;
+  Future<void> openVisit();
+
+  /// The album's limit changed under it.
+  void visitRoomChanged();
+  void closeVisit();
 }
 
 // ---------------------------------------------------------------- the phone
@@ -131,6 +191,9 @@ enum FamilyPostState {
 
   /// It can't be sent (the photo itself, or the TV has no room).
   failed,
+
+  /// One of many, and the album there is full: nothing was pushed out for it.
+  full,
 }
 
 /// One photo on its way to one TV, or there.
@@ -145,6 +208,7 @@ class FamilyPosted {
     required this.state,
     this.heart = false,
     required this.preview,
+    this.batch,
   });
   final String id;
   final String photoId, tvKey, tvName, words;
@@ -156,6 +220,9 @@ class FamilyPosted {
 
   /// The photo as it was made for the TV, a file on this phone.
   final String preview;
+
+  /// The same for the photos that were sent together.
+  final String? batch;
 }
 
 enum FamilyJoinResult { joined, wrongCode, refused, noAnswer, unavailable }
@@ -177,11 +244,17 @@ abstract interface class FamilyPhotoPost implements Listenable {
 
   /// [jpeg]: made with `FamilyPhotoMaker`. Returns as soon as it is saved on
   /// this phone; [posted] tells the rest.
+  /// [batch]: the photos it goes with, when it isn't alone.
   Future<void> send(
     Uint8List jpeg, {
     String words = '',
     required Iterable<String> to,
+    FamilyBatch? batch,
   });
+
+  /// How many more photos fit in the albums of [tvs] before older ones leave
+  /// there. Only the TVs that answer now are in it.
+  Future<Map<String, int>> roomOn(Iterable<String> tvs);
 
   /// Newest first: everything on its way, and what arrived in 30 days.
   List<FamilyPosted> get posted;

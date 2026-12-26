@@ -16,6 +16,7 @@ import '../models/channel.dart';
 import '../services/box_in_use.dart';
 import '../services/archive_playback_sources.dart';
 import '../services/live_sources.dart';
+import '../widgets/bottom_taken.dart';
 import '../widgets/live_buffer_picker.dart';
 import '../widgets/player_swipes.dart';
 import '../widgets/live_source_drawer.dart';
@@ -23,6 +24,8 @@ import '../widgets/episode_drawer.dart';
 import '../widgets/skip_step_picker.dart';
 import '../widgets/sleep_timer_picker.dart';
 import '../widgets/archive_source_drawer.dart';
+import '../services/recording_service.dart';
+import '../widgets/catchup_save_sheet.dart';
 import '../widgets/channel_schedule_panel.dart';
 import '../utils/playback_modal_back_guard.dart';
 import '../services/app_preferences.dart';
@@ -83,6 +86,7 @@ import '../widgets/player_pill.dart';
 import '../widgets/player_overlays.dart';
 import '../widgets/desktop_video_status.dart';
 import '../utils/scrub_steps.dart';
+import '../utils/seek_keys.dart';
 import '../utils/skip_step.dart';
 import '../utils/tv_player_arrows.dart';
 import '../widgets/live_channel_info_card.dart';
@@ -598,7 +602,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       return;
     }
     if (_desktopBar) {
-      if (!_controlsVisible) setState(() => _controlsVisible = true);
+      if (!_controlsVisible) {
+        _desktopHide.ignoreRestingMouse();
+        setState(() => _controlsVisible = true);
+      }
       _armDesktopHide();
       return;
     }
@@ -654,15 +661,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _desktopHide.arm(controlsVisible: _controlsVisible);
   }
 
-  /// Keeps the computer control bar up while clicking buttons or dragging a
-  /// slider, and restarts the 3 s countdown on release (never on hover).
-  Widget _keepDesktopBarUp(Widget child) => Listener(
-        onPointerDown: (_) =>
-            _desktopHide.pointerDown(controlsVisible: _controlsVisible),
-        onPointerUp: (_) =>
-            _desktopHide.pointerUp(controlsVisible: _controlsVisible),
-        onPointerCancel: (_) =>
-            _desktopHide.pointerUp(controlsVisible: _controlsVisible),
+  /// Keeps the computer control bar up while the mouse is over it, clicks
+  /// buttons or drags a slider; the 3 s countdown starts again when it leaves.
+  /// Moving the mouse never brings the bar up.
+  Widget _keepDesktopBarUp(Widget child) => DesktopControlsHold(
+        autoHide: _desktopHide,
+        controlsVisible: () => _controlsVisible,
         child: child,
       );
 
@@ -678,6 +682,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// and the remote's way into it).
   void _showBarFocused() {
     _stopZapHud();
+    // Opened with a key: a mouse left lying there doesn't hold it.
+    if (!_controlsVisible) _desktopHide.ignoreRestingMouse();
     setState(() {
       _controlsVisible = true;
       _tvOptions = false;
@@ -963,6 +969,23 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   @override
   void skip(int step) => _skip(SkipStep.tap * step);
+
+  @override
+  void skipBy(Duration amount) {
+    // Live without Live pause & rewind: nothing to move in.
+    if (_isLive && !_inCatchup && !_liveShift) return;
+    _skip(amount);
+    _flashControls();
+  }
+
+  @override
+  void openSources() {
+    if (widget.sources != null) {
+      unawaited(_openSources());
+    } else if (_isLive && !_inCatchup) {
+      unawaited(_openLiveSources());
+    }
+  }
 
   @override
   void showInfo() => _showBarFocused();
@@ -2450,6 +2473,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     Tuliprox.instance.eventNotice.removeListener(_onTuliproxEvent);
     _touchHide?.cancel();
     _desktopHide.dispose();
+    _heldSkipTimer?.cancel();
+    _heldSkipGap?.cancel();
     _fitPillTimer?.cancel();
     if (_touch) {
       if (_inPip || _pipStarting) unawaited(IosPip.stop());
@@ -3252,14 +3277,18 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
       _timeshift.nudge(amount, live: _currentChannel);
       return;
     }
+    _skipTitle(amount);
+  }
+
+  /// A skip in a movie / episode. [seek] false = only aims (the cue in the
+  /// middle), for a key that is held: [_landHeldSkip] seeks once.
+  void _skipTitle(Duration amount, {bool seek = true}) {
     final current = _player.state.position;
     // Pressed again before the last one landed: from where that one aimed.
     final base = _flashTarget ?? current;
-    var target = base + amount;
-    if (target < Duration.zero) target = Duration.zero;
-    final duration = _player.state.duration;
-    if (duration > Duration.zero && target > duration) target = duration;
-    _player.seek(target);
+    final target = SeekKeys.land(base, amount, _player.state.duration);
+    _heldSkip = seek ? null : (id: _currentChannel.id, target: target);
+    if (seek) _player.seek(target);
     if (!_touch) {
       setState(() {
         if (_flashTarget == null) _flashFrom = current;
@@ -3270,6 +3299,71 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         if (mounted) setState(() => _flashTarget = null);
       });
     }
+  }
+
+  void _recordReplay() {
+    final live = _catchupCtl.session?.live, at = _catchupCtl.playhead;
+    if (live == null || at == null) return;
+    unawaited(openReplaySave(context, live, at));
+  }
+
+  /// Where a held skip key aims, not asked for yet.
+  ({String id, Duration target})? _heldSkip;
+  Timer? _heldSkipTimer;
+  Timer? _heldSkipGap;
+
+  /// The key was let go (or its repeats stopped): one seek to where it got.
+  /// A seek per repeat would ask a provider for the file 30 times a second.
+  void _landHeldSkip() {
+    _heldSkipTimer?.cancel();
+    _heldSkipTimer = null;
+    final held = _heldSkip;
+    _heldSkip = null;
+    if (held == null || !mounted || held.id != _currentChannel.id) return;
+    _player.seek(held.target);
+  }
+
+  /// A computer's keyboard on the picture ([SeekKeys]). A movie, an episode
+  /// or a recording: arrows and Page Up / Down skip. Catch-up: Left / Right
+  /// only (Up / Down go on changing channel). Live: none of them.
+  bool _keyboardSkip(KeyEvent event) {
+    if (_isLive && !_inCatchup) return false;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return false;
+    }
+    final step =
+        context.read<StorageService>().getSeekKeys().stepOf(event.logicalKey);
+    if (step == null) return false;
+    if (_inCatchup &&
+        event.logicalKey != LogicalKeyboardKey.arrowLeft &&
+        event.logicalKey != LogicalKeyboardKey.arrowRight) {
+      return false;
+    }
+    if (event is KeyUpEvent) {
+      _landHeldSkip();
+      return true;
+    }
+    if (event is KeyDownEvent) {
+      _landHeldSkip();
+      _skip(step);
+      _heldSkipGap?.cancel();
+      _heldSkipGap = Timer(ScrubSteps.minGap, () {});
+      _flashControls();
+      return true;
+    }
+    // Held: at most 5 steps a second. A catch-up skip can be a new request
+    // to the provider: one per press.
+    if (_inCatchup) return true;
+    if (_heldSkipGap?.isActive ?? false) return true;
+    _heldSkipGap = Timer(ScrubSteps.minGap, () {});
+    _skipTitle(step, seek: false);
+    _flashControls();
+    _heldSkipTimer?.cancel();
+    _heldSkipTimer = Timer(const Duration(milliseconds: 600), _landHeldSkip);
+    return true;
   }
 
   Future<void> _openRecallPicker() async {
@@ -3424,6 +3518,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                     style: const TextStyle(color: Colors.white)),
                 onPressed: () => unawaited(_catchupCtl.backToLive()),
               ),
+            // The show at the playhead into the saved recordings (Windows;
+            // Android's options row has the same tile).
+            if (_inCatchup && RecordingService.catchupSupported)
+              IconButton(
+                icon:
+                    const Icon(Icons.radio_button_checked, color: Colors.white),
+                tooltip: tr('Record this show'),
+                onPressed: _recordReplay,
+              ),
             if (_isLive && !_inCatchup)
               IconButton(
                 icon: const Icon(Icons.refresh, color: Colors.white),
@@ -3433,8 +3536,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             if (_isLive && !_inCatchup)
               IconButton(
                 icon: const Icon(Icons.swap_horiz, color: Colors.white),
-                tooltip: tr('Sources'),
+                tooltip: '${tr('Sources')} (S)',
                 onPressed: _openLiveSources,
+              )
+            // A Media Hub title's: only the Right key opened them here.
+            else if (widget.sources != null)
+              IconButton(
+                icon: const Icon(Icons.swap_horiz, color: Colors.white),
+                tooltip: '${tr('Sources')} (S)',
+                onPressed: _openSources,
               ),
             // While the channel shows a game Sports Trak knows.
             if (_statsGame != null)
@@ -3451,13 +3561,14 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 onPressed: _openMultiview,
               ),
             // Back keeps a live channel playing in the guide's preview;
-            // Stop ends it (Windows user, 2026-11-14).
-            if (_isLive)
-              IconButton(
-                icon: const Icon(Icons.stop, color: Colors.white),
-                tooltip: tr('Stop playback'),
-                onPressed: _stopAndClose,
-              ),
+            // Stop ends it (Windows user, 2026-11-14). A movie or episode
+            // ends as with Back: its place saved, its page again (a Media Hub
+            // viewer on Windows, 2026-12-25).
+            IconButton(
+              icon: const Icon(Icons.stop, color: Colors.white),
+              tooltip: tr('Stop playback'),
+              onPressed: _isLive ? _stopAndClose : _handleBack,
+            ),
             if (_previousEpisode != null)
               IconButton(
                 icon: const Icon(Icons.skip_previous, color: Colors.white),
@@ -5013,9 +5124,23 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                   LogicalKeyboardKey.numpadEnter
                 ].contains(event.logicalKey)) {
               _fileInfoRequests.value++;
-              // A remote has no other way into the bar: OK opens it too
-              // (below).
-              if (!_tv && !_phoneRemote) return KeyEventResult.handled;
+              // OK opens the bar too (below): a remote has no other way into
+              // it, nor has a keyboard since its arrows skip.
+              if (_touch) return KeyEventResult.handled;
+            }
+            // A computer's keyboard on a movie / episode: arrows and Page Up
+            // / Down skip. Right was its Sources until 2026-12-25: S now, and
+            // a button in the bar. A phone driving this computer keeps its
+            // arrows' jobs (below).
+            if (_desktopBar &&
+                !_phoneRemote &&
+                _rootFocus.hasPrimaryFocus &&
+                !_panelOpen &&
+                !_scheduleOpen &&
+                !_inPip &&
+                !_pipStarting &&
+                _keyboardSkip(event)) {
+              return KeyEventResult.handled;
             }
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.arrowRight &&
@@ -5062,6 +5187,13 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.keyZ) {
               _cycleFit();
+              return KeyEventResult.handled;
+            }
+            // S = Sources (the bar's button).
+            if (event is KeyDownEvent &&
+                _desktopBar &&
+                event.logicalKey == LogicalKeyboardKey.keyS) {
+              openSources();
               return KeyEventResult.handled;
             }
             // M = mute / unmute, like most desktop players.
@@ -5175,7 +5307,6 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             }
             if (event is KeyDownEvent &&
                 !_touch &&
-                (_isLive || _tv || _phoneRemote) &&
                 _rootFocus.hasPrimaryFocus &&
                 !_panelOpen &&
                 !_scheduleOpen &&
@@ -5281,6 +5412,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                     onUp: _watchOffer == null ? null : _watchFocus.requestFocus,
                   );
                 }),
+                Positioned(
+                  left: 0,
+                  bottom: 0,
+                  child: BottomTaken(_tvRemote
+                      ? (_tvChromeShown ? PlayerControls.liveInfoBarHeight : 0)
+                      : _controlsVisible
+                          ? (_touch ? 142 : 112)
+                          : 0),
+                ),
                 if (!_inPip && !_pipStarting)
                   WatchGameButton(
                     offer: _watchOffer,
