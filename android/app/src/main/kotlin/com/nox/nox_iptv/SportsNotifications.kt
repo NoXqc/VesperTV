@@ -186,8 +186,13 @@ object SportsNotifications {
         val data = call.argument<String>("data") ?: return false
         val prefKey = key("vesper_goal_phone_checkpoint", viewer)
         val fp = flutter(c)
-        return allowed && viewerExists(c, viewer) && fp.getString(prefKey, null) == call.argument<String>("expected") &&
-            fp.edit().putString(prefKey, data).commit()
+        if (!allowed || !viewerExists(c, viewer) || fp.getString(prefKey, null) != call.argument<String>("expected")) return false
+        // apply, not commit (as in [sync]): both callers run on the main thread, which Flutter's UI
+        // shares, and commit's fsync of the whole FlutterSharedPreferences file froze live TV and the
+        // remote for 31 s on a SHIELD during a game (LOG-X4F87C). The compare and set still holds:
+        // apply updates the in-memory copy at once, and both callers are on that one thread.
+        fp.edit().putString(prefKey, data).apply()
+        return true
     }
     fun goal(c: Context, call: MethodCall, allowed: Boolean) {
         val viewer = call.argument<String>("viewer") ?: return

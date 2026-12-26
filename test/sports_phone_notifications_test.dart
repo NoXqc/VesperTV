@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -606,5 +607,18 @@ void main() {
         SportsNotificationTarget.parse({'key': 'nhl:', 'startAt': 1}), isNull);
     expect(SportsNotificationTarget.parse({'key': 'unknown:g', 'startAt': 1}),
         isNull);
+  });
+  // LOG-X4F87C: the checkpoint's commit() ran on the main thread Flutter
+  // shares and froze live TV for 31 s while the box's storage was busy.
+  test('the native goal checkpoint never waits for the disk', () {
+    final source = File(
+            'android/app/src/main/kotlin/com/nox/nox_iptv/SportsNotifications.kt')
+        .readAsStringSync();
+    final start = source.indexOf('fun checkpoint(');
+    expect(start, isNot(-1));
+    final end = source.indexOf('\n    fun ', start + 1);
+    final body = source.substring(start, end == -1 ? source.length : end);
+    expect(body, isNot(contains('.commit()')));
+    expect(body, contains('.apply()'));
   });
 }
