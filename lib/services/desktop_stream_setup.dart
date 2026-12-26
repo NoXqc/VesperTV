@@ -979,15 +979,12 @@ Future<void> _openAether(Player player, Channel channel, String openUrl,
 /// picture, screen shows nothing): some HDR / two-GPU / driver setups.
 /// Applies to players created after the change.
 ///
-/// On by default on Linux: there the app window draws with OpenGL ES while
-/// media_kit_video's GPU path sets mpv up for desktop OpenGL, so mpv's
-/// shaders don't compile ("GLSL 4.40 is not supported. Supported versions
-/// are: 1.00 ES ...") and every channel shows blue / wrong colours (Steam
-/// Machine, SteamOS, AMD, LOG-CUBM2E, 2026-11-08). The software path
-/// renders on the CPU (at most 1920x1080, media_kit_video's limit).
-/// media_kit_video 2.0.1 (GitHub #30) gives mpv its own OpenGL ES context,
-/// which should end the blue picture; the default stays on until that is
-/// confirmed on real Linux hardware.
+/// It was on by default on Linux until 2026-12-25: the graphics card path
+/// showed blue / wrong colours there (LOG-CUBM2E), later never started. Our
+/// media_kit_video (third_party/media_kit_video/VESPERTV.md, GitHub #30)
+/// draws there now, confirmed on an AMD and an Intel PC, and falls back to
+/// the CPU by itself where it can't start. The software path draws on the
+/// CPU (at most 1920x1080, media_kit_video's limit).
 bool desktopSoftwareVideo = false;
 
 /// mpv's `hwdec` with Software video on, null = media_kit's default

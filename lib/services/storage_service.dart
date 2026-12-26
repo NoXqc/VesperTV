@@ -733,10 +733,10 @@ class StorageService {
       _prefs.setDouble(AppConstants.keyDesktopVolume, value);
 
   /// A computer: draw video without the GPU path (Settings > Playback >
-  /// Software video). Device-only. On by default on Linux, where the GPU
-  /// path shows wrong colours (see `desktopSoftwareVideo`).
+  /// Software video). Device-only, off by default (on Linux too since
+  /// 2026-12-25, see `desktopSoftwareVideo`).
   bool getDesktopSoftwareVideo() =>
-      _prefs.getBool('vesper_desktop_software_video') ?? Platform.isLinux;
+      _prefs.getBool('vesper_desktop_software_video') ?? false;
   Future<void> setDesktopSoftwareVideo(bool value) =>
       _prefs.setBool('vesper_desktop_software_video', value);
 
