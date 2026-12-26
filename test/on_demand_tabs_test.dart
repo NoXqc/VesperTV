@@ -517,6 +517,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets(
+        'Movies hidden from another device while it shows: a shown '
+        'tab, with the remote on something', (tester) async {
+      await pumpHome(tester);
+      await focus(onDemandNode());
+      await key(tester, LogicalKeyboardKey.select);
+      expect(find.byKey(const ValueKey('top-pill-ondemand')), findsOneWidget);
+      // A sync writes both and the app reads them again (main.dart).
+      await storage.setHideMovies(true);
+      await storage.setHideShows(true);
+      prefs.reloadAfterSync();
+      TvHomeScreen.leaveHiddenTab();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('top-pill-ondemand')), findsNothing);
+      expect(find.text('Sports'), findsWidgets, reason: "Live TV's groups");
+      final primary = FocusManager.instance.primaryFocus!;
+      expect(primary, isNot(isA<FocusScopeNode>()));
+      expect(primary.context?.mounted, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a profile switch on Movies: the new TV home works the same',
         (tester) async {
       await pumpHome(tester);

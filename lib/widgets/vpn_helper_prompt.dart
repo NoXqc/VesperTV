@@ -44,13 +44,11 @@ class VpnHelper {
     if (what == VpnHelperFor.music && !SportsHelper.installedForPieces) {
       return VpnHelperNeed.update;
     }
-    final through = what == VpnHelperFor.music
-        ? SportsHelper.lastMusicViaHelper
-        : SportsHelper.lastViaHelper;
-    // Installed and the request still went through it: the helper is in the
-    // VPN. Installed but not used (it failed, asked directly) with a VPN on:
-    // the same advice.
-    return through || vpnOn ? VpnHelperNeed.leaveOut : VpnHelperNeed.none;
+    // Installed and still refused with a VPN on: the helper is in it (or it
+    // failed and VesperTV asked through the VPN). Without a VPN the refusal
+    // has another reason, and the advice made no sense (owner, 2026-12-26:
+    // "I'm not on a VPN, yet it says put the VPN helper in bypass").
+    return vpnOn ? VpnHelperNeed.leaveOut : VpnHelperNeed.none;
   }
 
   /// Checks again (Android's installer returned, the VPN app changed).
@@ -64,8 +62,10 @@ class VpnHelper {
     final scores = what == VpnHelperFor.scores;
     return switch (need) {
       VpnHelperNeed.install => scores
-          ? tr("Your VPN's address is blocked by the scores service. Add the free VesperTV VPN helper: it asks for the scores on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app.")
-          : tr("Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it gets songs and trailers on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app."),
+          ? tr(
+              "Your VPN's address is blocked by the scores service. Add the free VesperTV VPN helper: it asks for the scores on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app.")
+          : tr(
+              "Your VPN's address is blocked by the music service. Add the free VesperTV VPN helper: it gets songs and trailers on your own connection, while VesperTV and your channels stay in the VPN. Then leave it out of the VPN in your VPN app."),
       VpnHelperNeed.update => tr(
           'Your VPN helper is an older version. Update it so songs and trailers play with your VPN on.'),
       VpnHelperNeed.leaveOut => tr(

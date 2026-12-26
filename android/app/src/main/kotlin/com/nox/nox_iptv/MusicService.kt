@@ -22,7 +22,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import io.flutter.plugins.videoplayer.HelperPieceDataSource
@@ -31,6 +33,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import java.io.IOException
@@ -79,7 +82,9 @@ class MusicService : MediaLibraryService() {
             .setAllowCrossProtocolRedirects(true)
         // With a VPN on, the sound the service refuses goes through the VPN helper add-on.
         val pieces = HelperPieceDataSource.wrap(this, http)
-        val songs = ResolvingDataSource.Factory(pieces) { spec -> resolve(spec) }
+        // A song kept on this phone (MusicDownloads.kt) is a file, its list and its pieces alike.
+        val anywhere = DefaultDataSource.Factory(this, pieces)
+        val songs = ResolvingDataSource.Factory(anywhere) { spec -> resolve(spec) }
         // V-Musik settings > Sound > Equalizer: in this player's audio sink only (MusicEqualizer.kt).
         player = ExoPlayer.Builder(this, MusicRenderers(this, MusicEqualizerProcessor()))
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(songs))
@@ -106,6 +111,7 @@ class MusicService : MediaLibraryService() {
         session = MediaLibraryService.MediaLibrarySession.Builder(this, player, MusicCarLibrary(this))
             .setId("vmusik")
             .setSessionActivity(open)
+            .setBitmapLoader(CacheBitmapLoader(MusicCoverLoader(this, DataSourceBitmapLoader(this))))
             .build()
             // Media3 shows the notification (and keeps the service in the foreground while it
             // plays) only for sessions added to the service; a controller connecting would add it,

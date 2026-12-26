@@ -21,6 +21,7 @@ import '../../../widgets/settings_scaffold.dart';
 import '../../../widgets/top_notice_overlay.dart';
 import '../../../widgets/tv_menu_tile.dart';
 import '../../../widgets/tv_switch_list_tile.dart';
+import '../../manage/manage_profile_screen.dart';
 import '../profiles_here_screen.dart';
 import '../sync_screen.dart';
 
@@ -110,6 +111,17 @@ Future<void> openSyncProfile(BuildContext context, ViewerProfile p) async {
   await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => SyncProfileScreen(viewerId: p.id)));
 }
+
+/// Manage on a profile's card: it opens here for every device that shows
+/// it, after the PIN when its rules ask for it.
+Future<void> manageSyncProfile(BuildContext context, ViewerProfile p) async {
+  if (!await _unlockProfile(context, p) || !context.mounted) return;
+  await ManageProfileScreen.open(context, p, unlocked: true);
+}
+
+String manageProfileText(String name) => tr(
+    "Open {name}'s profile here and change it: playlists, groups, favourites and settings. It goes to every device that shows it.",
+    {'name': name});
 
 /// Settings > Sync > Profiles: one card per profile.
 class SyncProfilesScreen extends StatefulWidget {
@@ -239,6 +251,7 @@ class SyncProfileScreen extends StatefulWidget {
 
 class _SyncProfileScreenState extends State<SyncProfileScreen> {
   final _back = FocusNode();
+  final _manage = FocusNode();
   final _devices = FocusNode();
   final _switch = FocusNode();
   final _share = FocusNode();
@@ -296,6 +309,7 @@ class _SyncProfileScreenState extends State<SyncProfileScreen> {
   void dispose() {
     for (final n in [
       _back,
+      _manage,
       _devices,
       _switch,
       _share,
@@ -468,10 +482,13 @@ class _SyncProfileScreenState extends State<SyncProfileScreen> {
         own || shared ? const <String>[] : (_older ?? const <String>[]);
     final kid = !shared && (profile?.isRestricted ?? false);
     final hasPin = kid && _kidPin.hasOwnPin;
+    final manage =
+        profile != null && canManageProfile(sync, viewers, widget.viewerId);
     final nodes = shared
         ? [_back, _removeShared]
         : [
             _back,
+            if (manage) _manage,
             _devices,
             if (older.isEmpty) ...[_switch, _share] else _syncDevices,
             if (own) _key,
@@ -516,10 +533,25 @@ class _SyncProfileScreenState extends State<SyncProfileScreen> {
                     onTap: () => unawaited(_removeHere(name)),
                   )
                 else ...[
+                  if (manage)
+                    TvMenuTile(
+                      key: const ValueKey('sync-profile-manage'),
+                      focusNode: _manage,
+                      autofocus: true,
+                      icon: Icons.manage_accounts,
+                      title: tr('Manage {name}', {'name': name}),
+                      subtitle: manageProfileText(name),
+                      onTap: () async {
+                        await ManageProfileScreen.open(context, profile,
+                            unlocked: true);
+                        // The row was away while that profile was open.
+                        _focusLater(_manage);
+                      },
+                    ),
                   TvMenuTile(
                     key: const ValueKey('sync-profile-devices'),
                     focusNode: _devices,
-                    autofocus: true,
+                    autofocus: !manage,
                     icon: Icons.devices_other,
                     title: tr('Devices'),
                     subtitle: tr(

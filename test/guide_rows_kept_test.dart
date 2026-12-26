@@ -15,6 +15,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/native_video_hole.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -157,6 +158,47 @@ void main() {
             (w) => w.runtimeType.toString() == '_TimelineRow')))
           (w as dynamic).rowIndex as int: w,
       };
+
+  testWidgets('a new minute draws the rows one a frame, not while it moves',
+      (tester) async {
+    var minute = 1000;
+    TvHomeScreen.debugMinute = () => minute;
+    addTearDown(() => TvHomeScreen.debugMinute = null);
+    final epg = await pumpHome(tester);
+    await intoGuide(tester);
+    final before = rows(tester);
+    expect(before.length, greaterThan(3));
+    List<int> drawnAgain(Map<int, Widget> from) => [
+          for (final MapEntry(:key, :value) in rows(tester).entries)
+            if (from[key] != null && !identical(from[key], value)) key
+        ];
+
+    // The picture glides back to its preview: no row is drawn again.
+    minute++;
+    NativeVideoSurface.gliding =
+        ModalRoute.of(tester.element(find.byType(TvHomeScreen)));
+    addTearDown(() => NativeVideoSurface.gliding = null);
+    epg.guideRowsLoaded.value++;
+    for (var i = 0; i < 5; i++) {
+      tester.binding.scheduleFrame();
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(drawnAgain(before), isEmpty);
+
+    // Then one a frame, by itself, until all have it.
+    NativeVideoSurface.gliding = null;
+    var drawn = 0;
+    for (var i = 0; i < 40 && drawn < before.length; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = drawnAgain(before).length;
+      expect(now - drawn, lessThanOrEqualTo(1));
+      drawn = now;
+    }
+    expect(drawn, before.length);
+    final settled = rows(tester);
+    await tester.pumpAndSettle();
+    expect(drawnAgain(settled), isEmpty);
+  });
 
   testWidgets('rows on screen are kept past 200 channels', (tester) async {
     final epg = await pumpHome(tester);

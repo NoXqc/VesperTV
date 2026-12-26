@@ -89,10 +89,14 @@ enum DunesLook {
     this.edge,
     this.box = const Color(0x9E060403),
     this.desert = 'night',
-  });
+  }) : lightKey = 'dunes.$id';
 
   /// What is saved.
   final String id;
+
+  /// Theme brightness's key (`ThemeLight`): the desert follows it, the sand
+  /// doesn't.
+  final String lightKey;
 
   /// The slab's picture (assets/dunes/sand_*.jpg).
   final String sand;

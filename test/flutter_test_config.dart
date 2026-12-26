@@ -7,6 +7,7 @@ import 'package:nox_iptv/services/music/ytm_client.dart';
 import 'package:nox_iptv/services/recording_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/redraw_check.dart';
+import 'package:nox_iptv/utils/row_glide.dart';
 import 'package:nox_iptv/widgets/wide_card_art.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -47,6 +48,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // Off: --dart-define=HOME_REDRAW_CHECK=false.
   RedrawCheck.on =
       const bool.fromEnvironment('HOME_REDRAW_CHECK', defaultValue: true);
+  // The guide's rows are where a step puts them in its first frame
+  // (row_glide_test.dart and guide_glide_test.dart have the way there).
+  RowGlide.debugJumps = true;
   if (Platform.isMacOS) {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;

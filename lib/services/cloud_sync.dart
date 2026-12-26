@@ -1551,6 +1551,7 @@ class SyncResult {
       required this.pushed,
       this.applied = const {},
       this.deferred = 0,
+      this.waiting = const {},
       this.busy = false,
       this.bytes = 0,
       this.pushLater = false});
@@ -1570,6 +1571,10 @@ class SyncResult {
 
   /// Keys held for the next cold start (see `applyNow`).
   final int deferred;
+
+  /// The held keys worth a restart ([syncWorthRestart]): the Sync page
+  /// names their parts and offers Restart now.
+  final Set<String> waiting;
 
   /// Nothing was written: this device changed a key while syncing; the
   /// next sync merges again.
@@ -1884,6 +1889,13 @@ class SyncEngine {
     }
   }
 
+  static Set<String> _waitingOf(SyncState state, Map<String, Object?> here,
+          Map<String, Object?> coming) =>
+      {
+        for (final k in state.deferred.keys)
+          if (syncWorthRestart(k, here[k], coming[k])) k
+      };
+
   /// Whether this device has changes the server doesn't (cheap: no
   /// network), so a change-triggered sync can skip idle rounds.
   Future<bool> hasLocalChanges() async {
@@ -2101,6 +2113,7 @@ class SyncEngine {
               pulled: 0,
               pushed: false,
               deferred: state.deferred.length,
+              waiting: _waitingOf(state, local, state.base?.values ?? const {}),
               pushLater: true);
         }
         // Unchanged on the server: it still holds our base.
@@ -2266,6 +2279,7 @@ class SyncEngine {
             pushed: pushed,
             applied: {...changed.keys, ...removed},
             deferred: state.deferred.length,
+            waiting: _waitingOf(state, source, merged.values),
             bytes: pushed ? client!.lastPutBytes : 0);
       }
     } finally {

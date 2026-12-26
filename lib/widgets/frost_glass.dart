@@ -37,6 +37,7 @@ import 'package:provider/provider.dart';
 
 import '../services/app_preferences.dart';
 import '../services/home_wallpaper.dart';
+import '../utils/theme_light.dart';
 import 'baked_backdrop.dart';
 import 'frost_bake.dart';
 import 'settings_scaffold.dart' show SettingsBackdrop;
@@ -505,8 +506,9 @@ class FrostBackdrop extends StatefulWidget {
   static List<Decoration> glowLayers(Color primary, Color secondary) {
     final p = HSLColor.fromColor(primary);
     final s = HSLColor.fromColor(secondary);
-    Color hsl(double hue, double sat, double light) =>
-        HSLColor.fromAHSL(1, hue % 360, sat.clamp(0.0, 1.0), light).toColor();
+    Color hsl(double hue, double sat, double light) => ThemeLight.on(
+        ThemeLight.frost,
+        HSLColor.fromAHSL(1, hue % 360, sat.clamp(0.0, 1.0), light).toColor());
     final base = hsl(p.hue, 0.14, 0.075);
     final c1 = hsl(p.hue, math.min(p.saturation, 0.55), 0.36);
     // A violet companion: every palette's glow gets the same depth.
@@ -543,6 +545,9 @@ class _FrostBackdropState extends State<FrostBackdrop> {
   static ui.Image? _cached;
   ui.Image? _image;
 
+  /// Theme brightness as last built.
+  int _light = ThemeLight.percentOf(ThemeLight.frost);
+
   @override
   void initState() {
     super.initState();
@@ -553,7 +558,11 @@ class _FrostBackdropState extends State<FrostBackdrop> {
   @override
   void didUpdateWidget(FrostBackdrop old) {
     super.didUpdateWidget(old);
-    if (old.primary != widget.primary || old.secondary != widget.secondary) {
+    final light = ThemeLight.percentOf(ThemeLight.frost);
+    if (old.primary != widget.primary ||
+        old.secondary != widget.secondary ||
+        light != _light) {
+      _light = light;
       _report();
     }
   }
@@ -630,10 +639,13 @@ class _FrostBackdropState extends State<FrostBackdrop> {
   Widget build(BuildContext context) {
     final image = _image;
     if (image != null) {
+      final light = ThemeLight.filter(ThemeLight.frost);
       return RawImage(
         image: image,
         fit: BoxFit.cover,
         filterQuality: FilterQuality.low,
+        color: light?.color,
+        colorBlendMode: light?.mode,
       );
     }
     return BakedBackdrop(

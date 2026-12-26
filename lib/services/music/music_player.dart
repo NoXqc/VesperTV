@@ -19,6 +19,18 @@ import 'music_engine.dart';
 import 'music_library.dart';
 import 'music_models.dart';
 import 'music_sound.dart';
+import '../manage/managing.dart';
+
+/// Songs that play without internet (`MusicDownloads`).
+abstract interface class MusicSavedSongs {
+  bool has(String videoId);
+
+  /// The profile's own, whichever list they came with.
+  List<MusicTrack> get tracks;
+
+  /// Android says there is no internet.
+  Future<bool> offline();
+}
 
 /// V-Musik's player (owner, 2026-12-04): the queue, what plays, radio that
 /// keeps going, shuffle / repeat, plays counted for the quick picks.
@@ -77,6 +89,10 @@ class MusicPlayer extends ChangeNotifier {
   /// Set by the app root (Android): the VPN helper prompt when the music
   /// service's bot check refused a song behind a VPN; true when shown.
   static Future<bool> Function()? vpnHelperPrompt;
+
+  /// The songs kept on this phone (`MusicDownloads`, set by the app root):
+  /// what plays when there is no internet.
+  static MusicSavedSongs? saved;
 
   final MusicEngine Function() _makeEngine;
   final MusicCatalog? _given;
@@ -209,6 +225,7 @@ class MusicPlayer extends ChangeNotifier {
       {String? from,
       MusicTrack? radioSeed,
       Duration position = Duration.zero}) async {
+    if (Managing.blocksPlay()) return;
     await stopVideo?.call();
     _queue = List.of(songs);
     _index = index;
@@ -276,7 +293,10 @@ class MusicPlayer extends ChangeNotifier {
       _radioPlaylist ??= more.playlistId;
       await _append(more.tracks);
     } on MusicUnavailable {
-      // Tried again at the next song.
+      // Tried again at the next song. No internet: the kept songs carry on.
+      if (autoplay && await (saved?.offline() ?? Future.value(false))) {
+        await _append(_savedAfterQueue());
+      }
     } finally {
       _extending = false;
     }
@@ -340,7 +360,7 @@ class MusicPlayer extends ChangeNotifier {
   // --- Controls ------------------------------------------------------------
 
   Future<void> play() async {
-    if (!active) return;
+    if (!active || Managing.blocksPlay()) return;
     yieldedToVideo = false;
     if (!_engineHasQueue) {
       await stopVideo?.call();
@@ -699,6 +719,9 @@ class MusicPlayer extends ChangeNotifier {
     } else if (playing) {
       _failures.remove(current?.videoId);
       _skippedInRow = 0;
+      if (_toldOffline && !(saved?.has(current?.videoId ?? '') ?? false)) {
+        _toldOffline = false;
+      }
     }
     _countPlay();
     tick.value++;
@@ -735,6 +758,13 @@ class MusicPlayer extends ChangeNotifier {
     final song = current;
     if (song == null) return;
     debugPrint('Music: ${song.videoId} failed: ${e.error}');
+    // A player loads the next song while this one ends, and names this one
+    // when that fails.
+    final nextOne = _nearEnd(e) && (saved?.has(song.videoId) ?? false);
+    if ((nextOne || !(saved?.has(song.videoId) ?? false)) &&
+        await _playSaved()) {
+      return;
+    }
     if (!kAppStoreBinary &&
         MusicPlayer.supported &&
         YouTubeStreams.instance.botCheck) {
@@ -759,7 +789,7 @@ class MusicPlayer extends ChangeNotifier {
     _failures[song.videoId] = tries + 1;
     if (tries == 0) {
       // Old links (hours later) or a dead piece: ask YouTube again.
-      forgetMusicAudio(song.videoId);
+      if (!nextOne) forgetMusicAudio(song.videoId);
       await _eng.retry();
       return;
     }
@@ -769,6 +799,7 @@ class MusicPlayer extends ChangeNotifier {
     _skippedInRow++;
     if (_skippedInRow >= maxSkipsInRow) {
       _skippedInRow = 0;
+      if (await _playSaved(sure: true)) return;
       await pause();
       notice?.call(tr(
           "3 songs in a row couldn't play, so the music is paused. Check the connection, then press Play."));
@@ -780,6 +811,56 @@ class MusicPlayer extends ChangeNotifier {
     } else {
       await pause();
     }
+  }
+
+  static bool _nearEnd(MusicEngineEvent e) {
+    final length = e.duration;
+    return length != null &&
+        length > Duration.zero &&
+        length - e.position < const Duration(seconds: 10);
+  }
+
+  /// "No internet" said, until a streamed song plays again.
+  bool _toldOffline = false;
+
+  /// No internet: the next song of the queue that is kept on this phone, else
+  /// (autoplay) the other kept ones. [sure]: the connection is as good as
+  /// gone, whatever Android says of it. False: nothing done.
+  Future<bool> _playSaved({bool sure = false}) async {
+    final kept = saved;
+    final song = current;
+    if (kept == null || song == null || kept.tracks.isEmpty) return false;
+    if (!sure && !await kept.offline()) return false;
+    // Another song was picked in the meantime.
+    if (current != song) return true;
+    var next = _queue.indexWhere((t) => kept.has(t.videoId), _index + 1);
+    if (next < 0 && autoplay) {
+      final end = _queue.length;
+      await _append(_savedAfterQueue());
+      if (_queue.length > end) next = end;
+    }
+    // All of them were played: from the top of the queue.
+    if (next < 0) {
+      next = _queue.indexWhere((t) => t != song && kept.has(t.videoId));
+    }
+    if (next < 0) return false;
+    if (!_toldOffline) {
+      _toldOffline = true;
+      notice?.call(tr('No internet: playing your downloaded songs.'));
+    }
+    await skipTo(next);
+    return true;
+  }
+
+  /// The kept songs the queue doesn't have, in any order.
+  List<MusicTrack> _savedAfterQueue() {
+    final have = {for (final t in _queue) t.videoId};
+    return ([
+      for (final t in saved?.tracks ?? const <MusicTrack>[])
+        if (!have.contains(t.videoId)) t
+    ]..shuffle(_random))
+        .take(50)
+        .toList();
   }
 
   /// Songs given up on in a row before the music pauses ([_failed]).

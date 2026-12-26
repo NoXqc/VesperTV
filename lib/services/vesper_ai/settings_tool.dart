@@ -696,7 +696,7 @@ final List<_AiSetting> _aiSettings = [
   _AiSetting(
       'guide_text_color',
       'look',
-      'Guide text',
+      'Guide text: Colour',
       'The colour of the programme titles and channel names in the '
           'Timeline guide (this profile); theme = the theme\'s colour.',
       choices: [
@@ -714,6 +714,60 @@ final List<_AiSetting> _aiSettings = [
             'theme' => 'accent',
             final v => v,
           })),
+  // Owner, 2026-12-26: a theme too light on one TV, right on another.
+  _AiSetting(
+      'theme_brightness',
+      'look',
+      'Theme brightness',
+      'How light this device draws the theme that is on (Vesper, Frost, '
+          'Filament or Dunes, each colour on its own), in percent, 10 to 150 '
+          'in steps of 10; 100 = as made, less is darker. This device only, '
+          'every profile. Nothing to change with pure black or no theme.',
+      min: ThemeLight.min,
+      max: ThemeLight.max,
+      unit: '%',
+      read: (b) => b.prefs.themeLight, write: (b, v) async {
+    if (b.prefs.themeLightKey == null) {
+      throw VesperToolError('The look that is on is pure black: there is no '
+          'theme colour to make darker or lighter.');
+    }
+    b.prefs.setThemeLight(v as int);
+  }),
+  // Settings > Appearance > Look > Guide text (these rows on one page).
+  _AiSetting(
+      'guide_text_size',
+      'look',
+      'Guide text: Text size',
+      'Size of the channel names, programme titles and hours in the guide, '
+          'in percent, 80 to 160 in steps of 5; 100 is the usual. The rows '
+          'keep their height (this profile).',
+      min: GuideFont.minPercent,
+      max: GuideFont.maxPercent,
+      unit: '%',
+      read: (b) => b.prefs.guideFont.percent,
+      write: (b, v) async => b.prefs
+          .setGuideFont(b.prefs.guideFont.copyWith(percent: v as int))),
+  _AiSetting(
+      'guide_font',
+      'look',
+      'Guide text: Font',
+      'Typeface of the channel names and programme titles in the guide; '
+          'condensed fits longer names (this profile).',
+      choices: [
+        ('default', 'Default'),
+        for (final f in GuideFont.fonts.skip(1)) f,
+      ],
+      read: (b) =>
+          b.prefs.guideFont.fontIndex == 0 ? 'default' : b.prefs.guideFont.font,
+      write: (b, v) async => b.prefs.setGuideFont(
+          b.prefs.guideFont.copyWith(font: v == 'default' ? '' : '$v'))),
+  _switch(
+      'guide_bold',
+      'look',
+      'Guide text: Bold',
+      'Bold channel names and programme titles in the guide (this profile).',
+      (b) => b.prefs.guideFont.bold,
+      (b, on) => b.prefs.setGuideFont(b.prefs.guideFont.copyWith(bold: on))),
   // Owner, 2026-12-11: the NOW PLAYING tag apart from the guide's text.
   _AiSetting(
       'now_playing_tag_color',

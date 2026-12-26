@@ -11,18 +11,28 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
 
 object SportsNotifications {
     const val CHANNEL = "vespertv/sports_notifications"
     private const val STORE = "vespertv_sports_notifications"
     val gate = EpisodeWorkGate()
     @Volatile var goalStartPending = false
+    private val checkpoints by lazy {
+        val main = Handler(Looper.getMainLooper())
+        GoalCheckpointSaver(
+            Executors.newSingleThreadExecutor { Thread(it, "vesper-goal-save") },
+            { main.post(it) },
+        )
+    }
     private fun prefs(c: Context) = c.getSharedPreferences(STORE, Context.MODE_PRIVATE)
     fun flutter(c: Context) = c.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
     fun key(base: String, viewer: String) = "flutter." + base + if (viewer == "main") "" else "__vp_$viewer"
@@ -181,13 +191,13 @@ object SportsNotifications {
         try { (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(id, 0, n) }
         catch (_: SecurityException) { Log.i("SportsNotify", "notification permission denied") }
     }
-    fun checkpoint(c: Context, call: MethodCall, allowed: Boolean): Boolean {
-        val viewer = call.argument<String>("viewer") ?: return false
-        val data = call.argument<String>("data") ?: return false
-        val prefKey = key("vesper_goal_phone_checkpoint", viewer)
-        val fp = flutter(c)
-        return allowed && viewerExists(c, viewer) && fp.getString(prefKey, null) == call.argument<String>("expected") &&
-            fp.edit().putString(prefKey, data).commit()
+    /** The main thread never waits for this one ([GoalCheckpointSaver]); [done] comes on it. */
+    fun checkpoint(c: Context, call: MethodCall, allowed: () -> Boolean, done: (Boolean) -> Unit) {
+        val viewer = call.argument<String>("viewer") ?: return done(false)
+        val data = call.argument<String>("data") ?: return done(false)
+        val app = c.applicationContext
+        checkpoints.save(flutter(app), key("vesper_goal_phone_checkpoint", viewer),
+            call.argument<String>("expected"), data, { allowed() && viewerExists(app, viewer) }, done)
     }
     fun goal(c: Context, call: MethodCall, allowed: Boolean) {
         val viewer = call.argument<String>("viewer") ?: return
@@ -223,7 +233,10 @@ object SportsNotifications {
             item.put("early", item.optBoolean("early") || previous.optBoolean("early"))
             item.put("started", item.optBoolean("started") || previous.optBoolean("started"))
         }
-        check(fp.edit().putString(prefKey, root.toString()).commit())
+        // apply, not commit: the app is on screen, and a commit here holds it for as long as the
+        // storage takes (see [GoalCheckpointSaver]). On this thread, like [fire]: neither can miss
+        // what the other one set.
+        fp.edit().putString(prefKey, root.toString()).apply()
     }
     fun connect(activity: Activity, engine: FlutterEngine) {
         MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
@@ -243,7 +256,7 @@ object SportsNotifications {
                 }
                 "plans" -> result.success(plans(activity).map { obj -> obj.keys().asSequence().associateWith { obj.opt(it) } })
                 "foreground" -> result.success(gate.foreground)
-                "checkpoint" -> result.success(checkpoint(activity, call, gate.foreground))
+                "checkpoint" -> checkpoint(activity, call, { gate.foreground }, result::success)
                 "goal" -> { goal(activity, call, true); result.success(null) }
                 "diagnostics" -> result.success(diagnostics(activity))
                 "hasTap" -> result.success(activity.intent?.hasExtra("vespertv_sports_target") == true)

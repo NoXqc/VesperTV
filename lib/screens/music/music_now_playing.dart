@@ -22,6 +22,7 @@ import '../../services/music/music_player.dart';
 import '../../services/music/music_rear_screen.dart';
 import '../../utils/refined_finish.dart';
 import '../../widgets/top_notice_overlay.dart';
+import 'music_downloads_ui.dart';
 import 'music_ground.dart';
 import 'music_menus.dart';
 import 'music_page_screen.dart';
@@ -892,7 +893,8 @@ class _Backdrop extends StatelessWidget {
           memCacheWidth: 24,
           filterQuality: FilterQuality.low,
           fadeInDuration: const Duration(milliseconds: 400),
-          errorWidget: (_, __, ___) => const SizedBox.shrink(),
+          errorWidget: (_, __, ___) =>
+              musicKeptCover(link, cacheWidth: 24) ?? const SizedBox.shrink(),
         ),
       DecoratedBox(
         decoration: BoxDecoration(
@@ -958,7 +960,8 @@ class _Backdrop extends StatelessWidget {
                 memCacheWidth: decode,
                 filterQuality: FilterQuality.medium,
                 fadeInDuration: const Duration(milliseconds: 400),
-                errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                errorWidget: (_, __, ___) =>
+                    musicKeptCover(link) ?? const SizedBox.shrink(),
               ),
       ),
       // Readable on a white cover: a light dim overall, darker where the

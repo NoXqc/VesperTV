@@ -28,7 +28,9 @@ class FinishStep extends WalkthroughStep {
   Widget build(BuildContext context, WalkthroughHost host) {
     final prefs = context.watch<AppPreferences?>();
     final lines = <(IconData, String)>[
-      if (AppPurchase.required && !AppPurchase.instance.unlocked)
+      if (kPaywallCode &&
+          AppPurchase.required &&
+          !AppPurchase.instance.unlocked)
         (
           Icons.workspace_premium_outlined,
           tr('Videos play with the VesperTV subscription. Start the free trial with Subscription below, or later from Settings > Help.')
@@ -60,7 +62,9 @@ class FinishStep extends WalkthroughStep {
       body: tr('Enjoy VesperTV.'),
       actions: [
         WalkthroughAction(tr('Done'), host.finish, primary: true),
-        if (AppPurchase.required && !AppPurchase.instance.unlocked)
+        if (kPaywallCode &&
+            AppPurchase.required &&
+            !AppPurchase.instance.unlocked)
           WalkthroughAction(
               tr('Subscription'),
               () => Navigator.of(context).push(MaterialPageRoute<void>(

@@ -16,7 +16,9 @@ import 'package:window_manager/window_manager.dart';
 
 import 'services/stream_dashboard/stream_dashboard.dart';
 import 'services/music/music_car.dart';
+import 'services/music/music_downloads.dart';
 import 'services/music/music_library.dart';
+import 'services/music/music_look.dart';
 import 'services/music/music_now_playing_apple.dart';
 import 'services/music/music_player.dart';
 import 'services/music/music_remote_keys.dart';
@@ -99,6 +101,7 @@ import 'services/stream_badges.dart';
 import 'services/my_live_styles.dart';
 import 'services/catalog_database.dart';
 import 'services/cloud_sync_service.dart';
+import 'services/sync_applied.dart';
 import 'services/box_in_use.dart';
 import 'services/content_updates.dart';
 import 'services/device_defaults.dart';
@@ -182,6 +185,8 @@ import 'services/subtitle_delay.dart';
 import 'services/vesper_ai/mcp_bridge.dart';
 import 'services/play_on_tv/play_on_tv.dart';
 import 'screens/play_on_tv/play_on_tv_allow.dart';
+import 'screens/manage/manage_ask.dart';
+import 'screens/manage/managing_screen.dart';
 import 'screens/play_on_tv/play_on_tv_host.dart';
 import 'screens/vesper_remote/remote_tv_host.dart';
 import 'screens/vesper_remote/remote_launch.dart';
@@ -208,6 +213,9 @@ import 'services/news/news_service.dart';
 import 'widgets/breaking_news_overlay.dart';
 import 'services/app_purchase.dart';
 import 'services/app_reset.dart';
+import 'services/manage/manage_host.dart';
+import 'services/manage/managing.dart';
+import 'widgets/managing_banner.dart';
 import 'screens/purchase/paywall_screen.dart';
 
 @pragma('vm:entry-point')
@@ -721,6 +729,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         profileRelockDue(away, _preferences.profileRelockMinutes)) {
       _playlistManager.closeGroupLocks();
       unawaited(_stopLockedChannel());
+    }
+    if (Managing.on) {
+      // Someone else's profile is open here: Done asks this device's own
+      // PIN again instead (a locked profile, or out of a Kids one).
+      if (profileRelockDue(away, _preferences.profileRelockMinutes)) {
+        Managing.instance.backNeedsPin = true;
+      }
+      return false;
     }
     if (!_viewerProfileService.active.isLocked) return false;
     if (!profileRelockDue(away, _preferences.profileRelockMinutes)) {
@@ -1430,6 +1446,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     try {
       _storage = StorageService();
       await _storage.init();
+      // Closed or killed while managing another device's profile: this
+      // device opens on its own again.
+      await Managing.restoreAtStart(_storage);
       // News (Android + computers; never in an App Store build).
       if (!kAppStoreBinary) NewsService.instance = NewsService(_storage);
       if (Platform.isAndroid && await _remoteOnlyLaunch(started)) return;
@@ -1559,7 +1578,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       desktopChannelLocked = _playlistManager.isChannelLocked;
       // App Store builds on iPhone / iPad / Apple TV: the subscription
       // (AppPurchase). The gate in openDesktopStream shows the paywall.
-      if (AppPurchase.required) {
+      if (kPaywallCode && AppPurchase.required) {
         AppPurchase.instance.showPaywall = () {
           final nav = _navigatorKey.currentState;
           if (nav != null) unawaited(PaywallScreen.open(nav));
@@ -1757,12 +1776,30 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         if (!kAppStoreBinary && MusicPlayer.supported) {
           unawaited(MusicPlayer.instance.switchViewer());
           YtmAccounts.instance.viewerChanged();
+          MusicDownloads.instance?.viewerChanged();
         } else if (MusicPlayer.serverOnly) {
           // Apple: the new profile's own V-Musik server and queue.
           _useMusicServer();
           unawaited(MusicPlayer.instance.switchViewer());
         }
       });
+      Managing.instance.attach(
+          storage: _storage,
+          sync: _cloudSync,
+          playlist: _playlistManager,
+          viewers: _viewerProfileService,
+          nudge: (slots) async {
+            await PlayOnTv.instance.ensureName();
+            return PlayOnTv.instance.sender.nudge(slots);
+          });
+      // Back at the app's root while managing: its page, whose Back is Done.
+      ProfileGate.managing = () {
+        final nav = _navigatorKey.currentState;
+        if (!Managing.on || nav == null) return false;
+        unawaited(ManagingScreen.open(nav));
+        return true;
+      };
+      AppExit.startFresh = () => _cloudSync.startFreshDue;
       _lockLifecycle = AppLifecycleListener(
           onHide: () {
             // A play VesperTV handed to another app (Vimu, VLC...): not the
@@ -1790,10 +1827,35 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _cloudSync.onProfilesChanged =
           () => unawaited(_viewerProfileService.reloadProfiles());
       _cloudSync.onApplied = (keys) {
-        _playlistManager.applyActiveViewer();
-        unawaited(_playbackService.reloadForViewer());
-        _preferences.reloadPaletteForViewer();
-        if (keys.any(isHistoryKey)) _archiveService.historyChanged();
+        final now =
+            SyncApplied(keys, viewerId: _storage.getActiveViewerId());
+        if (now.playlists) _playlistManager.applyActiveViewer();
+        if (now.recents) unawaited(_playbackService.reloadForViewer());
+        if (now.settings) {
+          _preferences.reloadAfterSync();
+          TvHomeScreen.leaveHiddenTab();
+        }
+        if (now.has(AppConstants.keyArchivePosterPattern)) {
+          ArchivePosters.pattern = _storage.getArchivePosterPattern();
+        }
+        if (now.mediaHub) _archiveService.historyChanged();
+        if (now.has(AppConstants.keyReal4kChannels)) {
+          Real4kChannels.init(_storage);
+        }
+        if (now.has(AppConstants.keyEpisodeAlerts)) {
+          _episodeAlerts?.reloadAfterSync();
+        }
+        if (now.has(AppConstants.keyTuliprox)) {
+          unawaited(Tuliprox.instance.reloadSaved());
+        }
+        if (now.has(AppConstants.keyDispatcharr)) {
+          Dispatcharr.instance.reloadSaved();
+        }
+        if (now.sports) _storage.onSportsNotificationsChanged?.call();
+        if (now.music) {
+          MusicLook.instance.reload();
+          MusicLibrary.instance?.reloaded();
+        }
         // Update content at a set time is one household setting.
         if (keys.contains(AppConstants.keyContentUpdateTime)) {
           unawaited(ContentUpdates.schedule(_storage));
@@ -1818,6 +1880,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _playbackService.addListener(_cloudSync.noteLocalChange);
       // Profiles on this device lives in this device's sync entry.
       _viewerProfileService.addListener(_cloudSync.noteLocalChange);
+      // A look or a tab changed for someone else goes at once too.
+      _preferences.addListener(() {
+        if (Managing.on) _cloudSync.noteLocalChange();
+      });
       _syncLifecycle = AppLifecycleListener(onResume: () {
         _cloudSync.onResumed();
         Tuliprox.instance.onResumed();
@@ -1895,6 +1961,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         MusicSound.instance.load();
         // A phone with a screen on its back (Android): the song on it.
         unawaited(MusicRearScreen.instance.load());
+        // Android phones: songs kept for listening without internet.
+        if (!kAppStoreBinary &&
+            Platform.isAndroid &&
+            !_preferences.isTelevision) {
+          final kept = MusicDownloads(viewer: _storage.getActiveViewerId);
+          MusicPlayer.saved = MusicDownloads.instance = kept;
+          StorageService.onViewerDeleted =
+              (id) => unawaited(kept.removeViewer(id));
+          unawaited(kept.load());
+        }
         MusicPlayer.stopVideo = () async {
           if (usesMediaKit) {
             DesktopMiniPlayer.instance.clear();
@@ -2131,8 +2207,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         ..ready = (() =>
             _ready &&
             _profileSelection == null &&
+            !Managing.on &&
             _navigatorKey.currentState != null)
         ..onNotReady = (phone) {
+          if (Managing.blocksPlay()) return;
           if (_profileSelection == null) return;
           TopNotice.show(tr(
               '{phone} wants to play something. Pick a profile first.',
@@ -2148,6 +2226,25 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                 'profile': profile.isEmpty ? tr('another profile') : profile,
               }));
         }
+        // The sync's mother ship may see and control this TV once someone
+        // here said yes (dev-notes/manage-device.md): where Remote
+        // assistance can press buttons, a TV box.
+        ..manageHost =
+            AssistHost.supported && _preferences.isTelevision
+                ? ManageHost(
+                    storage: _storage,
+                    sync: _cloudSync,
+                    ask: () => _profileSelection != null ||
+                            _navigatorKey.currentContext == null
+                        ? null
+                        : (name) async {
+                            final context = _navigatorKey.currentContext;
+                            if (context == null || !context.mounted) {
+                              return null;
+                            }
+                            return showManageAsk(context, name);
+                          }).handle
+                : null
         ..attach(_storage, _cloudSync);
       if (!AppPreferences.musicOnly) _openFamilyPhotos();
       _playOnTvLifecycle = AppLifecycleListener(
@@ -3404,6 +3501,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                 const TopNoticeOverlay(),
                 if (!AppPreferences.musicOnly) const ChannelNumberOverlay(),
                 const VesperBubbleOverlay(),
+                ManagingBanner(navigatorKey: _navigatorKey),
                 const RemoteAssistBanner(),
               ],
             ),

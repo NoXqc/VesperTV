@@ -157,6 +157,9 @@ Future<PlayOnTvTarget?> resolvePlayOnTv(
     case PlayOnTvKind.hub:
     // V-Musik's: play_on_tv_music.dart.
     case PlayOnTvKind.music:
+    // Nothing to find: services/manage/manage_host.dart.
+    case PlayOnTvKind.manage:
+    case PlayOnTvKind.sync:
       return null;
   }
 }

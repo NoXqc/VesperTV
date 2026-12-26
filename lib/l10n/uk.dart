@@ -2630,8 +2630,8 @@ const Map<String, String> kUk = {
   "Keep your setup and watch progress together across devices. No account needed.":
       "Тримайте налаштування та прогрес перегляду однаковими на всіх пристроях. Обліковий запис не потрібен.",
   "Restart now": "Перезапустити зараз",
-  "Your playlists and sources from your other devices are ready. Restart VesperTV to load them.":
-      "Ваші плейлисти та джерела з інших пристроїв готові. Перезапустіть VesperTV, щоб завантажити їх.",
+  "Changed on another device: {parts}. Restart VesperTV to load it.":
+      "Змінено на іншому пристрої: {parts}. Перезапустіть VesperTV, щоб це завантажити.",
   "Some changes appear after you restart VesperTV. Profile photos stay on each device. Playlists imported from a file (USB drive, SD card or folder) do not sync: import the file on each device. Playlists added with a link or an Xtream login sync normally.":
       "Деякі зміни з'являються після перезапуску VesperTV. Фото профілів залишаються на кожному пристрої. Плейлисти, імпортовані з файлу (USB-накопичувач, SD-карта чи папка), не синхронізуються: імпортуйте файл на кожному пристрої. Плейлисти, додані за посиланням чи через вхід Xtream, синхронізуються звичайно.",
   "The sync code was reset on another device. Link this device again.":
@@ -4074,8 +4074,27 @@ const Map<String, String> kUk = {
   // Settings > Appearance > Guide text (2026-12-11).
   "Guide text": "Текст програми передач",
   "Theme match": "Як у темі",
-  "The colour of the programme titles and channel names in the Timeline guide. Just for this profile.":
-      "Колір назв передач і назв каналів у програмі передач Timeline. Лише для цього профілю.",
+  // Settings > Appearance > Theme brightness (2026-12-26).
+  "Theme brightness": "Яскравість теми",
+  "Make the theme darker or lighter on this device only":
+      "Зробити тему темнішою чи світлішою лише на цьому пристрої",
+  "Only on this device: your other screens keep their own. Each theme colour remembers its own brightness.":
+      "Лише на цьому пристрої: інші екрани мають свою. Кожен колір теми запам’ятовує власну яскравість.",
+  // Settings > Appearance > Guide font (2026-12-26).
+  "Size, font, bold and colour of the guide's text":
+      "Розмір, шрифт, жирність і колір тексту програми передач",
+  "Text size": "Розмір тексту",
+  "Font": "Шрифт",
+  "Bold": "Жирний",
+  "Condensed": "Вузький",
+  "The rows keep their height. With bigger text, long channel names fit better with Condensed or a wider Channel name width. The colour is for the Timeline guide. Just for this profile.":
+      "Рядки зберігають свою висоту. Для більшого тексту довгі назви каналів краще вміщуються зі шрифтом «Вузький» або з більшою опцією «Ширина назв каналів». Колір діє в Timeline. Лише для цього профілю.",
+  "Guide text: Text size": "Текст програми передач: розмір тексту",
+  "Guide text: Font": "Текст програми передач: шрифт",
+  "Guide text: Colour": "Текст програми передач: колір",
+  "Guide text: Bold": "Текст програми передач: жирний",
+  "Archivo": "Archivo",
+  "Jost": "Jost",
   // Settings > Appearance > Now playing tag (2026-12-11).
   "Now playing tag": "Мітка «Зараз грає»",
   "The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.":
@@ -7654,6 +7673,204 @@ const Map<String, String> kUk = {
       "Мале зображення",
   "Picture behind the guide":
       "Зображення за телегідом",
+  // V-Musik: songs kept on the phone (offline listening).
+  "About 4 MB a song.":
+      "Близько 4 МБ на пісню.",
+  "Albums and playlists":
+      "Альбоми та списки",
+  "Delete all downloads":
+      "Видалити всі завантаження",
+  "Delete all downloads?":
+      "Видалити всі завантаження?",
+  "Download on Wi-Fi only":
+      "Завантажувати лише через Wi-Fi",
+  "Download {n} songs?":
+      "Завантажити пісні ({n})?",
+  "Downloaded songs":
+      "Завантажені пісні",
+  "Downloaded songs stay inside VesperTV, on this phone only.":
+      "Завантажені пісні залишаються у VesperTV, лише на цьому телефоні.",
+  "Downloading songs":
+      "Завантаження пісень",
+  "Downloading {n} song":
+      "Завантажується {n} пісня",
+  "Downloading {n} songs":
+      "Завантажується {n} пісень",
+  "Downloading {n} songs#few":
+      "Завантажується {n} пісні",
+  "Downloading {n} songs#one":
+      "Завантажується {n} пісня",
+  "Downloading: {n} of {total}":
+      "Завантаження: {n} з {total}",
+  "Downloads deleted.":
+      "Завантаження видалено.",
+  "Downloads: {n} song":
+      "Завантаження: {n} пісня",
+  "Downloads: {n} songs":
+      "Завантаження: {n} пісень",
+  "Downloads: {n} songs#few":
+      "Завантаження: {n} пісні",
+  "Downloads: {n} songs#one":
+      "Завантаження: {n} пісня",
+  "Every downloaded song goes, for every profile on this phone. They still play over the internet.":
+      "Буде видалено всі завантажені пісні для всіх профілів на цьому телефоні. Через інтернет вони й далі гратимуть.",
+  "No internet. The downloads go on once there is a connection.":
+      "Немає інтернету. Завантаження продовжиться, щойно з’явиться з’єднання.",
+  "No internet: playing your downloaded songs.":
+      "Немає інтернету: грають завантажені пісні.",
+  "No internet: the songs on this phone":
+      "Немає інтернету: пісні на цьому телефоні",
+  "Not all of them fit in the {size} for downloads (V-Musik settings > Storage).":
+      "Не всі вмістяться в {size} для завантажень (Налаштування V-Musik > Сховище).",
+  "Press Download on an album, a playlist or your Liked songs, or in a song's menu. The songs then play here without internet.":
+      "Натисніть «Завантажити» в альбомі, списку чи улюблених піснях або в меню пісні. Тоді пісні гратимуть тут без інтернету.",
+  "Reading…":
+      "Читання…",
+  "Remove download":
+      "Прибрати завантаження",
+  "Remove {name} from this phone?":
+      "Прибрати «{name}» з цього телефона?",
+  "See all downloads":
+      "Показати всі завантаження",
+  "Songs for listening without internet":
+      "Пісні для прослуховування без інтернету",
+  "Stop downloading":
+      "Зупинити завантаження",
+  "Stopped: {n} song to go":
+      "Зупинено: залишилася {n} пісня",
+  "Stopped: {n} songs to go":
+      "Зупинено: залишилося {n} пісень",
+  "Stopped: {n} songs to go#few":
+      "Зупинено: залишилося {n} пісні",
+  "Stopped: {n} songs to go#one":
+      "Зупинено: залишилася {n} пісня",
+  "The music service is taking a break. The downloads go on in a few minutes.":
+      "Музичний сервіс узяв паузу. Завантаження продовжиться за кілька хвилин.",
+  "The space for downloads is used up. Make it bigger in V-Musik settings > Storage, or remove some songs.":
+      "Місце для завантажень закінчилося. Збільште його в Налаштування V-Musik > Сховище або приберіть кілька пісень.",
+  "They come one at a time, so a long list takes a while.":
+      "Вони завантажуються по одній, тож довгий список потребує часу.",
+  "They still play over the internet, and your library stays as it is.":
+      "Через інтернет вони й далі гратимуть, а бібліотека не зміниться.",
+  "This phone is almost full. The downloads go on once there is room.":
+      "Цей телефон майже заповнений. Завантаження продовжиться, щойно з’явиться місце.",
+  "V-Musik downloads":
+      "Завантаження V-Musik",
+  "Waiting for Wi-Fi. You can allow mobile data in V-Musik settings > Storage.":
+      "Очікування Wi-Fi. Мобільні дані можна дозволити в Налаштування V-Musik > Сховище.",
+  "{n} of {total} songs":
+      "{n} з {total} пісень",
+  "{n} song downloaded":
+      "Завантажено {n} пісню",
+  "{n} songs downloaded":
+      "Завантажено {n} пісень",
+  "{n} songs downloaded#few":
+      "Завантажено {n} пісні",
+  "{n} songs downloaded#one":
+      "Завантажено {n} пісню",
+  "{n} song couldn't be downloaded":
+      "Не вдалося завантажити {n} пісню",
+  "{n} songs couldn't be downloaded":
+      "Не вдалося завантажити {n} пісень",
+  "{n} songs couldn't be downloaded#few":
+      "Не вдалося завантажити {n} пісні",
+  "{n} songs couldn't be downloaded#one":
+      "Не вдалося завантажити {n} пісню",
+  // Manage: the mother ship manages another device of the sync.
+  "See and control {device}":
+      "Дивитися й керувати: {device}",
+  "{device} asks if you may manage it. Someone there presses Yes.":
+      "Пристрій {device} питає, чи можете ви керувати ним. Хтось там натискає «Так».",
+  "Only this first time.":
+      "Лише цього першого разу.",
+  "VesperTV isn't open on {device}, or Play on TV is off there. Ask them to open it, then try again.":
+      "VesperTV не відкрито на пристрої {device}, або «Відтворити на телевізорі» там вимкнено. Попросіть його відкрити та спробуйте ще раз.",
+  "Couldn't reach {device}. Try again in a moment.":
+      "Не вдалося з’єднатися з пристроєм {device}. Спробуйте за мить.",
+  "{device} needs this version of VesperTV, on an Android TV box or Fire TV.":
+      "Пристрою {device} потрібна ця версія VesperTV, на приставці Android TV або Fire TV.",
+  "{device} doesn't know yet that this device is the mother ship. It hears of it at its next sync, within a few minutes.":
+      "Пристрій {device} ще не знає, що цей пристрій — корабель-матка. Він дізнається під час наступної синхронізації, за кілька хвилин.",
+  "Someone has to pick a profile on {device} first.":
+      "Спершу хтось має вибрати профіль на пристрої {device}.",
+  "They said no. You can ask again in ten minutes, or use a code: Settings > Help > Remote assistance on their TV.":
+      "Відповідь була «ні». Можете запитати знову за десять хвилин або скористатися кодом: Налаштування > Допомога > Віддалена допомога на їхньому телевізорі.",
+  "{device} is already in a Remote assistance session, or the server is busy. Try again in a minute.":
+      "Пристрій {device} уже в сеансі віддаленої допомоги, або сервер зайнятий. Спробуйте за хвилину.",
+  "{device} ended it.":
+      "Пристрій {device} завершив це.",
+  "Your sync's mother ship is connecting…":
+      "Корабель-матка вашої синхронізації з’єднується…",
+  "Stop managing from another device":
+      "Припинити керування з іншого пристрою",
+  "{names} may see and control this TV. Press OK to end that: it asks again next time.":
+      "Можуть бачити цей телевізор і керувати ним: {names}. Натисніть OK, щоб завершити: наступного разу він запитає знову.",
+  "Manage {name}":
+      "Керувати: {name}",
+  "Change their playlists and settings from here, or see and control that TV.":
+      "Змінюйте звідси плейлисти та налаштування або дивіться на той телевізор і керуйте ним.",
+  "Let {name} manage this TV?":
+      "Дозволити керувати цим телевізором: {name}?",
+  "{name} is the mother ship of your sync. They will see VesperTV on this TV and press its buttons, now and whenever you need help.":
+      "Корабель-матка вашої синхронізації — {name}. VesperTV на цьому телевізорі буде видно, а його кнопки натискатимуть — зараз і щоразу, коли вам потрібна допомога.",
+  "A gold bar always shows while they are connected. Holding Back for 3 seconds stops them.":
+      "Золота смуга завжди видна, поки триває з’єднання. Утримування «Назад» 3 секунди його зупиняє.",
+  "{name} has its own sync and is hidden on this device. Show it in Profiles on this device first.":
+      "Профіль {name} має власну синхронізацію і прихований на цьому пристрої. Спершу покажіть його в розділі «Профілі на цьому пристрої».",
+  "For Android TV boxes and Fire TV only.":
+      "Лише для приставок Android TV і Fire TV.",
+  "It needs this version of VesperTV there, on an Android TV box or Fire TV.":
+      "Там потрібна ця версія VesperTV, на приставці Android TV або Fire TV.",
+  "Its screen shows here and you press its buttons. VesperTV must be open there. The first time, someone there says yes.":
+      "Його екран показується тут, а ви натискаєте його кнопки. VesperTV там має бути відкрито. Першого разу хтось там каже «так».",
+  "Not synced with that device, changes won't arrive: {parts}":
+      "Не синхронізовано з тим пристроєм, зміни не дійдуть: {parts}",
+  "Open that person's profile here and change it: their playlists, groups, favourites and settings. It works while their device is off.":
+      "Відкрийте тут профіль цієї людини та змініть його: плейлисти, групи, улюблене й налаштування. Це працює, навіть коли її пристрій вимкнено.",
+  "Getting the latest from the sync…":
+      "Отримання найновішого із синхронізації…",
+  "{name} is the profile open here: what you change in it already goes there.":
+      "Профіль {name} відкрито тут: усе, що ви в ньому змінюєте, вже надходить туди.",
+  "Managing {name}":
+      "Керування: {name}",
+  "This device now shows {name}'s profile, as on {device}. What you change goes there.":
+      "Цей пристрій тепер показує профіль {name}, як на пристрої {device}. Усе, що ви змінюєте, надходить туди.",
+  "Which ones they see, their groups and logins. A login is shared by everyone in the sync who uses that playlist.":
+      "Які плейлисти видно, їхні групи та дані для входу. Дані для входу спільні для всіх у синхронізації, хто використовує цей плейлист.",
+  "The look, tabs, Home, guide and Sports Trak. What belongs to the TV itself (remote, DNS, video) is in See and control.":
+      "Оформлення, вкладки, «Головна», телегід і Sports Trak. Те, що стосується самого телевізора (пульт, DNS, відео), — у розділі «Дивитися й керувати».",
+  "Open VesperTV as {name}":
+      "Відкрити VesperTV як {name}",
+  "Favourites, hidden groups and the order: hold OK on them, as usual. Nothing plays meanwhile.":
+      "Улюблене, приховані групи та порядок: утримуйте на них OK, як завжди. Тим часом нічого не відтворюється.",
+  "Sending the changes…":
+      "Надсилання змін…",
+  "Sends the changes and goes back to your profile":
+      "Надсилає зміни та повертає до вашого профілю",
+  "The mother ship":
+      "Корабель-матка",
+  "Already on {devices}.":
+      "Уже на: {devices}.",
+  "Some of it shows once VesperTV starts again there.":
+      "Частина з'явиться після наступного запуску VesperTV там.",
+  "{devices}: when VesperTV opens there.":
+      "{devices}: коли там відкриють VesperTV.",
+  "{devices}: within a few minutes.":
+      "{devices}: за кілька хвилин.",
+  "Sent. Every device that shows {name} gets it within a few minutes.":
+      "Надіслано. Кожен пристрій, що показує профіль {name}, отримає це за кілька хвилин.",
+  "This device now shows {name}'s profile. What you change goes to every device that shows it.":
+      "Цей пристрій зараз показує профіль {name}. Ваші зміни потраплять на кожен пристрій, що його показує.",
+  "Open {name}'s profile here and change it: playlists, groups, favourites and settings. It goes to every device that shows it.":
+      "Відкрийте тут профіль {name} і змініть його: плейлисти, групи, обране та налаштування. Це потрапить на кожен пристрій, що його показує.",
+  "Not sent yet: the sync didn't answer. It goes out by itself later.":
+      "Ще не надіслано: синхронізація не відповіла. Воно надішлеться саме пізніше.",
+  "Nothing plays while you manage {name}, so their watch history stays theirs. Press Done first.":
+      "Поки ви керуєте профілем {name}, нічого не відтворюється, тож історія перегляду лишається без змін. Спершу натисніть «Готово».",
+  "Managing {name} · Back from the tabs to finish":
+      "Керування: {name} · «Назад» із вкладок, щоб завершити",
+  "Managing {name} · Press here to finish":
+      "Керування: {name} · Натисніть тут, щоб завершити",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

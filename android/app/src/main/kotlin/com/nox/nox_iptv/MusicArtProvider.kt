@@ -44,6 +44,10 @@ class MusicArtProvider : ContentProvider() {
         val file = File(dir, key)
         if (!file.isFile) {
             val url = MusicCarArt.urlFor(key) ?: throw FileNotFoundException(key)
+            // A song kept on this phone brought its cover along.
+            MusicDownloads.cover(ctx, url)?.let {
+                return ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY)
+            }
             try {
                 MusicCarArt.download(url, file)
             } catch (e: IOException) {

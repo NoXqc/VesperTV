@@ -31,6 +31,11 @@ class AppExit {
 
   static bool _warmPending = false;
 
+  /// Set by the app root: settings the mother ship changed for this device
+  /// wait for a start (CloudSyncService.startFreshDue): leaving then ends
+  /// VesperTV, and the next opening has them.
+  static bool Function()? startFresh;
+
   /// Set by the app root: Settings > Ask before exiting. On, Android asks
   /// too before its warm exit (older viewers left with one Back too many,
   /// Discord 2026-11-13).
@@ -73,6 +78,10 @@ class AppExit {
       await beforeWarm?.call();
     } catch (e) {
       debugPrint('AppExit: stop before warm exit failed: $e');
+    }
+    if (startFresh?.call() ?? false) {
+      debugPrint('AppExit: full exit, the mother ship\'s changes wait');
+      return full();
     }
     try {
       final moved = await _device.invokeMethod<bool>('moveTaskToBack');

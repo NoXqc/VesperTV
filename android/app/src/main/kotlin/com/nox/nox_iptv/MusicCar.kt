@@ -303,6 +303,8 @@ object MusicBrain {
             engine = started
             val messenger = started.dartExecutor.binaryMessenger
             MusicLink.connect(messenger, app, headless = true)
+            // The songs kept on the phone play in the car without internet too.
+            MusicDownloads.connect(messenger, app)
             // The YouTube Music sign-in's sealed file (ytm_account.dart).
             SecretBox.connect(app, messenger)
             started.dartExecutor.executeDartEntrypoint(
@@ -355,6 +357,7 @@ object MusicBrain {
         val gone = engine ?: return
         engine = null
         MusicLink.forget(gone.dartExecutor.binaryMessenger)
+        MusicDownloads.forget(gone.dartExecutor.binaryMessenger)
         gone.destroy()
     }
 }

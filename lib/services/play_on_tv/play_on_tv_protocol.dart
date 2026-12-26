@@ -49,6 +49,19 @@ const String kPlayOnTvMusicFeature = 'music';
 /// The TV takes Family photos (services/family_photos/).
 const String kFamilyPhotosFeature = 'photos';
 
+/// The TV lets the sync's mother ship see and control it without a code
+/// (services/manage/, dev-notes/manage-device.md): an Android TV box.
+const String kManageFeature = 'manage';
+
+/// It syncs at once when a device of its sync says something changed
+/// ([PlayOnTvKind.sync]).
+const String kSyncNowFeature = 'syncnow';
+
+/// It takes everything at the household's doorbell
+/// ([PlayOnTvSyncAccess.doorbell]): Play on TV from anywhere with the sync
+/// on the viewer's own server. Before 1459 a TV took only Manage there.
+const String kDoorbellPlayFeature = 'bell';
+
 /// A feature list as sent ([kPlayOnTvMusicFeature]); null = none sent.
 List<String>? playOnTvFeatures(Object? json) => json is List
     ? [
@@ -64,11 +77,26 @@ enum PlayOnTvKind {
   episode,
   show,
   hub,
-  music;
+  music,
+
+  /// Nothing to play: the mother ship asks to see and control this TV
+  /// ([PlayOnTvManageRef]). Only ever sent through the household's sync.
+  manage,
+
+  /// Nothing to play: settings were just sent (Manage), sync now. Only ever
+  /// sent through the household's sync.
+  sync;
+
+  /// Between two devices of one household: never by pairing, never through
+  /// a profile's own sync.
+  bool get household => this == manage || this == sync;
+
+  /// What a device must list to be sent one of those.
+  String get feature => this == sync ? kSyncNowFeature : kManageFeature;
 
   /// From one of the viewer's playlists: Update Content on the TV can bring
   /// it there (Media Hub's titles and music come from elsewhere).
-  bool get fromPlaylist => this != hub && this != music;
+  bool get fromPlaylist => this != hub && this != music && !household;
 }
 
 /// What the TV did with a message. [name] is the wire code.
@@ -103,6 +131,19 @@ enum PlayOnTvResult {
   /// switch to it on the TV first. A phone from before this reads it as
   /// [failed].
   otherprofile,
+
+  /// Manage: a session waits for the asking device ([PlayOnTvAnswer.code]).
+  session,
+
+  /// Manage: this TV doesn't know the asking device as the mother ship.
+  notmothership,
+
+  /// It synced now, and has everything ([PlayOnTvKind.sync]).
+  synced,
+
+  /// It synced now; some of it (a playlist's login) shows from the next
+  /// start there.
+  syncedlater,
 
   // Only on the phone (never sent by a TV):
 
@@ -311,6 +352,38 @@ class PlayOnTvMusic {
   }
 }
 
+/// The mother ship asking to see and control a TV (Manage): the TV opens a
+/// Remote assistance session only [publicKey]'s holder can use.
+class PlayOnTvManageRef {
+  const PlayOnTvManageRef(
+      {required this.slot, required this.publicKey, this.token});
+
+  /// The asking device's place on the sync: must be the mother ship's.
+  final String slot;
+
+  /// The X25519 key the asking device joins the session with.
+  final List<int> publicKey;
+
+  /// What the TV gave it when someone there said yes; null = asks first.
+  final String? token;
+
+  Map<String, Object?> toJson() => {
+        's': slot,
+        'pk': _b64(publicKey),
+        if (token != null) 't': token,
+      };
+
+  static PlayOnTvManageRef? fromJson(Object? json) {
+    if (json is! Map || json['s'] is! String) return null;
+    final key = decodePlayOnTvB64(json['pk']);
+    if (key == null || key.length != 32) return null;
+    return PlayOnTvManageRef(
+        slot: json['s'] as String,
+        publicKey: key,
+        token: json['t'] is String ? json['t'] as String : null);
+  }
+}
+
 /// One thing to play, named so the TV can find its own copy: the playlist
 /// ([PlayOnTvPlaylistRef]) + the provider's raw id, with the name, group
 /// and season / episode numbers when that fails. Never a stream address:
@@ -328,6 +401,7 @@ class PlayOnTvItem {
     this.episode = 0,
     this.hub,
     this.music,
+    this.manage,
   });
 
   final PlayOnTvKind kind;
@@ -350,6 +424,7 @@ class PlayOnTvItem {
   final int season, episode;
   final PlayOnTvHubRef? hub;
   final PlayOnTvMusic? music;
+  final PlayOnTvManageRef? manage;
 
   /// What the TV and the phone call it in their notices.
   String get title =>
@@ -373,6 +448,7 @@ class PlayOnTvItem {
         if (episode > 0) 'ep': episode,
         if (hub != null) 'h': hub!.toJson(),
         if (music != null) 'mu': music!.toJson(),
+        if (manage != null) 'mg': manage!.toJson(),
       };
 
   static PlayOnTvItem? fromJson(Object? json) {
@@ -384,6 +460,8 @@ class PlayOnTvItem {
     if (kind == PlayOnTvKind.hub && hub == null) return null;
     final music = PlayOnTvMusic.fromJson(json['mu']);
     if (kind == PlayOnTvKind.music && music == null) return null;
+    final manage = PlayOnTvManageRef.fromJson(json['mg']);
+    if (kind == PlayOnTvKind.manage && manage == null) return null;
     return PlayOnTvItem(
       kind: kind,
       name: json['n'] as String,
@@ -396,6 +474,7 @@ class PlayOnTvItem {
       episode: _int(json['ep']),
       hub: hub,
       music: music,
+      manage: manage,
     );
   }
 }
@@ -454,16 +533,31 @@ class PlayOnTvMessage {
 
 /// What the TV answers: a [PlayOnTvResult] and the title it plays.
 class PlayOnTvAnswer {
-  const PlayOnTvAnswer(this.result, {this.title = ''});
+  const PlayOnTvAnswer(this.result,
+      {this.title = '', this.code, this.publicKey, this.asks = false});
   final PlayOnTvResult result;
   final String title;
 
-  Map<String, Object?> toJson() =>
-      {'r': result.name, if (title.isNotEmpty) 't': title};
+  /// [PlayOnTvResult.session]: the session's code, the TV's key in it, and
+  /// whether someone at the TV is asked first.
+  final String? code;
+  final List<int>? publicKey;
+  final bool asks;
+
+  Map<String, Object?> toJson() => {
+        'r': result.name,
+        if (title.isNotEmpty) 't': title,
+        if (code != null) 'c': code,
+        if (publicKey != null) 'pk': _b64(publicKey!),
+        if (asks) 'q': true,
+      };
 
   static PlayOnTvAnswer fromJson(Object? json) => json is Map
       ? PlayOnTvAnswer(PlayOnTvResult.parse(json['r']),
-          title: json['t'] is String ? json['t'] as String : '')
+          title: json['t'] is String ? json['t'] as String : '',
+          code: json['c'] is String ? json['c'] as String : null,
+          publicKey: decodePlayOnTvB64(json['pk']),
+          asks: json['q'] == true)
       : const PlayOnTvAnswer(PlayOnTvResult.failed);
 }
 
@@ -649,6 +743,16 @@ class PlayOnTvSyncKeys {
     return PlayOnTvSyncKeys(await part('key'), await part('tag'));
   }
 
+  /// The secret of the household's "doorbell" on VesperTV's relay
+  /// ([PlayOnTvSyncAccess.doorbell]), made from the sync's own.
+  static Future<List<int>> doorbellSecret(List<int> secret) async {
+    final k = await Hkdf(hmac: Hmac.sha256(), outputLength: 16).deriveKey(
+        secretKey: SecretKey(secret),
+        nonce: utf8.encode('vesper-play-v1'),
+        info: utf8.encode('doorbell'));
+    return k.extractBytes();
+  }
+
   /// The tag of TV [receiverId] on this sync: 12 bytes of an HMAC.
   String tagFor(String receiverId) => _b64(hash.Hmac(hash.sha256, tagKey)
       .convert(utf8.encode(receiverId))
@@ -743,7 +847,20 @@ class PlayOnTvSyncAccess {
     required this.keys,
     this.relayRoot,
     this.viewer,
+    this.takePlace,
   });
+
+  /// Set on a doorbell: takes this device's place there (after the relay
+  /// said it has none); false = no place to be had.
+  final Future<bool> Function()? takePlace;
+
+  /// The way to ring the household's TVs from anywhere while its sync lives
+  /// on the viewer's own server (a Tuliprox / Dispatcharr passes no
+  /// messages on): an empty sync of its own on VesperTV's relay, its id made
+  /// from the sync's secret, holding nothing but the devices' places. Only
+  /// for the mother ship's Manage; what goes through is sealed with the
+  /// household's key ([keys]) like everything else.
+  bool get doorbell => takePlace != null;
 
   /// Null = the household's sync; else the profile (this device's id for
   /// it) whose own sync this is: what comes through it plays only for that

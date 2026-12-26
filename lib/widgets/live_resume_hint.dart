@@ -319,11 +319,12 @@ class _LiveResumeHintState extends State<LiveResumeHint> {
       _holdTimer = null;
     }
     if (targetKey == null) return KeyEventResult.ignored;
-    if (!_canResume || _textFieldFocused) return KeyEventResult.ignored;
-    if (event is KeyDownEvent && ScreenSaver.owns(event)) {
+    // First: every key of a held arrow comes through here.
+    if (event.logicalKey != targetKey) {
       return KeyEventResult.ignored;
     }
-    if (event.logicalKey != targetKey) {
+    if (!_canResume || _textFieldFocused) return KeyEventResult.ignored;
+    if (event is KeyDownEvent && ScreenSaver.owns(event)) {
       return KeyEventResult.ignored;
     }
 

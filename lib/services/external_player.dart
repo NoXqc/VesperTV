@@ -21,6 +21,7 @@ import 'storage_service.dart';
 import 'tracker_sync.dart';
 import 'tuliprox.dart';
 import 'watch_tracker.dart';
+import 'manage/managing.dart';
 
 /// Settings > Playback > Player > Open in the external player automatically
 /// (stored by name, see `StorageService.getExternalPlayerMode`). Off = only
@@ -424,6 +425,8 @@ class ExternalPlayer {
     if (storage == null || !(force ? canOpen(channel) : wants(channel))) {
       return false;
     }
+    // VesperTV's own player then says why nothing plays.
+    if (Managing.on) return false;
     // A second press while the first one is starting the other app.
     if (_opening) return true;
     _opening = true;

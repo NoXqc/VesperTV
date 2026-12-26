@@ -13,6 +13,7 @@ import '../utils/app_store.dart';
 import '../utils/build_safe_notifier.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
+import '../utils/guide_font.dart';
 import '../utils/hub_look.dart';
 import '../utils/looks.dart';
 import '../utils/page_opening.dart';
@@ -34,6 +35,7 @@ import 'playback_service.dart';
 import 'storage_service.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/subtitle_style.dart';
+import '../utils/theme_light.dart';
 import 'music/music_catalog.dart';
 
 /// App-wide UI/behavior preferences (theme, clock, layout mode, whether
@@ -286,6 +288,33 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
         _ => '',
       };
 
+  /// Theme brightness's key for the look that's on; null = it has nothing to
+  /// darken or lighten (the standard look and pure black).
+  String? get themeLightKey => switch (look) {
+        AppLook.vesper =>
+          vesperOn == VesperGround.black ? null : vesperOn!.lightKey,
+        AppLook.frost => ThemeLight.frost,
+        AppLook.filament => filamentOn!.lightKey,
+        AppLook.dunes => dunesOn!.lightKey,
+        AppLook.standard => null,
+      };
+
+  /// This device's Theme brightness for the look that's on, in percent.
+  int get themeLight => switch (themeLightKey) {
+        final key? => ThemeLight.percentOf(key),
+        null => ThemeLight.asMade,
+      };
+
+  void setThemeLight(int percent) {
+    final key = themeLightKey;
+    if (key == null) return;
+    final before = ThemeLight.percentOf(key);
+    final json = ThemeLight.set(key, percent);
+    if (ThemeLight.percentOf(key) == before) return;
+    _storage.setThemeLight(json);
+    notifyListeners();
+  }
+
   /// First setup's one choice for all the looks, through Settings' own
   /// setters. Each look puts back the one before it when it goes off: here
   /// they are taken off down to the standard one first (OLED black as the
@@ -426,6 +455,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// The Timeline guide's programme titles and channel names (per viewer):
   /// '' = white, else `guideTextColorOf`'s ids.
   late String guideTextColor;
+
+  /// The size, typeface and bold of the guide's writing (per viewer).
+  GuideFont guideFont = GuideFont.standard;
 
   /// The Timeline guide's NOW PLAYING tag (per viewer): '' = the theme's
   /// colour, else `nowPlayingTagColorOf`'s ids.
@@ -1190,6 +1222,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   }
 
   Future<void> init() async {
+    ThemeLight.load(_storage.getThemeLight());
     refinedFinish = _storage.getRefinedFinish();
     quietFocus = _storage.getQuietFocus();
     showClock = _storage.getShowClock();
@@ -1223,6 +1256,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     filamentNumbers = _storage.getFilamentNumbers();
     dunes = _storage.getDunes();
     guideTextColor = _storage.getGuideTextColor();
+    guideFont = GuideFont.decode(_storage.getGuideFont());
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();
     guideFocusPreview = _storage.getGuideFocusPreview();
@@ -1338,6 +1372,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     filamentNumbers = _storage.getFilamentNumbers();
     dunes = _storage.getDunes();
     guideTextColor = _storage.getGuideTextColor();
+    guideFont = GuideFont.decode(_storage.getGuideFont());
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
     frostedTabBar = _storage.getFrostedTabBar();
     guideFocusPreview = _storage.getGuideFocusPreview();
@@ -1364,6 +1399,26 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     hideHistoryGroup = _storage.getHideHistoryGroup();
     hideBrowseHistory = _storage.getHideBrowseHistory();
     notifyListeners();
+  }
+
+  /// After a sync wrote settings while VesperTV runs: the profile's, and the
+  /// household's that are kept here too.
+  void reloadAfterSync() {
+    showClock = _storage.getShowClock();
+    playerClock = _storage.getPlayerClock();
+    TimeFormat.use24h = _storage.getTime24h();
+    expandedBrowse = _storage.getExpandedBrowse();
+    hideCatchupGroup = _storage.getHideCatchupGroup();
+    recentChannelsGroup = _storage.getRecentChannelsGroup();
+    mixFavoritePlaylists = _storage.getMixFavoritePlaylists();
+    showGroupCounts = _storage.getShowGroupCounts();
+    keepGroupsOpen = _storage.getKeepGroupsOpen();
+    groupsFollowFocus = _storage.getGroupsFollowFocus();
+    previewBadges = _storage.getPreviewBadges();
+    panelKeepOpen = _storage.getPanelKeepOpen();
+    panelZapOnMove = _storage.getPanelZapOnMove();
+    dataPool = _storage.getDataPool();
+    reloadPaletteForViewer();
   }
 
   void setPalette(CyberpunkPalette newPalette) {
@@ -1513,6 +1568,13 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   void setGuideTextColor(String value) {
     guideTextColor = value;
     _storage.setGuideTextColor(value);
+    notifyListeners();
+  }
+
+  void setGuideFont(GuideFont value) {
+    if (value == guideFont) return;
+    guideFont = value;
+    _storage.setGuideFont(value.isStandard ? null : value.encode());
     notifyListeners();
   }
 

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 import '../models/channel.dart';
 import '../models/epg_program.dart';
@@ -1067,6 +1067,15 @@ class SportsChannelMatcher {
       ' atletico paranaense ',
       ' athletico ',
     ],
+    // Saudi Arabia: common English transliterations IPTV event channels and
+    // guides use alongside ESPN's spellings.
+    ' al qadsiah ': [' al qadisiyah ', ' al qadisiya '],
+    ' al ettifaq ': [' al ittifaq '],
+    ' al fayha ': [' al feiha '],
+    ' al hazem ': [' al hazm '],
+    ' al taawoun ': [' al taawon '],
+    ' al okhdood ': [' al akhdoud '],
+    ' neom sc ': [' neom '],
   };
 
   static bool _isBrazilian(SportsLeague league) =>
@@ -1507,9 +1516,24 @@ class SportsChannelMatcher {
   /// term over the whole guide — on a busy Saturday (dozens of college
   /// games, hundreds of terms) the Formuler took long enough that the Sports
   /// hub stayed on "Looking…", and every 30 s score refresh ran it again.
-  /// The guide barely changes, so a hit is reused for 15 minutes, and a
-  /// scan already running is shared instead of started twice.
+  /// The guide barely changes, so a hit is reused until it does
+  /// ([EpgService.guideRevision]), and a scan already running is shared
+  /// instead of started twice. A scan that found nothing (it may have
+  /// failed) counts for 15 minutes, as every one did before: behind another
+  /// app, the TV home screen's game rows searched the same guide for the
+  /// same games again every 15 minutes, 30-50 s of the box's processor
+  /// (Homatics, 2026-12-26).
+  ///
+  /// The time is until when an entry is good.
   Map<String, (Future<List<EpgProgram>>, DateTime)> _guideCache = {};
+
+  /// Entries kept: a game that ends makes a new set of names, so the last
+  /// ones only.
+  static const _guideHitsKept = 24;
+
+  /// Tests: the clock [_guideHits] goes by.
+  @visibleForTesting
+  static DateTime Function() debugNow = DateTime.now;
 
   Future<List<EpgProgram>> _guideHits(
       DateTime from, DateTime to, Set<String> terms) {
@@ -1523,16 +1547,28 @@ class SportsChannelMatcher {
         isUtc: true);
     // A guide refresh changes lastUpdated: rescan at once, not after 15 min.
     final key = '${_epg.lastUpdated?.millisecondsSinceEpoch}|'
+        '${_epg.guideRevision}|'
         '${from.millisecondsSinceEpoch}|${to.millisecondsSinceEpoch}|'
         '${(terms.toList()..sort()).join('\u0001')}';
-    final now = DateTime.now();
-    _guideCache.removeWhere(
-        (_, v) => now.difference(v.$2) > const Duration(minutes: 15));
-    final hit = _guideCache[key];
-    if (hit != null) return hit.$1;
-    if (_guideCache.length >= 128) _guideCache.remove(_guideCache.keys.first);
+    final now = debugNow();
+    final cache = _guideCache;
+    cache.removeWhere((_, v) => now.isAfter(v.$2));
+    final hit = cache.remove(key);
+    if (hit != null) {
+      // Last again: the oldest unused go first.
+      cache[key] = hit;
+      return hit.$1;
+    }
+    while (cache.length >= _guideHitsKept) {
+      cache.remove(cache.keys.first);
+    }
     final future = _epg.findProgrammesByTitle(from, to, terms.toList());
-    _guideCache[key] = (future, now);
+    cache[key] = (future, now.add(const Duration(minutes: 15)));
+    unawaited(future.then((rows) {
+      if (rows.isNotEmpty && identical(cache[key]?.$1, future)) {
+        cache[key] = (future, now.add(const Duration(hours: 6)));
+      }
+    }, onError: (_) {}));
     return future;
   }
 

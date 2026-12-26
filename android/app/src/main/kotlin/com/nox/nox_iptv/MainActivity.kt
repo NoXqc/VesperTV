@@ -272,6 +272,7 @@ class MainActivity : FlutterActivity() {
         ContentUpdateWork.disconnect(flutterEngine)
         MusicLink.disconnect()
         RearMusic.disconnect()
+        MusicDownloads.disconnect()
         // The app's Dart side is gone: so are its WireGuard tunnels (the next start makes them again).
         WireGuardEngine.channel = null
         WireGuardEngine.stopAll()
@@ -383,6 +384,8 @@ class MainActivity : FlutterActivity() {
         MusicLink.connect(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
         // ...and its page on a phone's rear screen (RearMusic.kt).
         RearMusic.connect(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
+        // ...and the songs kept for listening without internet (MusicDownloads.kt).
+        MusicDownloads.connect(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
 
         // Vesper AI: speech recognizer, text-to-speech, assistant launch.
         voiceBridge.connect(flutterEngine.dartExecutor.binaryMessenger)

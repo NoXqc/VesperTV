@@ -130,6 +130,17 @@ class _RemoteAssistScreenState extends State<RemoteAssistScreen> {
     final h = _host;
     final children = <Widget>[];
     switch (h.state) {
+      // The mother ship is coming in (Manage): its own question asks.
+      case AssistHostState.opening ||
+              AssistHostState.waiting ||
+              AssistHostState.asking
+          when h.managed:
+        children.addAll([
+          Text(tr('Your sync\'s mother ship is connecting…'),
+              style: text.bodyLarge),
+          const SizedBox(height: 20),
+          const LinearProgressIndicator(),
+        ]);
       case AssistHostState.idle:
       case AssistHostState.opening:
         children.addAll([

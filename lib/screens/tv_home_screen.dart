@@ -3,6 +3,8 @@ import '../utils/poster_look.dart';
 import '../utils/phone_layout.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
+import '../widgets/channel_logo.dart';
+import '../widgets/native_video_hole.dart';
 import '../widgets/tv_text_field_gate.dart';
 import '../widgets/desktop_row_scroller.dart';
 import '../widgets/vesper_keyboard.dart';
@@ -111,6 +113,7 @@ import '../utils/live_group_sort.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
 import '../utils/group_icon.dart';
+import '../utils/guide_font.dart';
 import '../services/live_group_styles.dart';
 import '../services/programme_search.dart';
 import '../widgets/live_style_picker.dart';
@@ -123,6 +126,7 @@ import '../utils/constants.dart';
 import '../utils/display_title.dart';
 import '../utils/redraw_check.dart';
 import '../utils/route_observer.dart';
+import '../utils/row_glide.dart';
 import '../utils/tv_theme.dart';
 import '../utils/image_urls.dart';
 import '../widgets/title_hold_menu.dart';
@@ -264,6 +268,13 @@ class TvHomeScreen extends StatefulWidget {
     final home = _TvHomeScreenState._current;
     if (home == null || !home.mounted) return;
     unawaited(home._parkLiveChannel(resumeOnReturn: true));
+  }
+
+  /// A sync hid the tab the TV home is on (settings apply while VesperTV
+  /// runs, main.dart's `onApplied`): it goes to a shown one.
+  static void leaveHiddenTab() {
+    final home = _TvHomeScreenState._current;
+    if (home != null && home.mounted) home._leaveHiddenTab();
   }
 
   /// Tests: the clock's minute (`_TvHomeScreenState._minute`).
@@ -4130,7 +4141,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   /// The live list's row height while none is built yet ([_liveRowOffset]).
   static double get _liveRowHeightEstimate =>
-      _compactUi ? 52 : (_largeUi ? 96 : 72);
+      (_compactUi ? 52 : (_largeUi ? 96 : 72)) +
+      _liveTextGrowth;
+
+  /// Guide font: the name and the programme (37 px at the usual size) past
+  /// the logo make the live row taller.
+  static double get _liveTextGrowth {
+    final usual = 37 * (_largeUi ? _largeUiTextScale : 1.0);
+    return math.max(
+        0.0, usual * _guideFont.scale - math.max(usual, _liveLogoSize));
+  }
 
   /// The live list's channel logo (smaller in Compact UI, bigger in Large).
   static double get _liveLogoSize => _compactUi ? 32 : (_largeUi ? 52 : 40);
@@ -10143,6 +10163,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _guideTextColor =
         guideTextColorOf(prefs.guideTextColor, Theme.of(context).colorScheme) ??
             _dunes?.ink;
+    _guideFont = prefs.guideFont;
     // Turning the phone to portrait lands on the content page (what was
     // on the right in landscape); Back then walks to groups and tabs.
     // Home has no content page: it is the second one (owner, 2026-11-13:
@@ -11000,6 +11021,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// A screen is pushed over this one: the preview isn't visible there, so
   /// the pill comes back (Sports etc. hide it themselves).
   bool _previewCovered = false;
+
+  /// The tab on screen was hidden from another device (sync): the first
+  /// shown one, with the remote on the tabs. Behind a page: [didPopNext].
+  void _leaveHiddenTab() {
+    final prefs = context.read<AppPreferences>();
+    if (!prefs.isTabHidden(_tab) || !_homeOnTop) return;
+    _endTabMove(refocus: false);
+    _onTabChanged(prefs.fallbackTab);
+    _scheduleFocusRecovery();
+  }
 
   @override
   void didPushNext() {
@@ -14887,6 +14918,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       child: _SelectableRow(
         selected: isSelected || isMoving,
         fades: _listFades,
+        guideFont: _guideFont,
         focusNode: isMovingAnchor
             ? _movingChannelFocusNode
             : isSelected
@@ -14898,25 +14930,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           width: logoWidth,
           height: _liveLogoSize,
           child: (channel.logoUrl != null && channel.logoUrl!.isNotEmpty)
-              ? CachedNetworkImage(
-                  imageUrl: channel.logoUrl!,
-                  fit: BoxFit.contain,
-                  // Width only: with a height too the decode is stretched
-                  // to that exact square (a wide logo came out squashed).
-                  memCacheWidth:
-                      (logoWidth * MediaQuery.of(context).devicePixelRatio)
-                          .round(),
+              ? ChannelLogo(
+                  url: channel.logoUrl!,
+                  width: logoWidth,
                   // Logos only: the name while the logo loads (a slow cache
                   // after Media Hub left the column blank) and when it
                   // doesn't load; the swap is instant, no fade per row.
-                  placeholder: logoOnly ? (_, __) => logoOnlyName() : null,
-                  fadeInDuration: logoOnly
-                      ? Duration.zero
-                      : const Duration(milliseconds: 500),
-                  fadeOutDuration: logoOnly
-                      ? Duration.zero
-                      : const Duration(milliseconds: 1000),
-                  errorWidget: (_, __, ___) =>
+                  placeholder: logoOnly ? (_) => logoOnlyName() : null,
+                  error: (_) =>
                       logoOnly ? logoOnlyName() : const Icon(Icons.tv))
               : const Icon(Icons.tv),
         ),
@@ -16047,9 +16068,13 @@ class _SelectableRow extends StatefulWidget {
     this.liveStyleId,
     this.ordinal,
     this.fades = false,
+    this.guideFont,
   });
 
   final String label;
+
+  /// The live list's channels: their names in the viewer's Guide font.
+  final GuideFont? guideFont;
 
   /// On the Live guide's fade, over the video: the row's box goes to the
   /// right with it ([RowFade]).
@@ -16145,10 +16170,12 @@ class _SelectableRowState extends State<_SelectableRow>
         : RowFade(outline: scheme.primary, outlineWidth: 1.5);
   }
 
-  Widget _label(TextStyle style, {bool upper = false}) =>
-      widget.labelBuilder?.call(style) ??
-      WholeWordsText(upper ? widget.label.toUpperCase() : widget.label,
-          maxLines: 2, overflow: TextOverflow.ellipsis, style: style);
+  Widget _label(TextStyle own, {bool upper = false}) {
+    final style = widget.guideFont?.wear(own) ?? own;
+    return widget.labelBuilder?.call(style) ??
+        WholeWordsText(upper ? widget.label.toUpperCase() : widget.label,
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: style);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17341,15 +17368,26 @@ const double _largeUiTextScale = 1.2;
 /// The Timeline's channel column for Settings > Appearance > Live TV >
 /// Channel name width: [base] for 'normal', 1.3x 'wide', 1.6x 'wider', never
 /// more than 45 % of the [screen] width (and never narrower than [base]).
+/// A bigger Guide font ([textScale]) widens the names' part of it (about
+/// half), or the names that fitted would be cut; [textRoom]: the font alone
+/// never takes the column past it.
 @visibleForTesting
-double guideColumnWidth(double base, String nameWidth, double screen) {
-  final factor = switch (nameWidth) {
-    'wide' => 1.3,
-    'wider' => 1.6,
-    _ => 1.0,
-  };
-  if (factor == 1.0) return base;
-  return math.max(base, math.min(base * factor, screen * 0.45)).roundToDouble();
+double guideColumnWidth(double base, String nameWidth, double screen,
+    {double textScale = 1, double textRoom = double.infinity}) {
+  double grown(double from, double factor) => factor == 1.0
+      ? from
+      : math
+          .max(from, math.min(from * factor, screen * 0.45))
+          .roundToDouble();
+  final chosen = grown(
+      base,
+      switch (nameWidth) {
+        'wide' => 1.3,
+        'wider' => 1.6,
+        _ => 1.0,
+      });
+  final written = grown(chosen, 1 + 0.55 * math.max(0.0, textScale - 1));
+  return math.max(chosen, math.min(written, textRoom));
 }
 
 /// Settings > Appearance > Live TV > Logos only (per viewer; owner,
@@ -17370,6 +17408,11 @@ Color? _columnLineColor;
 /// guide's programme titles and channel names; null = white. Set by
 /// [_TvHomeScreenState.build] like [_columnLineColor].
 Color? _guideTextColor;
+
+/// Settings > Appearance > Guide font ([GuideFont], per viewer): size,
+/// typeface and bold of the Timeline's names, titles and hours and of the
+/// live list. Set by [_TvHomeScreenState.build] like [_columnLineColor].
+GuideFont _guideFont = GuideFont.standard;
 
 /// Dunes with its moons at the right end of the preview's row, for this
 /// build. Set by [_TvHomeScreenState.build] like [_columnLineColor].
@@ -18666,7 +18709,8 @@ class _CurrentProgramLine extends StatelessWidget {
     _HomeMinute.follow(context);
     final epg = context.watch<EpgService>();
     final current = epg.getCurrentProgram(channelId);
-    final style = this.style ?? const TextStyle(fontSize: 12);
+    final style =
+        this.style ?? _guideFont.wear(const TextStyle(fontSize: 12));
     if (current == null)
       return Text(
           epg.guideLoading ? tr('Loading guide…') : tr('No program data'),
@@ -19140,7 +19184,8 @@ class _TimelineGuide extends StatefulWidget {
   State<_TimelineGuide> createState() => _TimelineGuideState();
 }
 
-class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
+class _TimelineGuideState extends State<_TimelineGuide>
+    with RouteAware, SingleTickerProviderStateMixin {
   /// Same inputs = the very same row widget, so Flutter skips the row. The
   /// guide rebuilds with the home (a group, a column, shown again after a
   /// page) and on the guide's news, and
@@ -19150,6 +19195,31 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   /// read `widget` when called, so a kept row never calls an old guide.
   final Map<int, (_RowInputs, Widget)> _rowCache = {};
   static const _rowsKept = 200;
+
+  /// Rows built before their programmes were read (the channel's id in the
+  /// guide): only their arrival redraws the guide.
+  final Set<String> _waitingRows = {};
+
+  /// The row built last: tells which way the list is going.
+  int _newestRow = -1;
+  static const _rowsAhead = 18;
+
+  /// Row [i] is being built: every few rows, the ones past it (the way the
+  /// list is going) are read before they show ([EpgService.preloadRows]).
+  void _readAhead(int i) {
+    final down = i >= _newestRow;
+    _newestRow = i;
+    if (i % (_rowsAhead ~/ 3) != 0) return;
+    final channels = widget.channels;
+    widget.epg.preloadRows([
+      if (down)
+        for (var k = i + 1; k <= i + _rowsAhead && k < channels.length; k++)
+          channels[k].epgId
+      else
+        for (var k = i - 1; k >= i - _rowsAhead && k >= 0; k--)
+          channels[k].epgId
+    ]);
+  }
 
   Widget _cachedRow(int i, bool epgLoading, _TimelineRow Function() build) {
     final channel = widget.channels[i];
@@ -19161,19 +19231,26 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
       pixelsPerMinute: _pixelsPerMinute,
       // Interface size / Compact guide (the blocks read _compactUi too).
       rowHeight: _rowHeight,
+      font: _guideFont,
       epgLoading: epgLoading,
       translucent: widget.translucent,
       catchup: widget.onOpenCatchup != null,
       onFocusChanged: widget.onFocusChanged,
       // Blocks show "now" and replayable past from the clock and texts
       // through tr(): a row is rebuilt at least once a minute.
-      minute: DateTime.now().millisecondsSinceEpoch ~/ 60000,
+      minute: _TvHomeScreenState._minuteNow(),
       language: L10n.code,
     );
+    // After its programmes were asked for: that may have emptied the memory.
+    if (!widget.epg.rowReady(channel.epgId)) {
+      _waitingRows.add(normalizeEpgId(channel.epgId));
+    }
+    _readAhead(i);
     // Taken out and put back last: the oldest rows go when it is full, never
     // the ones on screen (they were all built again every 200 rows).
     final kept = _rowCache.remove(i);
-    if (kept != null && kept.$1 == inputs) {
+    if (kept != null &&
+        (kept.$1 == inputs || _minuteWaits(kept.$1, inputs))) {
       _rowCache[i] = kept;
       return kept.$2;
     }
@@ -19183,6 +19260,39 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     final row = build();
     _rowCache[i] = (inputs, row);
     return row;
+  }
+
+  /// A new minute draws the rows again one a frame, and only while nothing
+  /// moves. All of them in one frame took 190-340 ms on the owner's Homatics:
+  /// Back after more than a minute in full screen held the picture still that
+  /// long before it moved (`PlayerGlide: out ..., held N ms`, 2026-12-26).
+  bool _minuteWaits(_RowInputs kept, _RowInputs now) {
+    if (kept.minute == now.minute || !kept.sameButMinute(now)) return false;
+    if (_guideStill && !_minuteDrawn) {
+      _minuteDrawn = true;
+      _nextMinute();
+      return false;
+    }
+    _nextMinute();
+    return true;
+  }
+
+  /// A row's new minute was drawn in this frame.
+  bool _minuteDrawn = false;
+  bool _minuteAsked = false;
+
+  bool get _guideStill => NativeVideoSurface.gliding == null && !_rows.moving;
+
+  void _nextMinute() {
+    if (_minuteAsked) return;
+    _minuteAsked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _minuteAsked = false;
+      if (!mounted) return;
+      _minuteDrawn = false;
+      // The frames of what moves come by themselves.
+      _guideStill ? setState(() {}) : _nextMinute();
+    });
   }
 
   List<Channel>? _tagsFor;
@@ -19284,7 +19394,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     }
     widget.holdFocus?.requestFocus();
     shift(_anchorFor(time), row, time == _floorToSlot(now) ? null : time,
-        scrollTop: _gridVScroll.hasClients ? _gridVScroll.offset : null);
+        scrollTop: _gridVScroll.hasClients ? _rows.offset : null);
     return true;
   }
 
@@ -19302,6 +19412,9 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   final ScrollController _rulerHScroll = ScrollController();
   final ScrollController _gridVScroll = ScrollController();
   final ScrollController _labelVScroll = ScrollController();
+
+  /// Up / Down past the view's edge: the rows glide there ([moveVertical]).
+  late final RowGlide _rows;
 
   /// The day the guide is on, said above the channel names (Discord,
   /// 2026-12-23: only times, so past midnight nobody knew the day). Changes
@@ -19385,6 +19498,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   @override
   void initState() {
     super.initState();
+    _rows = RowGlide(this, _gridVScroll);
     HardwareKeyboard.instance.addHandler(_noteDownRelease);
     _gridFocusScope.addListener(_frostRowFocus);
     final now = DateTime.now();
@@ -19745,6 +19859,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
 
   void _scrollGridBy(double dy) {
     if (dy == 0 || !_gridVScroll.hasClients) return;
+    _rows.finish();
     final pos = _gridVScroll.position;
     final to =
         (pos.pixels + dy).clamp(pos.minScrollExtent, pos.maxScrollExtent);
@@ -19762,8 +19877,20 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     );
   }
 
+  /// Redraws only when a row built without its programmes got them: rows
+  /// read ahead ([_readAhead]) changed nothing on screen, and a redraw
+  /// builds every channel name and logo box again.
   void _onGuideRowsLoaded() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final loaded = widget.epg.lastRowsLoaded;
+    if (loaded == null) {
+      _waitingRows.clear();
+    } else {
+      final before = _waitingRows.length;
+      _waitingRows.removeAll(loaded);
+      if (_waitingRows.length == before) return;
+    }
+    setState(() {});
   }
 
   void _startNowTimer() {
@@ -19861,6 +19988,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
 
   @override
   void didPushNext() {
+    _rows.finish();
     _nowTimer?.cancel();
     // Full screen / a page over the guide: the details close.
     _detailsTimer?.cancel();
@@ -19905,6 +20033,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     _gridWidth.dispose();
     _day.dispose();
     _gridVScroll.removeListener(_mirrorLabels);
+    _rows.dispose();
     _gridHScroll.dispose();
     _rulerHScroll.dispose();
     _gridVScroll.dispose();
@@ -19925,13 +20054,22 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   /// real hardware as "the guide moves up instead of the selector going
   /// down". Once this has run, that call's vertical half is a no-op and
   /// it only ever handles the horizontal axis.
-  void _ensureRowVisible(int rowIndex) {
+  ///
+  /// [glide]: a step of the remote moves the rows there in a few frames
+  /// ([RowGlide]); [held]: the next step of a held key. The view then stays
+  /// a row ahead, or the highlight would be cut by the view's edge for as
+  /// long as the key is down.
+  void _ensureRowVisible(int rowIndex,
+      {bool glide = false, bool held = false}) {
     // Focus is moving: open details close in the next frame, so measure
     // rows and the view as they will be then (a grown 3-row guide shrinks
     // back by [_builtGrow]; rows under the details move back up).
     // A click on the programme the mouse opened: they stay ([_trackFocus]).
     final stays = _detailsByMouse && _detailsRow == rowIndex;
     final grown = stays ? 0.0 : _builtGrow;
+    // Open details close: the rows under them move back up at once, and so
+    // does the view.
+    final wasOpen = _detailsRow != null;
     if (!stays) _closeDetails();
     if (!_gridVScroll.hasClients) return;
     final pos = _gridVScroll.position;
@@ -19940,12 +20078,24 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     final viewport = pos.viewportDimension - grown;
     final top = rowIndex * _rowHeight;
     final bottom = top + _rowHeight;
-    final viewTop = pos.pixels;
+    // Where the view will be once a glide under way is over.
+    final viewTop = _rows.offset;
     final viewBottom = viewTop + viewport;
-    if (top < viewTop) {
-      _gridVScroll.jumpTo(top.clamp(0.0, pos.maxScrollExtent));
-    } else if (bottom > viewBottom) {
-      _gridVScroll.jumpTo((bottom - viewport).clamp(0.0, pos.maxScrollExtent));
+    final ahead = held && viewport >= _rowHeight * 3 ? _rowHeight : 0.0;
+    double target;
+    if (top - ahead < viewTop) {
+      target = top - ahead;
+    } else if (bottom + ahead > viewBottom) {
+      target = bottom + ahead - viewport;
+    } else {
+      return;
+    }
+    target = target.clamp(0.0, pos.maxScrollExtent);
+    if (target == viewTop) return;
+    if (glide && !wasOpen) {
+      _rows.to(target, rowExtent: _rowHeight, heldKey: held);
+    } else {
+      _rows.jump(target);
     }
   }
 
@@ -20139,7 +20289,8 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
   /// (two in Compact UI), at the guide's text size; no more than the 3-row
   /// guide has room to grow.
   double _detailsHeightFor(EpgProgram program, {bool full = false}) {
-    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final scale =
+        MediaQuery.textScalerOf(context).scale(1) * _guideFont.scale;
     final hasText = full || (program.description ?? '').trim().isNotEmpty;
     // Margins + padding, then the text lines (see _GuideRowDetails).
     final fixed = _compactUi ? 22.0 : 29.0;
@@ -20159,7 +20310,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     final top = row * _rowHeight;
     final bottom = top + _rowHeight + _detailsExtent;
     if (bottom <= pos.pixels + pos.viewportDimension) return;
-    _gridVScroll.jumpTo(math
+    _rows.jump(math
         .min(bottom - pos.viewportDimension, top)
         .clamp(0.0, pos.maxScrollExtent));
   }
@@ -20519,7 +20670,8 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
       targetRow = 0;
     }
     final time = _referenceTime(_focusedProgram);
-    _ensureRowVisible(targetRow);
+    final held = _rows.step();
+    _ensureRowVisible(targetRow, glide: true, held: held && delta.abs() == 1);
     final blocks = _rowBlocks[targetRow];
     final best = blocks == null ? null : _bestBlockFor(blocks, time);
     if (best != null) {
@@ -20550,7 +20702,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     var rowIndex = _focusedRowIndex;
     if (rowIndex == null || rowIndex >= widget.channels.length) {
       rowIndex = _gridVScroll.hasClients
-          ? (_gridVScroll.offset / _rowHeight)
+          ? (_rows.offset / _rowHeight)
               .ceil()
               .clamp(0, widget.channels.length - 1)
           : 0;
@@ -20703,23 +20855,13 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     return true;
   }
 
-  Widget? _lastBuilt;
-
-  /// Timed for the Send log (`Frames: ... parts(...)`). Behind an opaque
-  /// page (a player) the guide keeps its last build like the home does: the
-  /// guide's news and its own ticks would build rows nobody sees. Built again
-  /// when shown (the TickerMode dependency).
-  @override
-  Widget build(BuildContext context) {
-    final last = _lastBuilt;
-    if (last != null && !TickerMode.valuesOf(context).enabled) return last;
-    return _lastBuilt = TimedSubtree('guide',
-        child: PerfDiagnostics.timedPart('guideMake', () => _build(context)));
-  }
-
-  Widget _build(BuildContext context) {
+  /// The rows' and the channel column's sizes for [channels] under [prefs]
+  /// (the statics above), as the guide and the Guide font page's preview draw
+  /// them. Gives the digits of the widest channel number (null = the rows'
+  /// places).
+  static int? _measure(
+      BuildContext context, AppPreferences prefs, List<Channel> channels) {
     // A phone held sideways always gets the Compact guide's rows.
-    final prefs = context.watch<AppPreferences>();
     // Large: its own taller rows even with Compact guide on (the text is
     // 1.2x; 48 px rows would cut it).
     _rowHeight = prefs.compactUi
@@ -20742,7 +20884,7 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     // their box widens to the widest one.
     final providerNumbers = prefs.providerChannelNumbers;
     final numberDigits = providerNumbers
-        ? ChannelNumbers.widestDigits(widget.channels, provider: true)
+        ? ChannelNumbers.widestDigits(channels, provider: true)
         : null;
     _channelColumnWidth = _phoneColumn
         ? (prefs.compactUi ? 136 : (prefs.largeUi ? 210 : 160))
@@ -20752,8 +20894,15 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
     // Channel name width (Discord suggestion, owner's photo 2026-12-04:
     // "EPL | Chelsea vs Liverpool | Dec 5 @ 1..." cut even on two lines):
     // 1.3x / 1.6x, at most 45 % of the screen so a phone keeps programmes.
+    _guideFont = prefs.guideFont;
     _channelColumnWidth = guideColumnWidth(_channelColumnWidth,
-        prefs.guideNameWidth, MediaQuery.sizeOf(context).width);
+        prefs.guideNameWidth, MediaQuery.sizeOf(context).width,
+        textScale: _guideFont.scale,
+        // Large's tabs and groups (200 + 320) leave a 960 px screen 406 for
+        // the guide: the programmes keep a sliver beside the open groups.
+        textRoom: prefs.largeUi
+            ? MediaQuery.sizeOf(context).width - 600
+            : double.infinity);
     // Logos only: the column is as wide as the number and the logo.
     if (_logosOnly) {
       _channelColumnWidth = _ChannelLabel.logosOnlyColumnWidth(
@@ -20761,6 +20910,27 @@ class _TimelineGuideState extends State<_TimelineGuide> with RouteAware {
               !_phoneColumn && (providerNumbers || prefs.guideChannelNumbers),
           numberDigits: numberDigits);
     }
+    return numberDigits;
+  }
+
+  Widget? _lastBuilt;
+
+  /// Timed for the Send log (`Frames: ... parts(...)`). Behind an opaque
+  /// page (a player) the guide keeps its last build like the home does: the
+  /// guide's news and its own ticks would build rows nobody sees. Built again
+  /// when shown (the TickerMode dependency).
+  @override
+  Widget build(BuildContext context) {
+    final last = _lastBuilt;
+    if (last != null && !TickerMode.valuesOf(context).enabled) return last;
+    return _lastBuilt = TimedSubtree('guide',
+        child: PerfDiagnostics.timedPart('guideMake', () => _build(context)));
+  }
+
+  Widget _build(BuildContext context) {
+    final prefs = context.watch<AppPreferences>();
+    final providerNumbers = prefs.providerChannelNumbers;
+    final numberDigits = _measure(context, prefs, widget.channels);
     if (widget.channels.isEmpty) {
       return widget.empty ?? Center(child: Text(tr('No channels found.')));
     }
@@ -21261,11 +21431,14 @@ class _TimeRuler extends StatelessWidget {
                       TextSpan(text: timeFormat.format(tick)),
                     ]),
                     maxLines: 1,
-                    style: dunes != null
-                        ? Dunes.text(12.5, spacing: 0.9, color: dunes.soft)
-                        : filament
-                        ? Filament.mono(9.5)
-                        : const TextStyle(color: Colors.white70, fontSize: 12)),
+                    style: _guideFont.wear(
+                        dunes != null
+                            ? Dunes.text(12.5, spacing: 0.9, color: dunes.soft)
+                            : filament
+                                ? Filament.mono(9.5)
+                                : const TextStyle(
+                                    color: Colors.white70, fontSize: 12),
+                        maxScale: _rulerMaxScale)),
               ),
             ),
           ),
@@ -21291,6 +21464,10 @@ class _TimeRuler extends StatelessWidget {
   }
 }
 
+/// Guide font: the hours grow this far. They stand 180 px apart in a 32 px
+/// ruler, and midnight's has its day before it.
+const double _rulerMaxScale = 1.3;
+
 /// The day the guide is on, right of its search button: "Friday Dec 25", in
 /// the theme's colour once it isn't today.
 class _GuideDay extends StatelessWidget {
@@ -21303,11 +21480,13 @@ class _GuideDay extends StatelessWidget {
     final today = TimeFormat.isDay(day, DateTime.now());
     final accent = Theme.of(context).colorScheme.primary;
     final dunes = Dunes.of(context);
-    final style = dunes != null
-        ? Dunes.text(13, spacing: 0.6, color: dunes.soft)
-        : Filament.isOn(context)
-        ? Filament.mono(9.5)
-        : const TextStyle(color: Colors.white70, fontSize: 13);
+    final style = _guideFont.wear(
+        dunes != null
+            ? Dunes.text(13, spacing: 0.6, color: dunes.soft)
+            : Filament.isOn(context)
+                ? Filament.mono(9.5)
+                : const TextStyle(color: Colors.white70, fontSize: 13),
+        maxScale: _rulerMaxScale);
     return LayoutBuilder(
       builder: (context, box) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -21924,11 +22103,11 @@ class _GuideRowDetailsState extends State<_GuideRowDetails> {
         : (now.difference(program.start).inSeconds / total).clamp(0.0, 1.0);
     final left = (program.stop.difference(now).inSeconds / 60).ceil();
     final description = (program.description ?? '').trim();
-    final lineStyle = TextStyle(
+    final lineStyle = _guideFont.wear(TextStyle(
         color: Colors.white70,
         fontSize: small ? 11 : 12,
         height: 1.25,
-        shadows: GlassBlur.shadows(shadows));
+        shadows: GlassBlur.shadows(shadows)));
     final descStyle = lineStyle.copyWith(height: 1.3);
     return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -21937,12 +22116,12 @@ class _GuideRowDetailsState extends State<_GuideRowDetails> {
               program.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+              style: _guideFont.wear(TextStyle(
                   color: Colors.white,
                   fontSize: small ? 13 : 15,
                   height: 1.25,
                   fontWeight: FontWeight.w600,
-                  shadows: GlassBlur.shadows(shadows)),
+                  shadows: GlassBlur.shadows(shadows))),
             ),
             SizedBox(height: small ? 1 : 2),
             Row(
@@ -22093,12 +22272,31 @@ class _ChannelLabel extends StatelessWidget {
   final VoidCallback? onLongPress;
 
   /// The programme titles' size (12): 14 cut most names short (owner
-  /// photo, +875).
+  /// photo, +875). Before the viewer's Guide font.
   static double get _fontSize => _compactUi ? 11.0 : (_largeUi ? 14.0 : 12.0);
 
   /// The number's box: room for [numberDigits] (null = 3-4 digits).
   static double _numberWidth(int? numberDigits) =>
-      _fontSize * math.max(2.2, 0.62 * (numberDigits ?? 0) + 0.2);
+      _fontSize *
+      _guideFont.scale *
+      _guideFont.digitWidth *
+      math.max(2.2, 0.62 * (numberDigits ?? 0) + 0.2);
+
+  /// A name's [own] style in the viewer's Guide font, and whether it gets
+  /// its [twoLines] in [room] px of height.
+  static ({bool twoLines, TextStyle style}) _nameLook(
+      BuildContext context, TextStyle own, double room,
+      {required bool twoLines}) {
+    if (_guideFont.isStandard) return (twoLines: twoLines, style: own);
+    final style = _guideFont.wear(own);
+    final fit = GuideFont.fit(
+        MediaQuery.textScalerOf(context).scale(style.fontSize!), room,
+        maxLines: twoLines ? 2 : 1, natural: own.height ?? 1.43);
+    return (
+      twoLines: fit.lines == 2,
+      style: fit.height == null ? style : style.copyWith(height: fit.height)
+    );
+  }
   static double get _numberGap => _compactUi ? 6 : 10;
 
   /// [_logosOnly]: the logo's box, two thirds of the row's height and twice
@@ -22147,16 +22345,17 @@ class _ChannelLabel extends StatelessWidget {
     // came out cut in half.
     final height =
         noLogo ? _TimelineGuideState._rowHeight - room.top : logoOnlyHeight;
-    final twoLines =
-        height >= 2 * 1.2 * MediaQuery.textScalerOf(context).scale(fontSize);
+    final look = _nameLook(
+        context,
+        TextStyle(color: _guideTextColor ?? Colors.white, fontSize: fontSize),
+        height,
+        twoLines: !_guideFont.isStandard ||
+            height >=
+                2 * 1.2 * MediaQuery.textScalerOf(context).scale(fontSize));
     Widget name() => Align(
           alignment: Alignment.centerLeft,
           child: GuideChannelName(
-              channel: channel,
-              twoLines: twoLines,
-              style: TextStyle(
-                  color: _guideTextColor ?? Colors.white,
-                  fontSize: fontSize)),
+              channel: channel, twoLines: look.twoLines, style: look.style),
         );
     if (noLogo) {
       return Padding(padding: room, child: name());
@@ -22169,22 +22368,16 @@ class _ChannelLabel extends StatelessWidget {
           key: const ValueKey('guide-logo-only'),
           width: box.width,
           height: logoOnlyHeight,
-          child: CachedNetworkImage(
-              imageUrl: url,
-              fit: BoxFit.contain,
-              // Decoded at the box's size (see the logo below).
-              memCacheWidth:
-                  (box.width * MediaQuery.of(context).devicePixelRatio)
-                      .round(),
+          child: ChannelLogo(
+              url: url,
+              width: box.width,
               // The name while the logo loads, so a slow image cache never
               // leaves the column blank (back from Media Hub, its posters
               // had pushed the logos out: 1303, 2026-12-14), and when it
               // doesn't load. A logo in memory shows at once (no name);
               // the swap is instant, no fade per row while scrolling.
-              placeholder: (_, __) => name(),
-              fadeInDuration: Duration.zero,
-              fadeOutDuration: Duration.zero,
-              errorWidget: (_, __, ___) => name()),
+              placeholder: (_) => name(),
+              error: (_) => name()),
         ),
       ),
     );
@@ -22219,11 +22412,26 @@ class _ChannelLabel extends StatelessWidget {
     // Two lines on phones, or on TV with Long channel names on two lines
     // (owner, 2026-11-20: long names were cut).
     final wrap = phone || _TimelineGuideState._twoLineNames;
+    final top = !strip || _logosOnly ? 0.0 : (_compactUi ? 11.0 : 12.0);
+    final look = _nameLook(
+        context,
+        dunes != null
+            ? Dunes.text(fontSize + 0.5, color: _guideTextColor ?? dunes.ink)
+            : filament != null
+                ? Filament.text(fontSize,
+                    weight: 700,
+                    spacing: 0.2,
+                    color: _guideTextColor ?? Filament.cream)
+                : TextStyle(
+                    color: _guideTextColor ?? Colors.white,
+                    fontSize: fontSize),
+        // Centred under the strip, clear of its playlist name.
+        _TimelineGuideState._rowHeight - 2 * top,
+        twoLines: wrap && !(_compactUi && strip));
     final row = SizedBox(
       height: _TimelineGuideState._rowHeight,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-            8, !strip || _logosOnly ? 0 : (_compactUi ? 11 : 12), 8, 0),
+        padding: EdgeInsets.fromLTRB(8, top, 8, 0),
         child: Row(
           children: [
             if (number case final n?)
@@ -22233,12 +22441,13 @@ class _ChannelLabel extends StatelessWidget {
                   '$n',
                   maxLines: 1,
                   textAlign: TextAlign.right,
-                  style: dunes != null
+                  style: _guideFont.wear(dunes != null
                       ? Dunes.text(fontSize, color: dunes.soft)
                       : filament != null
-                      ? Filament.mono(8.5,
-                          color: Theme.of(context).colorScheme.primary)
-                      : TextStyle(color: Colors.white60, fontSize: fontSize),
+                          ? Filament.mono(8.5,
+                              color: Theme.of(context).colorScheme.primary)
+                          : TextStyle(
+                              color: Colors.white60, fontSize: fontSize)),
                 ),
               ),
             if (number != null) SizedBox(width: _numberGap),
@@ -22249,36 +22458,18 @@ class _ChannelLabel extends StatelessWidget {
                 width: logoWidth,
                 height: logo,
                 child: (channel.logoUrl != null && channel.logoUrl!.isNotEmpty)
-                    ? CachedNetworkImage(
-                        imageUrl: channel.logoUrl!,
-                        fit: BoxFit.contain,
-                        // Decoded at the box's size, not the file's (often
-                        // 500-1000 px): full-size logos filled the weak boxes'
-                        // image cache, so rows coming into view decoded them
-                        // again (Homatics, 2026-11-12). Width only, see the
-                        // live list.
-                        memCacheWidth: (logoWidth *
-                                MediaQuery.of(context).devicePixelRatio)
-                            .round(),
-                        errorWidget: (_, __, ___) => const Icon(Icons.tv))
+                    ? ChannelLogo(
+                        url: channel.logoUrl!,
+                        width: logoWidth,
+                        error: (_) => const Icon(Icons.tv))
                     : const Icon(Icons.tv),
               ),
               SizedBox(width: _compactUi || phone ? 6 : 10),
               Expanded(
                 child: GuideChannelName(
                   channel: channel,
-                  twoLines: wrap && !(_compactUi && strip),
-                  style: dunes != null
-                      ? Dunes.text(fontSize + 0.5,
-                          color: _guideTextColor ?? dunes.ink)
-                      : filament != null
-                      ? Filament.text(fontSize,
-                          weight: 700,
-                          spacing: 0.2,
-                          color: _guideTextColor ?? Filament.cream)
-                      : TextStyle(
-                          color: _guideTextColor ?? Colors.white,
-                          fontSize: fontSize),
+                  twoLines: look.twoLines,
+                  style: look.style,
                 ),
               ),
             ],
@@ -22491,6 +22682,7 @@ class _RowInputs {
     required this.windowEnd,
     required this.pixelsPerMinute,
     required this.rowHeight,
+    required this.font,
     required this.epgLoading,
     required this.translucent,
     required this.catchup,
@@ -22505,6 +22697,7 @@ class _RowInputs {
   final DateTime windowEnd;
   final double pixelsPerMinute;
   final double rowHeight;
+  final GuideFont font;
   final bool epgLoading;
   final bool translucent;
   final bool catchup;
@@ -22514,18 +22707,20 @@ class _RowInputs {
 
   @override
   bool operator ==(Object other) =>
-      other is _RowInputs &&
+      other is _RowInputs && minute == other.minute && sameButMinute(other);
+
+  bool sameButMinute(_RowInputs other) =>
       identical(channel, other.channel) &&
       identical(programs, other.programs) &&
       windowStart == other.windowStart &&
       windowEnd == other.windowEnd &&
       pixelsPerMinute == other.pixelsPerMinute &&
       rowHeight == other.rowHeight &&
+      font == other.font &&
       epgLoading == other.epgLoading &&
       translucent == other.translucent &&
       catchup == other.catchup &&
       onFocusChanged == other.onFocusChanged &&
-      minute == other.minute &&
       language == other.language;
 
   @override
@@ -22992,6 +23187,24 @@ class _GuideNowChip extends StatelessWidget {
       );
 }
 
+/// A programme title's [own] style in the viewer's Guide font, and its lines
+/// in a guide row: two (one in Compact UI's 40 px row), or one when the font
+/// is too big for two. The row less the gaps between the blocks (4 + 4), the
+/// focused outline (2 + 2) and the padding (2 + 2).
+({int lines, TextStyle style}) _guideTitleLook(
+    TextStyle own, TextScaler scaler) {
+  final lines = _compactUi ? 1 : 2;
+  if (_guideFont.isStandard) return (lines: lines, style: own);
+  final style = _guideFont.wear(own);
+  final fit = GuideFont.fit(
+      scaler.scale(style.fontSize!), _TimelineGuideState._rowHeight - 16,
+      maxLines: lines, natural: own.height ?? 1.43);
+  return (
+    lines: fit.lines,
+    style: fit.height == null ? style : style.copyWith(height: fit.height)
+  );
+}
+
 class _ProgramBlock extends StatefulWidget {
   const _ProgramBlock(
       {required this.program,
@@ -23091,6 +23304,9 @@ class _ProgramBlockState extends State<_ProgramBlock> {
     if (p == null) {
       return widget.placeholderLabel ?? tr('No guide information');
     }
+    // The times only for a screen reader: writing them out was two thirds of
+    // a block's build while a held Down brings new rows (2026-12-26).
+    if (!WidgetsBinding.instance.semanticsEnabled) return p.title;
     return '${p.title}, ${TimeFormat.hmOn(p.start.toLocal())} – '
         '${TimeFormat.hm.format(p.stop.toLocal())}';
   }
@@ -23242,6 +23458,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
     // its own look on the focused block only.
     final dunesOn = Dunes.of(context);
     final dunes = quiet && _focused ? null : dunesOn;
+    final textScaler = MediaQuery.textScalerOf(context);
     // How far the guide shows: the slab's loose end stays in sight.
     final gridWidth =
         dunes != null && _focused ? _GuideWidth.of(context) : 0.0;
@@ -23316,12 +23533,7 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                               0.0,
                               math.max<double>(
                                   0.0, widget.blockWidth - inset - 44.0));
-                  final title = Text(
-                    widget.program?.title ?? widget.placeholderLabel ?? '',
-                    // Compact UI's 40 px row holds one line.
-                    maxLines: _compactUi ? 1 : 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: (dunes != null
+                  final ownStyle = (dunes != null
                             ? Dunes.text(12,
                                 weight: _focused ? 500 : 400, color: dunes.ink)
                             : filament != null
@@ -23353,7 +23565,13 @@ class _ProgramBlockState extends State<_ProgramBlock> {
                                 ? const [
                                     Shadow(color: Colors.black, blurRadius: 4)
                                   ]
-                                : null)),
+                                : null));
+                  final titled = _guideTitleLook(ownStyle, textScaler);
+                  final title = Text(
+                    widget.program?.title ?? widget.placeholderLabel ?? '',
+                    maxLines: titled.lines,
+                    overflow: TextOverflow.ellipsis,
+                    style: titled.style,
                   );
                   // The marks only where they fit beside some title (a
                   // few-minute block at the window's edge is narrow).
@@ -23768,4 +23986,225 @@ bool _isShortPhoneScreen(BuildContext context) {
       size.width > size.height &&
       !context.read<AppPreferences>().isTelevision &&
       !isDesktopTarget;
+}
+
+/// Settings > Appearance > Look > Guide text: a few rows of the viewer's own
+/// Timeline, at their true size, drawn by the guide's own widgets (the hours,
+/// [_ChannelLabel], [_TimelineRow]). Shows only: no remote, no touch.
+class GuideFontPreview extends StatefulWidget {
+  const GuideFontPreview({super.key, required this.rows});
+
+  /// How many rows at most, for the room the page has.
+  final int rows;
+
+  /// A preview of [rows] rows is this tall.
+  static double heightOf(AppPreferences prefs, int rows) =>
+      _TimelineGuideState._rulerHeight +
+      1 +
+      rows *
+          (prefs.compactUi
+              ? _TimelineGuideState._compactUiRowHeight
+              : prefs.largeUi
+                  ? _TimelineGuideState._largeUiRowHeight
+                  : prefs.guideCompact
+                      ? 48
+                      : _TimelineGuideState._normalRowHeight);
+
+  @override
+  State<GuideFontPreview> createState() => _GuideFontPreviewState();
+}
+
+class _GuideFontPreviewState extends State<GuideFontPreview> {
+  final _hScroll = ScrollController();
+  late final DateTime _from;
+  late final DateTime _to;
+  late final List<Channel> _channels;
+
+  /// Nothing loaded yet: made-up channels and programmes.
+  bool _samples = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _from = DateTime(now.year, now.month, now.day, now.hour,
+        now.minute - now.minute % 30);
+    _to = _from.add(const Duration(hours: 5));
+    _channels = _pick();
+  }
+
+  /// The first channels the viewer sees that have something on now, else the
+  /// first ones. Read once: the page never waits for a list.
+  List<Channel> _pick() {
+    final epg = context.read<EpgService?>();
+    var all = const <Channel>[];
+    try {
+      all = context
+              .read<PlaylistManager?>()
+              ?.visibleChannels(category: 'tv')
+              .take(300)
+              .toList() ??
+          const [];
+    } catch (_) {
+      // A playlist still loading.
+    }
+    final listed = [
+      for (final ch in all)
+        if (epg?.getCurrentProgram(ch.epgId) != null) ch
+    ];
+    if (listed.isNotEmpty) return listed.take(widget.rows).toList();
+    _samples = true;
+    return all.isNotEmpty
+        ? all.take(widget.rows).toList()
+        : [
+            for (var i = 1; i <= widget.rows; i++)
+              Channel(
+                  id: 'guide-font::$i',
+                  rawId: 'guide-font-$i',
+                  playlistId: 'guide-font',
+                  name: '${AppConstants.appName} $i HD',
+                  group: '',
+                  url: ''),
+          ];
+  }
+
+  List<EpgProgram> _programs(int row, Channel channel) {
+    if (_samples) {
+      return [
+        for (var i = 0; i < 5; i++)
+          EpgProgram(
+              channelId: channel.epgId,
+              title: tr('Title {n}', {'n': '${row * 5 + i + 1}'}),
+              start: _from.add(Duration(hours: i)),
+              stop: _from.add(Duration(hours: i + 1))),
+      ];
+    }
+    final epg = context.read<EpgService>();
+    final all = epg.getPrograms(channel.epgId);
+    if (all.any((p) => p.stop.isAfter(_from) && p.start.isBefore(_to))) {
+      return all;
+    }
+    // The full rows are read from storage; now and next are in memory.
+    return [
+      if (epg.getCurrentProgram(channel.epgId) case final now?) now,
+      if (epg.getNextProgram(channel.epgId) case final next?) next,
+    ];
+  }
+
+  @override
+  void dispose() {
+    _hScroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = context.watch<AppPreferences>();
+    // The guide behind this page isn't built while the page covers it: what
+    // its rows read is set here too.
+    _compactUi = prefs.compactUi;
+    _largeUi = prefs.largeUi;
+    _guideTextColor = guideTextColorOf(
+            prefs.guideTextColor, Theme.of(context).colorScheme) ??
+        prefs.dunesOn?.ink;
+    final digits = _TimelineGuideState._measure(context, prefs, _channels);
+    final column = _TimelineGuideState._channelColumnWidth;
+    const perMinute = _TimelineGuideState._pixelsPerMinute;
+    final width = _to.difference(_from).inMinutes * perMinute;
+    final mq = MediaQuery.of(context);
+    final rowHeight = _TimelineGuideState._rowHeight;
+    final height = _TimelineGuideState._rulerHeight +
+        1 +
+        rowHeight * _channels.length;
+    final rows = ListenableBuilder(
+      listenable: Listenable.merge(
+          [if (!_samples) context.read<EpgService>().guideRowsLoaded]),
+      builder: (context, _) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: column,
+            child: Column(children: [
+              SizedBox(
+                  height: _TimelineGuideState._rulerHeight,
+                  child: _GuideDay(_from)),
+              const SizedBox(height: 1),
+              for (final (i, channel) in _channels.indexed)
+                _ChannelLabel(
+                    channel: channel,
+                    number: _TimelineGuideState._phoneColumn
+                        ? null
+                        : ChannelNumbers.shown(_channels, i,
+                            provider: prefs.providerChannelNumbers,
+                            positions: prefs.guideChannelNumbers),
+                    numberDigits: digits),
+            ]),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              controller: _hScroll,
+              physics: const NeverScrollableScrollPhysics(),
+              child: SizedBox(
+                width: width,
+                child: Column(children: [
+                  SizedBox(
+                    height: _TimelineGuideState._rulerHeight,
+                    child: _TimeRuler(
+                        windowStart: _from,
+                        windowEnd: _to,
+                        pixelsPerMinute: perMinute),
+                  ),
+                  const SizedBox(height: 1),
+                  for (final (i, channel) in _channels.indexed)
+                    _TimelineRow(
+                      rowIndex: i,
+                      channel: channel,
+                      programs: _programs(i, channel),
+                      windowStart: _from,
+                      windowEnd: _to,
+                      pixelsPerMinute: perMinute,
+                      onOpen: () {},
+                      onShowOptions: () {},
+                      ensureRowVisible: null,
+                      onFocusChanged: null,
+                      onFocusTracked: null,
+                      onRegisterBlock: (_, __, ___, ____) {},
+                      onUnregisterBlock: (_, __) {},
+                      hScroll: _hScroll,
+                      epgLoading: false,
+                    ),
+                ]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return ExcludeFocus(
+      child: ExcludeSemantics(
+        child: IgnorePointer(
+          child: RepaintBoundary(
+            // The looks' own typefaces, as on the TV home.
+            child: Filament(
+              ground: prefs.filamentOn,
+              borderless: prefs.filamentBorderless,
+              numbers: prefs.filamentNumbers,
+              child: Dunes(
+                look: prefs.dunesOn,
+                child: MediaQuery(
+                  data: _largeUi
+                      ? mq.copyWith(
+                          textScaler: TextScaler.linear(
+                              mq.textScaler.scale(1) * _largeUiTextScale))
+                      : mq,
+                  child: ClipRect(child: SizedBox(height: height, child: rows)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -98,6 +98,8 @@ class PlayOnTvSender {
     required this.syncedDevices,
     this.profileAccesses = _noAccesses,
     this.syncedDevicesOn,
+    this.doorbell,
+    this.doorbellOpen,
     required this.appHeaders,
     this.discoveryPort = kPlayOnTvDiscoveryPort,
     this.probeTargets,
@@ -118,6 +120,13 @@ class PlayOnTvSender {
   final Future<List<PlayOnTvSyncAccess>> Function() profileAccesses;
   final Future<List<PlayOnTvSyncedDevice>> Function(PlayOnTvSyncAccess)?
       syncedDevicesOn;
+
+  /// [PlayOnTvSyncAccess.doorbell] while the sync lives on the viewer's own
+  /// server; null = none.
+  final Future<PlayOnTvSyncAccess?> Function()? doorbell;
+
+  /// The devices listening there now, by their place on the sync.
+  final Future<Set<String>> Function()? doorbellOpen;
   final Map<String, String> appHeaders;
   final int discoveryPort;
 
@@ -298,7 +307,12 @@ class PlayOnTvSender {
       // together).
       if (tv.slot != null &&
           (existing.slot == null ||
-              (!existing.relayOnline && tv.relayOnline))) {
+              (!existing.relayOnline &&
+                  (tv.relayOnline ||
+                      // The doorbell over a sync that passes nothing on:
+                      // it knows "not open" from "can't reach".
+                      (existing.via?.relayRoot == null &&
+                          tv.via?.relayRoot != null))))) {
         existing
           ..slot = tv.slot
           ..via = tv.via;
@@ -311,8 +325,8 @@ class PlayOnTvSender {
     }
 
     final wifi = discover();
-    void mergeSynced(
-        List<PlayOnTvSyncedDevice> devices, PlayOnTvSyncAccess? on) {
+    void mergeSynced(List<PlayOnTvSyncedDevice> devices, PlayOnTvSyncAccess? on,
+        {Set<String>? open}) {
       for (final d in devices) {
         if (d.kind != 'tv' && d.kind != 'computer') continue;
         final host =
@@ -326,7 +340,8 @@ class PlayOnTvSender {
             slot: d.slot,
             synced: true,
             features: d.features,
-            relayOnline: d.online && on?.relayRoot != null)
+            relayOnline:
+                (open?.contains(d.slot) ?? d.online) && on?.relayRoot != null)
           ..via = on);
       }
       onUpdate?.call(list());
@@ -339,7 +354,22 @@ class PlayOnTvSender {
             return const <PlayOnTvSyncedDevice>[];
           });
     // The sync's list first when it's quicker (the probe waits 1.5 s).
-    final household = synced.then((devices) => mergeSynced(devices, access));
+    final household = synced.then((devices) async {
+      mergeSynced(devices, access);
+      // On the viewer's own server: the TVs open at the doorbell.
+      final at = [
+        for (final d in devices)
+          if (d.features?.contains(kDoorbellPlayFeature) ?? false) d
+      ];
+      if (access == null || access.relayRoot != null || at.isEmpty) return;
+      try {
+        final bell = await doorbell?.call();
+        if (bell == null) return;
+        mergeSynced(at, bell, open: await doorbellOpen?.call() ?? const {});
+      } catch (e) {
+        log('PlayOnTv: the doorbell unavailable (${e.runtimeType})');
+      }
+    });
     // Then each profile sync's (after the household's: a TV on both keeps
     // the household's path).
     final profiles = household.then((_) async {
@@ -447,7 +477,7 @@ class PlayOnTvSender {
     if (tv.slot != null && through != null && throughRoot != null) {
       final answer = await _sendRelay(tv.slot!, message, through, throughRoot);
       log('PlayOnTv: sent through the '
-          '${through.viewer == null ? 'sync' : 'profile\'s sync'}: '
+          '${through.doorbell ? 'doorbell' : through.viewer == null ? 'sync' : 'profile\'s sync'}: '
           '${answer.result.name}');
       return answer;
     }
@@ -458,6 +488,99 @@ class PlayOnTvSender {
   /// Why a TV with [features] gets no music: an older build, or none.
   static PlayOnTvResult _noMusic(List<String>? features) =>
       features == null ? PlayOnTvResult.update : PlayOnTvResult.nomusic;
+
+  /// Asks the synced TV at [slot] to be seen and controlled from here (the
+  /// mother ship's Manage): over the Wi-Fi, else through the relay. Always
+  /// sealed with the household's key, never by pairing.
+  Future<PlayOnTvAnswer> askManage(String slot, PlayOnTvManageRef ref) async {
+    final access = await syncAccess().catchError((Object _) => null);
+    if (access == null) {
+      return const PlayOnTvAnswer(PlayOnTvResult.unreachable);
+    }
+    final PlayOnTvSyncedDevice? d;
+    try {
+      d = (await syncedDevices()).where((d) => d.slot == slot).firstOrNull;
+    } catch (e) {
+      log('Manage: the sync\'s devices unavailable (${e.runtimeType})');
+      return const PlayOnTvAnswer(PlayOnTvResult.unreachable);
+    }
+    if (d == null) return const PlayOnTvAnswer(PlayOnTvResult.unreachable);
+    return _toSynced(
+        d,
+        PlayOnTvItem(kind: PlayOnTvKind.manage, name: d.name, manage: ref),
+        access);
+  }
+
+  /// Tells the synced devices at [slots] that settings were just sent, so
+  /// they sync now and not within five minutes (Manage). How each one
+  /// answered; empty when nothing could be asked.
+  Future<Map<String, PlayOnTvResult>> nudge(Set<String> slots) async {
+    if (slots.isEmpty) return const {};
+    try {
+      final access = await syncAccess();
+      if (access == null) return const {};
+      final devices = [
+        for (final d in await syncedDevices())
+          if (slots.contains(d.slot)) d
+      ];
+      final answers = await Future.wait([
+        for (final d in devices)
+          // An older VesperTV, or Play on TV off there: not even asked.
+          if (d.features?.contains(kSyncNowFeature) ?? false)
+            _toSynced(
+                d, PlayOnTvItem(kind: PlayOnTvKind.sync, name: d.name), access)
+          else
+            Future.value(const PlayOnTvAnswer(PlayOnTvResult.update))
+      ]);
+      return {
+        for (final (i, d) in devices.indexed) d.slot: answers[i].result,
+      };
+    } catch (e) {
+      log('Manage: nobody told to sync (${e.runtimeType})');
+      return const {};
+    }
+  }
+
+  /// [item] to a device of this household's sync: over the Wi-Fi, else
+  /// through the relay (or the doorbell).
+  Future<PlayOnTvAnswer> _toSynced(PlayOnTvSyncedDevice d, PlayOnTvItem item,
+      PlayOnTvSyncAccess access) async {
+    final message = PlayOnTvMessage(item: item, fromName: name());
+    final what = item.kind.name;
+    final host =
+        d.lanHost == null ? null : InternetAddress.tryParse(d.lanHost!);
+    if (host != null && d.lanPort != null) {
+      final answer = await _sendLan(
+          PlayOnTvTv(
+              name: d.name, id: d.receiverId, address: host, port: d.lanPort),
+          message,
+          access);
+      if (answer != null) {
+        log('Manage: $what over the Wi-Fi: ${answer.result.name}');
+        return answer;
+      }
+    }
+    // A list without it is an older build or another kind of device. No
+    // list: it joined moments ago (the relay knows whether it listens), or
+    // Play on TV is off there.
+    final listed = d.receiverId != null;
+    if (listed && !(d.features?.contains(item.kind.feature) ?? false)) {
+      return const PlayOnTvAnswer(PlayOnTvResult.update);
+    }
+    // A sync on the viewer's own server: through the doorbell.
+    final through = access.relayRoot != null
+        ? access
+        : await doorbell?.call().catchError((Object _) => null);
+    final root = through?.relayRoot;
+    if (through == null || root == null) {
+      log('Manage: $what, no way to reach it from here');
+      return const PlayOnTvAnswer(PlayOnTvResult.unreachable);
+    }
+    final answer = await _sendRelay(d.slot, message, through, root);
+    log('Manage: $what through ${through.doorbell ? 'the doorbell' : 'the '
+        'sync'}: ${answer.result.name}');
+    return answer;
+  }
 
   /// Null when the Wi-Fi didn't reach the TV (the relay is tried next). A
   /// TV that took the message and is slow to answer is
@@ -479,6 +602,14 @@ class PlayOnTvSender {
     final tag = hello['st'];
     final sync =
         access != null && tag is String && tag == access.keys.tagFor(id);
+    if (message.item.kind.household) {
+      // Another sync's TV at an old address: the relay finds the right one.
+      if (!sync) return null;
+      if (!(playOnTvFeatures(hello['f'])?.contains(message.item.kind.feature) ??
+          false)) {
+        return const PlayOnTvAnswer(PlayOnTvResult.update);
+      }
+    }
     final Map<String, Object?> body;
     if (sync) {
       body = {
@@ -522,7 +653,8 @@ class PlayOnTvSender {
   }
 
   Future<PlayOnTvAnswer> _sendRelay(String slot, PlayOnTvMessage message,
-      PlayOnTvSyncAccess access, String root) async {
+      PlayOnTvSyncAccess access, String root,
+      {bool again = false}) async {
     try {
       final sealed = await sealPlayOnTv(access.keys.key,
           utf8.encode(jsonEncode(message.toJson())), PlayOnTvAad.relay(slot));
@@ -543,6 +675,19 @@ class PlayOnTvSender {
       final why = res.headers['x-play-error'];
       if (res.statusCode == 409 && why == 'offline') {
         return const PlayOnTvAnswer(PlayOnTvResult.offline);
+      }
+      if (access.doorbell) {
+        // No place on the doorbell: the TV never opened since it exists.
+        if (res.statusCode == 409 && why == 'no-device') {
+          return const PlayOnTvAnswer(PlayOnTvResult.offline);
+        }
+        // This device has none yet (or it lapsed): takes one, once.
+        if ((res.statusCode == 403 || res.statusCode == 404) &&
+            !again &&
+            await access.takePlace!()) {
+          return await _sendRelay(slot, message, access, root, again: true);
+        }
+        log('PlayOnTv: the doorbell answered ${res.statusCode}');
       }
       // The TV took it and gave no answer in time.
       if (res.statusCode == 504) {

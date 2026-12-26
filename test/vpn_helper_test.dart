@@ -36,9 +36,16 @@ void main() {
       SportsHelper.debugInstalled = true;
       SportsHelper.debugVersion = 2;
       SportsHelper.lastViaHelper = true;
-      expect(VpnHelper.needFor(VpnHelperFor.scores, vpnOn: false),
+      expect(VpnHelper.needFor(VpnHelperFor.scores, vpnOn: true),
           VpnHelperNeed.leaveOut,
           reason: 'the request went through the helper and was refused');
+      // Owner, 2026-12-26: no VPN at all, the helper installed and used.
+      SportsHelper.debugVersion = 3;
+      SportsHelper.lastMusicViaHelper = true;
+      expect(VpnHelper.needFor(VpnHelperFor.scores, vpnOn: false),
+          VpnHelperNeed.none);
+      expect(VpnHelper.needFor(VpnHelperFor.music, vpnOn: false),
+          VpnHelperNeed.none);
       SportsHelper.lastViaHelper = false;
       expect(VpnHelper.needFor(VpnHelperFor.scores, vpnOn: true),
           VpnHelperNeed.leaveOut);

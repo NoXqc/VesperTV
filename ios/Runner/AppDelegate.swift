@@ -6,9 +6,14 @@ import ImageIO
 import MediaPlayer
 import PhotosUI
 import Speech
-import StoreKit
 import UIKit
 import UniformTypeIdentifiers
+
+// Only a build that asks for the subscription (the workflows' "paywall" box;
+// the App Store version is free since 2026-12-26): no payment code otherwise.
+#if VESPER_PAYWALL
+import StoreKit
+#endif
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -47,7 +52,9 @@ import UniformTypeIdentifiers
       photoPicker = VesperPhotoPicker(messenger: registrar.messenger())
     }
     VesperNowPlaying.register(engineBridge.pluginRegistry)
+    #if VESPER_PAYWALL
     VesperPurchase.register(engineBridge.pluginRegistry)
+    #endif
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VesperRemoteShortcut") {
       let shortcut = VesperRemoteShortcut(messenger: registrar.messenger())
       registrar.addSceneDelegate(shortcut)
@@ -1316,6 +1323,7 @@ final class VesperNowPlaying: NSObject {
   }
 }
 
+#if VESPER_PAYWALL
 /// The VesperTV subscription (App Store builds, lib/services/app_purchase.dart,
 /// channel `vespertv/purchase`, dev-notes/apple-purchase.md): StoreKit 2 on the
 /// device, no server. `entitlement` = what this Apple Account owns now
@@ -1521,6 +1529,7 @@ final class VesperPurchase {
   }
 
 }
+#endif
 
 /// Family photos > Send a photo (`vespertv/family_photos`, Dart `FamilyPhotoPicker`): the
 /// system's photo picker, several at once. It runs outside the app and hands over only the

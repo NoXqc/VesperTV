@@ -71,6 +71,26 @@ void main() {
         reason: 'not armed: no registration stacks (their cost)');
   });
 
+  test('the next stalls do not follow registrations again for a while', () {
+    SlowCalls.arm();
+    expect(SlowCalls.armed, isTrue);
+    SlowCalls.debugDisarm(rested: false);
+    SlowCalls.arm();
+    expect(SlowCalls.armed, isFalse, reason: 'its cost, stall after stall');
+    SlowCalls.debugDisarm();
+    SlowCalls.arm();
+    expect(SlowCalls.armed, isTrue);
+  });
+
+  test('a held key: registrations wait until it is let go', () async {
+    SlowCalls.arm();
+    SlowCalls.heldKey();
+    expect(SlowCalls.armed, isFalse);
+    await Future<void>.delayed(
+        SlowCalls.keyRest + const Duration(milliseconds: 30));
+    expect(SlowCalls.armed, isTrue);
+  });
+
   test('a slow callback, quick ones left out, inner slow work is its own',
       () async {
     SlowCalls.arm();

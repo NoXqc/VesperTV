@@ -10,18 +10,22 @@ import 'package:provider/provider.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/app_store.dart';
 import '../../services/app_preferences.dart';
+import '../../services/music/music_downloads.dart';
 import '../../services/music/music_library.dart';
 import '../../services/music/music_look.dart';
 import '../../services/music/music_player.dart';
 import '../../widgets/top_notice_overlay.dart';
+import 'music_downloads_ui.dart';
 import 'music_ground.dart';
+import 'music_page_screen.dart';
 import 'music_settings_parts.dart';
 import 'music_widgets.dart';
 
 /// V-Musik settings > Storage (owner, 2026-12-05, after a music app's
 /// "Downloads and storage" page): what V-Musik keeps on this device and
-/// clearing it. V-Musik downloads no songs: the covers are its only files;
-/// the library, the listening history and the queue are small saved lists.
+/// clearing it. The covers and, on an Android phone, the songs downloaded for
+/// listening without internet are its only files; the library, the listening
+/// history and the queue are small saved lists.
 class MusicStorageScreen extends StatefulWidget {
   const MusicStorageScreen({super.key});
 
@@ -37,11 +41,13 @@ class _MusicStorageScreenState extends State<MusicStorageScreen> {
     super.initState();
     unawaited(_measure());
     MusicLibrary.instance?.addListener(_changed);
+    MusicDownloads.instance?.addListener(_changed);
   }
 
   @override
   void dispose() {
     MusicLibrary.instance?.removeListener(_changed);
+    MusicDownloads.instance?.removeListener(_changed);
     super.dispose();
   }
 
@@ -58,6 +64,16 @@ class _MusicStorageScreenState extends State<MusicStorageScreen> {
     await MusicCovers.clear();
     TopNotice.show(tr('Covers cleared. They download again when they show.'));
     await _measure();
+  }
+
+  Future<void> _removeDownloads() async {
+    if (!await askRemoveKept(context, tr('Delete all downloads?'),
+        details: tr(
+            'Every downloaded song goes, for every profile on this phone. They still play over the internet.'))) {
+      return;
+    }
+    await MusicDownloads.instance?.removeAll();
+    TopNotice.show(tr('Downloads deleted.'));
   }
 
   Future<void> _clearHistory() async {
@@ -102,7 +118,15 @@ class _MusicStorageScreenState extends State<MusicStorageScreen> {
     final historyBytes = _bytesOf(storage?.getMusicHistory());
     final queueBytes = _bytesOf(storage?.getMusicQueue());
     final covers = _covers;
+    final downloads = MusicDownloads.instance;
     final parts = [
+      if (downloads != null)
+        (
+          const Color(0xFFD9825B),
+          trPlural(downloads.count, 'Downloads: {n} song',
+              'Downloads: {n} songs'),
+          downloads.usedBytes,
+        ),
       (
         const Color(0xFFE8C26A),
         tr('Covers'),
@@ -146,16 +170,19 @@ class _MusicStorageScreenState extends State<MusicStorageScreen> {
                     height: 14,
                     child: total <= 0
                         ? const ColoredBox(color: Colors.white12)
-                        : Row(children: [
-                            for (final (colour, _, bytes) in parts)
-                              if ((bytes ?? 0) > 0)
-                                Expanded(
-                                  // At least a sliver for a small part.
-                                  flex:
-                                      ((bytes! * 1000) ~/ total).clamp(8, 1000),
-                                  child: ColoredBox(color: colour),
-                                ),
-                          ]),
+                        : Row(
+                            // A box without a child is as low as it may be.
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                                for (final (colour, _, bytes) in parts)
+                                  if ((bytes ?? 0) > 0)
+                                    Expanded(
+                                      // At least a sliver for a small part.
+                                      flex: ((bytes! * 1000) ~/ total)
+                                          .clamp(8, 1000),
+                                      child: ColoredBox(color: colour),
+                                    ),
+                              ]),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -185,8 +212,11 @@ class _MusicStorageScreenState extends State<MusicStorageScreen> {
                     kAppStoreBinary
                         ? tr(
                             'V-Musik downloads no songs: they play from your V-Musik server.')
-                        : tr(
-                            'V-Musik downloads no songs: they play from YouTube Music.'),
+                        : downloads != null
+                            ? tr(
+                                'Downloaded songs stay inside VesperTV, on this phone only.')
+                            : tr(
+                                'V-Musik downloads no songs: they play from YouTube Music.'),
                     style: const TextStyle(
                         color: MusicStyle.muted, fontSize: 13.5)),
               ],
@@ -194,6 +224,52 @@ class _MusicStorageScreenState extends State<MusicStorageScreen> {
           ),
         ),
         const SizedBox(height: 14),
+        if (downloads != null) ...[
+          MusicSettingsCard(
+            id: 'storage-downloads',
+            icon: Icons.download_outlined,
+            title: tr('Downloads'),
+            subtitle: tr('Songs for listening without internet'),
+            initiallyOpen: true,
+            children: [
+              MusicSettingLink(
+                icon: Icons.download_done,
+                title: tr('Downloaded songs'),
+                value: '${downloads.songs.length}',
+                onTap: () => unawaited(
+                    openMusicLocal(context, MusicLocalKind.downloaded)),
+              ),
+              MusicSettingSwitch(
+                title: tr('Download on Wi-Fi only'),
+                subtitle: tr('About 4 MB a song.'),
+                value: downloads.wifiOnly,
+                onChanged: downloads.setWifiOnly,
+              ),
+              MusicSettingChoice<int>(
+                title: tr('Space for downloads'),
+                options: [
+                  for (final mb in MusicDownloads.limits)
+                    (
+                      mb,
+                      mb == 0
+                          ? tr('No limit')
+                          : musicSizeText(mb * 1000 * 1000)
+                    ),
+                ],
+                value: downloads.limitMb,
+                onChanged: downloads.setLimitMb,
+              ),
+              if (downloads.count > 0 || downloads.waiting > 0)
+                MusicSettingLink(
+                  icon: Icons.delete_outline,
+                  title: tr('Delete all downloads'),
+                  value: musicBytesText(downloads.usedBytes),
+                  onTap: () => unawaited(_removeDownloads()),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
         MusicSettingsCard(
           id: 'storage-cleanup',
           icon: Icons.cleaning_services_outlined,

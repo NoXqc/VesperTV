@@ -2721,8 +2721,8 @@ const Map<String, String> kEl = {
   "Keep your setup and watch progress together across devices. No account needed.":
       "Κρατήστε τη ρύθμιση και την πρόοδο προβολής σε όλες τις συσκευές. Δεν χρειάζεται λογαριασμός.",
   "Restart now": "Επανεκκίνηση τώρα",
-  "Your playlists and sources from your other devices are ready. Restart VesperTV to load them.":
-      "Οι λίστες και οι πηγές από τις άλλες συσκευές σας είναι έτοιμες. Επανεκκινήστε το VesperTV για να φορτωθούν.",
+  "Changed on another device: {parts}. Restart VesperTV to load it.":
+      "Άλλαξε σε άλλη συσκευή: {parts}. Επανεκκινήστε το VesperTV για να φορτωθεί.",
   "Some changes appear after you restart VesperTV. Profile photos stay on each device. Playlists imported from a file (USB drive, SD card or folder) do not sync: import the file on each device. Playlists added with a link or an Xtream login sync normally.":
       "Ορισμένες αλλαγές εμφανίζονται μετά την επανεκκίνηση του VesperTV. Οι φωτογραφίες προφίλ μένουν σε κάθε συσκευή. Οι λίστες που εισήχθησαν από αρχείο (USB, κάρτα SD ή φάκελο) δεν συγχρονίζονται: εισαγάγετε το αρχείο σε κάθε συσκευή. Οι λίστες που προστέθηκαν με σύνδεσμο ή λογαριασμό Xtream συγχρονίζονται κανονικά.",
   "The sync code was reset on another device. Link this device again.":
@@ -4216,8 +4216,27 @@ const Map<String, String> kEl = {
   // Settings > Appearance > Guide text (2026-12-11).
   "Guide text": "Κείμενο οδηγού",
   "Theme match": "Όπως το θέμα",
-  "The colour of the programme titles and channel names in the Timeline guide. Just for this profile.":
-      "Το χρώμα των τίτλων εκπομπών και των ονομάτων καναλιών στον οδηγό Timeline. Μόνο για αυτό το προφίλ.",
+  // Settings > Appearance > Theme brightness (2026-12-26).
+  "Theme brightness": "Φωτεινότητα θέματος",
+  "Make the theme darker or lighter on this device only":
+      "Κάντε το θέμα πιο σκούρο ή πιο φωτεινό μόνο σε αυτή τη συσκευή",
+  "Only on this device: your other screens keep their own. Each theme colour remembers its own brightness.":
+      "Μόνο σε αυτή τη συσκευή: οι άλλες οθόνες σας κρατούν τη δική τους. Κάθε χρώμα θέματος θυμάται τη δική του φωτεινότητα.",
+  // Settings > Appearance > Guide font (2026-12-26).
+  "Size, font, bold and colour of the guide's text":
+      "Μέγεθος, γραμματοσειρά, έντονα και χρώμα στο κείμενο του οδηγού",
+  "Text size": "Μέγεθος κειμένου",
+  "Font": "Γραμματοσειρά",
+  "Bold": "Έντονα",
+  "Condensed": "Στενή",
+  "The rows keep their height. With bigger text, long channel names fit better with Condensed or a wider Channel name width. The colour is for the Timeline guide. Just for this profile.":
+      "Οι γραμμές κρατούν το ύψος τους. Με μεγαλύτερο κείμενο, τα μεγάλα ονόματα καναλιών χωράνε καλύτερα με τη Στενή ή με μεγαλύτερο «Πλάτος ονομάτων καναλιών». Το χρώμα αφορά τον οδηγό Timeline. Μόνο για αυτό το προφίλ.",
+  "Guide text: Text size": "Κείμενο οδηγού: μέγεθος κειμένου",
+  "Guide text: Font": "Κείμενο οδηγού: γραμματοσειρά",
+  "Guide text: Colour": "Κείμενο οδηγού: χρώμα",
+  "Guide text: Bold": "Κείμενο οδηγού: έντονα",
+  "Archivo": "Archivo",
+  "Jost": "Jost",
   // Settings > Appearance > Now playing tag (2026-12-11).
   "Now playing tag": "Ετικέτα «Παίζει τώρα»",
   "The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.":
@@ -7789,6 +7808,184 @@ const Map<String, String> kEl = {
       "Μικρή εικόνα",
   "Picture behind the guide":
       "Εικόνα πίσω από τον οδηγό",
+  // V-Musik: songs kept on the phone (offline listening).
+  "About 4 MB a song.":
+      "Περίπου 4 MB ανά τραγούδι.",
+  "Albums and playlists":
+      "Άλμπουμ και λίστες",
+  "Delete all downloads":
+      "Διαγραφή όλων των λήψεων",
+  "Delete all downloads?":
+      "Διαγραφή όλων των λήψεων;",
+  "Download on Wi-Fi only":
+      "Λήψη μόνο με Wi-Fi",
+  "Download {n} songs?":
+      "Λήψη {n} τραγουδιών;",
+  "Downloaded songs":
+      "Τραγούδια που κατεβάσατε",
+  "Downloaded songs stay inside VesperTV, on this phone only.":
+      "Τα τραγούδια που κατεβάσατε μένουν μέσα στο VesperTV, μόνο σε αυτό το τηλέφωνο.",
+  "Downloading songs":
+      "Λήψη τραγουδιών",
+  "Downloading {n} song":
+      "Λήψη {n} τραγουδιού",
+  "Downloading {n} songs":
+      "Λήψη {n} τραγουδιών",
+  "Downloading: {n} of {total}":
+      "Λήψη: {n} από {total}",
+  "Downloads deleted.":
+      "Οι λήψεις διαγράφηκαν.",
+  "Downloads: {n} song":
+      "Λήψεις: {n} τραγούδι",
+  "Downloads: {n} songs":
+      "Λήψεις: {n} τραγούδια",
+  "Every downloaded song goes, for every profile on this phone. They still play over the internet.":
+      "Διαγράφονται όλα τα τραγούδια που κατεβάσατε, για κάθε προφίλ σε αυτό το τηλέφωνο. Συνεχίζουν να παίζουν μέσω διαδικτύου.",
+  "No internet. The downloads go on once there is a connection.":
+      "Δεν υπάρχει διαδίκτυο. Οι λήψεις συνεχίζονται μόλις υπάρξει σύνδεση.",
+  "No internet: playing your downloaded songs.":
+      "Δεν υπάρχει διαδίκτυο: παίζουν τα τραγούδια που κατεβάσατε.",
+  "No internet: the songs on this phone":
+      "Δεν υπάρχει διαδίκτυο: τα τραγούδια σε αυτό το τηλέφωνο",
+  "Not all of them fit in the {size} for downloads (V-Musik settings > Storage).":
+      "Δεν χωρούν όλα στα {size} για τις λήψεις (Ρυθμίσεις V-Musik > Αποθήκευση).",
+  "Press Download on an album, a playlist or your Liked songs, or in a song's menu. The songs then play here without internet.":
+      "Πατήστε Λήψη σε ένα άλμπουμ, μια λίστα ή τα αγαπημένα σας τραγούδια, ή στο μενού ενός τραγουδιού. Μετά παίζουν εδώ χωρίς διαδίκτυο.",
+  "Reading…":
+      "Ανάγνωση…",
+  "Remove download":
+      "Αφαίρεση λήψης",
+  "Remove {name} from this phone?":
+      "Αφαίρεση του «{name}» από αυτό το τηλέφωνο;",
+  "See all downloads":
+      "Προβολή όλων των λήψεων",
+  "Songs for listening without internet":
+      "Τραγούδια για ακρόαση χωρίς διαδίκτυο",
+  "Stop downloading":
+      "Διακοπή λήψης",
+  "Stopped: {n} song to go":
+      "Σταμάτησε: απομένει {n} τραγούδι",
+  "Stopped: {n} songs to go":
+      "Σταμάτησε: απομένουν {n} τραγούδια",
+  "The music service is taking a break. The downloads go on in a few minutes.":
+      "Η υπηρεσία μουσικής κάνει παύση. Οι λήψεις συνεχίζονται σε λίγα λεπτά.",
+  "The space for downloads is used up. Make it bigger in V-Musik settings > Storage, or remove some songs.":
+      "Ο χώρος για λήψεις γέμισε. Αυξήστε τον στις Ρυθμίσεις V-Musik > Αποθήκευση ή αφαιρέστε μερικά τραγούδια.",
+  "They come one at a time, so a long list takes a while.":
+      "Έρχονται ένα ένα, οπότε μια μεγάλη λίστα θέλει χρόνο.",
+  "They still play over the internet, and your library stays as it is.":
+      "Συνεχίζουν να παίζουν μέσω διαδικτύου και η βιβλιοθήκη σας μένει όπως είναι.",
+  "This phone is almost full. The downloads go on once there is room.":
+      "Αυτό το τηλέφωνο είναι σχεδόν γεμάτο. Οι λήψεις συνεχίζονται μόλις υπάρξει χώρος.",
+  "V-Musik downloads":
+      "Λήψεις V-Musik",
+  "Waiting for Wi-Fi. You can allow mobile data in V-Musik settings > Storage.":
+      "Αναμονή για Wi-Fi. Μπορείτε να επιτρέψετε δεδομένα κινητής στις Ρυθμίσεις V-Musik > Αποθήκευση.",
+  "{n} of {total} songs":
+      "{n} από {total} τραγούδια",
+  "{n} song downloaded":
+      "Κατέβηκε {n} τραγούδι",
+  "{n} songs downloaded":
+      "Κατέβηκαν {n} τραγούδια",
+  "{n} song couldn't be downloaded":
+      "{n} τραγούδι δεν κατέβηκε",
+  "{n} songs couldn't be downloaded":
+      "{n} τραγούδια δεν κατέβηκαν",
+  // Manage: the mother ship manages another device of the sync.
+  "See and control {device}":
+      "Δες και έλεγξε {device}",
+  "{device} asks if you may manage it. Someone there presses Yes.":
+      "Η συσκευή {device} ρωτά αν μπορείς να τη διαχειριστείς. Κάποιος εκεί πατά Ναι.",
+  "Only this first time.":
+      "Μόνο αυτή την πρώτη φορά.",
+  "VesperTV isn't open on {device}, or Play on TV is off there. Ask them to open it, then try again.":
+      "Το VesperTV δεν είναι ανοιχτό στη συσκευή {device}, ή η Αναπαραγωγή στην τηλεόραση είναι απενεργοποιημένη εκεί. Ζήτησε να το ανοίξουν και δοκίμασε ξανά.",
+  "Couldn't reach {device}. Try again in a moment.":
+      "Δεν ήταν δυνατή η σύνδεση με τη συσκευή {device}. Δοκίμασε ξανά σε λίγο.",
+  "{device} needs this version of VesperTV, on an Android TV box or Fire TV.":
+      "Η συσκευή {device} χρειάζεται αυτή την έκδοση του VesperTV, σε box Android TV ή Fire TV.",
+  "{device} doesn't know yet that this device is the mother ship. It hears of it at its next sync, within a few minutes.":
+      "Η συσκευή {device} δεν ξέρει ακόμη ότι αυτή η συσκευή είναι το μητρικό σκάφος. Θα το μάθει στον επόμενο συγχρονισμό, σε λίγα λεπτά.",
+  "Someone has to pick a profile on {device} first.":
+      "Κάποιος πρέπει πρώτα να διαλέξει προφίλ στη συσκευή {device}.",
+  "They said no. You can ask again in ten minutes, or use a code: Settings > Help > Remote assistance on their TV.":
+      "Η απάντηση ήταν όχι. Μπορείς να ρωτήσεις ξανά σε δέκα λεπτά, ή να χρησιμοποιήσεις κωδικό: Ρυθμίσεις > Βοήθεια > Απομακρυσμένη βοήθεια στην τηλεόρασή τους.",
+  "{device} is already in a Remote assistance session, or the server is busy. Try again in a minute.":
+      "Η συσκευή {device} είναι ήδη σε συνεδρία Απομακρυσμένης βοήθειας, ή ο διακομιστής είναι απασχολημένος. Δοκίμασε σε ένα λεπτό.",
+  "{device} ended it.":
+      "Η συσκευή {device} τερμάτισε τη σύνδεση.",
+  "Your sync's mother ship is connecting…":
+      "Το μητρικό σκάφος του συγχρονισμού σου συνδέεται…",
+  "Stop managing from another device":
+      "Διακοπή διαχείρισης από άλλη συσκευή",
+  "{names} may see and control this TV. Press OK to end that: it asks again next time.":
+      "Μπορούν να δουν και να ελέγξουν αυτή την τηλεόραση: {names}. Πάτα OK για να τελειώσει: την επόμενη φορά θα ρωτήσει ξανά.",
+  "Manage {name}":
+      "Διαχείριση: {name}",
+  "Change their playlists and settings from here, or see and control that TV.":
+      "Άλλαξε από εδώ τις λίστες και τις ρυθμίσεις, ή δες και έλεγξε εκείνη την τηλεόραση.",
+  "Let {name} manage this TV?":
+      "Να διαχειρίζεται αυτή την τηλεόραση: {name};",
+  "{name} is the mother ship of your sync. They will see VesperTV on this TV and press its buttons, now and whenever you need help.":
+      "Το μητρικό σκάφος του συγχρονισμού σου είναι: {name}. Θα βλέπει το VesperTV σε αυτή την τηλεόραση και θα πατά τα κουμπιά του, τώρα και όποτε χρειάζεσαι βοήθεια.",
+  "A gold bar always shows while they are connected. Holding Back for 3 seconds stops them.":
+      "Μια χρυσή μπάρα φαίνεται πάντα όσο διαρκεί η σύνδεση. Αν κρατήσεις πατημένο το Πίσω για 3 δευτερόλεπτα, διακόπτεται.",
+  "{name} has its own sync and is hidden on this device. Show it in Profiles on this device first.":
+      "Το προφίλ {name} έχει δικό του συγχρονισμό και είναι κρυφό σε αυτή τη συσκευή. Εμφάνισέ το πρώτα στα Προφίλ σε αυτή τη συσκευή.",
+  "For Android TV boxes and Fire TV only.":
+      "Μόνο για box Android TV και Fire TV.",
+  "It needs this version of VesperTV there, on an Android TV box or Fire TV.":
+      "Χρειάζεται αυτή την έκδοση του VesperTV εκεί, σε box Android TV ή Fire TV.",
+  "Its screen shows here and you press its buttons. VesperTV must be open there. The first time, someone there says yes.":
+      "Η οθόνη του φαίνεται εδώ και εσύ πατάς τα κουμπιά του. Το VesperTV πρέπει να είναι ανοιχτό εκεί. Την πρώτη φορά, κάποιος εκεί λέει ναι.",
+  "Not synced with that device, changes won't arrive: {parts}":
+      "Δεν υπάρχει συγχρονισμός με εκείνη τη συσκευή, οι αλλαγές δεν θα φτάσουν: {parts}",
+  "Open that person's profile here and change it: their playlists, groups, favourites and settings. It works while their device is off.":
+      "Άνοιξε εδώ το προφίλ εκείνου του ατόμου και άλλαξέ το: λίστες, ομάδες, αγαπημένα και ρυθμίσεις. Λειτουργεί και όταν η συσκευή του είναι κλειστή.",
+  "Getting the latest from the sync…":
+      "Λήψη των τελευταίων από τον συγχρονισμό…",
+  "{name} is the profile open here: what you change in it already goes there.":
+      "Το προφίλ {name} είναι αυτό που είναι ανοιχτό εδώ: ό,τι αλλάζεις σε αυτό πηγαίνει ήδη εκεί.",
+  "Managing {name}":
+      "Διαχείριση προφίλ: {name}",
+  "This device now shows {name}'s profile, as on {device}. What you change goes there.":
+      "Αυτή η συσκευή δείχνει τώρα το προφίλ {name}, όπως στη συσκευή {device}. Ό,τι αλλάζεις πηγαίνει εκεί.",
+  "Which ones they see, their groups and logins. A login is shared by everyone in the sync who uses that playlist.":
+      "Ποιες λίστες φαίνονται, οι ομάδες τους και οι λογαριασμοί. Ένας λογαριασμός μοιράζεται με όλους στον συγχρονισμό που χρησιμοποιούν αυτή τη λίστα.",
+  "The look, tabs, Home, guide and Sports Trak. What belongs to the TV itself (remote, DNS, video) is in See and control.":
+      "Το στυλ, οι καρτέλες, η Αρχική, ο οδηγός και το Sports Trak. Ό,τι ανήκει στην ίδια την τηλεόραση (τηλεχειριστήριο, DNS, βίντεο) είναι στο Δες και έλεγξε.",
+  "Open VesperTV as {name}":
+      "Άνοιγμα του VesperTV ως {name}",
+  "Favourites, hidden groups and the order: hold OK on them, as usual. Nothing plays meanwhile.":
+      "Αγαπημένα, κρυφές ομάδες και σειρά: κράτα πατημένο το OK πάνω τους, όπως πάντα. Στο μεταξύ δεν παίζει τίποτα.",
+  "Sending the changes…":
+      "Αποστολή των αλλαγών…",
+  "Sends the changes and goes back to your profile":
+      "Στέλνει τις αλλαγές και επιστρέφει στο προφίλ σου",
+  "The mother ship":
+      "Το μητρικό σκάφος",
+  "Already on {devices}.":
+      "Ήδη σε: {devices}.",
+  "Some of it shows once VesperTV starts again there.":
+      "Ένα μέρος θα φανεί μόλις ξεκινήσει ξανά το VesperTV εκεί.",
+  "{devices}: when VesperTV opens there.":
+      "{devices}: όταν ανοίξει το VesperTV εκεί.",
+  "{devices}: within a few minutes.":
+      "{devices}: μέσα σε λίγα λεπτά.",
+  "Sent. Every device that shows {name} gets it within a few minutes.":
+      "Στάλθηκε. Κάθε συσκευή που εμφανίζει το προφίλ {name} το λαμβάνει μέσα σε λίγα λεπτά.",
+  "This device now shows {name}'s profile. What you change goes to every device that shows it.":
+      "Αυτή η συσκευή δείχνει τώρα το προφίλ {name}. Ό,τι αλλάζεις πηγαίνει σε κάθε συσκευή που το εμφανίζει.",
+  "Open {name}'s profile here and change it: playlists, groups, favourites and settings. It goes to every device that shows it.":
+      "Άνοιξε εδώ το προφίλ {name} και άλλαξέ το: λίστες, ομάδες, αγαπημένα και ρυθμίσεις. Πηγαίνει σε κάθε συσκευή που το εμφανίζει.",
+  "Not sent yet: the sync didn't answer. It goes out by itself later.":
+      "Δεν στάλθηκε ακόμη: ο συγχρονισμός δεν απάντησε. Θα σταλεί μόνος του αργότερα.",
+  "Nothing plays while you manage {name}, so their watch history stays theirs. Press Done first.":
+      "Δεν παίζει τίποτα όσο διαχειρίζεσαι το προφίλ {name}, ώστε το ιστορικό προβολής να μείνει ως έχει. Πάτα πρώτα Τέλος.",
+  "Managing {name} · Back from the tabs to finish":
+      "Διαχείριση προφίλ: {name} · Πίσω από τις καρτέλες για να τελειώσει",
+  "Managing {name} · Press here to finish":
+      "Διαχείριση προφίλ: {name} · Πάτα εδώ για να τελειώσει",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

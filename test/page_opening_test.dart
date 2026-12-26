@@ -475,7 +475,7 @@ void main() {
       final glide = PlayerGlideRoute<void>(
           from: const Rect.fromLTWH(10, 10, 320, 180),
           builder: (_) => const _Page('player'));
-      expect(glide.transitionDuration, const Duration(milliseconds: 700));
+      expect(glide.transitionDuration, PlayerGlideRoute.longest);
       expect(glide.reverseTransitionDuration, PlayerGlideRoute.glide);
       // Only a material route reads the theme's transitions.
       expect(glide, isNot(isA<MaterialRouteTransitionMixin<void>>()));

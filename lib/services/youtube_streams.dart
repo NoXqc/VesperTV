@@ -148,11 +148,15 @@ double loudnessGainDb(Map? audioConfig, {double? fallbackLoudness}) {
 /// changes its apps: callers fall back to the official embed when it
 /// returns null. Never on App Store builds or Apple TV ([supported]).
 class YouTubeStreams {
-  YouTubeStreams({http.Client? client, DateTime Function()? now})
+  YouTubeStreams(
+      {http.Client? client,
+      DateTime Function()? now,
+      Future<void> Function(Duration)? wait})
       // The VPN helper (Android, when installed) for the player API: the
       // bot check refuses most VPN addresses.
       : _client = client ?? VpnHelperMusicClient(http.Client()),
-        _now = now ?? DateTime.now;
+        _now = now ?? DateTime.now,
+        _wait = wait ?? Future<void>.delayed;
 
   static final instance = YouTubeStreams();
 
@@ -161,6 +165,7 @@ class YouTubeStreams {
 
   final http.Client _client;
   final DateTime Function() _now;
+  final Future<void> Function(Duration) _wait;
   final _cache = <String, ({DateTime until, YouTubeTrailerStream? stream})>{};
   final _pending = <String, Future<YouTubeTrailerStream?>>{};
 
@@ -200,6 +205,27 @@ class YouTubeStreams {
   /// id, 32 requests, one refused on a video that passed right before and
   /// after), so inside the gap the video is asked once more on the same id.
   static const _refreshGap = Duration(minutes: 2);
+
+  /// The waits before a refused song is asked for again. Two tries weren't
+  /// enough for the owner's Homatics (2026-12-26, no VPN): YouTube refused 26
+  /// to 40 % of its requests at random, on fresh and kept ids, on either
+  /// host and with NewPipe's request as with ours, while a PC and a phone
+  /// behind the same address got every one. A song asks one client (only
+  /// Vision Pro's answer has the sound on its own), a trailer three at once,
+  /// so songs were the ones that failed.
+  static const _songAgain = [
+    Duration.zero,
+    Duration(milliseconds: 150),
+    Duration(milliseconds: 300),
+    Duration(milliseconds: 600),
+    Duration(seconds: 1),
+  ];
+
+  /// After a song was refused every time, how soon the next one asks: only
+  /// against a burst. The longer [_botPause] is the trailers' (asked for by
+  /// every card); a song is someone pressing Play.
+  static const _songGap = Duration(seconds: 10);
+  DateTime? _songRefusedAt;
   DateTime? _visitorRefreshedAt;
   Future<bool>? _refreshing;
 
@@ -403,8 +429,8 @@ class YouTubeStreams {
   final _audioPending = <String, Future<MusicAudioStream?>>{};
 
   /// A song's sound (V-Musik), or null: no stream, the song needs an
-  /// account, or YouTube's bot check refused this connection ([botCheck]).
-  /// Kept until 15 minutes before YouTube's links run out; "none" 2
+  /// account, or YouTube's bot check refused it at every try ([botCheck],
+  /// [_songAgain]). Kept until 15 minutes before YouTube's links run out; "none" 2
   /// minutes; one lookup per song at a time.
   Future<MusicAudioStream?> resolveAudio(String videoId) {
     // App Store builds: no V-Musik, and no YouTube player API in the binary.
@@ -416,7 +442,10 @@ class YouTubeStreams {
     if (kept != null && kept.until.isAfter(_now())) return Future.value(kept);
     final miss = _audioMissUntil[videoId];
     if (miss != null && miss.isAfter(_now())) return Future.value();
-    if (botCheck) return Future.value();
+    final last = _songRefusedAt;
+    if (botCheck && last != null && _now().difference(last) < _songGap) {
+      return Future.value();
+    }
     return _audioPending.putIfAbsent(videoId, () async {
       final watch = Stopwatch()..start();
       var outcome = 'no answer';
@@ -480,17 +509,24 @@ class YouTubeStreams {
       }
 
       await attempt();
-      if (refused()) {
-        // Always one more try (see [_refreshGap]).
-        final fresh = await _refreshVisitor(used);
-        await attempt();
-        if (stream != null) {
-          debugPrint(fresh
-              ? 'YouTube: visitor id refreshed after a bot check'
-              : 'YouTube: asked again after a bot check');
+      var tries = 1, fresh = false;
+      for (final pause in _songAgain) {
+        if (!refused()) break;
+        // The second try on a fresh id when allowed (see [_refreshGap]).
+        if (tries == 1) {
+          fresh = await _refreshVisitor(used);
+        } else {
+          await _wait(pause);
         }
+        tries++;
+        await attempt();
+      }
+      if (tries > 1 && stream != null) {
+        debugPrint('YouTube: ${fresh ? 'visitor id refreshed, ' : ''}answered '
+            'at try $tries after a bot check');
       }
       final bot = refused();
+      _songRefusedAt = bot ? _now() : null;
       _noteBotCheck(refused: bot, answered: stream != null);
       if (_audio.length >= 200) _audio.remove(_audio.keys.first);
       final song = stream;
@@ -507,6 +543,7 @@ class YouTubeStreams {
       debugPrint(song == null
           ? 'Music: no YouTube audio for $videoId '
               '(${watch.elapsedMilliseconds} ms; $outcome'
+              '${tries > 1 ? ', $tries tries' : ''}'
               '${reason == null ? '' : '; YouTube: "$reason"'})'
           : 'Music: YouTube audio for $videoId in '
               '${watch.elapsedMilliseconds} ms '

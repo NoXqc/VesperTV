@@ -26,6 +26,7 @@ import 'package:provider/provider.dart';
 
 import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
+import 'theme_light.dart';
 
 /// The sky's colours: where the light is, the middle, the edges, and
 /// [panel], what was a near-black box on the original look (the guide's
@@ -45,11 +46,22 @@ enum VesperGround {
   blue('blue', Color(0xFF0C2E63), Color(0xFF061740), Color(0xFF020716),
       Color(0xFF040F2C));
 
-  const VesperGround(this.id, this.glow, this.middle, this.edge, this.panel);
+  const VesperGround(
+      this.id, this._glow, this._middle, this._edge, this._panel)
+      : lightKey = 'vesper.$id';
 
   /// What is saved.
   final String id;
-  final Color glow, middle, edge, panel;
+  final Color _glow, _middle, _edge, _panel;
+
+  /// Theme brightness's key. Pure [black] has nothing to follow it.
+  final String lightKey;
+
+  /// As this device draws them ([ThemeLight]).
+  Color get glow => ThemeLight.on(lightKey, _glow);
+  Color get middle => ThemeLight.on(lightKey, _middle);
+  Color get edge => ThemeLight.on(lightKey, _edge);
+  Color get panel => ThemeLight.on(lightKey, _panel);
 
   static const panelAlpha = 0.62;
   Color get panelFill => panel.withValues(alpha: panelAlpha);
@@ -63,10 +75,11 @@ enum VesperGround {
 }
 
 class VesperSky extends InheritedWidget {
-  const VesperSky({super.key, required this.ground, required super.child});
+  VesperSky({super.key, required this.ground, required super.child});
 
   /// Null = the look is off here.
   final VesperGround? ground;
+  final int _light = ThemeLight.version;
 
   /// Gold stars, white-gold shooting stars, on every ground.
   static const gold = vesperGold;
@@ -89,5 +102,6 @@ class VesperSky extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(VesperSky oldWidget) => ground != oldWidget.ground;
+  bool updateShouldNotify(VesperSky oldWidget) =>
+      ground != oldWidget.ground || _light != oldWidget._light;
 }

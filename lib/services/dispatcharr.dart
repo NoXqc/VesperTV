@@ -722,6 +722,24 @@ class Dispatcharr {
   }
 
   Future<void> save(DispatcharrLogin? value) async {
+    _use(value);
+    await _storage
+        ?.setDispatcharr(value == null ? '' : jsonEncode(value.toJson()));
+  }
+
+  /// A sync wrote another sign-in (or signed out).
+  void reloadSaved() {
+    final saved = DispatcharrLogin.parse(_storage?.getDispatcharr() ?? '');
+    final now = login.value;
+    if (saved?.server == now?.server &&
+        saved?.apiKey == now?.apiKey &&
+        saved?.username == now?.username) {
+      return;
+    }
+    _use(saved);
+  }
+
+  void _use(DispatcharrLogin? value) {
     login.value = value;
     _uuidIds.clear();
     _idUuids.clear();
@@ -731,8 +749,6 @@ class Dispatcharr {
     _streams.clear();
     _names = null;
     _profiles = null;
-    await _storage
-        ?.setDispatcharr(value == null ? '' : jsonEncode(value.toJson()));
   }
 
   /// [channel] (a playlist channel, not a picked source) on the connected

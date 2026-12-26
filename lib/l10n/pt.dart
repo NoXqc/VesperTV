@@ -2768,8 +2768,8 @@ const Map<String, String> kPt = {
   "Keep your setup and watch progress together across devices. No account needed.":
       "Mantém a tua configuração e o progresso de visualização em conjunto nos vários dispositivos. Não é preciso conta.",
   "Restart now": "Reiniciar agora",
-  "Your playlists and sources from your other devices are ready. Restart VesperTV to load them.":
-      "As tuas listas e fontes dos teus outros dispositivos estão prontas. Reinicia o VesperTV para as carregar.",
+  "Changed on another device: {parts}. Restart VesperTV to load it.":
+      "Alterado noutro dispositivo: {parts}. Reinicia o VesperTV para carregar.",
   "Some changes appear after you restart VesperTV. Profile photos stay on each device. Playlists imported from a file (USB drive, SD card or folder) do not sync: import the file on each device. Playlists added with a link or an Xtream login sync normally.":
       "Algumas alterações aparecem depois de reiniciares o VesperTV. As fotos de perfil ficam em cada dispositivo. As listas importadas de um ficheiro (disco USB, cartão SD ou pasta) não sincronizam: importa o ficheiro em cada dispositivo. As listas adicionadas com uma ligação ou um início de sessão Xtream sincronizam normalmente.",
   "The sync code was reset on another device. Link this device again.":
@@ -4256,8 +4256,27 @@ const Map<String, String> kPt = {
   // Settings > Appearance > Guide text (2026-12-11).
   "Guide text": "Texto do guia",
   "Theme match": "Igual ao tema",
-  "The colour of the programme titles and channel names in the Timeline guide. Just for this profile.":
-      "A cor dos títulos dos programas e dos nomes dos canais no guia Timeline. Só para este perfil.",
+  // Settings > Appearance > Theme brightness (2026-12-26).
+  "Theme brightness": "Brilho do tema",
+  "Make the theme darker or lighter on this device only":
+      "Escurecer ou clarear o tema só neste dispositivo",
+  "Only on this device: your other screens keep their own. Each theme colour remembers its own brightness.":
+      "Só neste dispositivo: os outros ecrãs mantêm o seu. Cada cor do tema lembra-se do seu próprio brilho.",
+  // Settings > Appearance > Guide font (2026-12-26).
+  "Size, font, bold and colour of the guide's text":
+      "Tamanho, tipo de letra, negrito e cor do texto do guia",
+  "Text size": "Tamanho do texto",
+  "Font": "Tipo de letra",
+  "Bold": "Negrito",
+  "Condensed": "Estreita",
+  "The rows keep their height. With bigger text, long channel names fit better with Condensed or a wider Channel name width. The colour is for the Timeline guide. Just for this profile.":
+      "As linhas mantêm a altura. Com texto maior, os nomes longos dos canais cabem melhor com Estreita ou com uma «Largura dos nomes dos canais» maior. A cor é para o guia Timeline. Só para este perfil.",
+  "Guide text: Text size": "Texto do guia: tamanho do texto",
+  "Guide text: Font": "Texto do guia: tipo de letra",
+  "Guide text: Colour": "Texto do guia: cor",
+  "Guide text: Bold": "Texto do guia: negrito",
+  "Archivo": "Archivo",
+  "Jost": "Jost",
   // Settings > Appearance > Now playing tag (2026-12-11).
   "Now playing tag": "Etiqueta «A tocar agora»",
   "The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.":
@@ -7826,6 +7845,184 @@ const Map<String, String> kPt = {
       "Imagem pequena",
   "Picture behind the guide":
       "Imagem por trás do guia",
+  // V-Musik: songs kept on the phone (offline listening).
+  "About 4 MB a song.":
+      "Cerca de 4 MB por música.",
+  "Albums and playlists":
+      "Álbuns e listas",
+  "Delete all downloads":
+      "Eliminar todas as transferências",
+  "Delete all downloads?":
+      "Eliminar todas as transferências?",
+  "Download on Wi-Fi only":
+      "Transferir só por Wi-Fi",
+  "Download {n} songs?":
+      "Transferir {n} músicas?",
+  "Downloaded songs":
+      "Músicas transferidas",
+  "Downloaded songs stay inside VesperTV, on this phone only.":
+      "As músicas transferidas ficam dentro do VesperTV, só neste telemóvel.",
+  "Downloading songs":
+      "A transferir músicas",
+  "Downloading {n} song":
+      "A transferir {n} música",
+  "Downloading {n} songs":
+      "A transferir {n} músicas",
+  "Downloading: {n} of {total}":
+      "A transferir: {n} de {total}",
+  "Downloads deleted.":
+      "Transferências eliminadas.",
+  "Downloads: {n} song":
+      "Transferências: {n} música",
+  "Downloads: {n} songs":
+      "Transferências: {n} músicas",
+  "Every downloaded song goes, for every profile on this phone. They still play over the internet.":
+      "Todas as músicas transferidas são eliminadas, em todos os perfis deste telemóvel. Continuam a tocar pela internet.",
+  "No internet. The downloads go on once there is a connection.":
+      "Sem internet. As transferências continuam assim que houver ligação.",
+  "No internet: playing your downloaded songs.":
+      "Sem internet: tocam as músicas transferidas.",
+  "No internet: the songs on this phone":
+      "Sem internet: as músicas neste telemóvel",
+  "Not all of them fit in the {size} for downloads (V-Musik settings > Storage).":
+      "Não cabem todas nos {size} para transferências (Definições do V-Musik > Armazenamento).",
+  "Press Download on an album, a playlist or your Liked songs, or in a song's menu. The songs then play here without internet.":
+      "Carrega em Transferir num álbum, numa lista ou nas músicas de que gostas, ou no menu de uma música. Depois tocam aqui sem internet.",
+  "Reading…":
+      "A ler…",
+  "Remove download":
+      "Remover a transferência",
+  "Remove {name} from this phone?":
+      "Remover {name} deste telemóvel?",
+  "See all downloads":
+      "Ver todas as transferências",
+  "Songs for listening without internet":
+      "Músicas para ouvir sem internet",
+  "Stop downloading":
+      "Parar a transferência",
+  "Stopped: {n} song to go":
+      "Parado: falta {n} música",
+  "Stopped: {n} songs to go":
+      "Parado: faltam {n} músicas",
+  "The music service is taking a break. The downloads go on in a few minutes.":
+      "O serviço de música está em pausa. As transferências continuam dentro de alguns minutos.",
+  "The space for downloads is used up. Make it bigger in V-Musik settings > Storage, or remove some songs.":
+      "O espaço para transferências está cheio. Aumenta-o em Definições do V-Musik > Armazenamento, ou remove algumas músicas.",
+  "They come one at a time, so a long list takes a while.":
+      "Chegam uma de cada vez, por isso uma lista longa demora.",
+  "They still play over the internet, and your library stays as it is.":
+      "Continuam a tocar pela internet, e a tua biblioteca fica como está.",
+  "This phone is almost full. The downloads go on once there is room.":
+      "Este telemóvel está quase cheio. As transferências continuam assim que houver espaço.",
+  "V-Musik downloads":
+      "Transferências do V-Musik",
+  "Waiting for Wi-Fi. You can allow mobile data in V-Musik settings > Storage.":
+      "À espera do Wi-Fi. Podes permitir os dados móveis em Definições do V-Musik > Armazenamento.",
+  "{n} of {total} songs":
+      "{n} de {total} músicas",
+  "{n} song downloaded":
+      "{n} música transferida",
+  "{n} songs downloaded":
+      "{n} músicas transferidas",
+  "{n} song couldn't be downloaded":
+      "{n} música não foi transferida",
+  "{n} songs couldn't be downloaded":
+      "{n} músicas não foram transferidas",
+  // Manage: the mother ship manages another device of the sync.
+  "See and control {device}":
+      "Ver e controlar {device}",
+  "{device} asks if you may manage it. Someone there presses Yes.":
+      "O dispositivo {device} pergunta se pode geri-lo. Alguém aí prime Sim.",
+  "Only this first time.":
+      "Só esta primeira vez.",
+  "VesperTV isn't open on {device}, or Play on TV is off there. Ask them to open it, then try again.":
+      "O VesperTV não está aberto em {device}, ou Reproduzir na TV está desativado aí. Peça para o abrirem e tente novamente.",
+  "Couldn't reach {device}. Try again in a moment.":
+      "Não foi possível contactar {device}. Tente novamente daqui a pouco.",
+  "{device} needs this version of VesperTV, on an Android TV box or Fire TV.":
+      "{device} precisa desta versão do VesperTV, numa box Android TV ou Fire TV.",
+  "{device} doesn't know yet that this device is the mother ship. It hears of it at its next sync, within a few minutes.":
+      "{device} ainda não sabe que este dispositivo é a nave-mãe. Vai saber na próxima sincronização, dentro de alguns minutos.",
+  "Someone has to pick a profile on {device} first.":
+      "Primeiro, alguém tem de escolher um perfil em {device}.",
+  "They said no. You can ask again in ten minutes, or use a code: Settings > Help > Remote assistance on their TV.":
+      "A resposta foi não. Pode voltar a pedir daqui a dez minutos ou usar um código: Definições > Ajuda > Assistência remota na TV da pessoa.",
+  "{device} is already in a Remote assistance session, or the server is busy. Try again in a minute.":
+      "{device} já está numa sessão de Assistência remota, ou o servidor está ocupado. Tente daqui a um minuto.",
+  "{device} ended it.":
+      "{device} terminou a sessão.",
+  "Your sync's mother ship is connecting…":
+      "A nave-mãe da sua sincronização está a ligar-se…",
+  "Stop managing from another device":
+      "Parar de gerir a partir de outro dispositivo",
+  "{names} may see and control this TV. Press OK to end that: it asks again next time.":
+      "Podem ver e controlar esta TV: {names}. Prima OK para terminar: da próxima vez volta a perguntar.",
+  "Manage {name}":
+      "Gerir {name}",
+  "Change their playlists and settings from here, or see and control that TV.":
+      "Altere daqui as listas e as definições, ou veja e controle essa TV.",
+  "Let {name} manage this TV?":
+      "Deixar {name} gerir esta TV?",
+  "{name} is the mother ship of your sync. They will see VesperTV on this TV and press its buttons, now and whenever you need help.":
+      "{name} é a nave-mãe da sua sincronização. Vai ver o VesperTV nesta TV e carregar nos seus botões, agora e sempre que precisar de ajuda.",
+  "A gold bar always shows while they are connected. Holding Back for 3 seconds stops them.":
+      "Uma barra dourada fica sempre visível enquanto durar a ligação. Manter Voltar premido durante 3 segundos termina-a.",
+  "{name} has its own sync and is hidden on this device. Show it in Profiles on this device first.":
+      "O perfil de {name} tem uma sincronização própria e está oculto neste dispositivo. Mostre-o primeiro em Perfis neste dispositivo.",
+  "For Android TV boxes and Fire TV only.":
+      "Apenas para boxes Android TV e Fire TV.",
+  "It needs this version of VesperTV there, on an Android TV box or Fire TV.":
+      "Precisa desta versão do VesperTV aí, numa box Android TV ou Fire TV.",
+  "Its screen shows here and you press its buttons. VesperTV must be open there. The first time, someone there says yes.":
+      "O ecrã aparece aqui e carrega nos botões dessa TV. O VesperTV tem de estar aberto aí. Da primeira vez, alguém aí diz que sim.",
+  "Not synced with that device, changes won't arrive: {parts}":
+      "Sem sincronização com esse dispositivo, as alterações não chegam: {parts}",
+  "Open that person's profile here and change it: their playlists, groups, favourites and settings. It works while their device is off.":
+      "Abra aqui o perfil dessa pessoa e altere-o: listas, grupos, favoritos e definições. Funciona mesmo com o dispositivo dela desligado.",
+  "Getting the latest from the sync…":
+      "A obter o mais recente da sincronização…",
+  "{name} is the profile open here: what you change in it already goes there.":
+      "O perfil de {name} é o que está aberto aqui: o que alterar nele já segue para lá.",
+  "Managing {name}":
+      "A gerir {name}",
+  "This device now shows {name}'s profile, as on {device}. What you change goes there.":
+      "Este dispositivo mostra agora o perfil de {name}, como em {device}. O que alterar segue para lá.",
+  "Which ones they see, their groups and logins. A login is shared by everyone in the sync who uses that playlist.":
+      "Que listas se veem, os seus grupos e dados de acesso. Os dados de acesso são partilhados por todos na sincronização que usam essa lista.",
+  "The look, tabs, Home, guide and Sports Trak. What belongs to the TV itself (remote, DNS, video) is in See and control.":
+      "O estilo, os separadores, o Início, o guia e o Sports Trak. O que pertence à própria TV (comando, DNS, vídeo) está em Ver e controlar.",
+  "Open VesperTV as {name}":
+      "Abrir o VesperTV como {name}",
+  "Favourites, hidden groups and the order: hold OK on them, as usual. Nothing plays meanwhile.":
+      "Favoritos, grupos ocultos e a ordem: mantenha OK premido sobre eles, como de costume. Entretanto, nada é reproduzido.",
+  "Sending the changes…":
+      "A enviar as alterações…",
+  "Sends the changes and goes back to your profile":
+      "Envia as alterações e volta ao seu perfil",
+  "The mother ship":
+      "A nave-mãe",
+  "Already on {devices}.":
+      "Já em {devices}.",
+  "Some of it shows once VesperTV starts again there.":
+      "Uma parte aparece quando o VesperTV voltar a iniciar aí.",
+  "{devices}: when VesperTV opens there.":
+      "{devices}: quando o VesperTV abrir aí.",
+  "{devices}: within a few minutes.":
+      "{devices}: dentro de alguns minutos.",
+  "Sent. Every device that shows {name} gets it within a few minutes.":
+      "Enviado. Cada dispositivo que mostra {name} recebe-o dentro de alguns minutos.",
+  "This device now shows {name}'s profile. What you change goes to every device that shows it.":
+      "Este dispositivo mostra agora o perfil de {name}. O que mudares vai para cada dispositivo que o mostra.",
+  "Open {name}'s profile here and change it: playlists, groups, favourites and settings. It goes to every device that shows it.":
+      "Abre aqui o perfil de {name} e altera-o: listas, grupos, favoritos e definições. Vai para cada dispositivo que o mostra.",
+  "Not sent yet: the sync didn't answer. It goes out by itself later.":
+      "Ainda não enviado: a sincronização não respondeu. Será enviado automaticamente mais tarde.",
+  "Nothing plays while you manage {name}, so their watch history stays theirs. Press Done first.":
+      "Nada é reproduzido enquanto gere {name}, para que o histórico de visualização fique inalterado. Prima Concluir primeiro.",
+  "Managing {name} · Back from the tabs to finish":
+      "A gerir {name} · Voltar a partir dos separadores para terminar",
+  "Managing {name} · Press here to finish":
+      "A gerir {name} · Prima aqui para terminar",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

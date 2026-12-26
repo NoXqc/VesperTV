@@ -243,7 +243,9 @@ void main() {
     await pumpHome(tester, logosOnly: false, mode: 'live');
     final image = tester.widget<CachedNetworkImage>(_logoImage);
     expect(image.placeholder, isNull, reason: 'the name is beside it already');
-    expect(image.fadeInDuration, const Duration(milliseconds: 500));
+    // The package's fades redrew the screen for a second per new row.
+    expect(image.fadeInDuration, Duration.zero);
+    expect(image.fadeOutDuration, Duration.zero);
   });
 
   // Discord suggestion "Center Channel Logo in Guide" (2026-12-07): a square

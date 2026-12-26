@@ -167,6 +167,7 @@ void main() {
       asked = [];
       service = YouTubeStreams(
           now: () => now,
+          wait: (_) async {},
           client: MockClient((req) async {
             asked.add(req);
             if (req.url.path == '/sw.js_data') {
@@ -286,6 +287,7 @@ void main() {
       asked = [];
       service = YouTubeStreams(
           now: () => now,
+          wait: (_) async {},
           client: MockClient((req) async {
             asked.add(req);
             if (req.url.path == '/sw.js_data') {
@@ -337,10 +339,20 @@ void main() {
       expect(service.takeBotNotice(), isTrue);
       expect(service.takeBotNotice(), isFalse);
       expect(idRequests(), 2);
-      // The songs pause too, as before.
-      final before = asked.length;
+      // A song asks for itself (someone pressed Play), six times, then a
+      // burst right after doesn't.
+      int posts() => asked.where((r) => r.method == 'POST').length;
+      final before = posts();
       expect(await service.resolveAudio(songId), isNull);
-      expect(asked.length, before);
+      expect(posts(), before + 6);
+      expect(await service.resolveAudio(songId), isNull);
+      expect(posts(), before + 6);
+      // Play again a little later, still in the trailers' pause: asked.
+      now = now.add(const Duration(seconds: 11));
+      expect(service.botCheck, isTrue);
+      goodIds = {'STALE', 'FRESH1', 'FRESH2', 'FRESH3'};
+      expect(await service.resolveAudio(songId), isNotNull);
+      expect(service.botCheck, isFalse);
     });
 
     test('at most one refresh per 2 minutes, shared by waiting lookups',
@@ -401,6 +413,7 @@ void main() {
       asked = [];
       service = YouTubeStreams(
           now: () => now,
+          wait: (_) async {},
           client: MockClient((req) async {
             asked.add(req);
             if (req.url.path == '/sw.js_data') {
@@ -447,6 +460,15 @@ void main() {
       expect(await service.resolveAudio(songId), isNotNull);
       expect(idRequests(), 2);
       expect(service.botCheck, isFalse);
+    });
+
+    test('a song: refused five times in a row still plays', () async {
+      refuseNext = 5;
+      expect(await service.resolveAudio(songId), isNotNull);
+      expect(posts(), 6);
+      expect(idRequests(), 2, reason: 'one fresh id, not one per try');
+      expect(service.botCheck, isFalse);
+      expect(service.takeBotNotice(), isFalse);
     });
 
     test('refused then answered: kept as the stream, never as a miss',

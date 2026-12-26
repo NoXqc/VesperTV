@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
+import '../../services/music/music_downloads.dart';
 import '../../services/music/music_library.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
@@ -20,13 +21,14 @@ import '../../widgets/glass_menu.dart';
 import '../../widgets/play_on_tv_sheet.dart';
 import '../../widgets/top_notice_overlay.dart';
 import '../../widgets/tv_dialog_option.dart';
+import 'music_downloads_ui.dart';
 import 'music_ground.dart';
 import 'music_menus.dart';
 import 'music_screen.dart' show MusicHoldKeys, MusicMiniPlayer, MusicTvMiniBar;
 import 'music_widgets.dart';
 
 /// The viewer's own lists, shown like any page.
-enum MusicLocalKind { liked, history, playlist }
+enum MusicLocalKind { liked, history, playlist, downloaded }
 
 /// Opens an album, playlist, artist or mood page.
 Future<void> openMusicPage(BuildContext context, MusicCollection item) =>
@@ -34,7 +36,7 @@ Future<void> openMusicPage(BuildContext context, MusicCollection item) =>
         builder: (_) => MusicPageScreen(item: item),
         settings: const RouteSettings(name: 'music-page')));
 
-/// Liked songs, History or one of the viewer's playlists.
+/// Liked songs, History, Downloaded or one of the viewer's playlists.
 Future<void> openMusicLocal(BuildContext context, MusicLocalKind kind,
         {String? playlistId}) =>
     Navigator.of(context).push(MaterialPageRoute(
@@ -108,6 +110,12 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
   bool get _hero => _isArtist && _page?.banner != null;
   bool _failed = false;
 
+  /// No answer from the service: the page as kept on this phone.
+  bool _kept = false;
+
+  /// Download pressed, a long playlist's other songs being read.
+  bool _reading = false;
+
   MusicCollection? get _item => widget.item;
   bool get _remote => _item != null;
 
@@ -121,11 +129,13 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
       _loading = false;
       MusicLibrary.instance?.addListener(_libraryChanged);
     }
+    MusicDownloads.instance?.addListener(_libraryChanged);
   }
 
   @override
   void dispose() {
     MusicLibrary.instance?.removeListener(_libraryChanged);
+    MusicDownloads.instance?.removeListener(_libraryChanged);
     _holds.detach();
     _rows.dispose();
     _mini.dispose();
@@ -152,17 +162,161 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
         _tracks = page.tracks;
         _continuation = page.continuation;
         _loading = false;
+        _kept = false;
       });
       // An artist's page: the remote starts on the big Play, not on Mix.
       if (_hero) _rows.row('buttons').last = 1;
       WidgetsBinding.instance.addPostFrameCallback((_) => _focusFirst());
     } on MusicUnavailable {
       if (!mounted) return;
+      final list = MusicDownloads.instance?.listOf(_item!.id);
+      final here = list == null
+          ? const <MusicTrack>[]
+          : MusicDownloads.instance!.tracksOf(list);
       setState(() {
         _loading = false;
-        _failed = true;
+        _failed = here.isEmpty;
+        _kept = here.isNotEmpty;
+        if (_kept) _tracks = here;
       });
     }
+  }
+
+  // --- Downloaded for listening without internet (Android phones) --------------
+
+  /// What this page is as a kept list; null: nothing to keep here.
+  String? get _keptId => switch (widget.local) {
+        MusicLocalKind.liked => MusicKeptList.likedId,
+        MusicLocalKind.playlist => MusicKeptList.playlistId(widget.playlistId!),
+        null when !_isArtist && !_mood => _item!.id,
+        _ => null,
+      };
+
+  /// The page's songs, those of a long playlist not read yet included when
+  /// they are kept.
+  Set<String> _keptWanted(String id) => {
+        ...?MusicDownloads.instance?.listOf(id)?.songs,
+        for (final s in _songs) s.videoId,
+      };
+
+  Future<void> _download() async {
+    final id = _keptId;
+    if (id == null || _reading) return;
+    setState(() => _reading = true);
+    // A long playlist comes in parts: all of it.
+    for (var before = -1; _continuation != null && before != _tracks.length;) {
+      before = _tracks.length;
+      while (_loadingMore && mounted) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      if (!mounted) return;
+      await _more();
+      if (!mounted) return;
+    }
+    setState(() => _reading = false);
+    final songs = [..._songs];
+    final item = _item;
+    await keepMusic(context, songs,
+        list: MusicKeptList(
+            id: id,
+            title: _title,
+            songs: [for (final s in songs) s.videoId],
+            page: item == null
+                ? null
+                : MusicCollection(
+                    id: item.id,
+                    kind: _page?.kind ?? item.kind,
+                    title: _title,
+                    subtitle: _page?.subtitle ?? item.subtitle,
+                    thumbnail: _art,
+                    params: item.params)));
+  }
+
+  Future<void> _removeKept() async {
+    final id = _keptId;
+    final downloads = MusicDownloads.instance;
+    if (id == null || downloads == null) return;
+    if (!await askRemoveKept(context,
+        tr('Remove {name} from this phone?', {'name': _title}))) {
+      return;
+    }
+    // Songs picked one by one, with no list of their own.
+    if (downloads.listOf(id) == null) {
+      for (final s in [..._songs]) {
+        await downloads.removeSong(s.videoId);
+      }
+    } else {
+      await downloads.removeList(id);
+    }
+  }
+
+  ({IconData icon, String label, VoidCallback onTap})? get _keepButton {
+    final downloads = MusicDownloads.instance;
+    final id = _keptId;
+    if (downloads == null || id == null || _songs.isEmpty) return null;
+    if (_reading) {
+      return (icon: Icons.downloading, label: tr('Reading…'), onTap: () {});
+    }
+    final wanted = _keptWanted(id);
+    final p = downloads.progressOf(wanted);
+    if (p.waiting > 0) {
+      return (
+        icon: Icons.downloading,
+        label: '${p.kept} / ${wanted.length}',
+        onTap: () => unawaited(_downloadingMenu(id))
+      );
+    }
+    if (p.kept == wanted.length) {
+      return (
+        icon: Icons.download_done,
+        label: tr('Downloaded'),
+        onTap: () => unawaited(_removeKept())
+      );
+    }
+    // The list as kept: only a page from the service has all of its songs.
+    if (_kept) return null;
+    return (
+      icon: Icons.download,
+      label: tr('Download'),
+      onTap: () => unawaited(_download())
+    );
+  }
+
+  Future<void> _downloadingMenu(String id) async {
+    final choice = await showGlassMenu<String>(
+      context: context,
+      builder: (context) => GlassMenuDialog(
+        maxWidth: 420,
+        title: Text(_title),
+        children: [
+          TvDialogOption(
+              autofocus: true,
+              onPressed: () => Navigator.of(context).pop('stop'),
+              child: Text(tr('Stop downloading'))),
+          TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('all'),
+              child: Text(tr('See all downloads'))),
+          TvDialogOption(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(tr('Cancel'))),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'stop') MusicDownloads.instance?.stopList(id);
+    if (choice == 'all') {
+      await openMusicLocal(context, MusicLocalKind.downloaded);
+    }
+  }
+
+  void _openKept(MusicKeptList list) {
+    final page = list.page;
+    unawaited(page != null
+        ? openMusicPage(context, page)
+        : list.ownPlaylist != null
+            ? openMusicLocal(context, MusicLocalKind.playlist,
+                playlistId: list.ownPlaylist)
+            : openMusicLocal(context, MusicLocalKind.liked));
   }
 
   /// A long playlist's next songs, when the remote / list gets near the end.
@@ -200,6 +354,7 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
   String get _title => switch (widget.local) {
         MusicLocalKind.liked => tr('Liked songs'),
         MusicLocalKind.history => tr('History'),
+        MusicLocalKind.downloaded => tr('Downloaded'),
         MusicLocalKind.playlist =>
           MusicLibrary.instance?.playlist(widget.playlistId!)?.name ?? '',
         null => _page?.title.isNotEmpty == true ? _page!.title : _item!.title,
@@ -213,6 +368,8 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
           ],
         MusicLocalKind.playlist =>
           MusicLibrary.instance?.tracksOf(widget.playlistId!) ?? const [],
+        MusicLocalKind.downloaded =>
+          MusicDownloads.instance?.tracks ?? const [],
         null => _tracks,
       };
 
@@ -360,6 +517,7 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     final keys = <String>[
       'buttons',
       if (_hero && _page?.allSongs != null && songs.isNotEmpty) 'all',
+      if (widget.local == MusicLocalKind.downloaded) 'kept-lists',
       for (var i = 0; i < songs.length; i++) 'song-$i',
       for (final (i, s) in shelves.indexed) 'shelf-$i-${s.title}',
     ];
@@ -391,16 +549,28 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
               SliverToBoxAdapter(child: _header(tv: tv, wide: wide)),
               SliverToBoxAdapter(child: _buttons(tv: tv)),
             ],
+            if (widget.local == MusicLocalKind.downloaded) ...[
+              const SliverToBoxAdapter(child: MusicDownloadStatus()),
+              SliverToBoxAdapter(
+                  child: MusicKeptListsShelf(
+                      handle: _rows.row('kept-lists'), onOpen: _openKept)),
+              if (songs.isNotEmpty)
+                SliverToBoxAdapter(child: MusicShelfTitle(tr('Songs'), tv: tv)),
+            ],
             if (songs.isEmpty && !_remote)
               SliverToBoxAdapter(
                 child: MusicEmpty(
-                  icon: widget.local == MusicLocalKind.liked
-                      ? Icons.favorite_border
-                      : Icons.queue_music,
+                  icon: switch (widget.local) {
+                    MusicLocalKind.liked => Icons.favorite_border,
+                    MusicLocalKind.downloaded => Icons.download,
+                    _ => Icons.queue_music,
+                  },
                   text: switch (widget.local) {
                     MusicLocalKind.liked => tr(
                         'Songs you like show here. Hold OK on a song (or press and hold it) and pick Like.'),
                     MusicLocalKind.history => tr('Songs you play show here.'),
+                    MusicLocalKind.downloaded => tr(
+                        'Press Download on an album, a playlist or your Liked songs, or in a song\'s menu. The songs then play here without internet.'),
                     _ => tr(
                         'Add songs with Add to playlist… in a song\'s menu (hold OK on it, or press and hold it).'),
                   },
@@ -638,6 +808,7 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
     final art = switch (widget.local) {
       MusicLocalKind.liked => _iconArt(Icons.favorite, artSize),
       MusicLocalKind.history => _iconArt(Icons.history, artSize),
+      MusicLocalKind.downloaded => _iconArt(Icons.download_done, artSize),
       _ => MusicArt(
           url: _art,
           size: artSize,
@@ -668,7 +839,17 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
       if (page?.details case final d?)
         Text(d, style: const TextStyle(fontSize: 14, color: MusicStyle.muted)),
       if (!_remote)
-        Text(trPlural(_songs.length, '{n} song', '{n} songs'),
+        Text(
+            [
+              trPlural(_songs.length, '{n} song', '{n} songs'),
+              if (widget.local == MusicLocalKind.downloaded &&
+                  _songs.isNotEmpty)
+                musicSizeText(MusicDownloads.instance!.songs
+                    .fold(0, (sum, s) => sum + s.bytes)),
+            ].join(' • '),
+            style: const TextStyle(fontSize: 14, color: MusicStyle.muted)),
+      if (_kept)
+        Text(tr('No internet: the songs on this phone'),
             style: const TextStyle(fontSize: 14, color: MusicStyle.muted)),
       if (page?.description case final d?)
         Padding(
@@ -730,6 +911,7 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
           onTap: () => _play(shuffled: true)
         ),
       ],
+      if (_keepButton case final keep?) keep,
       if (_isArtist)
         (icon: Icons.radio, label: tr('Mix'), onTap: () => unawaited(_mix())),
       if (musicCanPlayOnTv && !_mood && (_isArtist || _songs.isNotEmpty))

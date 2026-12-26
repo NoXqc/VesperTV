@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android's own backup (the Google account, the copy to a new phone): as
      without this file, except Family photos. The album is only on this TV,
-     and what a phone still has to send only on that phone. -->
+     and what a phone still has to send only on that phone. And not V-Musik's
+     songs kept for listening without internet: they come again. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="family_photos/" />
         <exclude domain="file" path="family_photos_out/" />
+        <exclude domain="file" path="vmusik_songs/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="family_photos/" />
         <exclude domain="file" path="family_photos_out/" />
+        <exclude domain="file" path="vmusik_songs/" />
     </device-transfer>
 </data-extraction-rules>

@@ -137,6 +137,9 @@ class HdNetworkImage extends StatelessWidget {
       alignment: alignment,
       memCacheWidth: decodeWidth,
       fadeInDuration: fadeInDuration,
+      // There is no placeholder to fade out: the package's default would
+      // redraw the screen for a second per picture with nothing to see.
+      fadeOutDuration: Duration.zero,
       imageBuilder: builder,
       errorWidget: (c, failedUrl, error) {
         ImageDiagnostics.failure(failedUrl, error);
@@ -150,6 +153,7 @@ class HdNetworkImage extends StatelessWidget {
                 alignment: alignment,
                 memCacheWidth: decodeWidth,
                 fadeInDuration: fadeInDuration,
+                fadeOutDuration: Duration.zero,
                 imageBuilder: builder,
                 errorWidget: (c2, failedUrl, error) {
                   ImageDiagnostics.failure(failedUrl, error);

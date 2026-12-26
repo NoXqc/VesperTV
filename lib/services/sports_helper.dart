@@ -74,8 +74,9 @@ class SportsHelper {
   /// refused after one needs [piecesVersion]).
   static bool lastMusicViaHelper = false;
 
-  /// Whether the active network is a VPN (wording: a refusal without one is
-  /// not a VPN block). False off Android.
+  /// Whether a VPN runs on this device, VesperTV in it or not (the helper
+  /// may be in it alone; a refusal without one is not a VPN block). False
+  /// off Android.
   static Future<bool> vpnOn() async {
     if (!supported) return false;
     final fake = debugVpn;

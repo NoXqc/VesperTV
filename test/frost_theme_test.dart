@@ -19,6 +19,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/utils/theme_light.dart';
 import 'package:nox_iptv/widgets/baked_backdrop.dart';
 import 'package:nox_iptv/widgets/vesper_backdrop.dart';
 import 'package:nox_iptv/widgets/frost_bake.dart';
@@ -566,6 +567,12 @@ void main() {
           (prefs) => prefs.setPalette(AppConstants.cyberpunkPalettes
               .firstWhere((p) => p != prefs.palette)),
           'palette');
+    });
+
+    testWidgets('made again for another Theme brightness', (tester) async {
+      addTearDown(() => ThemeLight.load(null));
+      await remadeAfter(
+          tester, (prefs) => prefs.setThemeLight(50), 'Theme brightness');
     });
 
     testWidgets('made again with Refined finish', (tester) async {

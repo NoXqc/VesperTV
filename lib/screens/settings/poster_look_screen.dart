@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
@@ -14,6 +13,7 @@ import '../../widgets/glass_menu.dart';
 import '../../widgets/mode_button.dart';
 import '../../widgets/poster_card.dart';
 import '../../widgets/settings_scaffold.dart';
+import '../../widgets/settings_step_row.dart';
 import '../../widgets/tv_dialog_option.dart';
 
 /// Settings > Appearance > Look > Posters > Make it your own (owner,
@@ -425,17 +425,18 @@ class _Controls extends StatelessWidget {
                 style: const TextStyle(color: Colors.white60, fontSize: 13),
               ),
             ),
-            _StepRow(
+            SettingsStepRow(
               id: 'shape',
               title: tr('Posters'),
               value: d.wide ? tr('Wide (16:9)') : tr('Vertical'),
               step: d.wide ? 1 : 0,
               count: 2,
               autofocus: true,
+              keyPrefix: 'poster-look',
               focusedControl: focusedControl,
               onStep: (s) => onChanged(_Draft(look, s == 1)),
             ),
-            _StepRow(
+            SettingsStepRow(
               id: 'size',
               title: tr('Card size'),
               value: tr(
@@ -444,30 +445,33 @@ class _Controls extends StatelessWidget {
                   look.sizeStep.clamp(0, PosterLook.screenMaxSizeStep).toInt(),
               // Only the sizes whose rows fit this screen.
               count: PosterLook.screenMaxSizeStep + 1,
+              keyPrefix: 'poster-look',
               focusedControl: focusedControl,
               onStep: (s) => setLook(look.copyWith(sizeStep: s)),
             ),
             // On top of the size (owner, 2026-12-12: "add width or height on
             // top of the %"): the poster only, never the title.
-            _StepRow(
+            SettingsStepRow(
               id: 'width',
               title: tr('Card width'),
               value: _shapeText(look.widthPercent),
               step: look.widthStep,
               count: PosterLook.shapeSteps.length,
+              keyPrefix: 'poster-look',
               focusedControl: focusedControl,
               onStep: (s) => setLook(look.copyWith(widthStep: s)),
             ),
-            _StepRow(
+            SettingsStepRow(
               id: 'height',
               title: tr('Card height'),
               value: _shapeText(look.heightPercent),
               step: look.heightStep,
               count: PosterLook.shapeSteps.length,
+              keyPrefix: 'poster-look',
               focusedControl: focusedControl,
               onStep: (s) => setLook(look.copyWith(heightStep: s)),
             ),
-            _StepRow(
+            SettingsStepRow(
               id: 'corners',
               title: tr('Rounded corners'),
               value: look.radius == 0
@@ -475,22 +479,25 @@ class _Controls extends StatelessWidget {
                   : tr('{n} px', {'n': '${look.radius.round()}'}),
               step: look.cornerStep,
               count: PosterLook.cornerSteps.length,
+              keyPrefix: 'poster-look',
               focusedControl: focusedControl,
               onStep: (s) => setLook(look.copyWith(cornerStep: s)),
             ),
-            _StepRow(
+            SettingsStepRow(
               id: 'spacing',
               title: tr('Card spacing'),
               value: tr('{n} px', {'n': '${look.gap.round()}'}),
               step: look.spacingStep,
               count: PosterLook.spacingSteps.length,
+              keyPrefix: 'poster-look',
               focusedControl: focusedControl,
               onStep: (s) => setLook(look.copyWith(spacingStep: s)),
             ),
-            _SwitchRow(
+            SettingsSwitchRow(
               id: 'titles',
               title: tr('Show titles'),
               value: look.showTitles,
+              keyPrefix: 'poster-look',
               focusedControl: focusedControl,
               onChanged: (v) => setLook(look.copyWith(showTitles: v)),
             ),
@@ -521,231 +528,3 @@ class _Controls extends StatelessWidget {
 String _shapeText(int percent) => percent == 0
     ? tr('Normal')
     : tr('{percent}%', {'percent': percent > 0 ? '+$percent' : '$percent'});
-
-/// The focus look of the page's rows: the gold outline of Settings' rows.
-BoxDecoration _rowDecoration(BuildContext context, bool focused) =>
-    BoxDecoration(
-      color: focused
-          ? Colors.white.withValues(alpha: 0.08)
-          : Colors.white.withValues(alpha: 0.03),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(
-          color:
-              focused ? Theme.of(context).colorScheme.primary : Colors.white12,
-          width: focused ? 2 : 1),
-    );
-
-/// A stepped control: title + value, a row of segments (filled up to the
-/// step). Left / Right move one step (held: repeats); Up / Down are never
-/// taken, so the remote always leaves it. Touch / mouse: tap or drag along
-/// the segments.
-class _StepRow extends StatefulWidget {
-  const _StepRow({
-    required this.id,
-    required this.title,
-    required this.value,
-    required this.step,
-    required this.count,
-    required this.onStep,
-    required this.focusedControl,
-    this.autofocus = false,
-  });
-
-  final String id;
-  final String title;
-  final String value;
-  final int step;
-  final int count;
-  final ValueChanged<int> onStep;
-  final ValueNotifier<String?> focusedControl;
-  final bool autofocus;
-
-  @override
-  State<_StepRow> createState() => _StepRowState();
-}
-
-class _StepRowState extends State<_StepRow> {
-  bool _focused = false;
-
-  void _go(int step) {
-    final s = step.clamp(0, widget.count - 1);
-    if (s != widget.step) widget.onStep(s);
-  }
-
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.arrowLeft) {
-      _go(widget.step - 1);
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.arrowRight) {
-      _go(widget.step + 1);
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
-  void _fromX(double x, double width) {
-    if (width <= 0) return;
-    _go(((x / width) * widget.count).floor());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Focus(
-        key: ValueKey('poster-look-${widget.id}'),
-        autofocus: widget.autofocus,
-        onKeyEvent: _onKey,
-        onFocusChange: (f) {
-          setState(() => _focused = f);
-          if (f) {
-            widget.focusedControl.value = widget.id;
-          } else if (widget.focusedControl.value == widget.id) {
-            widget.focusedControl.value = null;
-          }
-        },
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-          decoration: _rowDecoration(context, _focused),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(widget.title,
-                        style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w600)),
-                  ),
-                  if (_focused && widget.step > 0)
-                    Icon(Icons.chevron_left, size: 18, color: scheme.primary),
-                  Text(widget.value,
-                      style: TextStyle(
-                          fontSize: 14,
-                          color: _focused ? scheme.primary : Colors.white70)),
-                  if (_focused && widget.step < widget.count - 1)
-                    Icon(Icons.chevron_right, size: 18, color: scheme.primary),
-                ],
-              ),
-              const SizedBox(height: 8),
-              LayoutBuilder(
-                builder: (context, box) => GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapDown: (e) => _fromX(e.localPosition.dx, box.maxWidth),
-                  onHorizontalDragUpdate: (e) =>
-                      _fromX(e.localPosition.dx, box.maxWidth),
-                  child: SizedBox(
-                    height: 14,
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < widget.count; i++)
-                          Expanded(
-                            child: Container(
-                              height: 6,
-                              margin: const EdgeInsets.symmetric(horizontal: 2),
-                              decoration: BoxDecoration(
-                                color: i <= widget.step
-                                    ? (_focused
-                                        ? scheme.primary
-                                        : scheme.primary.withValues(alpha: 0.6))
-                                    : Colors.white24,
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// An on / off row: OK (or a tap) flips it; Left / Right too.
-class _SwitchRow extends StatefulWidget {
-  const _SwitchRow({
-    required this.id,
-    required this.title,
-    required this.value,
-    required this.onChanged,
-    required this.focusedControl,
-  });
-
-  final String id;
-  final String title;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final ValueNotifier<String?> focusedControl;
-
-  @override
-  State<_SwitchRow> createState() => _SwitchRowState();
-}
-
-class _SwitchRowState extends State<_SwitchRow> {
-  bool _focused = false;
-
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.select ||
-        key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.numpadEnter ||
-        key == LogicalKeyboardKey.gameButtonA ||
-        key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.arrowRight) {
-      widget.onChanged(!widget.value);
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Focus(
-        key: ValueKey('poster-look-${widget.id}'),
-        onKeyEvent: _onKey,
-        onFocusChange: (f) {
-          setState(() => _focused = f);
-          if (f) {
-            widget.focusedControl.value = widget.id;
-          } else if (widget.focusedControl.value == widget.id) {
-            widget.focusedControl.value = null;
-          }
-        },
-        child: GestureDetector(
-          onTap: () => widget.onChanged(!widget.value),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-            decoration: _rowDecoration(context, _focused),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(widget.title,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w600)),
-                ),
-                ExcludeFocus(
-                  child: Switch(
-                    value: widget.value,
-                    onChanged: widget.onChanged,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

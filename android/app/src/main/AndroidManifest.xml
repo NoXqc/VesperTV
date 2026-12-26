@@ -280,6 +280,11 @@
                 <action android:name="android.media.browse.MediaBrowserService"/>
             </intent-filter>
         </service>
+        <!-- V-Musik keeping songs on the phone the listener picked (MusicDownloadService.kt). -->
+        <service
+            android:name=".MusicDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
         <!-- Android Auto: V-Musik is a car music app (res/xml/automotive_app_desc.xml). -->
         <meta-data
             android:name="com.google.android.gms.car.application"

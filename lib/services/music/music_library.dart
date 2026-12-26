@@ -107,6 +107,10 @@ class MusicLibrary extends ChangeNotifier {
     return _history;
   }
 
+  /// A sync wrote this profile's library ([_lib] reads it by itself): the
+  /// pages showing it draw it.
+  void reloaded() => notifyListeners();
+
   Future<void> _saveLibrary(_Library lib) async {
     final raw = jsonEncode(lib.toJson());
     _libraryRaw = raw;
@@ -441,7 +445,8 @@ class MusicLibrary extends ChangeNotifier {
 
   Future<void> rememberSearch(String words) async {
     final w = words.trim();
-    if (w.isEmpty) return;
+    // Nor another person's, while their profile is managed here.
+    if (w.isEmpty || _storage.getManaging() != null) return;
     await _storage.setMusicSearches(
         [w, ..._searchesBut(w)].take(maxSearches).toList());
   }

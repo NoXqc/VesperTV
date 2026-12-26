@@ -42,6 +42,8 @@ import '../../widgets/profile_card.dart';
 import '../../widgets/section_label.dart';
 import '../../widgets/setting_row.dart';
 import '../../widgets/settings_panel.dart';
+import '../manage/manage_device_screen.dart';
+import '../manage/manage_profile_screen.dart' show canManageProfile;
 import 'sync/sync_how_it_works.dart';
 import 'profiles_here_screen.dart';
 import 'sync/map/sync_map_preview.dart';
@@ -918,6 +920,13 @@ class _SyncScreenState extends State<SyncScreen> {
         if (mounted) unawaited(_loadSlots());
       });
 
+  /// The mother ship: that device's profile, or its screen, from here.
+  Future<void> _manageDevice(SyncDeviceSlot d) =>
+      _run('dev-${d.id}-manage', () async {
+        await ManageDeviceScreen.open(context, slot: d.id, name: _slotName(d));
+        if (mounted) unawaited(_loadSlots());
+      });
+
   Future<void> _removeDevice(SyncDeviceSlot d) =>
       _run('dev-${d.id}-remove', () async {
         if (d.you) return;
@@ -1000,10 +1009,8 @@ class _SyncScreenState extends State<SyncScreen> {
                 style: _dim.copyWith(color: accent),
                 lines: 3),
           if (restart) ...[
-            _line(
-                tr('Your playlists and sources from your other devices are ready. Restart VesperTV to load them.'),
-                style: _dim.copyWith(color: accent),
-                lines: 2),
+            _line(syncWaitingText(sync),
+                style: _dim.copyWith(color: accent), lines: 3),
             _tile('restart', Icons.restart_alt, tr('Restart now'),
                 () => unawaited(restartApp())),
           ],
@@ -1204,6 +1211,14 @@ class _SyncScreenState extends State<SyncScreen> {
           Row(children: [
             _iconAction('dev-${d.id}', Icons.tune, tr('What it syncs'),
                 () => unawaited(_openDevice(d))),
+            if (!d.you && sync.isMothership) ...[
+              const SizedBox(width: 6),
+              _iconAction(
+                  'dev-${d.id}-manage',
+                  Icons.manage_accounts,
+                  tr('Manage {name}', {'name': _slotName(d)}),
+                  () => unawaited(_manageDevice(d))),
+            ],
             if (!d.you) ...[
               const SizedBox(width: 6),
               _iconAction('dev-${d.id}-remove', Icons.delete_outline,
@@ -1299,6 +1314,18 @@ class _SyncScreenState extends State<SyncScreen> {
                       color: accent, fontWeight: FontWeight.w600)),
             ]),
           ),
+          if (canManageProfile(sync, viewers, p.id)) ...[
+            _iconAction(
+                'prof-${p.id}-manage',
+                Icons.manage_accounts,
+                tr('Manage {name}', {'name': p.displayName}),
+                () => _run('prof-${p.id}-manage', () async {
+                      await manageSyncProfile(context, p);
+                      if (mounted) unawaited(_loadSlots());
+                    }),
+                help: manageProfileText(p.displayName)),
+            const SizedBox(width: 6),
+          ],
           _iconAction(
               'prof-${p.id}',
               Icons.tune,
@@ -2683,6 +2710,20 @@ class _SyncJoinScreenState extends State<_SyncJoinScreen> {
   }
 }
 
+/// Which parts wait for a restart ([CloudSyncService.waitingParts]): nearly
+/// everything a sync brings is used at once, so the line names the rest.
+String syncWaitingText(CloudSyncService sync) {
+  final waiting = sync.waitingParts;
+  return tr(
+      'Changed on another device: {parts}. Restart VesperTV to load it.', {
+    'parts': [
+      if (waiting.contains(null)) tr('Profiles'),
+      for (final p in SyncPart.values)
+        if (waiting.contains(p)) syncPartText(p).$1,
+    ].join(', '),
+  });
+}
+
 /// The name and one line of help of each part (What this device syncs).
 (String, String) syncPartText(SyncPart part) => switch (part) {
       SyncPart.playlists => (
@@ -2863,6 +2904,7 @@ class _SyncDeviceScreenState extends State<SyncDeviceScreen> {
     final editable = sync.canEdit(widget.slot);
     final showProfiles = viewers != null && viewers.profiles.length > 1;
     final ids = [
+      if (!own && sync.isMothership && viewers != null) 'manage',
       for (final p in SyncPart.values) 'part-${p.id}',
       if (showProfiles && own) 'profiles-here',
       if (showProfiles && !own)
@@ -2909,6 +2951,16 @@ class _SyncDeviceScreenState extends State<SyncDeviceScreen> {
                           fontWeight: FontWeight.w600)),
                 ],
                 const SizedBox(height: 12),
+                if (!own && sync.isMothership && viewers != null)
+                  TvMenuTile(
+                      key: const ValueKey('sync-manage'),
+                      focusNode: _node('manage'),
+                      icon: Icons.manage_accounts,
+                      title: tr('Manage {name}', {'name': widget.name}),
+                      subtitle: tr(
+                          'Change their playlists and settings from here, or see and control that TV.'),
+                      onTap: () => unawaited(ManageDeviceScreen.open(context,
+                          slot: widget.slot, name: widget.name))),
                 for (final p in SyncPart.values)
                   TvSwitchListTile(
                     key: ValueKey('sync-part-${p.id}'),

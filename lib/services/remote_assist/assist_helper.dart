@@ -40,7 +40,45 @@ enum AssistEndReason {
   network,
   noCode,
   tooMany,
-  busy
+  busy,
+
+  // The mother ship's Manage only ([AssistHelperSession.connect]):
+
+  /// VesperTV isn't open on that TV.
+  notOpen,
+
+  /// Neither the Wi-Fi nor the sync reached it.
+  unreachable,
+
+  /// Its VesperTV can't be managed: an older build, or not an Android box.
+  cannot,
+
+  /// It doesn't know this device as the mother ship (yet).
+  notMothership,
+
+  /// It still waits for someone to pick a profile there.
+  notReady,
+}
+
+/// What a TV answered the mother ship ([AssistHelperSession.connect]): the
+/// session to join, or why not.
+class AssistInvite {
+  const AssistInvite(
+      {required String this.code,
+      required List<int> this.hostKey,
+      this.asks = false})
+      : problem = null;
+  const AssistInvite.no(AssistEndReason this.problem)
+      : code = null,
+        hostKey = null,
+        asks = false;
+
+  final String? code;
+  final List<int>? hostKey;
+
+  /// Someone there is asked first (only the first time).
+  final bool asks;
+  final AssistEndReason? problem;
 }
 
 /// One screen of Mom's VesperTV.
@@ -84,6 +122,13 @@ class AssistHelperSession extends ChangeNotifier {
 
   /// The 4-digit number to read to Mom (known right after joining).
   String? checkNumber;
+
+  /// Manage: someone there is being asked first ([AssistInvite.asks]).
+  bool asksFirst = false;
+
+  /// Manage: the TV's permission for the next times, when someone there
+  /// just said yes.
+  void Function(String token)? onGrant;
 
   /// Her newest screen.
   final screen = ValueNotifier<AssistScreen?>(null);
@@ -135,6 +180,56 @@ class AssistHelperSession extends ChangeNotifier {
     }
   }
 
+  /// The mother ship's way in (Manage): no code to type. [invite] sends this
+  /// session's key to the TV through the sync and brings back the code and
+  /// the TV's own key, which must be the one the relay hands out.
+  Future<void> connect(
+      Future<AssistInvite> Function(List<int> publicKey) invite,
+      String myName) async {
+    if (_state != AssistHelperState.idle) return;
+    _set(AssistHelperState.joining);
+    try {
+      final keys = await AssistKeys.generate();
+      final AssistInvite asked;
+      try {
+        asked = await invite(keys.publicKey);
+      } catch (e) {
+        debugPrint('Assist: the TV couldn\'t be asked (${e.runtimeType})');
+        return _endWith(AssistEndReason.unreachable);
+      }
+      if (_closed || _state != AssistHelperState.joining) return;
+      final problem = asked.problem;
+      if (problem != null) return _endWith(problem);
+      asksFirst = asked.asks;
+      final joined = await _relay.join(asked.code!, keys.publicKey);
+      _sid = joined.sid;
+      _token = joined.token;
+      if (!listEquals(joined.hostPublicKey, asked.hostKey)) {
+        debugPrint('Assist: not that TV\'s session, left');
+        unawaited(_relay.end(joined.sid, joined.token));
+        _sid = _token = null;
+        return _endWith(AssistEndReason.network);
+      }
+      _seal = await keys.shared(joined.sid, joined.hostPublicKey);
+      // Left while it was joining: the TV hears nothing more.
+      if (_closed || _state != AssistHelperState.joining) {
+        unawaited(_relay.end(joined.sid, joined.token));
+        return;
+      }
+      await _sendJson({'t': 'hi', 'name': myName});
+      debugPrint('Assist: in the TV\'s session'
+          '${asksFirst ? ', someone there is asked' : ''}');
+      _set(AssistHelperState.waitingForOk);
+      unawaited(_pollLoop());
+    } on AssistRelayException catch (e) {
+      _endWith(switch (e.problem) {
+        AssistRelayProblem.tooMany => AssistEndReason.tooMany,
+        AssistRelayProblem.busy => AssistEndReason.busy,
+        _ => AssistEndReason.network,
+      });
+    }
+  }
+
   Future<void> _sendJson(Map<String, Object?> msg) async {
     final seal = _seal, sid = _sid, token = _token;
     if (seal == null || sid == null || token == null) return;
@@ -169,6 +264,9 @@ class AssistHelperSession extends ChangeNotifier {
     switch (msg['t']) {
       case 'hello':
         hostName = msg['name'] as String?;
+        if (msg['grant'] case final String token when token.isNotEmpty) {
+          onGrant?.call(token);
+        }
         if (_state == AssistHelperState.waitingForOk) {
           debugPrint('Assist: the host accepted');
           _set(AssistHelperState.connected);

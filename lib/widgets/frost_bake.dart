@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../utils/theme_light.dart';
 import 'baked_backdrop.dart';
 import 'frost_glass.dart';
 
@@ -306,19 +307,25 @@ class _Baked {
 
 /// What [FrostBackdrop] shows: drawn the way its [RawImage] draws it.
 class _Backdrop {
-  const _Backdrop(this.wallpaper, this.primary, this.secondary);
+  _Backdrop(this.wallpaper, this.primary, this.secondary);
   final ui.Image? wallpaper;
   final Color primary;
   final Color secondary;
+
+  /// Theme brightness: the glow is made with it, the wallpaper drawn with it.
+  final int light = ThemeLight.percentOf(ThemeLight.frost);
 
   void paint(Canvas canvas, Rect rect) {
     final image = wallpaper ??
         BakedBackdrop.imageFor(
             FrostBackdrop.glowLayers(primary, secondary), rect.size);
+    final lit =
+        wallpaper == null ? null : ThemeLight.filter(ThemeLight.frost);
     paintImage(
       canvas: canvas,
       rect: rect,
       image: image,
+      colorFilter: lit == null ? null : ColorFilter.mode(lit.color, lit.mode),
       fit: wallpaper != null ? BoxFit.cover : BoxFit.fill,
       filterQuality: FilterQuality.low,
     );
@@ -329,10 +336,11 @@ class _Backdrop {
       other is _Backdrop &&
       identical(other.wallpaper, wallpaper) &&
       other.primary == primary &&
-      other.secondary == secondary;
+      other.secondary == secondary &&
+      other.light == light;
 
   @override
-  int get hashCode => Object.hash(wallpaper, primary, secondary);
+  int get hashCode => Object.hash(wallpaper, primary, secondary, light);
 }
 
 /// The [FrostBake] the panels below take part in.

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/l10n/l10n.dart';
+import 'package:nox_iptv/models/viewer_profile.dart';
+import 'package:nox_iptv/screens/manage/manage_profile_screen.dart';
 import 'package:nox_iptv/screens/settings/settings_menu_screen.dart';
 import 'package:nox_iptv/screens/settings/sync/map/constellation_view.dart';
 import 'package:nox_iptv/screens/settings/sync/map/orbit_view.dart';
@@ -17,6 +19,7 @@ import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/cloud_sync.dart';
 import 'package:nox_iptv/services/cloud_sync_service.dart';
+import 'package:nox_iptv/services/manage/managing.dart';
 import 'package:nox_iptv/services/parental_pin.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
@@ -78,6 +81,16 @@ class _Sync extends CloudSyncService {
     removed.add(slot);
     notifyListeners();
   }
+}
+
+/// Its files in memory: a widget test has no time for real ones.
+class _MemoryStorage extends StorageService {
+  final files = <String, String>{};
+  @override
+  Future<String?> readCacheFile(String name) async => files[name];
+  @override
+  Future<void> writeCacheFile(String name, String content) async =>
+      files[name] = content;
 }
 
 /// The owner's real sync at box 1348: this device is the mother ship, the
@@ -430,7 +443,11 @@ void main() {
     addTearDown(tester.view.reset);
     L10n.code = 'en';
     SharedPreferences.setMockInitialValues({});
-    final storage = StorageService();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMessageHandler(
+            'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
+            (_) async => const StandardMessageCodec().encodeMessage([null]));
+    final storage = _MemoryStorage();
     await storage.init();
     final prefs = AppPreferences(storage)..isTelevision = true;
     await prefs.init();
@@ -485,6 +502,36 @@ void main() {
     }
     expect(extents, {for (final t in SyncTab.values) t.name: 0.0});
     expect(find.byKey(const ValueKey('sync-device-card-box')), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // Manage a profile from its card (owner, 2026-12-26: "not manage
+    // profile"): the others' only, then back on the same button.
+    Managing.instance.attach(
+        storage: storage, sync: sync, playlist: playlists, viewers: viewers);
+    addTearDown(() => Managing.instance.debugSet(null));
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(tabNode(tester, 'profiles').hasPrimaryFocus, isTrue);
+    expect(find.byTooltip('Manage Main'), findsNothing);
+    expect(find.byTooltip('Manage Sam'), findsOneWidget);
+    expect(find.byTooltip('Manage Kids room'), findsOneWidget);
+    await tester.tap(find.byTooltip('Manage Bella'));
+    await tester.pumpAndSettle();
+    expect(find.text('Managing Bella'), findsOneWidget);
+    expect(viewers.active.name, 'Bella');
+    expect(Managing.instance.now!.devices.values, contains('Pixel'));
+    await tester.tap(find.text('Done'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byType(ManageProfileScreen), findsNothing);
+    expect(viewers.active.id, ViewerProfile.mainId);
+    expect(find.byTooltip('Manage Bella'), findsOneWidget);
+    final at = FocusManager.instance.primaryFocus!.context!;
+    expect(
+        find.ancestor(
+            of: find.byElementPredicate((e) => identical(e, at)),
+            matching: find.byTooltip('Manage Bella')),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

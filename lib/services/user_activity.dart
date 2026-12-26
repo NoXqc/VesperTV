@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 
+import 'slow_calls.dart';
+
 /// When the viewer last pressed a key or touched the screen, for the whole
 /// run (StartupJobs only listens during the launch). One-time heavy work
 /// (Search's index builds) waits for the remote to rest: the guide's title
@@ -25,7 +27,15 @@ class UserActivity {
   }
 
   static bool _key(KeyEvent event) {
-    _last = DateTime.now();
+    final now = DateTime.now(), last = _last;
+    _last = now;
+    // Held: a repeat, or (some remotes) presses faster than a finger's.
+    if (event is KeyRepeatEvent ||
+        last != null &&
+            event is KeyDownEvent &&
+            now.difference(last) < const Duration(milliseconds: 110)) {
+      SlowCalls.heldKey();
+    }
     return false;
   }
 

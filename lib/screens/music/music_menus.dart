@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/music/music_downloads.dart';
 import '../../services/music/music_library.dart';
 import '../../services/music/music_models.dart';
 import '../../services/music/music_player.dart';
@@ -20,6 +21,7 @@ import '../../widgets/top_notice_overlay.dart';
 import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../settings/phone_link_screen.dart';
+import 'music_downloads_ui.dart';
 import 'music_page_screen.dart';
 import 'music_video_screen.dart';
 import 'music_widgets.dart' show musicUnavailableText;
@@ -68,6 +70,8 @@ Future<void> showSongMenu(BuildContext context, MusicTrack song,
   // found for Now playing): the menu never waits on a lookup. Never for
   // kids profiles.
   final video = MusicVideos.instance.known(song);
+  // Android phones: the song kept for listening without internet.
+  final kept = MusicDownloads.instance?.stateOf(song.videoId);
   final choice = await showGlassMenu<String>(
     context: context,
     builder: (context) => SwallowHeldActivate(
@@ -110,6 +114,15 @@ Future<void> showSongMenu(BuildContext context, MusicTrack song,
             _option(tr('Add to playlist…'), Icons.playlist_add,
                 () => Navigator.of(context).pop('playlist')),
           ],
+          if (kept == MusicKeepState.none)
+            _option(tr('Download'), Icons.download,
+                () => Navigator.of(context).pop('keep'))
+          else if (kept == MusicKeepState.kept)
+            _option(tr('Remove download'), Icons.download_done,
+                () => Navigator.of(context).pop('unkeep'))
+          else if (kept != null)
+            _option(tr('Stop downloading'), Icons.downloading,
+                () => Navigator.of(context).pop('unkeep')),
           if (song.albumId != null)
             _option(tr('Go to album'), Icons.album,
                 () => Navigator.of(context).pop('album')),
@@ -154,6 +167,10 @@ Future<void> showSongMenu(BuildContext context, MusicTrack song,
       await library?.setLiked(song, !liked);
     case 'playlist':
       await showAddToPlaylist(context, [song]);
+    case 'keep':
+      await keepMusic(context, [song]);
+    case 'unkeep':
+      await MusicDownloads.instance?.removeSong(song.videoId);
     case 'album':
       await openMusicPage(
           context,

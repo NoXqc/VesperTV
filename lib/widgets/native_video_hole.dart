@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -78,6 +79,11 @@ class NativeVideoSurface {
   }
 
   static ModalRoute<dynamic>? _gliding;
+
+  /// The glide goes to full screen: the native surface runs one step ahead
+  /// of its hole, not two frames behind it as on the way back (see
+  /// [_afterFrame]).
+  static bool glideGrows = false;
 
   /// The player whose picture is in the TV PiP window (TvPip): its holes
   /// are left out, so the main surface never takes it back meanwhile.
@@ -214,14 +220,26 @@ class NativeVideoSurface {
       (at.width * dpr).roundToDouble(),
       (at.height * dpr).roundToDouble(),
     );
-    // Gliding, the native surface follows two Flutter frames behind: the
+    // Gliding back, the native surface follows two Flutter frames behind: the
     // rect is sent after layout, before Flutter has drawn the frame, and a
     // guide frame took 50-170 ms to draw on the Homatics. The video moved
     // first and the hole Flutter cuts for it lagged: plain black around the
     // shrinking picture instead of the guide (screen recording vs TiviMate,
     // 2026-11-13). Behind, the video is a bit bigger than its hole and the
-    // guide covers its edge; growing, the page around it is black anyway.
+    // guide covers its edge. Growing it is the other way round: behind, the
+    // hole ran ahead of the video and a black band showed to its right and
+    // below (screen recording, 2026-12-26). There it runs a step ahead.
     if (glide != null && top._route == glide) {
+      if (glideGrows) {
+        final before = _glideRects.lastOrNull ?? rect;
+        _glideRects
+          ..clear()
+          ..add(rect);
+        final ahead =
+            _stepAhead(before, rect, View.of(top.context).physicalSize);
+        if (ahead != _sentRect || !_shown) _send(ahead);
+        return;
+      }
       _glideRects.add(rect);
       if (_glideRects.length <= 2 && _shown) return;
       final behind = _glideRects.removeAt(0);
@@ -240,7 +258,15 @@ class NativeVideoSurface {
     _send(rect);
   }
 
-  /// The glide's last rects, sent two frames late (see [_afterFrame]).
+  /// [now] moved on as far as it came from [before], within the [view].
+  static Rect _stepAhead(Rect before, Rect now, Size view) => Rect.fromLTRB(
+        math.max(0, 2 * now.left - before.left),
+        math.max(0, 2 * now.top - before.top),
+        math.min(view.width, 2 * now.right - before.right),
+        math.min(view.height, 2 * now.bottom - before.bottom),
+      );
+
+  /// The glide's last rects.
   static final List<Rect> _glideRects = [];
 
   static void _send(Rect rect) {

@@ -101,6 +101,12 @@ class MusicLook extends ChangeNotifier {
       backdrop == MusicBackdrop.cover &&
       !appTheme;
 
+  /// A sync wrote this profile's look: read it again.
+  void reload() {
+    _loadedFor = null;
+    notifyListeners();
+  }
+
   T _read<T>(T Function() value) {
     _loadIfNeeded();
     return value();

@@ -24,12 +24,12 @@ class SportsGoalService : Service() {
     companion object {
         private const val NOTIFICATION = 0x531991
         const val STOP = "vespertv.STOP_GOALS"
-        var instance: SportsGoalService? = null
+        @Volatile var instance: SportsGoalService? = null
         var stopReason = "not_started"
     }
     private val main = Handler(Looper.getMainLooper())
     private var engine: FlutterEngine? = null
-    private var lease: Long? = null
+    @Volatile private var lease: Long? = null
     private var wake: PowerManager.WakeLock? = null
     private var offlineAt: Long? = null
     private var polls = 0
@@ -73,7 +73,7 @@ class SportsGoalService : Service() {
                         "state" -> result.success(mapOf("allowed" to allowed(), "items" to SportsNotifications.active(this).map { obj ->
                             obj.keys().asSequence().associateWith { obj.opt(it) }
                         }))
-                        "checkpoint" -> result.success(SportsNotifications.checkpoint(this, call, allowed()))
+                        "checkpoint" -> SportsNotifications.checkpoint(this, call, ::allowed, result::success)
                         "goal" -> {
                             if (allowed()) { SportsNotifications.goal(this, call, true); goals++ }
                             result.success(null)

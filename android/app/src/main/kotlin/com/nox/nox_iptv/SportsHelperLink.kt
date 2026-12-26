@@ -84,11 +84,15 @@ object SportsHelperLink {
         }
     }
 
-    /** Whether the active network goes through a VPN (wording only: Dart says which fix). */
+    /**
+     * Whether a VPN runs, VesperTV in it or left out of it (wording only: Dart says which fix). Every network,
+     * not the active one: with VesperTV left out of the VPN its own network is the plain one, while the add-on
+     * may still be in the VPN.
+     */
+    @Suppress("DEPRECATION")
     private fun vpnOn(context: Context): Boolean = try {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-        caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
     } catch (_: Exception) {
         false
     }

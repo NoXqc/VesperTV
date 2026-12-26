@@ -15,8 +15,8 @@
 #   an MKV sample through media_kit on the simulator (screenshots + log).
 # - Compiles a release (AOT) device build without signing, to catch what
 #   only breaks there. That build also comes back as an unsigned .ipa (the
-#   "VesperTV-tvOS-ipa" artifact, runs without "testflight" only: that
-#   archive asks for the subscription, VESPER_PAYWALL) for sideloading with
+#   "VesperTV-tvOS-ipa" artifact, runs without "testflight" only) for
+#   sideloading with
 #   atvloadly / Sideloadly, which sign it with an Apple ID for one Apple TV
 #   (tools/tvos/package_ipa.sh, dev-notes/apple-tv.md "Sideloading").
 # - By hand with "testflight" ticked: instead of the simulator steps, a signed
@@ -40,6 +40,10 @@ on:
     inputs:
       testflight:
         description: Sign and upload to TestFlight (Apple TV)
+        type: boolean
+        default: false
+      paywall:
+        description: Ask for the subscription (off, the App Store version is free)
         type: boolean
         default: false
   push:
@@ -250,20 +254,24 @@ jobs:
             echo "No APPLE_DIST_CERT_P12 secret: the engine stays unsigned (internal TestFlight only)."
           fi
           # VESPER_PAYWALL: the subscription (lib/services/app_purchase.dart),
-          # only in the TestFlight / App Store archive, never the sideloaded .ipa.
-          flutter-tvos build tvos --release --no-codesign --dart-define=VESPER_APPSTORE=true --dart-define=VESPER_PAYWALL=true 2>&1 | tee out/build-release.log
+          # only with "paywall" ticked: the App Store version is free since
+          # 2026-12-26 (dev-notes/apple-purchase.md).
+          flutter-tvos build tvos --release --no-codesign --dart-define=VESPER_APPSTORE=true ${{ inputs.paywall && '--dart-define=VESPER_PAYWALL=true' || '' }} 2>&1 | tee out/build-release.log
           grep -q 'no "Apple Distribution" certificate found' out/build-release.log \
             && echo "::warning::Flutter engine embedded unsigned (ITMS-91065: internal TestFlight only)" || true
           # Archived unsigned: automatic signing first makes a development
           # profile, which needs a registered Apple TV ("Your team has no
           # devices", run 43743103746). The export signs it for App Store
           # Connect through the API key (cloud signing), no device needed.
+          # The payment code in Swift, only for a build that asks (VesperPurchase).
+          paid=()
+          [ "${{ inputs.paywall }}" = "true" ] && paid=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) VESPER_PAYWALL')
           xcodebuild -workspace tvos/Runner.xcworkspace -scheme Runner \
             -configuration Release -sdk appletvos -destination 'generic/platform=tvOS' \
             -archivePath "$RUNNER_TEMP/VesperTV-tvOS.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            "${auth[@]}" archive > out/archive.log 2>&1 || true
+            ${paid[@]+"${paid[@]}"} "${auth[@]}" archive > out/archive.log 2>&1 || true
           grep -E "error:|ARCHIVE" out/archive.log || true
           [ -d "$RUNNER_TEMP/VesperTV-tvOS.xcarchive" ] || { tail -60 out/archive.log; exit 1; }
           # Phase 0 (dev-notes/apple-tv-parity-plan.md): entitlements live in
@@ -275,7 +283,7 @@ jobs:
           app="$RUNNER_TEMP/VesperTV-tvOS.xcarchive/Products/Applications/Runner.app"
           # What App Review reads: nothing naming torrent / debrid / add-on
           # services (Guideline 2.5.19, 921 / 929), or no upload.
-          python3 tools/appstore/check_binary.py "$app" | tee out/appstore-check.log || exit 1
+          VESPER_PAYWALL="${{ inputs.paywall }}" python3 tools/appstore/check_binary.py "$app" | tee out/appstore-check.log || exit 1
           find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) \
             -exec codesign --force --sign - --timestamp=none {} \;
           for appex in "$app"/PlugIns/*.appex; do
@@ -337,8 +345,7 @@ jobs:
         run: security delete-keychain "$RUNNER_TEMP/vesper-signing.keychain-db" 2>/dev/null || true
 
       # The compile check's release build as an .ipa to sideload. Not on a
-      # TestFlight run: that build has VESPER_PAYWALL (the subscription),
-      # which the sideloaded copy must never ask for (lib/services/app_purchase.dart).
+      # TestFlight run: that one only makes the signed archive.
       - name: Package the release build as an .ipa (sideloading)
         if: ${{ always() && !inputs.testflight }}
         run: bash tools/tvos/package_ipa.sh out-ipa

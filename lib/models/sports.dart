@@ -1202,6 +1202,32 @@ const List<SportsLeague> kSportsLeagueBank = [
           'https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/default-team-logo-500.png&w=100&h=100',
       region: 'World',
       soccer: true),
+  // Saudi Arabia on ESPN (checked 2026-12-23: Saudi Pro League scoreboard +
+  // 18-team table; Saudi King's Cup scoreboard without standings). No bare
+  // "spl" or "kings cup" phrase: Scotland's SPFL and Spain's Copa del Rey use
+  // those names too.
+  SportsLeague(
+      id: 'ksa.1',
+      espnPath: 'soccer/ksa.1',
+      homeTags: ['sa', 'ksa', 'ar', 'arabic'],
+      seriesPhrases: ['saudi pro league', 'roshn saudi league'],
+      name: 'Saudi Pro League',
+      shortName: 'SPL',
+      logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2488.png',
+      region: 'World',
+      soccer: true),
+  SportsLeague(
+      id: 'ksa.kings.cup',
+      espnPath: 'soccer/ksa.kings.cup',
+      homeTags: ['sa', 'ksa', 'ar', 'arabic'],
+      seriesPhrases: ['saudi kings cup', 'king cup of champions'],
+      name: "Saudi King's Cup",
+      shortName: 'KSA CUP',
+      logoUrl:
+          'https://r2.thesportsdb.com/images/media/league/badge/bej7om1754244351.png',
+      region: 'World',
+      soccer: true,
+      hasStandings: false),
   SportsLeague(
       id: 'uefa.europa',
       espnPath: 'soccer/uefa.europa',

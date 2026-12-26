@@ -73,6 +73,22 @@ class MusicTrack {
         musicVideoId: id,
       );
 
+  /// This song with its length, when the list it came from didn't say it.
+  MusicTrack withDuration(Duration? length) => duration != null ||
+          length == null
+      ? this
+      : MusicTrack(
+          videoId: videoId,
+          title: title,
+          artists: artists,
+          album: album,
+          albumId: albumId,
+          duration: length,
+          thumbnail: thumbnail,
+          isVideo: isVideo,
+          musicVideoId: musicVideoId,
+        );
+
   String get artistLine => artists.map((a) => a.name).join(', ');
 
   /// [thumbnail] at [size] px (YouTube Music's `=w..-h..` suffix).

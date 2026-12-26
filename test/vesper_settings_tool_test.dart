@@ -23,6 +23,8 @@ import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
+import 'package:nox_iptv/utils/guide_font.dart';
+import 'package:nox_iptv/utils/theme_light.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -407,6 +409,46 @@ void main() {
     await box.call('settings',
         {'action': 'set', 'key': 'guide_text_color', 'value': 'default'});
     expect(prefs.guideTextColor, '');
+  });
+
+  // Owner, 2026-12-26: a theme too light on one TV.
+  test('theme_brightness: the theme that is on; refused on pure black',
+      () async {
+    addTearDown(() => ThemeLight.load(null));
+    await expectLater(
+        () async {
+          final r = await box.call('settings',
+              {'action': 'set', 'key': 'theme_brightness', 'value': 60});
+          if (r['error'] != null) throw StateError('${r['error']}');
+        }(),
+        throwsA(anything));
+    prefs.setVesper('blue');
+    final r = await box.call('settings',
+        {'action': 'set', 'key': 'theme_brightness', 'value': 60});
+    expect(r['error'], isNull, reason: '$r');
+    expect(prefs.themeLight, 60);
+    prefs.setVesper('');
+  });
+
+  // Discord, 2026-12-26: Guide font.
+  test('guide_text_size, guide_font, guide_bold: one setting, three keys',
+      () async {
+    final list = await box.call('settings', {'action': 'list'});
+    expect(setting(list, 'guide_text_size')['value'], 100);
+    expect(setting(list, 'guide_font')['value'], 'default');
+    expect(setting(list, 'guide_font')['choices'],
+        containsAll(['default', 'condensed', 'serif']));
+    await box.call('settings',
+        {'action': 'set', 'key': 'guide_text_size', 'value': 133});
+    await box.call('settings',
+        {'action': 'set', 'key': 'guide_font', 'value': 'condensed'});
+    await box.call(
+        'settings', {'action': 'set', 'key': 'guide_bold', 'value': true});
+    expect(prefs.guideFont,
+        const GuideFont(percent: 135, font: 'condensed', bold: true));
+    await box.call('settings',
+        {'action': 'set', 'key': 'guide_font', 'value': 'default'});
+    expect(prefs.guideFont, const GuideFont(percent: 135, bold: true));
   });
 
   test('now_playing_tag_color: theme by default, its own colour', () async {

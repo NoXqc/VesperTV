@@ -16,6 +16,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/utils/row_glide.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
@@ -261,6 +262,88 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(gridRows().pixels, 8 * 64.0);
     expect(tester.takeException(), isNull);
+  });
+
+  group('rows glide', () {
+    var now = Duration.zero;
+    setUp(() {
+      now = Duration.zero;
+      RowGlide.debugJumps = false;
+      RowGlide.clock = () => now;
+    });
+    tearDown(() => RowGlide.debugJumps = true);
+
+    /// [ms] of frames, and the grid's place after each.
+    Future<List<double>> frames(WidgetTester tester, int ms) async {
+      final at = <double>[];
+      for (var i = 0; i < ms; i += 10) {
+        now += const Duration(milliseconds: 10);
+        await tester.pump(const Duration(milliseconds: 10));
+        at.add(gridRows().pixels);
+      }
+      return at;
+    }
+
+    testWidgets('a step past the edge: a few small moves, then whole rows',
+        (tester) async {
+      await pumpHome(tester);
+      await key(tester, LogicalKeyboardKey.arrowRight, times: 2);
+      // Three rows show: Down twice moves only the highlight.
+      for (var i = 0; i < 2; i++) {
+        now += const Duration(seconds: 1);
+        await key(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(gridRows().pixels, 0);
+      now += const Duration(seconds: 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(gridRows().pixels, 0);
+      final at = await frames(tester, 200);
+      expect(focusedTitle(), startsWith('On now c3'),
+          reason: 'the highlight is there from the first frame');
+      expect(at.first, inExclusiveRange(0, 40));
+      expect(at.where((x) => x > 0 && x < 64).length, greaterThan(5));
+      for (var i = 1; i < at.length; i++) {
+        expect(at[i], greaterThanOrEqualTo(at[i - 1]));
+      }
+      expect(at.last, 64);
+      // The names beside it move with it.
+      final name = tester.getCenter(find.text('Channel 3').first).dy;
+      final block = tester.getCenter(find.text('On now c3').first).dy;
+      expect((name - block).abs(), lessThan(2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a held key: one even movement, never a row behind',
+        (tester) async {
+      await pumpHome(tester, channels: 200);
+      await key(tester, LogicalKeyboardKey.arrowRight, times: 2);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      await frames(tester, 400);
+      final at = <double>[];
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+        final now = await frames(tester, 50);
+        at.addAll(now);
+        // The highlighted row is never cut by the view's edge.
+        if (i > 2) {
+          final bottom = (i + 3) * 64.0;
+          for (final top in now) {
+            expect(bottom, inInclusiveRange(top + 64, top + 3 * 64 + 0.01));
+          }
+        }
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+      expect(focusedTitle(), startsWith('On now c41'));
+      // Once it runs: every frame moves, none by more than a third of a row.
+      final steps = [
+        for (var i = 30; i < at.length; i++) at[i] - at[i - 1],
+      ];
+      expect(steps.reduce((a, b) => a < b ? a : b), greaterThan(0));
+      expect(steps.reduce((a, b) => a > b ? a : b), lessThan(64 / 3));
+      await frames(tester, 100);
+      expect(gridRows().pixels, 40 * 64.0, reason: 'whole rows at rest');
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('Right goes past the first six hours, Left comes back',

@@ -32,6 +32,7 @@ import 'vod_buffering.dart';
 import 'app_purchase.dart';
 import 'connection_check.dart';
 import 'music/music_player.dart';
+import 'manage/managing.dart';
 
 /// mpv's forward cache (`demuxer-max-bytes`) for the full-screen and mini
 /// players. See [newDesktopPlayer].
@@ -822,17 +823,24 @@ Future<void> openDesktopStream(Player player, Channel channel,
     forgetDesktopStream(player);
     return;
   }
-  // App Store builds (iPhone / iPad / Apple TV): a video needs the free
+  // A paid App Store build (iPhone / iPad / Apple TV; none since 2026-12-26,
+  // kPaywallCode leaves this out): a video needs the free
   // trial, the subscription or Lifetime (AppPurchase). Trailers stay open;
   // V-Musik over a server never comes here and stays open on purpose (owner,
   // 2026-12-15).
-  if (AppPurchase.required &&
+  if (kPaywallCode &&
+      AppPurchase.required &&
       channel.playlistId != 'trailer' &&
       !await AppPurchase.instance.allowsPlayback()) {
     debugPrint('Purchase: ${channel.name} not opened (no subscription)');
     await player.stop();
     forgetDesktopStream(player);
     AppPurchase.instance.askToSubscribe();
+    return;
+  }
+  if (channel.playlistId != 'trailer' && Managing.blocksPlay()) {
+    await player.stop();
+    forgetDesktopStream(player);
     return;
   }
   if (!Channel.isArchiveId(channel.rawId) &&

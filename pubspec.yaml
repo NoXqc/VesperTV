@@ -1,7 +1,7 @@
 name: nox_iptv
 description: "VesperTV - an M3U/EPG IPTV player for Android phones, boxes, and Firesticks."
 publish_to: 'none'
-version: 1.0.78+1454
+version: 1.0.78+1481
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -172,7 +172,8 @@ flutter:
   # licences are beside them (SIL OFL). Vesper Mono is IBM Plex Mono under
   # another name: its licence reserves "Plex" for the untouched font. Other
   # scripts (Greek, Cyrillic, Arabic...) fall back to the system's font.
-  # Jost is Dunes's (utils/dunes.dart).
+  # Jost is Dunes's (utils/dunes.dart). Roboto Condensed (Latin, Greek and
+  # Cyrillic) is for Guide font only (utils/guide_font.dart).
   fonts:
     - family: Anton
       fonts:
@@ -186,6 +187,9 @@ flutter:
     - family: VesperMono
       fonts:
         - asset: assets/fonts/VesperMono.ttf
+    - family: RobotoCondensed
+      fonts:
+        - asset: assets/fonts/RobotoCondensed.ttf
 
 # Generates android/ic_launcher (legacy + adaptive) and the ios/web/macos/
 # windows app icons from assets/icon/*.png (see assets/icon/gen_icon.py for

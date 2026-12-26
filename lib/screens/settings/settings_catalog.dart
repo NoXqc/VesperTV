@@ -1,4 +1,6 @@
+import 'guide_font_screen.dart';
 import 'poster_look_screen.dart';
+import 'theme_light_screen.dart';
 import '../../utils/hub_look.dart';
 import '../../utils/page_opening.dart';
 import '../../utils/phone_layout.dart';
@@ -36,6 +38,7 @@ import '../../services/playback_service.dart';
 import '../../services/cloud_sync_service.dart';
 import '../../services/app_restart.dart';
 import '../../services/viewer_profile_service.dart';
+import '../../services/manage/manage_host.dart';
 import '../../services/play_on_tv/play_on_tv.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/family_photos/family_photo_settings.dart';
@@ -73,6 +76,7 @@ import '../../widgets/download_sheet.dart';
 import '../../widgets/live_resume_hint.dart';
 import '../../widgets/phone_pill_bar.dart';
 import '../../utils/time_format.dart';
+import '../../utils/theme_light.dart';
 import '../../services/vesper_ai/vesper_ai.dart';
 import '../../services/youtube_streams.dart';
 import '../vesper_ai/phone_mic_sheet.dart';
@@ -794,6 +798,20 @@ class SettingsCatalog {
               ],
               selected: prefs.dunes,
               onPick: prefs.setDunes),
+          // Owner, 2026-12-26: "the deep blue looks nice on TV A but looks
+          // too light on TV B". Not for pure black: nothing to change.
+          if (prefs.themeLightKey != null)
+            SettingsLink(
+                id: 'theme_light',
+                icon: Icons.brightness_6_outlined,
+                title: tr('Theme brightness'),
+                subtitle:
+                    tr('Make the theme darker or lighter on this device only'),
+                keywords: 'dark light dim bright slider color',
+                value: prefs.themeLight == ThemeLight.asMade
+                    ? null
+                    : tr('{percent}%', {'percent': '${prefs.themeLight}'}),
+                page: (_) => const ThemeLightScreen()),
           SettingsToggle(
               id: 'refined_finish',
               icon: Icons.auto_awesome_outlined,
@@ -925,22 +943,18 @@ class SettingsCatalog {
               ],
               selected: prefs.columnLines,
               onPick: prefs.setColumnLines),
-          // Owner, 2026-12-11: the guide's writing in the groups' colours
-          // or the theme's.
-          SettingsChoice(
-              id: 'guide_text_color',
-              icon: Icons.format_color_text,
+          // Discord, 2026-12-26: "change the guide font size ... like a
+          // slider how the poster art is"; owner: "also add font style",
+          // "font and colour should be in the same customize windows".
+          SettingsLink(
+              id: 'guide_font',
+              icon: Icons.text_fields,
               title: tr('Guide text'),
-              help: tr(
-                  'The colour of the programme titles and channel names in the Timeline guide. Just for this profile.'),
-              options: [
-                SettingsOption('', tr('Default')),
-                SettingsOption('accent', tr('Theme match')),
-                for (final c in GroupColor.presets)
-                  SettingsOption(c.id, tr(c.name)),
-              ],
-              selected: prefs.guideTextColor,
-              onPick: prefs.setGuideTextColor),
+              subtitle: tr('Size, font, bold and colour of the guide\'s text'),
+              keywords: 'text size bigger smaller letters zoom typeface font '
+                  'color colour guide text',
+              value: GuideFontScreen.summary(prefs),
+              page: (_) => const GuideFontScreen()),
           // Owner, 2026-12-11: its own colour, apart from Guide text.
           SettingsChoice(
               id: 'now_playing_tag_color',
@@ -3169,8 +3183,7 @@ class SettingsCatalog {
                   id: 'sync_restart',
                   icon: Icons.restart_alt,
                   title: tr('Restart now'),
-                  subtitle: tr(
-                      'Your playlists and sources from your other devices are ready. Restart VesperTV to load them.'),
+                  subtitle: syncWaitingText(sync),
                   run: (_) => restartApp()),
             SettingsAction(
                 id: 'sync',
@@ -3396,6 +3409,19 @@ class SettingsCatalog {
             value: '${allowed.length}',
             run: (c) async {
               await play.forgetAllowed();
+              refresh();
+            }),
+      if (ManageHost.allowed(_storage) case final managers
+          when managers.isNotEmpty)
+        SettingsAction(
+            id: 'manage_forget',
+            icon: Icons.no_accounts_outlined,
+            title: tr('Stop managing from another device'),
+            subtitle: tr(
+                '{names} may see and control this TV. Press OK to end that: it asks again next time.',
+                {'names': managers.map((m) => m.name).join(', ')}),
+            run: (c) async {
+              await ManageHost.forget(_storage);
               refresh();
             }),
     ]);
@@ -3630,7 +3656,7 @@ class SettingsCatalog {
           SettingsSection([
             // App Store builds on iPhone / iPad / Apple TV: what this Apple
             // Account has, and the page to subscribe / restore / manage.
-            if (AppPurchase.required)
+            if (kPaywallCode && AppPurchase.required)
               SettingsLink(
                   id: 'subscription',
                   icon: Icons.workspace_premium_outlined,

@@ -73,6 +73,7 @@ import 'playlist_dns.dart';
 import 'playlist_user_agent.dart';
 import 'stream_dashboard/stream_dashboard.dart';
 import 'stream_dashboard/stream_history.dart';
+import 'manage/managing.dart';
 
 /// Keeps [channel] open on its server while the player reconnects
 /// (`Dispatcharr.holdChannel`); returns the release, or null when it
@@ -718,6 +719,8 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
   /// over its in-memory catalog lists.
   Future<void> reloadForViewer() async {
     PlaybackSpeed.instance.reset();
+    // "Nothing plays while you manage..." went with that profile.
+    if (currentChannel == null) error = null;
     await init();
     for (final c in _recentlyPlayed) {
       c.isFavorite = _playlistManager.isChannelFavorited(c.id);
@@ -816,7 +819,8 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
   }
 
   Future<void> _recordRecentlyPlayed(Channel channel) async {
-    if (channel.transientPlayback) return;
+    // Another person's history (Manage): nothing opened here is theirs.
+    if (channel.transientPlayback || Managing.on) return;
     if (!channel.isLive) {
       unawaited(_storage.setPlayedAt(
           channel.id, DateTime.now().millisecondsSinceEpoch));
@@ -913,6 +917,11 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
   /// Sources pick since +813 (owner photo, TVA Montreal, 2026-11-18).
   Future<void> play(Channel channel,
       {bool recordHistory = true, bool switchSource = false}) async {
+    if (Managing.blocksPlay()) {
+      error = Managing.playText;
+      notifyListeners();
+      return;
+    }
     _playCalls++;
     // V-Musik: a channel / film starting pauses the music.
     if (!kAppStoreBinary && MusicPlayer.supported) {

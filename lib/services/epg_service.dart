@@ -123,7 +123,7 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
           now.subtract(AppConstants.epgPastRetention).millisecondsSinceEpoch);
       unawaited(_db.afterUpdate());
     }
-    guideRowsLoaded.value++;
+    _rowsLoaded();
   }
 
   /// The guide's read connection ([EpgDatabase.pingReader]).
@@ -463,7 +463,7 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
         idle.containsAll(_idleEventIds)) {
       return;
     }
-    guideRowsLoaded.value++;
+    _rowsLoaded();
     notifyListeners();
   }
 
@@ -563,6 +563,78 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
 
   /// Ticks when [getPrograms] rows finish loading — see [_loadPending].
   final ValueNotifier<int> guideRowsLoaded = ValueNotifier(0);
+
+  /// The channels the last [guideRowsLoaded] tick was about (normalized
+  /// ids), null = any of them.
+  Set<String>? get lastRowsLoaded => _lastRowsLoaded;
+  Set<String>? _lastRowsLoaded;
+
+  /// Goes up each time the stored guide changed (an update's end, the
+  /// profile's own guides in, the guide emptied): what was searched in it
+  /// before may be out of date. Not on the 15-minute reload of the next
+  /// hours, which reads the same guide.
+  int get guideRevision => _guideRevision;
+  int _guideRevision = 0;
+
+  void _rowsLoaded([Set<String>? ids]) {
+    _lastRowsLoaded = ids;
+    guideRowsLoaded.value++;
+  }
+
+  /// Whether [getPrograms] has [channelId]'s full row (or knows it has
+  /// none), so a row built from it needs no second build.
+  bool rowReady(String channelId) {
+    final id = normalizeEpgId(channelId);
+    return _full.containsKey(id) || _hasNoRow(id);
+  }
+
+  bool _hasNoRow(String id) =>
+      _sliceReady && !_withData.contains(id) && !_catchupDays.containsKey(id);
+
+  /// Rows to read before the viewer reaches them, nearest first.
+  final Set<String> _ahead = {};
+  bool _aheadRunning = false;
+
+  /// Channels per query ahead: one query per row cost a query, its reply
+  /// and a redraw of the whole guide for every step of a held Down
+  /// (Homatics, 2026-12-26: 18 pictures/s on rows shown for the first time,
+  /// 33 on the same rows again).
+  static const _aheadBatch = 6;
+
+  /// The guide rows the viewer is about to reach, nearest first: read in
+  /// small batches after any row already on screen. Replaces what the last
+  /// call still had waiting (the viewer went elsewhere).
+  void preloadRows(Iterable<String> channelIds) {
+    _ahead.clear();
+    for (final channelId in channelIds) {
+      final id = normalizeEpgId(channelId);
+      if (_full.containsKey(id) || _hasNoRow(id)) continue;
+      _ahead.add(id);
+    }
+    if (_ahead.isNotEmpty && !_aheadRunning) unawaited(_loadAhead());
+  }
+
+  Future<void> _loadAhead() async {
+    _aheadRunning = true;
+    try {
+      while (_ahead.isNotEmpty) {
+        final ids = <String>[];
+        for (final id in _ahead.toList()) {
+          if (ids.length == _aheadBatch) break;
+          _ahead.remove(id);
+          if (_full.containsKey(id) ||
+              _inFlightLoads.contains(id) ||
+              _pendingLoads.contains(id)) {
+            continue;
+          }
+          ids.add(id);
+        }
+        if (ids.isNotEmpty) await _loadRows(ids);
+      }
+    } finally {
+      _aheadRunning = false;
+    }
+  }
 
   /// Every `<channel id>` -> its first `<display-name>` this session has
   /// seen, across every source refreshed so far — *not* scoped to any one
@@ -1269,7 +1341,10 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
             // The profile's guides are in: shown now, not after the others.
             ownDone = true;
             _followProfile();
-            if (anySucceeded) await _reloadCaches();
+            if (anySucceeded) {
+              _guideRevision++;
+              await _reloadCaches();
+            }
             _firstLoadPending = false;
             if (cue) updating.value = null;
             _syncLoadingGuide();
@@ -1341,6 +1416,7 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
       }
       if (anySucceeded) {
         final now = DateTime.now();
+        _guideRevision++;
         await _db.deleteEndedBefore(
             now.subtract(AppConstants.epgPastRetention).millisecondsSinceEpoch,
             keep: {
@@ -1390,6 +1466,7 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
     _withData = {};
     _full.clear();
     _cacheEpoch++;
+    _guideRevision++;
     notifyListeners();
   }
 
@@ -1954,9 +2031,7 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
     }
     // Before the launch slice is in, [_withData] knows nothing: every row
     // asks (its own query is quick; the slice took 13+ s on the Homatics).
-    if (_sliceReady &&
-        !_withData.contains(id) &&
-        !_catchupDays.containsKey(id)) {
+    if (_hasNoRow(id)) {
       return _withNameEvent(id, _soonOf(id) ?? const []);
     }
     if (!_inFlightLoads.contains(id)) {
@@ -1974,6 +2049,10 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
     if (_pendingLoads.isEmpty) return;
     final ids = _pendingLoads.toList();
     _pendingLoads.clear();
+    await _loadRows(ids);
+  }
+
+  Future<void> _loadRows(List<String> ids) async {
     _inFlightLoads.addAll(ids);
     final epoch = _cacheEpoch;
     try {
@@ -2001,7 +2080,7 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
       // Not notifyListeners(): TvHomeScreen watches this whole service, and
       // rebuilding all of it for every guide row scrolled into view would
       // jank a weak box. Only the Timeline listens to this.
-      guideRowsLoaded.value++;
+      _rowsLoaded(ids.toSet());
     } catch (e) {
       debugPrint('EpgService: guide load failed: $e');
     } finally {

@@ -10,6 +10,7 @@ import '../../../utils/dunes.dart';
 import '../../../utils/filament.dart';
 import '../../../utils/frost_look.dart';
 import '../../../utils/looks.dart';
+import '../../../utils/theme_light.dart';
 import '../../../utils/vesper_sky.dart';
 import '../../../widgets/baked_backdrop.dart';
 import '../../../widgets/filament_light.dart';
@@ -70,6 +71,8 @@ class LookPicture extends StatelessWidget {
             AppLook.dunes => Image.asset(dunes!.ground,
                 cacheWidth: 480,
                 fit: BoxFit.cover,
+                color: ThemeLight.filter(dunes.lightKey)?.color,
+                colorBlendMode: ThemeLight.filter(dunes.lightKey)?.mode,
                 gaplessPlayback: true,
                 excludeFromSemantics: true),
           },

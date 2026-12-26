@@ -297,7 +297,9 @@ class SportsPhoneNotifications with WidgetsBindingObserver {
               'viewer': scoped.getActiveViewerId(),
               'expected': expected,
               'data': data,
-            }));
+            }),
+        // The screen doesn't wait for it (GoalCheckpointSaver, Kotlin).
+        detail: (_, __) => 'in the background');
     return saved == true;
   }
 

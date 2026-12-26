@@ -541,6 +541,8 @@ private class RearMusicView(context: Context) : FrameLayout(context) {
     }
 
     private fun download(url: String): ByteArray {
+        // A song kept on this phone brought its cover along (no internet needed).
+        MusicDownloads.cover(context, url)?.let { return it.readBytes() }
         val conn = URL(url).openConnection() as? HttpURLConnection ?: throw IOException("not a web address")
         try {
             conn.connectTimeout = 8_000

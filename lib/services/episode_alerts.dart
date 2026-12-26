@@ -283,6 +283,12 @@ class EpisodeAlerts extends ChangeNotifier with BuildSafeNotifier {
     } catch (_) {/* A stale/corrupt preference must not prevent startup. */}
   }
 
+  /// A sync wrote this profile's followed shows.
+  void reloadAfterSync() {
+    loadViewer(force: true);
+    if (!_disposed) notifyListeners();
+  }
+
   Future<void> _save() {
     final viewer = viewerId;
     final data = jsonEncode({

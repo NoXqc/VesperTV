@@ -447,6 +447,8 @@ class AppStorage {
         p.contains('/vmusik_car_art')) {
       return StoragePart.pictures;
     }
+    // V-Musik's songs kept for listening without internet, covers included.
+    if (p.contains('/vmusik_songs/')) return StoragePart.recordings;
     if (p.contains('/timeshift/') || p.contains('/vesper_timeshift/')) {
       return StoragePart.livePause;
     }

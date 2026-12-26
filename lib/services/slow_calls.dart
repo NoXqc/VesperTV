@@ -220,14 +220,41 @@ class SlowCalls {
   static const armTime = Duration(minutes: 2);
   static int _armedUntilUs = -1;
 
-  /// A stall was seen: follow registrations for [armTime].
-  static void arm() =>
-      _armedUntilUs = _clock.elapsedMicroseconds + armTime.inMicroseconds;
+  /// ... and at most once in this long. A box that stalls every minute or
+  /// two followed them all the time: 27 % of the Dart work of a held Down on
+  /// the Homatics were these stacks (profile, 2026-12-26).
+  static const armEvery = Duration(minutes: 20);
+  static int? _armedAtUs;
 
-  static bool get armed => _clock.elapsedMicroseconds < _armedUntilUs;
+  /// A stall was seen: follow registrations for [armTime].
+  static void arm() {
+    final now = _clock.elapsedMicroseconds;
+    final last = _armedAtUs;
+    if (last != null && now - last < armEvery.inMicroseconds) return;
+    _armedAtUs = now;
+    _armedUntilUs = now + armTime.inMicroseconds;
+  }
+
+  static bool get armed {
+    final now = _clock.elapsedMicroseconds;
+    return now < _armedUntilUs && now >= _restUntilUs;
+  }
+
+  /// Not while a key of the remote is held: a held Down is where the stacks
+  /// cost most (28 % of its Dart work on the Homatics, 2026-12-26), and a
+  /// launch, whose stalls always arm this, is followed by just that.
+  static const keyRest = Duration(milliseconds: 400);
+  static int _restUntilUs = -1;
+
+  static void heldKey() =>
+      _restUntilUs = _clock.elapsedMicroseconds + keyRest.inMicroseconds;
 
   /// Tests.
-  static void debugDisarm() => _armedUntilUs = -1;
+  static void debugDisarm({bool rested = true}) {
+    _armedUntilUs = -1;
+    _restUntilUs = -1;
+    if (rested) _armedAtUs = null;
+  }
 
   static ZoneCallback<R> registerCallback<R>(
       Zone self, ZoneDelegate parent, Zone zone, R Function() f) {

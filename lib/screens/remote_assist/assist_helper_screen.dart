@@ -39,13 +39,31 @@ import '../../widgets/tv_dialog_option.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import '../settings/transfer_screen.dart' show TransferCodeKey;
 
+/// The mother ship opening this page for one TV of its sync (Manage): no
+/// code to type, the TV is asked through the sync.
+class AssistManage {
+  const AssistManage(
+      {required this.device, required this.invite, required this.keep});
+
+  /// The TV's name.
+  final String device;
+  final Future<AssistInvite> Function(List<int> publicKey) invite;
+
+  /// Someone there said yes: the permission for the next times.
+  final void Function(String token) keep;
+}
+
 class AssistHelperScreen extends StatefulWidget {
   const AssistHelperScreen({
     super.key,
     this.newSession,
     this.myName,
     this.remote,
+    this.manage,
   });
+
+  /// Manage; null = Help someone, with their code.
+  final AssistManage? manage;
 
   /// Tests: a session on a fake relay. One session per try (a session joins
   /// once), so Try again asks for a new one.
@@ -114,6 +132,17 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
     // Play/Pause goes to the other device, never to this one's music.
     MusicRemoteKeys.suspended++;
     _startSession();
+    unawaited(_connect());
+  }
+
+  /// Manage: straight to the TV.
+  Future<void> _connect() async {
+    final manage = widget.manage;
+    if (manage == null) return;
+    final session = _session..onGrant = manage.keep;
+    final name = await _name();
+    if (!mounted || !identical(session, _session)) return;
+    await session.connect(manage.invite, name);
   }
 
   void _startSession() {
@@ -227,6 +256,7 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
       _note = null;
       _startSession();
     });
+    unawaited(_connect());
   }
 
   void _type(String key) {
@@ -417,7 +447,7 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
     final pick = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: Text(tr('Help someone')),
+        title: Text(widget.manage?.device ?? tr('Help someone')),
         children: [
           for (final (i, (id, icon, label)) in [
             ('back', Icons.settings_remote_outlined, tr('Back to helping')),
@@ -478,15 +508,20 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
     return withTvThemeIfNeeded(
       context,
       (context) => SettingsScaffold(
-        title: tr('Help someone'),
+        title: widget.manage == null
+            ? tr('Help someone')
+            : tr('See and control {device}', {'device': widget.manage!.device}),
         body: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: switch (state) {
-              AssistHelperState.idle => _entry(context),
+              AssistHelperState.idle => widget.manage == null
+                  ? _entry(context)
+                  : _waiting(context, null),
               AssistHelperState.joining => _waiting(context, null),
-              AssistHelperState.waitingForOk =>
-                _waiting(context, _session.checkNumber),
+              AssistHelperState.waitingForOk => _session.asksFirst
+                  ? _waitingForYes(context)
+                  : _waiting(context, _session.checkNumber),
               _ => _ended(context),
             },
           ),
@@ -646,6 +681,54 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
     );
   }
 
+  /// Manage, the first time: a question is on their TV.
+  Widget _waitingForYes(BuildContext context) => Focus(
+        autofocus: true,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(
+              width: 32,
+              height: 32,
+              child: CircularProgressIndicator(strokeWidth: 3)),
+          const SizedBox(height: 16),
+          Text(
+              tr('{device} asks if you may manage it. Someone there presses Yes.',
+                  {'device': widget.manage?.device ?? ''}),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 18)),
+          const SizedBox(height: 6),
+          Text(tr('Only this first time.'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white60, fontSize: 14)),
+        ]),
+      );
+
+  /// Manage: why it didn't work, with what to do about it.
+  static String manageEndText(AssistEndReason? why, AssistManage manage) {
+    final device = {'device': manage.device};
+    return switch (why) {
+      AssistEndReason.notOpen => tr(
+          "VesperTV isn't open on {device}, or Play on TV is off there. Ask them to open it, then try again.",
+          device),
+      AssistEndReason.unreachable =>
+        tr("Couldn't reach {device}. Try again in a moment.", device),
+      AssistEndReason.cannot => tr(
+          '{device} needs this version of VesperTV, on an Android TV box or Fire TV.',
+          device),
+      AssistEndReason.notMothership => tr(
+          "{device} doesn't know yet that this device is the mother ship. It hears of it at its next sync, within a few minutes.",
+          device),
+      AssistEndReason.notReady =>
+        tr('Someone has to pick a profile on {device} first.', device),
+      AssistEndReason.denied => tr(
+          'They said no. You can ask again in ten minutes, or use a code: Settings > Help > Remote assistance on their TV.'),
+      AssistEndReason.busy => tr(
+          '{device} is already in a Remote assistance session, or the server is busy. Try again in a minute.',
+          device),
+      AssistEndReason.hostLeft => tr('{device} ended it.', device),
+      _ => endText(why),
+    };
+  }
+
   static String endText(AssistEndReason? why) => switch (why) {
         AssistEndReason.noCode => tr(
             'That code isn\'t open. Check it with them, or ask them for a new one.'),
@@ -664,7 +747,10 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
       Column(mainAxisSize: MainAxisSize.min, children: [
         const Icon(Icons.info_outline, size: 40, color: Colors.white70),
         const SizedBox(height: 12),
-        Text(endText(_session.endReason),
+        Text(
+            widget.manage == null
+                ? endText(_session.endReason)
+                : manageEndText(_session.endReason, widget.manage!),
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white, fontSize: 18)),
         const SizedBox(height: 20),

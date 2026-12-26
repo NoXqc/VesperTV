@@ -941,6 +941,61 @@ List<Map<String, Object?>>? _idList(Object? tagged) {
   }
 }
 
+/// What every device finds out about a playlist by itself, at each sign-in
+/// to its provider: never a reason to restart.
+const _playlistFacts = {
+  'expiresAt',
+  'maxConnections',
+  'unlimitedConnections',
+  'serverTimeOffsetMinutes',
+  'lastWorkingServer',
+  'playlistEpgUrls',
+};
+
+/// Held settings nobody has to restart for: they come with the next start.
+const _quietHeld = {
+  // Where the next start resumes; written with every channel change.
+  AppConstants.keyLastChannelId,
+  AppConstants.keyTuliproxFound,
+  AppConstants.keyViewerPalettesMigrated,
+  AppConstants.keyViewerTabsMigrated,
+  AppConstants.keyWideCardsMigrated,
+  AppConstants.keyMigratedToMultiPlaylist,
+};
+
+/// Whether [key], held for the next start (`SyncState.deferred`), is worth
+/// telling the viewer to restart: [here] is this device's value, [coming]
+/// the synced one. Owner, 2026-12-26: "It feels like I get that a lot now as
+/// if it doesn't sync or update properly unless I restart each time".
+bool syncWorthRestart(String key, Object? here, Object? coming) {
+  if (syncValuesEqual(here, coming)) return false;
+  if (_quietHeld.contains(key.split(AppConstants.viewerKeySuffix).first)) {
+    return false;
+  }
+  if (key != AppConstants.keyPlaylists) return true;
+  final a = _playlistsWithoutFacts(here), b = _playlistsWithoutFacts(coming);
+  return a == null || b == null || !syncValuesEqual(a, b);
+}
+
+/// The playlist list by id, each without [_playlistFacts]; null = unreadable.
+Map<String, Object?>? _playlistsWithoutFacts(Object? tagged) {
+  if (tagged is! Map || tagged['v'] is! String) return null;
+  try {
+    final list = jsonDecode(tagged['v'] as String);
+    if (list is! List) return null;
+    return {
+      for (final p in list)
+        if (p is Map)
+          '${p['id']}': {
+            for (final e in p.entries)
+              if (!_playlistFacts.contains(e.key)) '${e.key}': e.value,
+          },
+    };
+  } on FormatException {
+    return null;
+  }
+}
+
 /// Deep equality of decoded JSON values (maps, lists, scalars).
 bool syncValuesEqual(Object? a, Object? b) {
   if (identical(a, b)) return true;

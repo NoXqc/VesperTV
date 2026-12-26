@@ -5,8 +5,13 @@ import CoreMedia
 import Flutter
 import MediaPlayer
 import TVServices
-import StoreKit
 import UIKit
+
+// Only a build that asks for the subscription (the workflows' "paywall" box;
+// the App Store version is free since 2026-12-26): no payment code otherwise.
+#if VESPER_PAYWALL
+import StoreKit
+#endif
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -31,7 +36,9 @@ import UIKit
     VesperCrashNote.register(engineBridge.pluginRegistry)
     VesperSpeech.register(engineBridge.pluginRegistry)
     VesperNowPlaying.register(engineBridge.pluginRegistry)
+    #if VESPER_PAYWALL
     VesperPurchase.register(engineBridge.pluginRegistry)
+    #endif
   }
 }
 
@@ -1073,6 +1080,7 @@ final class VesperNowPlaying: NSObject {
   }
 }
 
+#if VESPER_PAYWALL
 /// The VesperTV subscription (App Store builds, lib/services/app_purchase.dart,
 /// channel `vespertv/purchase`, dev-notes/apple-purchase.md): StoreKit 2 on the
 /// device, no server. `entitlement` = what this Apple Account owns now
@@ -1266,3 +1274,4 @@ final class VesperPurchase {
   static func manage() async -> Bool { false }
 
 }
+#endif

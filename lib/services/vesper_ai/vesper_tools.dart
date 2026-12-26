@@ -27,6 +27,7 @@ import '../../models/xtream_series.dart';
 import '../../utils/group_colors.dart';
 import '../../utils/poster_look.dart';
 import '../../utils/subtitle_style.dart';
+import '../../utils/theme_light.dart';
 import '../../utils/title_search.dart';
 import '../addon_import.dart';
 import '../addon_service.dart';
@@ -101,6 +102,7 @@ import '../../widgets/desktop_data_pool_card.dart';
 import '../../widgets/desktop_subtitles.dart';
 import '../streaming_logos.dart';
 import '../../utils/group_icon.dart';
+import '../../utils/guide_font.dart';
 
 part 'add_source_tool.dart';
 part 'desktop_player_tools.dart';

@@ -186,19 +186,50 @@ void main() {
         const Rect.fromLTWH(280, 232.5, 240, 135));
     final full = nextPlayer++;
     late ModalRoute<dynamic> route;
+    final scale = ValueNotifier(0.5);
     // Like PlayerGlideRoute: a plain PageRoute, the page below stays put.
     navigator.currentState!
         .push(PageRouteBuilder<void>(pageBuilder: (context, _, __) {
       route = ModalRoute.of(context)!;
-      return Transform.scale(
-          scale: 0.5,
-          alignment: Alignment.topLeft,
-          child: NativeVideoHole(playerId: full));
+      return ValueListenableBuilder(
+          valueListenable: scale,
+          child: NativeVideoHole(playerId: full),
+          builder: (_, s, child) => Transform.scale(
+              scale: s, alignment: Alignment.topLeft, child: child));
     }));
     await tester.pumpAndSettle();
+    addTearDown(() {
+      NativeVideoSurface.gliding = null;
+      NativeVideoSurface.glideGrows = false;
+    });
+    final view = tester.view.physicalSize;
+    // To full screen: a step ahead of its hole (behind, a black band showed
+    // beside the picture), never past the screen.
+    NativeVideoSurface.glideGrows = true;
     NativeVideoSurface.gliding = route;
-    addTearDown(() => NativeVideoSurface.gliding = null);
-    // The native surface trails the glide by two frames.
+    int sentWidth() =>
+        (calls.lastWhere((c) => c.method == 'setRect').arguments
+            as Map)['width'] as int;
+    double at(double s) => 800 * s * tester.view.devicePixelRatio;
+    scale.value = 0.6;
+    await tester.pump();
+    scale.value = 0.7;
+    await tester.pump();
+    expect(sentWidth(), closeTo(at(0.8), 2));
+    scale.value = 0.95;
+    await tester.pump();
+    expect(sentWidth(), view.width.round());
+    scale.value = 0.5;
+    await tester.pump();
+    await tester.pump();
+    // Back: the native surface trails the glide by two frames.
+    NativeVideoSurface.gliding = null;
+    await tester.pump();
+    NativeVideoSurface.glideGrows = false;
+    NativeVideoSurface.gliding = route;
+    calls.clear();
+    await tester.pump();
+    expect(calls.where((c) => c.method == 'setRect'), isEmpty);
     for (var i = 0; i < 3; i++) {
       tester.binding.scheduleFrame();
       await tester.pump();

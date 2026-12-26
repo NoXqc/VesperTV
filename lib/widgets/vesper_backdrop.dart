@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../utils/theme_light.dart';
 import '../utils/vesper_sky.dart';
 
 /// The Vesper theme's night sky (utils/vesper_sky.dart) in [ground]'s
@@ -49,7 +50,11 @@ class _NightSkyState extends State<_NightSky> {
   }
 
   static String _keyOf(VesperGround ground, Size size) =>
-      '${ground.id} ${size.width.round()}x${size.height.round()}';
+      '${_coloursOf(ground)}${size.width.round()}x${size.height.round()}';
+
+  /// The ground at this device's Theme brightness.
+  static String _coloursOf(VesperGround ground) =>
+      '${ground.id} ${ThemeLight.percentOf(ground.lightKey)} ';
 
   /// One image per size (a few sizes at most: the TV, a phone turned), of
   /// one ground at a time: another colour picked drops the last one's (8 MB
@@ -59,7 +64,9 @@ class _NightSkyState extends State<_NightSky> {
     final cached = _cache[key];
     if (cached != null) return cached;
     for (final old
-        in _cache.keys.where((k) => !k.startsWith('${ground.id} ')).toList()) {
+        in _cache.keys
+            .where((k) => !k.startsWith(_coloursOf(ground)))
+            .toList()) {
       _cache.remove(old)?.dispose();
     }
     // The logical size: the stars are a pixel or two, the gradient smooth.

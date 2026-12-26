@@ -5,6 +5,7 @@ import 'dart:async';
 
 import '../../utils/app_store.dart';
 import '../youtube_streams.dart';
+import 'music_downloads.dart';
 import 'music_models.dart';
 import 'music_player.dart';
 import 'music_server_catalog.dart';
@@ -124,8 +125,13 @@ Future<MusicAudioStream?> resolveMusicAudio(String videoId) {
   if (kAppStoreBinary || !MusicPlayer.supported) {
     return ServerMusicCatalog.active?.audio(videoId) ?? Future.value();
   }
-  return YouTubeStreams.instance.resolveAudio(videoId);
+  return _keptOrStreamed(videoId);
 }
+
+/// The song kept on this phone, else the service's.
+Future<MusicAudioStream?> _keptOrStreamed(String videoId) async =>
+    await MusicDownloads.instance?.audio(videoId) ??
+    await YouTubeStreams.instance.resolveAudio(videoId);
 
 /// A song whose address stopped working (its links ran out, a piece
 /// failed): the next [resolveMusicAudio] asks again.
@@ -134,6 +140,7 @@ void forgetMusicAudio(String videoId) {
     ServerMusicCatalog.active?.forgetAudio(videoId);
     return;
   }
+  MusicDownloads.instance?.doubt(videoId);
   YouTubeStreams.instance.forgetAudio(videoId);
 }
 

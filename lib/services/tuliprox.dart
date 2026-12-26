@@ -1104,6 +1104,26 @@ class Tuliprox {
   }
 
   Future<void> save(TuliproxLogin? value) async {
+    await _use(value);
+    await _storage
+        ?.setTuliprox(value == null ? '' : jsonEncode(value.toJson()));
+  }
+
+  /// A sync wrote the sign-in: another device's newer token (every device
+  /// refreshes it at each start, and the newest one lasts longest), or
+  /// another server / login.
+  Future<void> reloadSaved() async {
+    final saved = TuliproxLogin.parse(_storage?.getTuliprox() ?? '');
+    final now = login.value;
+    if (saved?.base == now?.base &&
+        saved?.username == now?.username &&
+        saved?.token == now?.token) {
+      return;
+    }
+    await _use(saved);
+  }
+
+  Future<void> _use(TuliproxLogin? value) async {
     final old = login.value;
     login.value = value;
     _picks.clear();
@@ -1127,8 +1147,6 @@ class Tuliprox {
       _eventsIdle?.cancel();
       await _closeEvents();
     }
-    await _storage
-        ?.setTuliprox(value == null ? '' : jsonEncode(value.toJson()));
   }
 
   /// The signed-in login, its token refreshed when it is over an hour old;

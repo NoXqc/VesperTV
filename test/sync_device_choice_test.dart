@@ -63,7 +63,9 @@ class _DirStorage extends StorageService {
 }
 
 const pos = '${AppConstants.keyLastPositionPrefix}ep1';
-const look = AppConstants.keyPosterLook;
+
+/// A setting of the Appearance part that waits for the next start.
+const look = AppConstants.keyLanguage;
 String entryKey(String slot) => '${AppConstants.keySyncDevicePrefix}$slot';
 Map<String, Object?> s(String v) => {'t': 's', 'v': v};
 Map<String, Object?> i(int v) => {'t': 'i', 'v': v};
@@ -78,12 +80,15 @@ void main() {
         off: {SyncPart.history, SyncPart.music},
         profilesHidden: {'kid'},
         locked: true,
+        managedAt: 4,
         by: 'ship',
         at: 5);
     final back = SyncDeviceChoice.decode(c.encode())!;
     expect(back.off, c.off);
     expect(back.profilesHidden, {'kid'});
     expect(back.locked, isTrue);
+    expect(back.managedAt, 4);
+    expect(back.copyWith(by: 'x', at: 6).managedAt, 4);
     expect(back.by, 'ship');
     final newer = SyncDeviceChoice.decode(jsonEncode({
       'off': ['history', 'holograms'],
@@ -144,7 +149,7 @@ void main() {
     late CloudSyncService phone;
     late _Device box;
 
-    /// The phone sets up the sync (position 10, poster look tall), the box
+    /// The phone sets up the sync (position 10, [look] tall), the box
     /// joins; both synced.
     Future<void> pair() async {
       SharedPreferences.setMockInitialValues({
@@ -229,7 +234,7 @@ void main() {
         'part is off now', () async {
       if (relay == null) return markTestSkipped('python not found');
       await pair();
-      // A live sync holds the poster look (not live-safe) for the launch.
+      // A live sync holds [look] (not live-safe) for the launch.
       await boxWrites(look, s('wide'));
       await phone.initAndPullAfterLaunch();
       expect(store.state!.deferred.containsKey(look), isTrue);
@@ -280,6 +285,111 @@ void main() {
       expect(phone.isMothership, isFalse);
       await box.engine.sync();
       expect(box.values[pos], i(500), reason: 'the 77 never went up');
+    });
+
+    test(
+        "a profile that isn't in use here takes its settings now, the one in "
+        'use waits for what its services hold', () async {
+      if (relay == null) return markTestSkipped('python not found');
+      await pair();
+      const mine = AppConstants.keyMusicSettings;
+      const kids = '$mine${AppConstants.viewerKeySuffix}kid';
+      await phone.initAndPullAfterLaunch();
+      await boxWrites(mine, s('a'));
+      await boxWrites(kids, s('a'));
+      await phone.syncNow();
+      expect(storage.exportForSync()[kids], s('a'));
+      expect(storage.exportForSync().containsKey(mine), isFalse);
+      expect(phone.restartNeeded, isTrue);
+      expect(phone.waitingParts, {SyncPart.music});
+
+      // Manage, about to open the kid's profile: a sync now.
+      await boxWrites(kids, s('b'));
+      await phone.freshenProfile('kid');
+      expect(storage.exportForSync()[kids], s('b'));
+      // Never the profile in use.
+      await phone.freshenProfile(AppConstants.mainViewerId);
+      expect(storage.exportForSync().containsKey(mine), isFalse);
+    });
+
+    test('a look or a recent search is here at once, no restart asked',
+        () async {
+      if (relay == null) return markTestSkipped('python not found');
+      await pair();
+      await phone.initAndPullAfterLaunch();
+      final applied = <String>{};
+      phone.onApplied = applied.addAll;
+      await boxWrites(AppConstants.keyPosterLook, s('wide'));
+      await boxWrites(AppConstants.keyRecentSearches, {
+        't': 'l',
+        'v': ['heat']
+      });
+      // The box changed channel: its own next start.
+      await boxWrites(AppConstants.keyLastChannelId, s('p1::7'));
+      await phone.syncNow();
+      expect(storage.getPosterLook(), 'wide');
+      expect(storage.getRecentSearches(), ['heat']);
+      expect(applied,
+          {AppConstants.keyPosterLook, AppConstants.keyRecentSearches});
+      expect(storage.getLastChannelId(), isNull);
+      expect(phone.restartNeeded, isFalse);
+      expect(phone.waitingParts, isEmpty);
+    });
+
+    test('Manage: the managed device ends at its next exit, once', () async {
+      if (relay == null) return markTestSkipped('python not found');
+      await pair();
+      await phone.initAndPullAfterLaunch();
+      final own = phone.ownSlot!;
+      // Held settings alone change nothing about leaving.
+      await boxWrites(look, s('wide'));
+      await phone.syncNow();
+      expect(phone.restartNeeded, isTrue);
+      expect(phone.startFreshDue, isFalse);
+      final entry = SyncDeviceChoice.decode(
+          (box.values[entryKey(own)] as Map)['v'] as String)!;
+      await boxWrites(entryKey(own),
+          s(entry.copyWith(managedAt: 9, by: box.slot, at: 9).encode()));
+      await phone.syncNow();
+      expect(phone.startFreshDue, isTrue);
+
+      // The next start has them: leaving is quick again.
+      final storage2 = _DirStorage(temp);
+      await storage2.init();
+      final relaunched = CloudSyncService(storage2, store: store);
+      addTearDown(relaunched.dispose);
+      await relaunched.applyHeldBeforeLoad();
+      expect(storage2.exportForSync()[look], s('wide'));
+      await relaunched.initAndPullAfterLaunch();
+      expect(relaunched.startFreshDue, isFalse);
+    });
+
+    test('Manage: told each time something went up, and only then', () async {
+      if (relay == null) return markTestSkipped('python not found');
+      await pair();
+      await phone.initAndPullAfterLaunch();
+      var sent = 0;
+      phone.onSent = () => sent++;
+      await phone.syncNow();
+      final before = sent;
+      await phone.syncNow();
+      expect(sent, before, reason: 'nothing new');
+      await storage.setPosterLook('wide');
+      expect(await phone.syncFresh(), isTrue);
+      expect(sent, before + 1);
+      phone.onSent = null;
+    });
+
+    test('Manage: the mother ship\'s note reaches the device', () async {
+      if (relay == null) return markTestSkipped('python not found');
+      await pair();
+      await phone.makeMothership();
+      await phone.noteManaged([box.slot]);
+      await phone.syncNow();
+      await box.engine.sync();
+      final there = SyncDeviceChoice.decode(
+          (box.values[entryKey(box.slot)] as Map)['v'] as String)!;
+      expect(there.managedAt, greaterThan(0));
     });
 
     test('locked by the mother ship: the phone can\'t change its own',

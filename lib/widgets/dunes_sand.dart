@@ -23,6 +23,7 @@ import 'package:flutter/services.dart';
 import '../services/startup_jobs.dart';
 import '../utils/refined_finish.dart' show GlassBlur;
 import '../utils/dunes.dart';
+import '../utils/theme_light.dart';
 
 /// The desert under a page: one picture. [moons]: the guide with its preview,
 /// whose moons (or black sun) sit in the free corner at the top right.
@@ -37,20 +38,23 @@ class DunesBackdrop extends StatelessWidget {
   final double dim;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: Colors.black,
-        child: Image.asset(
-          moons ? look.ground : look.calm,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          filterQuality: FilterQuality.low,
-          gaplessPlayback: true,
-          excludeFromSemantics: true,
-          color: dim > 0 ? Colors.black.withValues(alpha: dim) : null,
-          colorBlendMode: dim > 0 ? BlendMode.srcATop : null,
-        ),
-      );
+  Widget build(BuildContext context) {
+    final light = ThemeLight.filter(look.lightKey, dim: dim);
+    return ColoredBox(
+      color: Colors.black,
+      child: Image.asset(
+        moons ? look.ground : look.calm,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        filterQuality: FilterQuality.low,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+        color: light?.color,
+        colorBlendMode: light?.mode,
+      ),
+    );
+  }
 }
 
 /// The sand pictures: only the chosen one is in memory (1.4 MB), outside the

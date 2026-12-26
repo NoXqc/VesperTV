@@ -1328,6 +1328,19 @@ class StorageService {
       ? _prefs.remove(AppConstants.keyPlayOnTvAllowed)
       : _prefs.setString(AppConstants.keyPlayOnTvAllowed, json);
 
+  /// Manage: see [AppConstants.keyManageAllowed] and the two after it.
+  String? getManageAllowed() => _prefs.getString(AppConstants.keyManageAllowed);
+  Future<void> setManageAllowed(String? json) => json == null
+      ? _prefs.remove(AppConstants.keyManageAllowed)
+      : _prefs.setString(AppConstants.keyManageAllowed, json);
+  String? getManageTokens() => _prefs.getString(AppConstants.keyManageTokens);
+  Future<void> setManageTokens(String json) =>
+      _prefs.setString(AppConstants.keyManageTokens, json);
+  String? getManaging() => _prefs.getString(AppConstants.keyManaging);
+  Future<void> setManaging(String? json) => json == null
+      ? _prefs.remove(AppConstants.keyManaging)
+      : _prefs.setString(AppConstants.keyManaging, json);
+
   /// Family photos' own text settings, by the name after
   /// [AppConstants.keyFamilyPhotosPrefix] (services/family_photos/transport/).
   String? getFamilyPhotos(String name) =>
@@ -2445,6 +2458,18 @@ class StorageService {
   Future<void> setGuideTextColor(String value) =>
       _prefs.setString(_vk(AppConstants.keyGuideTextColor), value);
 
+  /// See [AppConstants.keyThemeLight]: the device's, every profile.
+  String? getThemeLight() => _prefs.getString(AppConstants.keyThemeLight);
+  Future<void> setThemeLight(String? json) => json == null
+      ? _prefs.remove(AppConstants.keyThemeLight)
+      : _prefs.setString(AppConstants.keyThemeLight, json);
+
+  /// See [AppConstants.keyGuideFont]; null = the guide as it always was.
+  String? getGuideFont() => _prefs.getString(_vk(AppConstants.keyGuideFont));
+  Future<void> setGuideFont(String? json) => json == null
+      ? _prefs.remove(_vk(AppConstants.keyGuideFont))
+      : _prefs.setString(_vk(AppConstants.keyGuideFont), json);
+
   /// See [AppConstants.keyNowPlayingTagColor]; '' = the theme's colour.
   String getNowPlayingTagColor() =>
       _prefs.getString(_vk(AppConstants.keyNowPlayingTagColor)) ?? '';
@@ -3301,7 +3326,8 @@ class StorageService {
 
   Future<void> addRecentSearch(String query) {
     final trimmed = query.trim();
-    if (trimmed.isEmpty) return Future.value();
+    // Nor another person's, while their profile is managed here.
+    if (trimmed.isEmpty || getManaging() != null) return Future.value();
     final list = getRecentSearches()
         .where((s) => s.toLowerCase() != trimmed.toLowerCase())
         .toList();
@@ -3846,6 +3872,8 @@ class StorageService {
   /// whole 325 KB snapshot, and each upload froze the remote ~1 s (owner's
   /// Formuler, LOG-9CQQJ4).
   static const _transferSkipPrefixes = [
+    // Managing another device's profile: only while it lasts, here.
+    AppConstants.keyManaging,
     // Profiles on this device: each device picks its own.
     AppConstants.keyProfilesHiddenHere,
     // Profiles shared to this TV from another home: their keys are theirs.
@@ -3940,6 +3968,8 @@ class StorageService {
     AppConstants.keyReadAheadIptv,
     // This box's decoders and its TV.
     AppConstants.keyDolbyVision7,
+    // Theme brightness is about this device's screen.
+    AppConstants.keyThemeLight,
     // The room for the copy differs from one device to the next.
     AppConstants.keyLiveRewindMinutes,
     // What this box's graphics can draw.
@@ -4272,8 +4302,15 @@ class StorageService {
   /// would save it back over a pulled change, so it waits for the sync
   /// before the services load (`SyncState.deferred`). Prefixes also match
   /// the per-viewer/per-playlist suffixed forms.
+  ///
+  /// A key belongs here only when nothing saves an older copy over it: it is
+  /// read from storage on every use, one value written only by the viewer's
+  /// own press, or read again after a sync (`SyncApplied`,
+  /// services/sync_applied.dart). Until 2026-12-26 most settings waited, so
+  /// the owner's devices asked for a restart for a recent search.
   static bool isLiveSyncKey(String key) =>
-      _liveSyncPrefixes.any(key.startsWith);
+      _liveSyncPrefixes.any(key.startsWith) ||
+      _liveSyncNames.contains(key.split(AppConstants.viewerKeySuffix).first);
 
   static const _liveSyncPrefixes = [
     // Read from storage each time the alarm is armed (ContentUpdateTime);
@@ -4317,7 +4354,227 @@ class StorageService {
     AppConstants.keySyncMothership,
     // Read by CloudSyncService before every sync (profile syncs).
     AppConstants.keySyncProfileSyncs,
+    // PlaylistSession._loadViewerScopedState, like the hides above.
+    '${AppConstants.keyGroupOrder}_',
+    '${AppConstants.keyChannelOrder}_',
+    '${AppConstants.keyPlaylistEdits}_',
+    // Media Hub reads its saved text on every use (ArchiveService, its lists
+    // decoded once per text): sources, each profile's own choices,
+    // favourites, searches, rows, collections, resume streams.
+    'vesper_archive_',
+    AppConstants.keyCatalogSortPrefix,
+    '${AppConstants.keyTabSearchGrid}_',
   ];
+
+  /// More keys for [isLiveSyncKey], by their name without the viewer.
+  static const _liveSyncNames = {
+    // ---- Read again by AppPreferences.reloadAfterSync
+    AppConstants.keyRefinedFinish,
+    AppConstants.keyFocusStyle,
+    AppConstants.keyGuideViewMode,
+    AppConstants.keyGuideFullVideo,
+    AppConstants.keyGuideFullVideoPc,
+    AppConstants.keyGuideExpanded,
+    AppConstants.keyGuideCompact,
+    AppConstants.keyGuideRowDetails,
+    AppConstants.keyGuideFade,
+    AppConstants.keyGuideChannelNumbers,
+    AppConstants.keyProviderChannelNumbers,
+    AppConstants.keyGuideTwoLineNames,
+    AppConstants.keyGuideLogosOnly,
+    AppConstants.keyProgrammeArt,
+    AppConstants.keyGuideNameWidth,
+    AppConstants.keyGuideTextColor,
+    AppConstants.keyGuideFont,
+    AppConstants.keyGuideFocusPreview,
+    AppConstants.keyNowPlayingTagColor,
+    AppConstants.keyUiSize,
+    AppConstants.keyCompactUi,
+    AppConstants.keyMainTabs,
+    AppConstants.keyPageOpening,
+    AppConstants.keySyncMapLook,
+    AppConstants.keySyncMapStart,
+    AppConstants.keyColumnLines,
+    AppConstants.keyFrostedTabBar,
+    AppConstants.keyWideCards,
+    AppConstants.keyPosterLook,
+    AppConstants.keyExpandedBrowse,
+    AppConstants.keyOledBlack,
+    AppConstants.keyOledBeforeFrost,
+    AppConstants.keyFrostTheme,
+    AppConstants.keyDeepBlue,
+    AppConstants.keyDeepBlueBefore,
+    AppConstants.keyVesperGround,
+    AppConstants.keyFilament,
+    AppConstants.keyFilamentBorderless,
+    AppConstants.keyFilamentNumbers,
+    AppConstants.keyFilamentBefore,
+    AppConstants.keyDunes,
+    AppConstants.keyDunesBefore,
+    AppConstants.keyHideMovies,
+    AppConstants.keyHideShows,
+    AppConstants.keyHideMoviesShows,
+    AppConstants.keyHideLiveTv,
+    AppConstants.keyHideSportsTrak,
+    AppConstants.keyHideWhatsNew,
+    AppConstants.keyHideArchive,
+    AppConstants.keyHideMusic,
+    AppConstants.keyHideRecordings,
+    AppConstants.keyHideMultiview,
+    AppConstants.keyHideHome,
+    AppConstants.keyHideFamilyPhotos,
+    AppConstants.keyShowFavouritesTab,
+    AppConstants.keyShowNewsTab,
+    AppConstants.keyOnDemandDefault,
+    AppConstants.keyTabOrder,
+    AppConstants.keyColumnTabOrder,
+    AppConstants.keyMinimalist,
+    AppConstants.keyMinimalistBefore,
+    AppConstants.keyHideHistoryGroup,
+    AppConstants.keyHideBrowseHistory,
+    AppConstants.keyHideCatchupGroup,
+    AppConstants.keyRecentChannelsGroup,
+    AppConstants.keyShowClock,
+    AppConstants.keyPlayerClock,
+    AppConstants.keyTime24h,
+    AppConstants.keyMixFavoritePlaylists,
+    AppConstants.keyShowGroupCounts,
+    AppConstants.keyKeepGroupsOpen,
+    AppConstants.keyGroupsFollowFocus,
+    AppConstants.keyPreviewBadges,
+    AppConstants.keyPanelKeepOpen,
+    AppConstants.keyPanelZapOnMove,
+    AppConstants.keyDataPool,
+    // ---- Read from storage on every use (AppPreferences' getters)
+    AppConstants.keyGuideTransparency,
+    AppConstants.keyPlayerMenuTransparency,
+    AppConstants.keyPlayerBarTransparency,
+    AppConstants.keyPlayerOptionsTransparency,
+    AppConstants.keyPlayerOptionsOrder,
+    AppConstants.keyTransparentPopups,
+    AppConstants.keyHideProfiles,
+    AppConstants.keyHomeMiniPlayer,
+    AppConstants.keyKeepLiveOnPages,
+    AppConstants.keyHomeWhatsNew,
+    AppConstants.keyHomeContinueApart,
+    AppConstants.keyHomeRows,
+    AppConstants.keyMixGroupPlaylists,
+    AppConstants.keyAskBeforeExit,
+    AppConstants.keyParentalPin,
+    AppConstants.keyProfilePin,
+    AppConstants.keyProfileGuardians,
+    // Media Hub and online extras.
+    AppConstants.keyHubWhatsNew,
+    AppConstants.keyHubLook,
+    AppConstants.keyHubHiddenRows,
+    'vesper_hub_iptv_sources',
+    AppConstants.keyAddons,
+    AppConstants.keyTmdbApiKey,
+    // Not named in App Store builds (tools/appstore/check_binary.py, like
+    // sync_parts.dart): there a changed key waits for the next start, and
+    // nothing reads it anyway.
+    if (!kAppStoreBinary) AppConstants.keyRealDebridToken,
+    if (!kAppStoreBinary) AppConstants.keyTorBoxKey,
+    AppConstants.keyStreamBadgesUrl,
+    AppConstants.keyStreamBadgesOn,
+    AppConstants.keyStreamBadgesFetched,
+    // Search, watch list, News.
+    AppConstants.keyRecentSearches,
+    AppConstants.keySearchViews,
+    AppConstants.keySearchSorts,
+    'vesper_search_hidden_groups',
+    AppConstants.keyVesperWatchList,
+    AppConstants.keyNewsPrefs,
+    // Playback.
+    AppConstants.keyAudioTrackChoices,
+    AppConstants.keySeriesSubtitles,
+    AppConstants.keyPreferredAudioLanguage,
+    AppConstants.keyPreferredSubtitleLanguage,
+    AppConstants.keyOnlineSubtitleLangs,
+    AppConstants.keyTitleLinkOpens,
+    AppConstants.keyLiveBufferMs,
+    AppConstants.keySkipSeconds,
+    AppConstants.keySeekArrowSeconds,
+    AppConstants.keySeekPageSeconds,
+    AppConstants.keySkipSegments,
+    AppConstants.keyUpNextMode,
+    AppConstants.keyCatchupKeepPlaying,
+    AppConstants.keyCatchupTsPlaylists,
+    AppConstants.keyCopyFallback,
+    AppConstants.keyCrossPlaylistFallback,
+    AppConstants.keyMergePlaylists,
+    AppConstants.keyExternalPlayerMode,
+    AppConstants.keyExternalPlayerApp,
+    AppConstants.keyExternalPlayerAppLabel,
+    AppConstants.keyExternalPlayerAway,
+    AppConstants.keyExternalPlayerVlcTold,
+    AppConstants.keyMultiviewHideTips,
+    AppConstants.keyMultiviewFrameSaver,
+    AppConstants.keyMultiviewQuad,
+    AppConstants.keyMultiviewMain,
+    AppConstants.keyMultiviewPip,
+    AppConstants.keyMultiviewNine,
+    AppConstants.keyMultiviewNineTipHidden,
+    AppConstants.keyResumeLastChannelAtStartup,
+    AppConstants.keyResumeLastChannelInGuide,
+    AppConstants.keyShowResumePill,
+    AppConstants.keyHoldRightResume,
+    AppConstants.keyResumeArrow,
+    AppConstants.keyResumePillPlace,
+    // Guides and playlists' extras.
+    AppConstants.keyRefreshInterval,
+    AppConstants.keyRefreshHourly,
+    AppConstants.keyGuideShifts,
+    AppConstants.keyDispatcharrSources,
+    AppConstants.keyProviderExpiryNoticeDay,
+    // Storage page.
+    AppConstants.keyStorageSmallPictures,
+    AppConstants.keyStorageAutoCompact,
+    AppConstants.keyStorageShortGuide,
+    AppConstants.keyStorageLowNotice,
+    AppConstants.keyStorageCompactSpeed,
+    // Vesper AI.
+    AppConstants.keyAiProvider,
+    AppConstants.keyAiModel,
+    AppConstants.keyAiApiKey,
+    AppConstants.keyAiBaseUrl,
+    // Sports Trak: single choices; followed teams and channel picks read
+    // the saved list again before they change it (SportsFollows,
+    // SportsChannelPicks), channel lists merge into it.
+    AppConstants.keySportsHideEmptyLeagues,
+    AppConstants.keySportsOpenFavourite,
+    AppConstants.keySportsFavoriteLeague,
+    AppConstants.keySportsShowOdds,
+    AppConstants.keySportsHideRedZone,
+    AppConstants.keySportsHideScores,
+    AppConstants.keySportsByLeague,
+    AppConstants.keySportsCardSize,
+    AppConstants.keySportsLayout,
+    AppConstants.keySportsAutoPlay,
+    AppConstants.keySportsPreferredCountries,
+    AppConstants.keySportsPreferredPlaylist,
+    'vesper_sports_prefer_quality',
+    'vesper_sports_hidden_groups',
+    'vesper_v_pulse_always_show',
+    'vesper_v_pulse_switch_on_click',
+    'vesper_v_pulse_favorite_league',
+    AppConstants.keyGoalsAlert,
+    AppConstants.keyGoalAlertDelay,
+    AppConstants.keyGoalAlertPhotos,
+    AppConstants.keySportsFollowedTeams,
+    AppConstants.keySportsTeamRows,
+    AppConstants.keySportsChannelPicks,
+    AppConstants.keySportsChannelLists,
+    // V-Musik.
+    AppConstants.keyMusicLibrary,
+    AppConstants.keyMusicSearches,
+    // ---- Read again by SyncApplied
+    AppConstants.keyMusicLook,
+    AppConstants.keyReal4kChannels,
+    AppConstants.keyEpisodeAlerts,
+    AppConstants.keyTuliprox,
+    AppConstants.keyDispatcharr,
+  };
 
   /// Cloud sync's view of the setup (`SyncData`, cloud_sync.dart): the
   /// [exportForTransfer] form, minus [_syncSkipExact], and without the
@@ -5165,7 +5422,12 @@ class StorageService {
     for (final key in keys) {
       await _prefs.remove(key);
     }
+    onViewerDeleted?.call(viewerId);
   }
+
+  /// A profile's own data went ([deleteViewerData]): what is kept for it
+  /// outside the settings goes too (V-Musik's downloaded songs).
+  static void Function(String viewerId)? onViewerDeleted;
 }
 
 extension _Let<T> on T {

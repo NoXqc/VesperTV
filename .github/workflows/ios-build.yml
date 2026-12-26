@@ -21,6 +21,10 @@ on:
         description: Sign and upload to TestFlight
         type: boolean
         default: false
+      paywall:
+        description: Ask for the subscription (off, the App Store version is free)
+        type: boolean
+        default: false
   push:
     branches: [main, claude/appstore-build]
 
@@ -133,22 +137,26 @@ jobs:
                 -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           # Flutter's generated settings + pod install, without building.
           # VESPER_PAYWALL: the subscription (lib/services/app_purchase.dart),
-          # only in the TestFlight / App Store archive, never the sideloaded .ipa.
+          # only with "paywall" ticked: the App Store version is free since
+          # 2026-12-26 (dev-notes/apple-purchase.md).
           # The define reaches the archive's Flutter build through
           # Generated.xcconfig (DART_DEFINES).
-          flutter build ios --release --config-only --no-codesign --dart-define=VESPER_APPSTORE=true --dart-define=VESPER_PAYWALL=true 2>&1 | tee build-ios.log
+          flutter build ios --release --config-only --no-codesign --dart-define=VESPER_APPSTORE=true ${{ inputs.paywall && '--dart-define=VESPER_PAYWALL=true' || '' }} 2>&1 | tee build-ios.log
           # Archived UNSIGNED, like the Apple TV build (tvos-build.yml): an
           # automatically signed archive made an Apple Development
           # certificate on this throwaway runner every run, and the account
           # hit Apple's certificate limit (TestFlight 969, 2026-11-23). The
           # export signs for App Store Connect through the API key (cloud
           # signing): no certificate here.
+          # The payment code in Swift, only for a build that asks (VesperPurchase).
+          paid=()
+          [ "${{ inputs.paywall }}" = "true" ] && paid=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) VESPER_PAYWALL')
           xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/VesperTV.xcarchive" \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            "${auth[@]}" archive 2>&1 | tee -a build-ios.log
+            ${paid[@]+"${paid[@]}"} "${auth[@]}" archive 2>&1 | tee -a build-ios.log
           [ -d "$RUNNER_TEMP/VesperTV.xcarchive" ] || { tail -60 build-ios.log; exit 1; }
           # Entitlements live in the code signature, so an unsigned archive
           # has none: sign it ad hoc with ios/Runner/Runner.entitlements
@@ -156,7 +164,7 @@ jobs:
           app="$RUNNER_TEMP/VesperTV.xcarchive/Products/Applications/Runner.app"
           # What App Review reads: nothing naming torrent / debrid / add-on
           # services (Guideline 2.5.19), or no upload.
-          python3 tools/appstore/check_binary.py "$app" || exit 1
+          VESPER_PAYWALL="${{ inputs.paywall }}" python3 tools/appstore/check_binary.py "$app" || exit 1
           find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) \
             -exec codesign --force --sign - --timestamp=none {} \;
           for appex in "$app"/PlugIns/*.appex; do

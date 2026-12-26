@@ -85,6 +85,30 @@ class AssistHostHooks {
   final Future<String> Function() collectLog;
 }
 
+/// A session the sync's mother ship asked for (services/manage/): no code
+/// to read out, no check number. Only the holder of [helperKey] gets in.
+class AssistManagedRequest {
+  const AssistManagedRequest({
+    required this.name,
+    required this.helperKey,
+    required this.ask,
+    this.grant,
+  });
+
+  /// The mother ship's name ("Dom's box").
+  final String name;
+  final List<int> helperKey;
+
+  /// The question on this screen, once the mother ship is in the session:
+  /// true = yes, false = no, null = no answer. Null when someone here
+  /// already said yes to it.
+  final Future<bool?> Function()? ask;
+
+  /// Made and saved when [ask] is answered yes: the mother ship's permission
+  /// from then on, sent to it in the sealed session.
+  final Future<String> Function()? grant;
+}
+
 class AssistHost extends ChangeNotifier {
   AssistHost._({AssistRelay? relay}) : _relay = relay ?? AssistRelay();
 
@@ -121,6 +145,11 @@ class AssistHost extends ChangeNotifier {
   /// The helper's name ("Dom's phone") and the check number.
   String? helperName;
   String? checkNumber;
+
+  /// Set while the session is one the mother ship asked for.
+  AssistManagedRequest? _managed;
+  bool get managed => _managed != null;
+  Timer? _joinTimer;
 
   AssistKeys? _keys;
   AssistSeal? _seal;
@@ -160,15 +189,44 @@ class AssistHost extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Opens a session and gets a code.
-  Future<void> start() async {
-    if (_state == AssistHostState.opening ||
-        _state == AssistHostState.waiting ||
-        _state == AssistHostState.asking ||
-        _state == AssistHostState.active) {
-      return;
+  bool get _inSession =>
+      _state == AssistHostState.opening ||
+      _state == AssistHostState.waiting ||
+      _state == AssistHostState.asking ||
+      _state == AssistHostState.active;
+
+  /// How long the mother ship has to come in once its session is open.
+  @visibleForTesting
+  static const managedJoinTime = Duration(seconds: 60);
+
+  /// Opens a session for the mother ship. Its code and this side's key go
+  /// back in the sealed answer; null = a session is already on, or the
+  /// relay didn't answer.
+  Future<({String code, List<int> publicKey})?> startManaged(
+      AssistManagedRequest request) async {
+    if (_inSession) return null;
+    await start(request);
+    final opened = code, keys = _keys;
+    if (_state != AssistHostState.waiting ||
+        !identical(_managed, request) ||
+        opened == null ||
+        keys == null) {
+      return null;
     }
+    final gen = _generation;
+    _joinTimer = Timer(managedJoinTime, () {
+      if (gen == _generation && _state == AssistHostState.waiting) {
+        unawaited(stop(AssistHostEnd.timedOut));
+      }
+    });
+    return (code: opened, publicKey: keys.publicKey);
+  }
+
+  /// Opens a session and gets a code.
+  Future<void> start([AssistManagedRequest? managed]) async {
+    if (_inSession) return;
     final gen = ++_generation;
+    _managed = managed;
     code = helperName = checkNumber = null;
     endReason = null;
     _seal = null;
@@ -214,6 +272,13 @@ class AssistHost extends ChangeNotifier {
           if (m.isEmpty) {
             // someone joined: their key rides along
             final pk = r.peerPublicKey;
+            final wanted = _managed?.helperKey;
+            if (pk != null && wanted != null && !listEquals(pk, wanted)) {
+              // Someone else typed this session's code: nobody was given it.
+              debugPrint('Assist: not the mother ship, session closed');
+              await stop(AssistHostEnd.denied);
+              return;
+            }
             if (pk != null && _seal == null) {
               final seal = await _keys!.shared(_sid!, pk);
               if (gen != _generation) return;
@@ -248,6 +313,16 @@ class AssistHost extends ChangeNotifier {
         helperName = (name == null || name.isEmpty)
             ? null
             : (name.length > 40 ? name.substring(0, 40) : name);
+        final request = _managed;
+        if (request != null) {
+          _joinTimer?.cancel();
+          helperName = request.name;
+          _set(AssistHostState.asking);
+          // Not awaited: the poll goes on, so the mother ship leaving takes
+          // the question down.
+          unawaited(_askManaged(request, gen));
+          return;
+        }
         debugPrint('Assist: a helper joined, asking the viewer');
         _set(AssistHostState.asking);
       case 'key':
@@ -294,8 +369,28 @@ class AssistHost extends ChangeNotifier {
     }
   }
 
-  /// Mom pressed OK on "Let ... help you?".
-  Future<void> accept() async {
+  Future<void> _askManaged(AssistManagedRequest request, int gen) async {
+    final ask = request.ask;
+    if (ask == null) {
+      debugPrint('Assist: the mother ship, allowed here before');
+      return accept();
+    }
+    debugPrint('Assist: the mother ship joined, asking the viewer');
+    bool? yes;
+    try {
+      yes = await ask();
+    } catch (e) {
+      debugPrint('Assist: the question failed (${e.runtimeType})');
+    }
+    if (gen != _generation || _state != AssistHostState.asking) return;
+    if (yes == null) return stop(AssistHostEnd.timedOut);
+    if (!yes) return deny();
+    return accept(await request.grant?.call());
+  }
+
+  /// Mom pressed OK on "Let ... help you?". [grant]: the mother ship's
+  /// permission, for its next times.
+  Future<void> accept([String? grant]) async {
     // Once: the Homatics sends a late OK repeat ~420 ms after a press, and
     // a second run here would add a second key handler, lifecycle listener
     // and capture timer that the end never removes.
@@ -311,7 +406,12 @@ class AssistHost extends ChangeNotifier {
       } catch (_) {}
       if (gen != _generation) return;
       try {
-        await _sendJson({'t': 'hello', 'name': name, 'check': checkNumber});
+        await _sendJson({
+          't': 'hello',
+          'name': name,
+          'check': checkNumber,
+          if (grant != null) 'grant': grant,
+        });
       } on AssistRelayException catch (_) {
         if (gen == _generation) _finish(AssistHostEnd.network);
         return;
@@ -375,6 +475,9 @@ class AssistHost extends ChangeNotifier {
       return;
     }
     _generation++;
+    _managed = null;
+    _joinTimer?.cancel();
+    _joinTimer = null;
     _captureTimer?.cancel();
     _captureTimer = null;
     HardwareKeyboard.instance.removeHandler(_onMomKey);

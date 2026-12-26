@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/app_store.dart';
 import '../storage_service.dart';
+import 'music_downloads.dart';
 import 'music_home.dart';
 import 'music_library.dart';
 import 'music_models.dart';
@@ -71,7 +72,8 @@ class MusicCarSongId {
 /// MusicService (MusicCar.kt) is a media library for the car; its questions
 /// come here on `vespertv/music_car`:
 /// - `children` (a list's id): the car's tabs (Quick picks, Liked songs,
-///   Playlists, Recent) and each one's songs or lists;
+///   Playlists, Recent) and each one's songs or lists; the songs kept on the
+///   phone are the first of Playlists;
 /// - `search` (the words): songs for the car's search;
 /// - `play` ({id, query}): a song picked in a list (played the way V-Musik
 ///   plays it there) or "play X" by voice;
@@ -105,6 +107,7 @@ class MusicCar {
   /// The car's tabs.
   static const quick = 'quick', liked = 'liked', lists = 'lists';
   static const recent = 'recent', search = 'search', root = 'root';
+  static const downloaded = 'downloaded';
 
   final MusicPlayer _player;
   final MusicLibrary? Function() _library;
@@ -201,6 +204,10 @@ class MusicCar {
           return _songs(recent, tr('Recent'), _recent());
         case lists:
           return await _playlists();
+        case downloaded:
+          await MusicDownloads.instance?.ready;
+          return _songs(downloaded, tr('Downloaded'),
+              MusicPlayer.saved?.tracks ?? const <MusicTrack>[]);
       }
       if (parentId.startsWith('p|')) {
         final id = parentId.substring(2);
@@ -293,6 +300,13 @@ class MusicCar {
       if (out.length < maxRows && ids.add(item.id)) out.add(item);
     }
 
+    await MusicDownloads.instance?.ready;
+    final kept = MusicPlayer.saved?.tracks ?? const <MusicTrack>[];
+    if (kept.isNotEmpty) {
+      add(MusicCarItem(downloaded, tr('Downloaded'),
+          subtitle: trPlural(kept.length, '{n} song', '{n} songs'),
+          art: kept.first.thumbnailAt(300)));
+    }
     for (final list in lib?.playlists ?? const <MusicPlaylist>[]) {
       final songs = lib!.tracksOf(list.id);
       add(MusicCarItem('p|${list.id}', list.name,
@@ -469,6 +483,10 @@ void musicCarMain() {
         .any((p) => p.id == storage.getActiveViewerId() && p.isRestricted);
     MusicPlayer.storageHook = storage;
     MusicSound.instance.load();
+    // The songs kept on the phone: played here, kept by the app.
+    final kept = MusicDownloads(viewer: storage.getActiveViewerId);
+    MusicPlayer.saved = MusicDownloads.instance = kept;
+    unawaited(kept.load(readOnly: true));
     // The account's own Home and playlists in the car's lists.
     await YtmAccounts.instance.load();
     await MusicCar.attach();

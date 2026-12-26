@@ -23,6 +23,7 @@ import 'silo_api.dart';
 import 'storage_service.dart';
 import 'stream_resolver.dart';
 import 'tracker_api.dart';
+import 'manage/managing.dart';
 
 /// One row of the Archive browse: a source's catalog and its titles, or
 /// (with [searchQuery]) that catalog's results for a search.
@@ -1609,6 +1610,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
       ];
 
   Future<void> _rememberSearch(ArchiveType type, String query) async {
+    if (Managing.on) return;
     final lower = query.toLowerCase();
     final list = [
       query,
@@ -1765,6 +1767,8 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
   Future<void> recordWatched(ArchiveSource source, ArchiveMeta meta,
       {ArchiveVideo? episode}) async {
     registerIdentity(source, meta, episode: episode);
+    // Another person's history (Manage).
+    if (Managing.on) return;
     final entries = [
       {
         'src': source.manifestUrl,

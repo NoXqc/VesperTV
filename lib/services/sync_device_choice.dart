@@ -19,6 +19,7 @@ class SyncDeviceChoice {
     this.profilesHidden,
     this.offFor = const {},
     this.locked = false,
+    this.managedAt = 0,
     this.by = '',
     this.at = 0,
   });
@@ -49,6 +50,10 @@ class SyncDeviceChoice {
   /// The mother ship locked it: the device itself can't change it.
   final bool locked;
 
+  /// When the mother ship last changed its profiles' settings with Manage
+  /// (ms, the mother ship's clock; compared with itself only).
+  final int managedAt;
+
   /// Slot of the device that wrote it, and when (ms).
   final String by;
   final int at;
@@ -59,6 +64,7 @@ class SyncDeviceChoice {
     Set<String>? profilesHidden,
     Map<String, Set<SyncPart>>? offFor,
     bool? locked,
+    int? managedAt,
     required String by,
     required int at,
   }) =>
@@ -68,6 +74,7 @@ class SyncDeviceChoice {
         profilesHidden: profilesHidden ?? this.profilesHidden,
         offFor: offFor ?? this.offFor,
         locked: locked ?? this.locked,
+        managedAt: managedAt ?? this.managedAt,
         by: by,
         at: at,
       );
@@ -90,6 +97,7 @@ class SyncDeviceChoice {
                 ],
           },
         if (locked) 'locked': true,
+        if (managedAt > 0) 'managed': managedAt,
         'by': by,
         'at': at,
       });
@@ -127,6 +135,7 @@ class SyncDeviceChoice {
               }
             : const {},
         locked: m['locked'] == true,
+        managedAt: m['managed'] is num ? (m['managed'] as num).toInt() : 0,
         by: m['by'] is String ? m['by'] as String : '',
         at: m['at'] is num ? (m['at'] as num).toInt() : 0,
       );

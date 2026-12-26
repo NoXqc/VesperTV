@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../utils/app_store.dart';
+import '../../services/music/music_downloads.dart';
 import '../../services/music/music_server_catalog.dart';
 import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
@@ -18,6 +19,7 @@ import '../../services/music/music_player.dart';
 import '../../utils/desktop_platform.dart';
 import '../../widgets/desktop_row_scroller.dart';
 import '../../widgets/hold_to_activate.dart';
+import 'music_downloads_ui.dart';
 
 /// V-Musik's look (owner's Square screenshots, 2026-12-04): black, big
 /// titles, square artwork with soft corners, the app's gold for focus.
@@ -74,19 +76,25 @@ class MusicArt extends StatelessWidget {
       child: Icon(icon, color: Colors.white24, size: size * 0.4),
     );
     final link = url;
+    final px = (size * dpr).round();
+    // Kept with a downloaded song (544 px): the picture itself, or, for a
+    // larger one, what shows until that comes or when there is no internet.
+    final kept = musicKeptCover(link, size: size, cacheWidth: px);
     final image = link == null
         ? placeholder
-        : CachedNetworkImage(
+        : kept != null && px <= 600
+            ? kept
+            : CachedNetworkImage(
             // Their own cache: V-Musik settings > Storage measures / clears it.
             cacheManager: MusicCovers.cache,
-            imageUrl: _sized(link, (size * dpr).round()),
+            imageUrl: _sized(link, px),
             width: size,
             height: size,
             fit: BoxFit.cover,
-            memCacheWidth: (size * dpr).round(),
+            memCacheWidth: px,
             fadeInDuration: const Duration(milliseconds: 150),
-            placeholder: (_, __) => placeholder,
-            errorWidget: (_, __, ___) => placeholder,
+            placeholder: (_, __) => kept ?? placeholder,
+            errorWidget: (_, __, ___) => kept ?? placeholder,
           );
     return round
         ? ClipOval(child: image)
@@ -536,6 +544,8 @@ class SongRow extends StatelessWidget {
                   ],
                 ),
               ),
+              if (MusicDownloads.instance != null)
+                MusicKeptMark(song.videoId, key: ValueKey(song.videoId)),
               if (trailing != null)
                 trailing!
               else if (song.duration case final d?)
@@ -934,13 +944,19 @@ class MusicEmpty extends StatelessWidget {
       required this.text,
       this.action,
       this.onAction,
-      this.focusNode});
+      this.focusNode,
+      this.other,
+      this.onOther});
 
   final IconData icon;
   final String text;
   final String? action;
   final VoidCallback? onAction;
   final FocusNode? focusNode;
+
+  /// A second way out, under [action].
+  final String? other;
+  final VoidCallback? onOther;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -959,6 +975,10 @@ class MusicEmpty extends StatelessWidget {
                   focusNode: focusNode,
                   onPressed: onAction,
                   child: Text(action!)),
+            ],
+            if (other != null && onOther != null) ...[
+              const SizedBox(height: 8),
+              TextButton(onPressed: onOther, child: Text(other!)),
             ],
           ],
         ),

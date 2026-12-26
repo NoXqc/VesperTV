@@ -142,6 +142,11 @@ class PlayOnTv extends ChangeNotifier {
     return 'http://$host:$port$kPhoneSetupPagePath#${key.fragment}';
   }
 
+  /// The sync's mother ship may see and control this TV without a code
+  /// (services/manage/manage_host.dart, set by the app where Remote
+  /// assistance can press buttons); null = not here.
+  Future<PlayOnTvAnswer> Function(PlayOnTvMessage message)? manageHost;
+
   /// This device's name as phones see it.
   String get name => _name.isEmpty ? (isDesktop ? 'Computer' : 'TV') : _name;
 
@@ -291,10 +296,16 @@ class PlayOnTv extends ChangeNotifier {
         for (final a in await _profileAccesses())
           if (a.viewer == _storage?.getActiveViewerId()) a,
       ],
+      doorbell: () async => enabled ? await _sync?.doorbell() : null,
       viewerOnScreen: (viewer) => _storage?.getActiveViewerId() == viewer,
       onOtherProfile: (phone, viewer) =>
           onOtherProfile?.call(phone, _profileName(viewer)),
       handler: (message, {required via}) async {
+        if (message.item.kind == PlayOnTvKind.manage) {
+          return await manageHost?.call(message) ??
+              const PlayOnTvAnswer(PlayOnTvResult.failed);
+        }
+        if (message.item.kind == PlayOnTvKind.sync) return _syncTold();
         final h = handler;
         if (h == null) return const PlayOnTvAnswer(PlayOnTvResult.failed);
         return h(message, via: via);
@@ -364,12 +375,25 @@ class PlayOnTv extends ChangeNotifier {
 
   void _syncChanged() => _receiver?.syncChanged();
 
+  /// A device of this sync just sent settings (Manage): taken now.
+  Future<PlayOnTvAnswer> _syncTold() async {
+    final sync = _sync;
+    if (sync == null || !await sync.syncFresh()) {
+      return const PlayOnTvAnswer(PlayOnTvResult.failed);
+    }
+    return PlayOnTvAnswer(sync.restartNeeded
+        ? PlayOnTvResult.syncedlater
+        : PlayOnTvResult.synced);
+  }
+
   /// Music only where V-Musik is, and only while its tab is shown.
   List<String> _features() => [
         if (enabled &&
             playOnTvMusicHere(hidden: _storage?.getHideMusic() ?? false))
           kPlayOnTvMusicFeature,
         if (enabled && remoteHere && remoteHost != null) kRemoteFeature,
+        if (enabled && manageHost != null) kManageFeature,
+        if (enabled) ...[kSyncNowFeature, kDoorbellPlayFeature],
         if (photos?.taking ?? false) kFamilyPhotosFeature,
       ];
 
@@ -468,6 +492,8 @@ class PlayOnTv extends ChangeNotifier {
         profileAccesses: _profileAccesses,
         syncedDevicesOn: (access) async =>
             _devicesOf(await _sync!.playOnTvDevicesOn(access)),
+        doorbell: () async => await _sync?.doorbell(),
+        doorbellOpen: () async => await _sync?.doorbellOpen() ?? const {},
         appHeaders: kRelayAppHeaders,
       );
 

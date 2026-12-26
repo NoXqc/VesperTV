@@ -64,7 +64,7 @@ abstract interface class PlayOnTvPhotos {
 ///   Wi-Fi messages, and
 /// - holds one long-poll on the relay for its own place on the sync (when
 ///   the sync lives on VesperTV's relay): messages from the sync's phones
-///   anywhere.
+///   anywhere. A sync on the viewer's own server has the [doorbell] instead.
 ///
 /// [stop] closes all three (the app going to the background): nothing runs
 /// while idle but that one poll, no timers.
@@ -77,6 +77,7 @@ class PlayOnTvReceiver {
     required this.trust,
     required this.syncAccess,
     this.profileAccesses = _noAccesses,
+    this.doorbell,
     this.viewerOnScreen = _anyViewer,
     this.onOtherProfile,
     required this.handler,
@@ -113,6 +114,11 @@ class PlayOnTvReceiver {
   /// relay poll beside the household's; a change (another profile) is
   /// picked up at the next poll of any sync, a sync gone ends its poll.
   final Future<List<PlayOnTvSyncAccess>> Function() profileAccesses;
+
+  /// Where the household's devices ring while its sync lives on the
+  /// viewer's own server ([PlayOnTvSyncAccess.doorbell]): one more poll.
+  /// Null (or no access) = none.
+  final Future<PlayOnTvSyncAccess?> Function()? doorbell;
 
   /// Whether [viewer] is the profile on screen now: what comes through a
   /// profile's own sync plays only for that profile (never switches the
@@ -656,7 +662,17 @@ class PlayOnTvReceiver {
 
   Future<PlayOnTvAnswer> _play(PlayOnTvMessage message,
       {required String via, required String trust, String? viewer}) async {
-    if (!ready()) return _notReady(message.fromName);
+    if (message.item.kind.household) {
+      // Only a device of this household's own sync: never an allowed phone,
+      // nor a profile shared from another home. Before [ready]: Who's
+      // watching? is a page the mother ship may be needed on.
+      if (trust != 'sync' || viewer != null) {
+        log('PlayOnTv: ${message.item.kind.name} refused (not this household\'s sync)');
+        return const PlayOnTvAnswer(PlayOnTvResult.refused);
+      }
+    } else if (!ready()) {
+      return _notReady(message.fromName);
+    }
     if (viewer != null && !viewerOnScreen(viewer)) {
       log('PlayOnTv: through a profile\'s sync, another profile on screen');
       final now = DateTime.now();
@@ -709,10 +725,15 @@ class PlayOnTvReceiver {
     } catch (_) {
       profiles = const [];
     }
+    PlayOnTvSyncAccess? bell;
+    try {
+      bell = await doorbell?.call();
+    } catch (_) {}
     return [
       if (home != null) home,
       for (final p in profiles)
         if (p.syncId != home?.syncId) p,
+      if (bell != null) bell,
     ];
   }
 
@@ -720,7 +741,7 @@ class PlayOnTvReceiver {
   /// refuses it or the receiver stops.
   Future<void> _poll(int gen, String syncId) async {
     _polls[syncId] = gen;
-    var failures = 0;
+    var failures = 0, placed = false, told = false;
     try {
       while (_running && gen == _generation && _polls[syncId] == gen) {
         final access =
@@ -736,9 +757,13 @@ class PlayOnTvReceiver {
           // A message taken just before a restart is still played.
           if (!_running) return;
           if (res.statusCode == 200 || res.statusCode == 204) {
-            if (_relayIdle != null || failures > 0) {
+            // The doorbell once in any case: Send log shows it is up.
+            if (_relayIdle != null ||
+                failures > 0 ||
+                (access.doorbell && !told)) {
+              told = true;
               log('PlayOnTv: listening through the '
-                  '${access.viewer == null ? 'sync' : 'profile\'s sync'}');
+                  '${access.doorbell ? 'doorbell' : access.viewer == null ? 'sync' : 'profile\'s sync'}');
             }
             _relayIdle = null;
           }
@@ -754,6 +779,11 @@ class PlayOnTvReceiver {
           } else if (res.statusCode == 403 ||
               res.statusCode == 404 ||
               res.statusCode == 410) {
+            // No place on the doorbell yet (or it lapsed): takes one.
+            if (access.doorbell && !placed && await access.takePlace!()) {
+              placed = true;
+              continue;
+            }
             // Not a place of this sync (yet): the next sync, or a change of
             // sync, starts it again (syncChanged).
             _idle('the relay refused the poll (${res.statusCode})');

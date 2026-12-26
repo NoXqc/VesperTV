@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/widgets.dart'
     show AppLifecycleListener, AppLifecycleState, StringCharacters;
+import 'package:http/http.dart' show Client;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -14,7 +15,7 @@ import '../l10n/l10n.dart';
 import '../models/playlist_profile.dart';
 import '../models/viewer_profile.dart';
 import 'cloud_sync.dart';
-import 'profile_keys.dart' show profileKeyOwner;
+import 'profile_keys.dart' show isProfileKeyBase, profileKeyOwner;
 import 'profile_sync.dart';
 import 'cloud_transfer.dart'
     show CloudTransfer, VaultKeys, downloadCloudTransfer, uploadCloudTransfer;
@@ -32,7 +33,7 @@ import 'storage_service.dart';
 import 'sync_device_choice.dart';
 import 'sync_parts.dart';
 import 'sync_merge.dart'
-    show SyncSnapshot, keepSyncListWhenMissing, syncViewerIds;
+    show SyncSnapshot, keepSyncListWhenMissing, syncKeyLabel, syncViewerIds;
 import 'tuliprox.dart' show Tuliprox;
 
 /// A playlist's server login: Xtream's, or an M3U link's `username` /
@@ -209,6 +210,13 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
       : _store = store,
         _profileStore = profileStore {
     AppLog.syncSection = diagnostics;
+    try {
+      final own = _storage.getSyncOwnSlot();
+      _managedAtLaunch =
+          own == null ? 0 : _storage.getSyncDeviceChoice(own)?.managedAt ?? 0;
+    } catch (_) {
+      // A test's storage not opened yet.
+    }
     SyncServer.authFor ??= _tuliproxAuth;
     SyncServer.rootFor ??= _tuliproxRoot;
   }
@@ -254,9 +262,15 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   bool get syncing => _syncing;
 
   /// Settings from other devices waiting for the next launch (playlists,
-  /// Media Hub sources...): the Sync screen offers Restart now.
-  bool _restartNeeded = false;
-  bool get restartNeeded => _restartNeeded;
+  /// profiles...): the Sync screen offers Restart now.
+  Set<String> _waiting = const {};
+  bool get restartNeeded => _waiting.isNotEmpty;
+
+  /// What waits, by part, for the Sync page to name; null = the household's
+  /// profiles.
+  Set<SyncPart?> get waitingParts => {
+        for (final k in _waiting) syncPartOf(k),
+      };
 
   /// The last sync's error, cleared by the next success.
   TransferException? _lastError;
@@ -352,7 +366,14 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   /// changed (its Wi-Fi address), one light sync takes it to the relay now
   /// instead of at the next 5-minute sync (a 304 when nothing else changed).
   Future<void> refreshPlayOnTvLabel() async {
-    if (_syncing) return;
+    if (_syncing) {
+      // The launch sync, nearly always: it set off with the label from
+      // before the TV listened. Skipped here, the TV had no address on the
+      // list until its next sync (owner's Homatics, 2026-12-26: See and
+      // control said "isn't open" for minutes).
+      _labelAfterSync = true;
+      return;
+    }
     // The household's sync and every profile sync this device is on (a
     // phone on a profile's sync looks for TVs there too).
     final engines = [
@@ -369,11 +390,85 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
     }
   }
 
+  bool _labelAfterSync = false;
+
+  ({List<int> secret, VaultKeys vault})? _bell;
+
+  /// The household's doorbell ([PlayOnTvSyncAccess.doorbell]): only while
+  /// the sync lives on the viewer's own server, which passes no messages on.
+  Future<PlayOnTvSyncAccess?> doorbell({Client? client}) async {
+    final access = await playOnTvAccess();
+    if (access == null || access.relayRoot != null) return null;
+    final secret = _playKeys!.secret;
+    var bell = _bell;
+    if (bell == null || !listEquals(bell.secret, secret)) {
+      bell = _bell = (
+        secret: secret,
+        vault: await VaultKeys.fromMaster(
+            await PlayOnTvSyncKeys.doorbellSecret(secret)),
+      );
+    }
+    final vault = bell.vault;
+    return PlayOnTvSyncAccess(
+        syncId: vault.id,
+        token: vault.token,
+        deviceId: access.deviceId,
+        keys: access.keys,
+        relayRoot: SyncServer.relayRoot,
+        takePlace: () =>
+            takeDoorbellPlace(vault, access.deviceId, client: client));
+  }
+
+  /// The devices listening at the doorbell now, by their place on the sync
+  /// (the same there). Empty when nobody rang or listened there yet.
+  Future<Set<String>> doorbellOpen({Client? client}) async {
+    final bell = await doorbell(client: client);
+    final vault = _bell?.vault;
+    if (bell == null || vault == null) return const {};
+    final c = SyncClient(vault, deviceId: bell.deviceId, client: client);
+    try {
+      return {
+        for (final d in (await c.devices()).devices)
+          if (d.playOnline) d.id
+      };
+    } catch (e) {
+      debugPrint('PlayOnTv: the doorbell isn\'t there (${e.runtimeType})');
+      return const {};
+    } finally {
+      if (client == null) c.close();
+    }
+  }
+
+  /// A place for [deviceId] on the doorbell [vault], made first when nobody
+  /// has yet: an empty sync, never read or written again. A place lapses
+  /// after 30 days without this, the doorbell after 3 months.
+  @visibleForTesting
+  static Future<bool> takeDoorbellPlace(VaultKeys vault, String deviceId,
+      {Client? client}) async {
+    final c = SyncClient(vault, deviceId: deviceId, client: client);
+    try {
+      if ((await c.fetch()).version == 0) {
+        try {
+          await c.put(SyncSnapshot.empty, 0);
+        } on SyncConflict {
+          // Another device made it just now.
+          await c.fetch();
+        }
+      }
+      return true;
+    } catch (e) {
+      debugPrint('PlayOnTv: no place on the doorbell (${e.runtimeType})');
+      return false;
+    } finally {
+      if (client == null) c.close();
+    }
+  }
+
   ({List<int> secret, PlayOnTvSyncKeys keys, VaultKeys vault})? _playKeys;
 
   /// Play on TV's keys of each profile sync, by its secret.
-  final Map<String, ({PlayOnTvSyncKeys keys, VaultKeys vault})> _profilePlayKeys =
-      {};
+  final Map<String, ({PlayOnTvSyncKeys keys, VaultKeys vault})>
+      _profilePlayKeys = {};
 
   /// Play on TV through every sync this device is on: the household's
   /// ([playOnTvAccess], first) and each profile sync it has joined, its own
@@ -862,10 +957,9 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
     return now;
   }
 
-  Future<void> _writeChoice(
-      String slot,
-      SyncDeviceChoice Function(SyncDeviceChoice c, String by, int at)
-          change) async {
+  Future<void> _writeChoice(String slot,
+      SyncDeviceChoice Function(SyncDeviceChoice c, String by, int at) change,
+      {bool send = true}) async {
     final own = ownSlot;
     if (own == null) return;
     final next = change(
@@ -876,7 +970,7 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
       await _followOwnChoice(engine);
     }
     notifyListeners();
-    if (_status == SyncStatus.on) unawaited(syncNow());
+    if (send && _status == SyncStatus.on) unawaited(syncNow());
   }
 
   /// What [slot] keeps to itself ([canEdit] first). On this device, a part
@@ -1131,9 +1225,79 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
     _refusal = null;
     _movedBack = null;
     _lastSync = null;
-    _restartNeeded = false;
+    _waiting = const {};
     _lastError = null;
     notifyListeners();
+  }
+
+  /// Whether a sync may write [key] while VesperTV runs: what the services
+  /// read again, or a setting of a profile that isn't in use here (nothing
+  /// loaded holds an older copy of it, and switching to that profile reads
+  /// it). The rest waits for the next start.
+  bool _appliesNow(String key) {
+    if (_writesNow(key)) return true;
+    final owner = profileKeyOwner(key);
+    return owner != null && owner != _storage.getActiveViewerId();
+  }
+
+  bool _writesNow(String key) =>
+      !_appLoaded || _isFileKey(key) || StorageService.isLiveSyncKey(key);
+
+  /// Manage (services/manage/managing.dart): [viewerId]'s settings as the
+  /// other devices have them, before that profile opens here.
+  Future<void> freshenProfile(String viewerId) async {
+    if (!_anySync || viewerId == _storage.getActiveViewerId()) return;
+    await syncNow();
+  }
+
+  /// Manage: the mother ship changed settings for the devices at [slots].
+  /// Leaving VesperTV there closes it when some of them wait for a start
+  /// ([startFreshDue]). Goes with the next sync, the caller's.
+  Future<void> noteManaged(Iterable<String> slots) async {
+    for (final slot in slots) {
+      await _writeChoice(
+          slot, (c, by, at) => c.copyWith(managedAt: at, by: by, at: at),
+          send: false);
+    }
+  }
+
+  /// Manage is on here: a change goes up within seconds, not minutes, and
+  /// [onSent] hears of each time one did.
+  void Function()? get onSent => _onSent;
+  void Function()? _onSent;
+  set onSent(void Function()? told) {
+    _onSent = told;
+    // One waiting its two minutes: sooner, with the next change.
+    _changeTimer?.cancel();
+    _changeTimer = null;
+    if (told == null) noteLocalChange();
+  }
+
+  /// This sync, or one of its profiles', sent something.
+  bool _sent = false;
+
+  /// One sync that sets off after now: a running one may have read the
+  /// settings, or the server, before what this one is for. False when it
+  /// didn't go through.
+  Future<bool> syncFresh() async {
+    for (var i = 0; _syncing && i < 100; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    await syncNow();
+    return lastError == null && serverProblem == null;
+  }
+
+  int? _managedAtLaunch;
+
+  /// The mother ship managed this device since this start, and some of it
+  /// is held for the next one: Back out of VesperTV then ends it instead
+  /// of keeping it ready in the background (AppExit.warm), so the next
+  /// opening has the changes.
+  bool get startFreshDue {
+    final own = ownSlot;
+    return restartNeeded &&
+        own != null &&
+        choiceOf(own).managedAt > (_managedAtLaunch ?? 0);
   }
 
   /// One sync now. Returns how many settings changed here from other
@@ -1146,16 +1310,15 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
     // TV's own sync off (or refused): the household round didn't run them.
     if (_status != SyncStatus.on && _storage.getGuestProfileIds().isNotEmpty) {
       pulled += await _syncProfiles(
-          pushLocal: pushLocal,
-          guestsOnly: true,
-          applyNow: (key) =>
-              !_appLoaded ||
-              _isFileKey(key) ||
-              StorageService.isLiveSyncKey(key));
+          pushLocal: pushLocal, guestsOnly: true, applyNow: _appliesNow);
     }
     if (_sendAfterSync) {
       _sendAfterSync = false;
       unawaited(_sendUnsent());
+    }
+    if (_sent) {
+      _sent = false;
+      _onSent?.call();
     }
     return pulled;
   }
@@ -1285,6 +1448,9 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
     return 0;
   }
 
+  /// The last [_waiting] in the Send log (said once, not every 5 minutes).
+  Set<String> _waitingSaid = const {};
+
   /// One sync where the sync lives now; null when not syncing or on error
   /// ([lastError], [serverProblem], [status]).
   Future<int?> _syncOnce({bool pushLocal = true}) async {
@@ -1299,20 +1465,21 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
       await _followOwnChoice(engine);
       // Checked per key when the merge decides, so a sync that started
       // before the services loaded still holds what they now own.
-      final result = await PerfDiagnostics.task(
-          'sync',
-          () => engine.sync(
-              pushLocal: pushLocal,
-              applyNow: (key) =>
-                  !_appLoaded ||
-                  _isFileKey(key) ||
-                  StorageService.isLiveSyncKey(key)));
+      final result = await PerfDiagnostics.task('sync',
+          () => engine.sync(pushLocal: pushLocal, applyNow: _appliesNow));
       _lastError = null;
       _refusal = null;
       _lastSync = DateTime.now();
       _refused = null;
       if (result == null) return null;
-      _restartNeeded = _appLoaded && result.deferred > 0;
+      if (result.pushed) _sent = true;
+      _waiting = _appLoaded ? result.waiting : const {};
+      if (_waiting.isNotEmpty && !setEquals(_waiting, _waitingSaid)) {
+        debugPrint('Sync: waiting for a restart: '
+            '${_waiting.take(12).map(syncKeyLabel).join(', ')}'
+            '${_waiting.length > 12 ? ' +${_waiting.length - 12} more' : ''}');
+      }
+      _waitingSaid = _waiting;
       debugPrint('Sync: ${result.pulled} in, ${result.deferred} held, '
           '${result.pushed ? 'pushed ${(result.bytes / 1024).round()} KB' : result.pushLater ? 'nothing new, own changes go up after launch' : 'nothing pushed'}'
           '${result.busy ? ', busy (retry later)' : ''}, '
@@ -1343,12 +1510,7 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
       // A profile this device put back went up with this round.
       _returning.clear();
       return result.pulled +
-          await _syncProfiles(
-              pushLocal: pushLocal,
-              applyNow: (key) =>
-                  !_appLoaded ||
-                  _isFileKey(key) ||
-                  StorageService.isLiveSyncKey(key));
+          await _syncProfiles(pushLocal: pushLocal, applyNow: _appliesNow);
     } on SyncRevoked {
       debugPrint('Sync: code was reset on another device');
       await engine.stop();
@@ -1397,6 +1559,11 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
     } finally {
       _syncing = false;
       notifyListeners();
+      if (_labelAfterSync) {
+        _labelAfterSync = false;
+        // After the round this one belongs to (syncNow runs one at a time).
+        Timer(Duration.zero, () => unawaited(refreshPlayOnTvLabel()));
+      }
     }
   }
 
@@ -1598,14 +1765,24 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
         await engine.takeSynced((k) => backOn.contains(syncPartOf(k)));
       }
       try {
-        final result =
-            await engine.sync(pushLocal: pushLocal, applyNow: applyNow);
+        final result = await engine.sync(
+            pushLocal: pushLocal,
+            applyNow: applyNow == null
+                ? null
+                // Its keys are named as Main's here, whoever is in use.
+                : (key) =>
+                    _writesNow(key) ||
+                    (id != _storage.getActiveViewerId() &&
+                        isProfileKeyBase(key)));
         _profileLastSync[id] = DateTime.now();
         _profileError.remove(id);
         if (result == null) continue;
+        if (result.pushed) _sent = true;
         pulled += result.pulled;
         // Its playlists or other settings wait for the next start.
-        if (_appLoaded && result.deferred > 0) _restartNeeded = true;
+        if (_appLoaded && result.waiting.isNotEmpty) {
+          _waiting = {..._waiting, ...result.waiting};
+        }
         if (result.pulled > 0 || result.pushed) {
           debugPrint('ProfileSync: ${_profileLabel(id)}: ${result.pulled} in, '
               '${result.deferred} held, '
@@ -2069,7 +2246,7 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
     out.writeln('Status: ${_status.name}, ${where(_server)}, last sync '
         '${age(_lastSync)}, error ${err(_lastError)}'
         '${_refusal == null ? '' : ', server refused (${_refusal!.problem.name})'}'
-        '${_restartNeeded ? ', restart asked' : ''}, this build knows '
+        '${restartNeeded ? ', restart asked for ${_waiting.take(8).map(syncKeyLabel).join(', ')}' : ''}, this build knows '
         'profile syncs');
     if (_status == SyncStatus.off) {
       final guests = _storage.getGuestProfileIds();
@@ -2208,6 +2385,9 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   /// Changes noticed by [noteLocalChange] go up at most this often (watch
   /// positions change every few seconds while playing).
   static const _changeEvery = Duration(minutes: 2);
+
+  /// While another person's profile is managed here ([onSent]).
+  static const _changeSoon = Duration(seconds: 30);
 
   bool _appLoaded = false;
 
@@ -2364,7 +2544,8 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
     final last = _lastAttempt;
     final wait = last == null
         ? const Duration(seconds: 10)
-        : _changeEvery - DateTime.now().difference(last);
+        : (_onSent == null ? _changeEvery : _changeSoon) -
+            DateTime.now().difference(last);
     _changeTimer =
         Timer(wait.isNegative ? const Duration(seconds: 10) : wait, () async {
       _changeTimer = null;

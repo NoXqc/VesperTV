@@ -5,11 +5,25 @@ import 'storage_service.dart';
 /// Stored per viewer profile, in follow order.
 class SportsFollows {
   SportsFollows.load(this._storage)
-      : _teams = [
-          for (final raw in _storage.getSportsFollowedTeams())
-            if (FollowedTeam.parse(raw) case final t?) t,
-        ],
+      : _teams = _savedTeams(_storage),
         _rows = {..._storage.getSportsTeamRows()};
+
+  static List<FollowedTeam> _savedTeams(StorageService storage) => [
+        for (final raw in storage.getSportsFollowedTeams())
+          if (FollowedTeam.parse(raw) case final t?) t,
+      ];
+
+  /// The saved lists again before a change: a page keeps this object for
+  /// hours (Sports Mode), and saving its older list took off a team another
+  /// device had added meanwhile, on every device in sync.
+  void _reload() {
+    _teams
+      ..clear()
+      ..addAll(_savedTeams(_storage));
+    _rows
+      ..clear()
+      ..addAll(_storage.getSportsTeamRows());
+  }
 
   final StorageService _storage;
   final List<FollowedTeam> _teams;
@@ -29,6 +43,7 @@ class SportsFollows {
       ];
 
   Future<void> setRow(FollowedTeam team, bool on) {
+    _reload();
     if (on == _rows.contains(team.key)) return Future.value();
     on ? _rows.add(team.key) : _rows.remove(team.key);
     return _storage.setSportsTeamRows([
@@ -48,6 +63,7 @@ class SportsFollows {
       isFollowed(g.league.id, g.home.id) || isFollowed(g.league.id, g.away.id);
 
   Future<void> follow(String leagueId, String teamId) {
+    _reload();
     final t = FollowedTeam(leagueId, teamId);
     if (_teams.contains(t)) return Future.value();
     _teams.add(t);
@@ -55,6 +71,7 @@ class SportsFollows {
   }
 
   Future<void> unfollow(String leagueId, String teamId) async {
+    _reload();
     final t = FollowedTeam(leagueId, teamId);
     _teams.remove(t);
     await _save();

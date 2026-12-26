@@ -58,6 +58,16 @@ WORDS = [
     ('spotify', re.compile(r'spotify', re.I)),
 ]
 
+# The App Store version is free (owner, 2026-12-26): its payment code must be
+# out of the build, not hidden in it (kPaywallCode, lib/services/
+# app_purchase.dart). A paid build sets VESPER_PAYWALL=true. Its storage key
+# (vesper_purchase_state) stays in the list of keys a transfer leaves out: a
+# name, no code.
+if os.environ.get('VESPER_PAYWALL', '').lower() != 'true':
+    WORDS.append(('payment', re.compile(
+        r'vespertv\.player\.(?:yearly|lifetime)|vespertv/purchase'
+        r'|PaywallScreen|MethodChannelPurchase', re.I)))
+
 # The trailers' own player (YouTube's embedded one, allowed on the App
 # Store): taken out of a string before it is read for "youtube" alone.
 TRAILER_CODE = re.compile(

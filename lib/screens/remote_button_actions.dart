@@ -166,7 +166,6 @@ class RemoteButtonActions {
   /// before the focus tree, so nothing else sees it.
   /// Hands [logical] to the focused widget and up its parents, as the
   /// remote's own key would reach them; true when one of them took it.
-  @visibleForTesting
   static bool sendMediaKey(
       LogicalKeyboardKey logical, PhysicalKeyboardKey physical) {
     final event = KeyDownEvent(

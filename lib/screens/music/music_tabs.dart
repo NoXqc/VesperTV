@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../utils/app_store.dart';
+import '../../services/music/music_downloads.dart';
 import '../../services/music/music_home.dart';
 import '../../services/music/music_library.dart';
 import '../../services/music/music_models.dart';
@@ -370,7 +371,14 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
           text: musicUnavailableText(),
           focusNode: retryNode,
           action: tr('Retry'),
-          onAction: () => unawaited(refresh()));
+          onAction: () => unawaited(refresh()),
+          // With data, the songs themselves stand above ([buildRows]).
+          other: data != null ||
+                  (MusicDownloads.instance?.tracks.isEmpty ?? true)
+              ? null
+              : tr('Downloaded songs'),
+          onOther: () =>
+              unawaited(openMusicLocal(context, MusicLocalKind.downloaded)));
     }
     return null;
   }
@@ -396,6 +404,11 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
         ? const <String>[]
         : [tr('My genres'), tr('Moods & genres')];
     final moods = musicChipItems(taste, data.moods);
+    // Nothing came from the service (a plane, a tunnel): what plays anyway
+    // stands first.
+    final kept = data.youtube.isEmpty && data.moods.isEmpty
+        ? MusicDownloads.instance?.tracks ?? const <MusicTrack>[]
+        : const <MusicTrack>[];
     return [
       // Phones: V-Musik's name and the account button (Square's top row).
       if (phone) header,
@@ -452,6 +465,8 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
                 style: const TextStyle(color: MusicStyle.muted, fontSize: 15)),
           )
         ),
+      if (kept.isNotEmpty)
+        grid('kept', tr('Downloaded songs'), kept, asList: true),
       if (data.quickPicks.isNotEmpty)
         grid('quick', tr('Quick picks'), data.quickPicks,
             kicker: data.picksFromTaste
@@ -701,10 +716,19 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
     YtmLibrary.instance.addListener(_changed);
     if (!kAppStoreBinary) SpotifyLibraryImport.instance.addListener(_changed);
     unawaited(YtmLibrary.instance.load());
+    MusicDownloads.instance?.addListener(_downloadsChanged);
+  }
+
+  int _downloaded = 0;
+
+  /// Only the card's count shows here.
+  void _downloadsChanged() {
+    if (MusicDownloads.instance?.songs.length != _downloaded) _changed();
   }
 
   @override
   void dispose() {
+    MusicDownloads.instance?.removeListener(_downloadsChanged);
     MusicLibrary.instance?.removeListener(_changed);
     YtmAccounts.instance.removeListener(_accountChanged);
     YtmLibrary.instance.removeListener(_changed);
@@ -778,6 +802,16 @@ class _MusicLibraryTabState extends _RowsTabState<MusicLibraryTab> {
         sub: trPlural(liked.length, '{n} song', '{n} songs'),
         onTap: () => unawaited(openMusicLocal(context, MusicLocalKind.liked))
       ),
+      // Android phones: the songs kept for listening without internet.
+      if (MusicDownloads.instance case final downloads?)
+        (
+          icon: Icons.download_done,
+          title: tr('Downloaded'),
+          sub: trPlural(
+              _downloaded = downloads.songs.length, '{n} song', '{n} songs'),
+          onTap: () =>
+              unawaited(openMusicLocal(context, MusicLocalKind.downloaded))
+        ),
       (
         icon: Icons.history,
         title: tr('History'),

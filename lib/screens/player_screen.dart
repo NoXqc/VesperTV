@@ -66,6 +66,7 @@ import '../widgets/subtitle_overlay.dart';
 import '../widgets/player_side_panel.dart';
 import '../widgets/player_swipes.dart';
 import 'multiview_screen.dart';
+import 'remote_button_actions.dart';
 import 'search_screen.dart';
 import 'v_pulse_player.dart';
 import 'sports_live_list_screen.dart' show showFullScreenGameStats;
@@ -101,14 +102,31 @@ class PlayerPageRoute<T> extends MaterialPageRoute<T> {
 ///
 /// A first try (dropped 2026-11-03) rode the page transition: the player's
 /// first build ate the first frames, and the native surface kept the
-/// unscaled size of a scaled hole (a black square). Here the page is only
-/// scaled (no relayout per frame), the glide starts once the page is built,
-/// and the native surface follows the player's hole and its scaled size
-/// ([NativeVideoSurface.gliding]). `PlayerGlide:` lines in Send log give
-/// each glide's frame count and worst frame.
+/// unscaled size of a scaled hole (a black square). Here what glides is only
+/// scaled (no relayout per frame), and the native surface follows its hole
+/// and its scaled size ([NativeVideoSurface.gliding]).
+///
+/// Until 2026-12-26 the player page itself glided, once built: on the
+/// Homatics that build took ~0.1 s in which nothing moved after OK, and the
+/// glide then hurried (11 steps in 0.2 s, the first a fifth of the way;
+/// TiviMate 6: 21 steps in 0.48 s). Now [picture] glides alone, from the
+/// route's first frame, and the page is built once the picture is full
+/// screen: that build shows nothing new, and the video plays on in its own
+/// layer. `PlayerGlide:` lines in Send log give each glide's frame count,
+/// worst frame and how long the page took.
 class PlayerGlideRoute<T> extends PageRoute<T> {
   PlayerGlideRoute(
-      {required this.builder, required this.from, this.instant = false});
+      {required this.builder,
+      required this.from,
+      this.instant = false,
+      this.picture = const _GlidePicture()});
+
+  /// What glides into full screen: the playing picture, placed as the
+  /// player page places it.
+  final Widget picture;
+
+  /// Since OK opened it (`PlayerGlide:`).
+  final _opened = Stopwatch()..start();
 
   /// The launch's full-screen resume: already full screen ([from] is the
   /// screen), no glide in; Back still shrinks it into the guide's preview
@@ -123,17 +141,15 @@ class PlayerGlideRoute<T> extends PageRoute<T> {
   /// Completes once the picture is full screen.
   final glided = Completer<void>();
 
-  /// Into full screen, like TiviMate's (screen recordings on the Homatics,
-  /// 2026-11-13): a big first step that settles into full screen in ~200 ms.
-  /// Ours eased in over 280 ms and felt slow (~415 ms on the box).
-  static const glide = Duration(milliseconds: 220);
-  static const curve = Curves.easeOutCubic;
+  /// Into full screen. TiviMate 6 moves its picture for ~480 ms in ~21 steps
+  /// (Android's own trace on the Homatics, 2026-12-26). Ours starts sooner
+  /// and is there sooner; no step covers more than a tenth of the way.
+  static const glide = Duration(milliseconds: 400);
+  static const curve = Curves.ease;
 
-  /// The way back, measured on TiviMate (owner's clip, 2026-11-05, 30 fps):
-  /// the shrink starts at full speed (a quarter of the way in its first
-  /// frame) and settles into the preview, ~220 ms. Ours eased in.
-  static const backGlide = Duration(milliseconds: 220);
-  static const backCurve = Curves.easeOutCubic;
+  /// The way back into the preview: TiviMate's takes ~350 ms.
+  static const backGlide = Duration(milliseconds: 320);
+  static const backCurve = Curves.ease;
 
   /// The frames Back held for (ms each), and the slowest build / raster
   /// from Back until a second later (`PlayerGlide: back frames`).
@@ -166,10 +182,19 @@ class PlayerGlideRoute<T> extends PageRoute<T> {
   @override
   String? get barrierLabel => null;
 
-  // The page's first frame plus the glide (which starts after it).
+  /// The most the glide and the page's build may take: the guide stays
+  /// painted that long. Over as soon as the page is drawn
+  /// ([_PlayerGlideState._glideIn]).
+  static const longest = Duration(milliseconds: 1500);
+
   @override
-  Duration get transitionDuration =>
-      instant ? Duration.zero : const Duration(milliseconds: 700);
+  Duration get transitionDuration => instant ? Duration.zero : longest;
+
+  /// Flutter's HeroController keeps a new page out of sight for its first
+  /// frame (it measures the page's heroes): the glide's first step. The
+  /// player has none.
+  @override
+  set offstage(bool value) {}
 
   @override
   Duration get reverseTransitionDuration => glide;
@@ -249,6 +274,11 @@ class PlayerGlideRoute<T> extends PageRoute<T> {
     });
   }
 
+  /// The page is drawn full screen: the way in is over.
+  void _coverGuide() {
+    if (controller case final c? when c.isAnimating) c.value = 1;
+  }
+
   /// The glide back is done: the route goes.
   void _finishBack() {
     if (!_gone) controller?.value = 0;
@@ -305,6 +335,33 @@ class _PlayerGlideState extends State<_PlayerGlide>
   int _frames = 0;
   int _worstMs = 0;
 
+  /// The player page is in place of the picture alone.
+  late bool _pageUp = widget.route.instant;
+
+  /// The last key pressed while the picture glides: the page isn't there to
+  /// take it, so it gets it once it is ([_glideIn]).
+  KeyDownEvent? _early;
+
+  static final _earlyKeys = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.channelUp,
+    LogicalKeyboardKey.channelDown,
+  };
+
+  /// Only listens.
+  bool _noteEarly(KeyEvent event) {
+    if (event is KeyDownEvent && _earlyKeys.contains(event.logicalKey)) {
+      _early = event;
+    }
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -314,20 +371,45 @@ class _PlayerGlideState extends State<_PlayerGlide>
       widget.route.glided.complete();
       return;
     }
+    NativeVideoSurface.glideGrows = true;
     NativeVideoSurface.gliding = widget.route;
-    // After the page's first frame and the one after it: that build is the
-    // heavy part, and the glide's clock must not count it.
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    HardwareKeyboard.instance.addHandler(_noteEarly);
+    unawaited(_glideIn());
+  }
+
+  Future<void> _glideIn() async {
+    final route = widget.route;
+    final waitedMs = route._opened.elapsedMilliseconds;
+    await _glideTo(1);
+    if (!mounted || _back) return;
+    // The page's build would hold the native surface's last steps back.
+    await _land();
+    if (!mounted || _back) return;
+    _log('in', ', started after $waitedMs ms');
+    if (NativeVideoSurface.gliding == route) NativeVideoSurface.gliding = null;
+    if (!route.glided.isCompleted) route.glided.complete();
+    final build = Stopwatch()..start();
+    setState(() => _pageUp = true);
+    await WidgetsBinding.instance.endOfFrame;
+    debugPrint('PlayerGlide: page up in ${build.elapsedMilliseconds} ms,'
+        ' ${route._opened.elapsedMilliseconds} ms after OK');
+    HardwareKeyboard.instance.removeHandler(_noteEarly);
+    if (!mounted || _back) return;
+    // The page covers the guide: no need to paint that any longer.
+    route._coverGuide();
+    final early = _early;
+    _early = null;
+    if (early != null) {
+      RemoteButtonActions.sendMediaKey(early.logicalKey, early.physicalKey);
+    }
+  }
+
+  /// Three more frames where the glide ended.
+  Future<void> _land() async {
+    for (var i = 0; i < 3 && mounted; i++) {
+      WidgetsBinding.instance.scheduleFrame();
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || _back) return;
-      await _glideTo(1);
-      if (!mounted || _back) return;
-      _log('in');
-      if (NativeVideoSurface.gliding == widget.route) {
-        NativeVideoSurface.gliding = null;
-      }
-      if (!widget.route.glided.isCompleted) widget.route.glided.complete();
-    });
+    }
   }
 
   Future<void> _glideTo(double target) {
@@ -346,7 +428,9 @@ class _PlayerGlideState extends State<_PlayerGlide>
   }
 
   void _tick(Duration elapsed) {
-    final stepMs = (elapsed - _lastTick).inMilliseconds;
+    // The first tick's own time is 0: it counts as one frame, or the glide
+    // would stand still for it.
+    final stepMs = _frames == 0 ? 16 : (elapsed - _lastTick).inMilliseconds;
     _lastTick = elapsed;
     _frames++;
     _worstMs = math.max(_worstMs, stepMs);
@@ -368,6 +452,7 @@ class _PlayerGlideState extends State<_PlayerGlide>
     if (status != AnimationStatus.reverse || _back) return;
     _back = true;
     _ticker.stop();
+    NativeVideoSurface.glideGrows = false;
     NativeVideoSurface.gliding = widget.route;
     widget.route._onBack = _glideBack;
   }
@@ -378,17 +463,19 @@ class _PlayerGlideState extends State<_PlayerGlide>
     _backTo = NativeVideoSurface.holeRect(skip: widget.route);
     await _glideTo(0);
     if (!mounted) return;
-    _log('out');
+    await _land();
+    if (!mounted) return;
+    _log('out', ', held ${widget.route.heldMs} ms');
     widget.route._finishBack();
   }
 
-  void _log(String way) =>
+  void _log(String way, String more) =>
       debugPrint('PlayerGlide: $way ${_clock.elapsedMilliseconds} ms,'
-          ' $_frames frames, worst $_worstMs ms'
-          '${way == 'out' ? ', held ${widget.route.heldMs} ms' : ''}');
+          ' $_frames frames, worst $_worstMs ms$more');
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_noteEarly);
     widget.route._onBack = null;
     if (NativeVideoSurface.gliding == widget.route) {
       NativeVideoSurface.gliding = null;
@@ -408,7 +495,7 @@ class _PlayerGlideState extends State<_PlayerGlide>
       valueListenable: _t,
       // Always the same Transform (identity once full screen): the player
       // page below must keep its state.
-      child: widget.child,
+      child: _pageUp ? widget.child : widget.route.picture,
       builder: (context, t, child) {
         final from = _back ? _backTo ?? widget.route.from : widget.route.from;
         // Back: t runs 1 -> 0, the curve over the shrink (1 - t).
@@ -424,6 +511,23 @@ class _PlayerGlideState extends State<_PlayerGlide>
       },
     );
   }
+}
+
+/// The playing picture alone, as [PlayerScreen] shows it with nothing over it:
+/// what [PlayerGlideRoute] moves.
+class _GlidePicture extends StatelessWidget {
+  const _GlidePicture();
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.black,
+        child: VideoPlayerPane(
+          showControls: false,
+          showEpgBar: false,
+          fullScreen: true,
+          fit: context.select<AppPreferences, VideoFit>((p) => p.videoFit),
+        ),
+      );
 }
 
 /// Fullscreen playback screen. Pushed when a channel is tapped on a phone,
@@ -3367,8 +3471,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                               Positioned(
                                 left: 0,
                                 bottom: 0,
-                                child: BottomTaken(
-                                    _bottomVisible || infoBarShown
+                                child:
+                                    BottomTaken(_bottomVisible || infoBarShown
                                         ? _bottomBarHeight
                                         : _optionsVisible
                                             ? _optionsRowHeight

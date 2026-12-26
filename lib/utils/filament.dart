@@ -25,6 +25,7 @@ import 'package:provider/provider.dart';
 
 import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
+import 'theme_light.dart';
 
 /// Filament's ground: the light part, the middle and the edges. Its light is
 /// the app's gold on each of them ([vesperGold], which was black's and
@@ -40,11 +41,20 @@ enum FilamentGround {
   // "People want to see a very dark blue" (owner, 2026-12-23).
   midnight('midnight', Color(0xFF051533), Color(0xFF030B1C), Color(0xFF01040B));
 
-  const FilamentGround(this.id, this.glow, this.middle, this.edge);
+  const FilamentGround(this.id, this._glow, this._middle, this._edge)
+      : lightKey = 'filament.$id';
 
   /// What is saved.
   final String id;
-  final Color glow, middle, edge;
+  final Color _glow, _middle, _edge;
+
+  /// Theme brightness's key.
+  final String lightKey;
+
+  /// As this device draws them ([ThemeLight]).
+  Color get glow => ThemeLight.on(lightKey, _glow);
+  Color get middle => ThemeLight.on(lightKey, _middle);
+  Color get edge => ThemeLight.on(lightKey, _edge);
 
   static FilamentGround? of(String id) {
     for (final g in values) {
@@ -55,7 +65,7 @@ enum FilamentGround {
 }
 
 class Filament extends InheritedWidget {
-  const Filament(
+  Filament(
       {super.key,
       required this.ground,
       this.borderless = false,
@@ -70,6 +80,7 @@ class Filament extends InheritedWidget {
 
   /// A number beside each group; off = only its name.
   final bool numbers;
+  final int _light = ThemeLight.version;
 
   /// The look above [context], or null when it's off.
   static Filament? of(BuildContext context) {
@@ -107,7 +118,7 @@ class Filament extends InheritedWidget {
   /// [base] with the light as its accent.
   static ColorScheme scheme(
           FilamentGround ground, CyberpunkPalette palette, ColorScheme base) =>
-      _schemes[(ground, palette, base)] ??= () {
+      _schemes[(ground, ground.edge, palette, base)] ??= () {
         final light = lightOf(palette);
         return base.copyWith(
             primary: light,
@@ -117,7 +128,7 @@ class Filament extends InheritedWidget {
             tertiary: light);
       }();
   static final _schemes =
-      <(FilamentGround, CyberpunkPalette, ColorScheme), ColorScheme>{};
+      <(FilamentGround, Color, CyberpunkPalette, ColorScheme), ColorScheme>{};
 
   // ---- type
 
@@ -161,6 +172,7 @@ class Filament extends InheritedWidget {
   @override
   bool updateShouldNotify(Filament old) =>
       ground != old.ground ||
+      _light != old._light ||
       borderless != old.borderless ||
       numbers != old.numbers;
 }

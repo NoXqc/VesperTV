@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -606,5 +607,25 @@ void main() {
         SportsNotificationTarget.parse({'key': 'nhl:', 'startAt': 1}), isNull);
     expect(SportsNotificationTarget.parse({'key': 'unknown:g', 'startAt': 1}),
         isNull);
+  });
+  // GitHub #76, LOG-X4F87C: a commit() on the thread Flutter draws on held the
+  // picture and the remote for 31 s while a SHIELD's storage was busy.
+  test('what the app saves on screen never waits for the storage', () {
+    final source = File('android/app/src/main/kotlin/com/nox/nox_iptv/'
+            'SportsNotifications.kt')
+        .readAsStringSync();
+    String body(String name) {
+      final start = source.indexOf('fun $name(');
+      expect(start, isNot(-1), reason: name);
+      final next = RegExp(r'\n    (private )?fun ').firstMatch(
+          source.substring(start));
+      return source.substring(
+          start, next == null ? source.length : start + next.start);
+    }
+
+    for (final name in ['checkpoint', 'saveReminders', 'sync', 'connect']) {
+      expect(body(name), isNot(contains('.commit()')), reason: name);
+    }
+    expect(body('checkpoint'), contains('checkpoints.save('));
   });
 }

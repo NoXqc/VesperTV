@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,12 +12,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/app_store.dart';
 import '../utils/desktop_platform.dart';
 
-/// The archive uploaded to TestFlight / the App Store (ios-build.yml,
-/// tvos-build.yml with testflight ticked: `--dart-define=VESPER_PAYWALL=true`).
+/// The archive uploaded to TestFlight / the App Store asks for the
+/// subscription (ios-build.yml, tvos-build.yml with testflight AND paywall
+/// ticked: `--dart-define=VESPER_PAYWALL=true`). Off since 2026-12-26: the
+/// App Store version is free (dev-notes/apple-purchase.md).
 const bool kPaywallBuild = bool.fromEnvironment('VESPER_PAYWALL');
 
+/// The payment code belongs in this build. A const, checked before
+/// [AppPurchase.required] everywhere: the compiler then leaves the whole
+/// payment code out of a free release build instead of only hiding it (App
+/// Review 2.5.19 refused builds for hidden code). Debug and test builds keep
+/// it, so its tests run.
+const bool kPaywallCode = kPaywallBuild || !kReleaseMode;
+
 /// The VesperTV subscription on the App Store builds (owner, 2026-12-15:
-/// "free trials and subscriptions"). iPhone, iPad and Apple TV only, and only
+/// "free trials and subscriptions"; left out since 2026-12-26, the App Store
+/// version is free, see [kPaywallCode]). iPhone, iPad and Apple TV only, and only
 /// in a build made for the App Store ([kAppStoreBinary]): Android, Windows,
 /// Linux and Mac never ask for anything.
 ///

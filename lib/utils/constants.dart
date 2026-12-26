@@ -753,6 +753,16 @@ class AppConstants {
   /// The phones the viewer allowed on this TV (PlayOnTvAllowed list).
   static const String keyPlayOnTvAllowed = 'play_on_tv_dev_allowed';
 
+  /// Manage (services/manage/). On a TV: the mother ships someone there said
+  /// yes to (ManagerAllowed list). On the mother ship: what each TV gave it
+  /// ({place on the sync: token}). Device-only like the rest of the prefix.
+  static const String keyManageAllowed = 'play_on_tv_dev_manage_allowed';
+  static const String keyManageTokens = 'play_on_tv_dev_manage_tokens';
+
+  /// {"v", "b", "d"}: this device is managing profile v for device d, and
+  /// goes back to profile b (Managing). Device-only; a start clears it.
+  static const String keyManaging = 'vesper_managing_now';
+
   /// Family photos (services/family_photos/): this device's switches, never
   /// transferred, synced or backed up like every `family_photos_dev_` key.
   static const String keyFamilyPhotosOn = 'family_photos_dev_on';
@@ -970,6 +980,10 @@ class AppConstants {
   // Settings > Advanced > Data pool overlay: lines kept on screen while a
   // stream plays (device-only: kept by transfers / backups, never synced).
   static const String keyDataOverlay = 'vesper_data_overlay';
+
+  /// Settings > Appearance > Theme > Theme brightness, by look and colour
+  /// (`ThemeLight`, JSON): this device's screen, so never synced.
+  static const String keyThemeLight = 'vesper_theme_light';
   static const String keyDataOverlayItems = 'vesper_data_overlay_items';
   static const String keyDataOverlayCorner = 'vesper_data_overlay_corner';
   static const String keyDataOverlayTransparency =
@@ -1386,6 +1400,11 @@ class AppConstants {
   /// programme titles and channel names. '' = white, 'accent' = the
   /// palette colour, or a `GroupColor` id (`guideTextColorOf`).
   static const String keyGuideTextColor = 'vesper_guide_text_color';
+
+  /// Settings > Appearance > Guide font (per viewer, JSON): the size, the
+  /// typeface and bold of the guide's writing (`GuideFont`); absent = as it
+  /// always was.
+  static const String keyGuideFont = 'vesper_guide_font';
 
   /// Settings > Appearance > Now playing tag (per viewer): the Timeline
   /// guide's NOW PLAYING tag. '' = the theme's colour, 'white', or a
