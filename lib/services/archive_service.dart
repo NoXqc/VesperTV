@@ -483,13 +483,6 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
   void _ensureViewerState() {
     if (_viewerState == _storage.viewerGeneration) return;
     _viewerState = _storage.viewerGeneration;
-    _search.clear();
-    _searchingTypes.clear();
-    _searchGeneration.clear();
-    _focusedSearchRows.clear();
-    _searchStates.clear();
-    _searchNames.clear();
-    _selectedSearchSource.clear();
     _genre.clear();
     _newest.clear();
   }
@@ -826,7 +819,6 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
 
   Future<void> setShowCinemetaCatalog(bool on) async {
     await _storage.setArchiveCinemetaCatalog(on);
-    _search.clear();
     _genre.clear();
     _newest.clear();
     _notify();
@@ -903,6 +895,49 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
       for (final o in await streams(entry.$1, entry.$2))
         if (o.stream.url.isNotEmpty && o.stream.ytId == null) o
     ];
+  }
+
+  /// What a TV add-on itself has for [meta], asked now: for a game's streams
+  /// in Sports Trak (AddonGames). No other source is searched for the title,
+  /// as [streams] does.
+  Future<List<ArchiveStreamOption>> liveStreamsOf(
+      ArchiveSource source, ArchiveMeta meta) async {
+    final answers = await Future.wait([
+      for (final s in _streamSources(source))
+        _api
+            .fetchStreams(s.baseUrl, meta.type, meta.id, wire: meta.wire)
+            .then((list) => [
+                  for (final stream in list)
+                    if (stream.url.isNotEmpty && stream.ytId == null)
+                      ArchiveStreamOption(source: s, stream: stream)
+                ]),
+    ]);
+    return [for (final list in answers) ...list];
+  }
+
+  /// One stream of a TV add-on's entry as a live [Channel] of its own, as
+  /// [liveChannelFor] makes one of the entry itself: a game's entry has one
+  /// stream per channel showing it. [variant] tells them apart, so the id
+  /// stays the same when the add-on sends new links.
+  Channel liveStreamChannel(ArchiveSource source, ArchiveMeta meta,
+      {required String name, required String variant, String group = ''}) {
+    final hash = sha1
+        .convert(utf8.encode('${meta.id}|$variant'))
+        .toString()
+        .substring(0, 16);
+    final rawId = 'hublive_${source.key}_$hash';
+    return Channel(
+      id: '$playlistId::$rawId',
+      rawId: rawId,
+      playlistId: playlistId,
+      name: name,
+      group: group,
+      url: '',
+      logoUrl: meta.logoUrl ?? meta.posterUrl,
+      posterUrl: meta.posterUrl,
+      backdropUrl: meta.backgroundUrl,
+      transientPlayback: true,
+    );
   }
 
   /// [channel] (from [liveChannelFor]) playing [option]'s stream, its
@@ -1345,95 +1380,6 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
     await refresh();
   }
 
-  /// The current search per type: its query and result rows.
-  final Map<ArchiveType, (String, List<ArchiveRow>)> _search = {};
-  final Map<ArchiveType, int> _searchGeneration = {};
-  final Map<ArchiveType, Set<String>> _focusedSearchRows = {};
-  void retainSearchFocus(ArchiveRow row) {
-    if (row.isSearch) {
-      (_focusedSearchRows[row.catalog.type] ??= {}).add(row.key);
-    }
-  }
-
-  final Set<ArchiveType> _searchingTypes = {};
-  final Map<ArchiveType, Map<String, ArchiveSourceStatus>> _searchStates = {};
-  final Map<ArchiveType, Map<String, String>> _searchNames = {};
-  final Map<ArchiveType, String> _selectedSearchSource = {};
-  bool get searching => _searchingTypes.isNotEmpty;
-  String? searchQuery(ArchiveType type) => _search[type]?.$1;
-  Map<String, ArchiveSourceStatus> searchStates(ArchiveType type) =>
-      _searchStates[type] ?? const {};
-  Map<String, String> searchSourceNames(ArchiveType type) =>
-      _searchNames[type] ?? const {};
-  String? selectedSearchSource(ArchiveType type) => _selectedSearchSource[type];
-  void selectSearchSource(ArchiveType type, String? key) {
-    key == null
-        ? _selectedSearchSource.remove(type)
-        : _selectedSearchSource[type] = key;
-    _notify();
-  }
-
-  Future<void> search(ArchiveType type, String query) async {
-    _ensureViewerState();
-    final q = query.trim();
-    if (q.isEmpty) return clearSearch(type);
-    final viewer = _storage.viewerGeneration;
-    final generation = (_searchGeneration[type] ?? 0) + 1;
-    _searchGeneration[type] = generation;
-    _focusedSearchRows.remove(type);
-    bool current() =>
-        !_disposed &&
-        viewer == _storage.viewerGeneration &&
-        _searchGeneration[type] == generation;
-    unawaited(_rememberSearch(type, q));
-    _searchingTypes.add(type);
-    _search[type] = (q, const []);
-    _searchStates[type] = {};
-    _searchNames[type] = {};
-    _selectedSearchSource.remove(type);
-    _notify();
-    try {
-      await searchRows(type, q, isCurrent: current,
-          onStatus: (key, name, status) {
-        if (!current()) return;
-        _searchStates[type]![key] = status;
-        _searchNames[type]![key] = name;
-        _notify();
-      }, onRows: (incoming) {
-        if (!current()) return;
-        // Append newly responding sources; later replies cannot move a row
-        // already being browsed to another position in the result list.
-        final existing = {for (final row in _search[type]!.$2) row.key: row};
-        for (final row in incoming) {
-          final previous = existing[row.key];
-          if (previous == null ||
-              !(_focusedSearchRows[type]?.contains(row.key) ?? false)) {
-            existing[row.key] = row;
-            continue;
-          }
-          final updated = {for (final meta in row.items) meta.id: meta};
-          final stable = <ArchiveMeta>[
-            for (final meta in previous.items) updated.remove(meta.id) ?? meta,
-            ...updated.values,
-          ];
-          existing[row.key] = ArchiveRow(
-              source: row.source,
-              catalog: row.catalog,
-              items: stable,
-              searchQuery: row.searchQuery,
-              sourceLabel: row.sourceLabel);
-        }
-        _search[type] = (q, existing.values.toList());
-        _notify();
-      });
-    } finally {
-      if (current()) {
-        _searchingTypes.remove(type);
-        _notify();
-      }
-    }
-  }
-
   /// The best Media Hub match for [name] (movies first, then shows; never
   /// Other titles): what Vesper AI's watch list adds by name. Null when
   /// nothing matches.
@@ -1575,22 +1521,16 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
         : const [];
   }
 
-  void clearSearch(ArchiveType type) {
-    _focusedSearchRows.remove(type);
-    _searchGeneration[type] = (_searchGeneration[type] ?? 0) + 1;
-    _searchingTypes.remove(type);
-    _searchStates.remove(type);
-    _searchNames.remove(type);
-    _selectedSearchSource.remove(type);
-    if (_search.remove(type) != null) _notify();
-  }
-
   bool canSearch(ArchiveType type) =>
       _catalogs(type, includeSearchOnly: true).isNotEmpty;
 
   // ---- recent searches ----------------------------------------------------
 
   static const _recentSearchMax = 8;
+
+  /// Under this key since movies and TV shows are searched together; the
+  /// older per-type lists follow it until they are pushed out.
+  static const _recentAll = 'all';
 
   Map<String, dynamic> _recentSearchMap() {
     try {
@@ -1603,28 +1543,35 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
     }
   }
 
-  /// The last searches of [type], newest first (each category its own).
-  List<String> recentSearches(ArchiveType type) => [
-        for (final q in (_recentSearchMap()[type.wire] as List? ?? const []))
-          '$q',
-      ];
-
-  Future<void> _rememberSearch(ArchiveType type, String query) async {
-    if (Managing.on) return;
-    final lower = query.toLowerCase();
-    final list = [
-      query,
-      ...recentSearches(type).where((q) => q.toLowerCase() != lower),
+  /// The last searches, newest first.
+  List<String> get recentSearches {
+    final map = _recentSearchMap();
+    final seen = <String>{};
+    return [
+      for (final key in [
+        _recentAll,
+        for (final type in ArchiveType.values) type.wire,
+      ])
+        for (final q in (map[key] as List? ?? const []))
+          if (seen.add('$q'.toLowerCase())) '$q',
     ].take(_recentSearchMax).toList();
-    await _storage.setArchiveRecentSearchesJson(
-        jsonEncode({..._recentSearchMap(), type.wire: list}));
   }
 
-  Future<void> forgetRecentSearches(ArchiveType type) async {
-    await _storage.setArchiveRecentSearchesJson(
-        jsonEncode({..._recentSearchMap()}..remove(type.wire)));
-    _notify();
+  Future<void> rememberSearch(String query) async {
+    final q = query.trim();
+    if (Managing.on || q.isEmpty) return;
+    final lower = q.toLowerCase();
+    await _storage.setArchiveRecentSearchesJson(jsonEncode({
+      ..._recentSearchMap(),
+      _recentAll: [
+        q,
+        ...recentSearches.where((old) => old.toLowerCase() != lower),
+      ].take(_recentSearchMax).toList(),
+    }));
   }
+
+  Future<void> forgetRecentSearches() =>
+      _storage.setArchiveRecentSearchesJson('{}');
 
   // ---- favourites ---------------------------------------------------------
 
@@ -2203,10 +2150,6 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
     final pinned = prefs['pinned'] as List? ?? const [];
     final order = prefs['order'] as List? ?? const [];
     final rawRows = <ArchiveRow>[
-      for (final row in _search[type]?.$2 ?? const <ArchiveRow>[])
-        if (_selectedSearchSource[type] == null ||
-            row.source.key == _selectedSearchSource[type])
-          row,
       if (_continueRow(type) case final resume?) resume,
       if (_continueRow(type, upcoming: true) case final upcoming?) upcoming,
       if (_favoritesRow(type) case final favorites?) favorites,
@@ -2219,13 +2162,11 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
     final indexed = {
       for (var i = 0; i < rawRows.length; i++) rawRows[i].key: i
     };
-    int group(ArchiveRow r) => r.isSearch
+    int group(ArchiveRow r) => r.continuations != null
         ? 0
-        : r.continuations != null
+        : pinned.contains(r.key)
             ? 1
-            : pinned.contains(r.key)
-                ? 2
-                : 3;
+            : 2;
     int rank(ArchiveRow r) => order.contains(r.key)
         ? order.indexOf(r.key)
         : order.length + indexed[r.key]!;
@@ -2240,7 +2181,6 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
               source: row.source,
               catalog: row.catalog,
               items: row.items,
-              searchQuery: row.searchQuery,
               itemSources: row.itemSources,
               isFavorites: row.isFavorites,
               sourceLabel: row.sourceLabel,
@@ -2753,9 +2693,8 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
   (Object?, Object?, int, String?)? _tileRowsFor;
   List<ArchiveRow> _tileRows = const [];
 
-  /// A search, a genre or Newest is on for [type].
-  bool narrowed(ArchiveType type) =>
-      searchQuery(type) != null || genre(type) != null || newest(type);
+  /// A genre or Newest is on for [type].
+  bool narrowed(ArchiveType type) => genre(type) != null || newest(type);
 
   /// The Media Hub's Collections page: each enabled collection with the
   /// folders whose catalogs are installed (none = no row). A tile holds

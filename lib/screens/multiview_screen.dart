@@ -2507,7 +2507,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
           playing,
           source,
           (s) => _assign(
-              index, playing.copyWith(url: s.url, httpHeaders: s.httpHeaders)),
+              index,
+              playing.copyWith(
+                  url: s.url,
+                  httpHeaders: s.httpHeaders,
+                  streamPlaylistId: s.streamPlaylistId)),
           playChannel: (c) => _assign(index, c),
           // Dispatcharr switched the stream inside the channel: this screen
           // reconnects once the server has it.
@@ -2854,7 +2858,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     RecordingService.instance.multiviewChanged([
       for (final c in _cells)
         if (c.controller != null && c.channel?.playlistId.isNotEmpty == true)
-          c.channel!.playlistId,
+          c.channel!.streamPlaylistId,
     ]);
   }
 

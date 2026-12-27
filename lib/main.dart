@@ -1255,8 +1255,9 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         c.url.startsWith('http') &&
         rs.recordingOf(c) == null;
     final account =
-        c != null && _playlistManager.profiles.any((p) => p.id == c.playlistId)
-            ? c.playlistId
+        c != null &&
+                _playlistManager.profiles.any((p) => p.id == c.streamPlaylistId)
+            ? c.streamPlaylistId
             : '';
     rs.playerChanged(playing: network, account: account);
   }
@@ -1574,6 +1575,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _catalogDb = CatalogDatabase();
 
       _playlistManager = PlaylistManager(_storage, _catalogDb);
+      _playlistManager.streamChanging
+          .add(DesktopMiniPlayer.instance.keepStream);
       desktopPlaylistOff = _playlistManager.isPlaylistOffForViewer;
       desktopChannelLocked = _playlistManager.isChannelLocked;
       // App Store builds on iPhone / iPad / Apple TV: the subscription

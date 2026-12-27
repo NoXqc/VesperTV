@@ -131,7 +131,7 @@ class CatchupSession {
       group: live.group,
       url: url,
       logoUrl: live.logoUrl,
-      httpHeaders: PlaylistUserAgent.ownAgentHeaders(live),
+      httpHeaders: PlaylistUserAgent.ownAgentHeaders(live.ownStream),
       epgIdOverride: live.epgId,
       transientPlayback: true,
     );
@@ -151,7 +151,9 @@ class CatchupSession {
     final offsetMinutes = profile?.serverTimeOffsetMinutes;
     return catchupUrl(
       kind: kind,
-      liveUrl: live.url,
+      // Its own stream, whatever its main one is: the archive is its
+      // playlist's.
+      liveUrl: live.sourceUrl,
       catchupSource: live.catchupSource,
       streamId: live.streamId,
       start: start,
@@ -162,7 +164,7 @@ class CatchupSession {
       // The live link's own origin: it already names whichever server
       // (primary or backup) the playlist loaded from.
       xtreamServer:
-          xtream && kind == CatchupKind.xc ? _originOf(live.url) : null,
+          xtream && kind == CatchupKind.xc ? _originOf(live.sourceUrl) : null,
       user: xtream ? profile.xtreamUsername : null,
       pass: xtream ? profile.xtreamPassword : null,
       ext: ext,

@@ -1303,6 +1303,17 @@ class StorageService {
   Future<void> setAiLinkEnabled(bool value) =>
       _prefs.setBool(AppConstants.keyAiLinkEnabled, value);
 
+  /// See [AppConstants.keyAiLinkLastApp].
+  DateTime? getAiLinkLastApp() {
+    final ms = _prefs.getInt(AppConstants.keyAiLinkLastApp);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> setAiLinkLastApp(DateTime? at) => at == null
+      ? _prefs.remove(AppConstants.keyAiLinkLastApp)
+      : _prefs.setInt(
+          AppConstants.keyAiLinkLastApp, at.millisecondsSinceEpoch);
+
   /// Play on TV's receiver switch; null = never set (the device's default).
   bool? getPlayOnTvOn() => _prefs.getBool(AppConstants.keyPlayOnTvOn);
   Future<void> setPlayOnTvOn(bool value) =>
@@ -2006,6 +2017,14 @@ class StorageService {
       _prefs.getBool(_vk('vesper_sports_hidden_groups')) ?? false;
   Future<void> setSportsSearchHiddenGroups(bool value) =>
       _prefs.setBool(_vk('vesper_sports_hidden_groups'), value);
+
+  /// Settings > Sports Trak > Games from TV add-ons (owner, 2026-12-27): a
+  /// game's menu also lists its streams in the viewer's TV add-ons
+  /// (`AddonGames`). Per viewer, off.
+  bool getSportsAddonGames() =>
+      _prefs.getBool(_vk('vesper_sports_addon_games')) ?? false;
+  Future<void> setSportsAddonGames(bool value) =>
+      _prefs.setBool(_vk('vesper_sports_addon_games'), value);
 
   /// Settings > Appearance > Live TV > Search in hidden groups (owner,
   /// 2026-12-17): Search also finds the channels, movies and shows of the
@@ -3568,8 +3587,13 @@ class StorageService {
 
   String? getLastChannelId() =>
       _prefs.getString(_vk(AppConstants.keyLastChannelId));
+
+  /// What a launch resumes and the TV screen opens on. A TV add-on's stream
+  /// is in no list, so it never takes a playlist channel's place there.
   Future<void> setLastChannelId(String id) =>
-      _prefs.setString(_vk(AppConstants.keyLastChannelId), id);
+      Channel.isHubLiveId(id.split('::').last)
+          ? Future<void>.value()
+          : _prefs.setString(_vk(AppConstants.keyLastChannelId), id);
 
   /// The viewer suffix goes at the *end*, after [channelId] — not
   /// immediately after the prefix — so every viewer's position/duration key
@@ -4555,6 +4579,7 @@ class StorageService {
     AppConstants.keySportsPreferredPlaylist,
     'vesper_sports_prefer_quality',
     'vesper_sports_hidden_groups',
+    'vesper_sports_addon_games',
     'vesper_v_pulse_always_show',
     'vesper_v_pulse_switch_on_click',
     'vesper_v_pulse_favorite_league',

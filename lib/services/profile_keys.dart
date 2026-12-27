@@ -162,6 +162,7 @@ const Set<String> profileKeyNames = {
   AppConstants.keySportsFavoriteLeague,
   AppConstants.keySportsFollowedTeams,
   'vesper_sports_hidden_groups',
+  'vesper_sports_addon_games',
   AppConstants.keySportsHideEmptyLeagues,
   AppConstants.keySportsHideRedZone,
   AppConstants.keySportsHideScores,

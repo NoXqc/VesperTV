@@ -10,7 +10,9 @@ import '../services/held_key_swallow.dart';
 import '../services/channel_copy_fallback.dart';
 import '../services/same_show.dart';
 import '../utils/refined_finish.dart';
+import 'glass_menu.dart';
 import 'player_panel_parts.dart';
+import 'tv_dialog_option.dart';
 import 'tv_text_field_gate.dart';
 
 /// [showLiveSourceDrawer]'s answer for the "Add another source" row.
@@ -22,7 +24,9 @@ class LiveSourceEntry {
       {required this.channel,
       required this.playlist,
       required this.current,
-      this.quality});
+      this.quality,
+      this.main = false,
+      this.mainId});
 
   final Channel channel;
   final String playlist;
@@ -31,6 +35,14 @@ class LiveSourceEntry {
   /// What the source measured (Dispatcharr's probe: `1080p · H.264`);
   /// null = the quality its name claims ([liveSourceQuality]).
   final String? quality;
+
+  /// The copy that plays for a channel with copies merged into it, or with
+  /// a main one picked: tagged Main.
+  final bool main;
+
+  /// What `PlaylistManager.setMainSource` takes to make it the main one;
+  /// null = it is already, or it can't be (a server's own source).
+  final String? mainId;
 }
 
 /// The quality a source's name claims (4K / FHD / HD / SD), or null.
@@ -57,6 +69,11 @@ String? liveSourceQuality(Channel c) =>
 /// on Sources closes, as before); a tap on a tab on touch. OK on one closes
 /// the drawer (the answer is null) and hands it to [onSameShow].
 ///
+/// [onMakeMain]: hold OK (a long press on touch) on a source with a
+/// [LiveSourceEntry.mainId] offers "Make this the main one" (owner,
+/// 2026-12-27); picked, the drawer closes (the answer is null) and hands
+/// over its row.
+///
 /// The left panel's look (owner on 1283: "use the same kind of menu texture
 /// as our left drawer. Especially on phone"): [PlayerPanel]'s width,
 /// see-through surface, underlined tabs, plain rows with the gold box and
@@ -65,7 +82,8 @@ Future<int?> showLiveSourceDrawer(BuildContext context,
         {required List<LiveSourceEntry> entries,
         bool canAdd = false,
         Future<SameShowResult> Function()? sameShow,
-        void Function(Channel channel)? onSameShow}) =>
+        void Function(Channel channel)? onSameShow,
+        void Function(int index)? onMakeMain}) =>
     showGeneralDialog<int>(
       context: context,
       barrierDismissible: true,
@@ -87,7 +105,8 @@ Future<int?> showLiveSourceDrawer(BuildContext context,
               entries: entries,
               canAdd: canAdd,
               sameShow: sameShow,
-              onSameShow: onSameShow),
+              onSameShow: onSameShow,
+              onMakeMain: onMakeMain),
         ),
       ),
     );
@@ -97,11 +116,17 @@ class _LiveSourceDrawer extends StatefulWidget {
       {required this.entries,
       required this.canAdd,
       this.sameShow,
-      this.onSameShow});
+      this.onSameShow,
+      this.onMakeMain});
   final List<LiveSourceEntry> entries;
   final bool canAdd;
   final Future<SameShowResult> Function()? sameShow;
   final void Function(Channel channel)? onSameShow;
+  final void Function(int index)? onMakeMain;
+
+  /// A source here can be made the main one: OK waits for its release, so
+  /// a hold can mean that.
+  bool get holds => onMakeMain != null && entries.any((e) => e.mainId != null);
 
   int get rows => entries.length + (canAdd ? 1 : 0);
 
@@ -190,9 +215,71 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
 
   @override
   void dispose() {
+    _okTimer?.cancel();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  // OK pressed / held, as HoldToActivate reads it: the remote's own repeats
+  // prove a hold (a late release on a busy box has none).
+  bool _okDown = false, _okRepeats = false, _okLong = false, _okHeld = false;
+  Timer? _okTimer;
+
+  void _okPressed() {
+    _okDown = true;
+    _okRepeats = _okLong = _okHeld = false;
+    _okTimer?.cancel();
+    _okTimer = Timer(const Duration(milliseconds: 550), () {
+      _okLong = true;
+      _checkHold();
+    });
+  }
+
+  void _checkHold() {
+    if (!mounted || !_okDown || !_okRepeats || !_okLong || _okHeld) return;
+    _okHeld = true;
+    unawaited(_offerMain(_index));
+  }
+
+  void _okReleased() {
+    _okTimer?.cancel();
+    final pressed = _okDown && !_okHeld;
+    _okDown = false;
+    if (pressed) _select(_index);
+  }
+
+  Future<void> _offerMain(int index) async {
+    if (widget.onMakeMain == null || index >= widget.entries.length) return;
+    final entry = widget.entries[index];
+    if (entry.mainId == null) return;
+    setState(() => _index = index);
+    final yes = await showGlassMenu<bool>(
+      context: context,
+      builder: (context) => GlassMenuDialog(
+        maxWidth: 360,
+        title: Text(entry.channel.sourceName,
+            maxLines: 1, overflow: TextOverflow.ellipsis),
+        children: [
+          TvDialogOption(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(tr('Make this the main one')),
+          ),
+          TvDialogOption(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Cancel')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (yes != true) {
+      _focus.requestFocus();
+      return;
+    }
+    _dismiss();
+    widget.onMakeMain!(index);
   }
 
   void _dismiss([int? index]) {
@@ -224,8 +311,23 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.handled;
     final key = event.logicalKey;
+    if (widget.holds &&
+        !_same &&
+        (key == LogicalKeyboardKey.select ||
+            key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter)) {
+      if (event is KeyDownEvent) {
+        _okPressed();
+      } else if (event is KeyRepeatEvent) {
+        _okRepeats = true;
+        _checkHold();
+      } else {
+        _okReleased();
+      }
+      return KeyEventResult.handled;
+    }
+    if (event is KeyUpEvent) return KeyEventResult.handled;
     // The tabs: Right = Also on, Left there = back to Sources.
     if (widget.sameShow != null && event is KeyDownEvent) {
       if (!_same && key == LogicalKeyboardKey.arrowRight) {
@@ -331,6 +433,10 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
                       return PlayerPanelRow(
                         selected: i == _index,
                         onTap: () => _select(i),
+                        onLongPress:
+                            widget.onMakeMain != null && e.mainId != null
+                                ? () => unawaited(_offerMain(i))
+                                : null,
                         child: Row(children: [
                           PlayerPanelLogo(e.channel),
                           const SizedBox(width: 12),
@@ -342,6 +448,10 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
                                   if (quality != null) quality,
                                 ].join(' · ')),
                           ),
+                          if (e.main) ...[
+                            const SizedBox(width: 6),
+                            PlayerPanelTag(tr('Main')),
+                          ],
                           if (e.current) ...[
                             const SizedBox(width: 6),
                             PlayerPanelTag(tr('Current stream')),
@@ -353,7 +463,10 @@ class _LiveSourceDrawerState extends State<_LiveSourceDrawer> {
             ],
             PlayerPanelHint(_same
                 ? tr('Up/Down: browse · OK: watch · Left: sources')
-                : tr('Up/Down: browse · OK: switch · Back: close')),
+                : widget.holds
+                    ? tr(
+                        'OK: switch · Hold OK: make it the main one · Back: close')
+                    : tr('Up/Down: browse · OK: switch · Back: close')),
           ]),
         ),
       ),

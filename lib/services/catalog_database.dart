@@ -1807,6 +1807,35 @@ class CatalogDatabase {
     return [for (final r in rows) r['id'] as String];
   }
 
+  /// [limit] titles of one category (id, name): Organize like another
+  /// playlist compares what two categories hold.
+  Future<List<(String, String)>> titleSample(
+      String playlistId, String categoryName, int limit,
+      {bool series = false}) async {
+    final db = await _database;
+    final rows = await db.query(series ? 'series_items' : 'vod_channels',
+        columns: ['id', 'name'],
+        where: 'playlist_id = ? AND category_name = ?',
+        whereArgs: [playlistId, categoryName],
+        limit: limit);
+    return [for (final r in rows) (r['id'] as String, r['name'] as String)];
+  }
+
+  /// Those of [ids] the catalog has: id, name, category.
+  Future<List<(String, String, String)>> categoriesOf(List<String> ids,
+      {bool series = false}) async {
+    if (ids.isEmpty) return const [];
+    final db = await _database;
+    final rows = await db.query(series ? 'series_items' : 'vod_channels',
+        columns: ['id', 'name', 'category_name'],
+        where: 'id IN (${List.filled(ids.length, '?').join(', ')})',
+        whereArgs: ids);
+    return [
+      for (final r in rows)
+        (r['id'] as String, r['name'] as String, r['category_name'] as String)
+    ];
+  }
+
   Future<List<XtreamSeries>> getSeriesByIds(List<String> ids) async {
     if (ids.isEmpty) return [];
     final db = await _database;

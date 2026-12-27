@@ -306,6 +306,16 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   }
 
   late Channel _currentChannel;
+
+  /// [PlaylistManager.streamChanging]: another copy becomes the main one
+  /// while this channel plays.
+  late final PlaylistManager _streamOwner;
+  void _keepStream(Channel channel) {
+    if (identical(_currentChannel, channel)) {
+      _currentChannel = channel.copyWith();
+    }
+  }
+
   bool _controlsVisible = true;
 
   /// iPhone / iPad: the touch layout ([_touchControls]), landscape on a
@@ -1233,9 +1243,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         if (!mounted || _currentChannel.id != id) return;
         final sources = [for (final r in rows) r.$1];
         Channel? other;
+        int? makeMain;
         final picked = await showLiveSourceDrawer(context,
             canAdd: canAdd,
             entries: [for (final r in rows) r.$2],
+            onMakeMain: (i) => makeMain = i,
             sameShow: () => SameShow.find(playing,
                 playlist: manager,
                 epg: context.read<EpgService>(),
@@ -1244,6 +1256,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         // Also on: a normal zap to that channel (history, its own sources).
         if (other case final c? when mounted) {
           await _switchTo(c);
+          return;
+        }
+        if (makeMain case final i? when mounted) {
+          final note = await makeLiveSourceMain(
+              manager, playing, rows[i], _playLiveSource);
+          if (note != null && mounted) TopNotice.show(note);
           return;
         }
         if (!mounted || picked == null || _currentChannel.id != id) return;
@@ -1291,7 +1309,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// `PlaybackService.playLiveSource`).
   Future<void> _playLiveSource(Channel source) async {
     final channel = _currentChannel.copyWith(
-        url: source.url, httpHeaders: source.httpHeaders);
+        url: source.url,
+        httpHeaders: source.httpHeaders,
+        streamPlaylistId: source.streamPlaylistId);
     if (channel.url == _currentChannel.url) return;
     debugPrint('DesktopPlayer: source picked -> ${source.name}');
     setState(() => _currentChannel = channel);
@@ -1381,6 +1401,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     // Someone is using VesperTV: no on-screen content update meanwhile.
     BoxInUse.playerScreens++;
     _currentChannel = widget.channel;
+    // Another copy becomes the main one: what plays stays what was opened.
+    _streamOwner = context.read<PlaylistManager>()
+      ..streamChanging.add(_keepStream);
     // A keyboard's (or remote's) number keys on a live channel, when
     // Settings > Your provider's channel numbers is on.
     ChannelNumberKeys.instance.register(this);
@@ -2460,6 +2483,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
 
   @override
   void dispose() {
+    _streamOwner.streamChanging.remove(_keepStream);
     _dropLastPicture('the player closed', rebuild: false);
     ChannelNumberKeys.instance.unregister(this);
     RemoteButtons.instance.unregisterPlayer(this);

@@ -42,7 +42,7 @@ class SavedLiveKey {
   static String streamKeyOf(Channel c) {
     final id = c.streamId;
     if (id != null && id.isNotEmpty) return id;
-    final url = c.url;
+    final url = c.sourceUrl;
     var end = url.length;
     final query = url.indexOf('?');
     if (query >= 0) end = query;

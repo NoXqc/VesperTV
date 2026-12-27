@@ -103,6 +103,8 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
       <p>Search or filter (hidden, renamed, copies, no guide, dead...). Type over a name to rename it. Type a channel's <b>number</b> in the No. column to give it your own (empty = the provider's; a playlist without numbers stops counting its rows once one channel has a number; the TV shows them with Settings &gt; Appearance &gt; Live TV &gt; Your provider's channel numbers on, and the remote's number keys find them). Tick channels, then use the bottom bar: <b>Hide</b>, <b>Show</b>, <b>Reset name</b>, <b>Number…</b> (from the number you give, in the order of the list), <b>Set logo</b>, <b>Link guide</b> (one guide channel, and its logo if you want, for every ticked channel: handy for many copies of the same channel), <b>Move to group</b> (the channels leave their group and show only in the one you pick), <b>Copy to group</b> (they stay where they are and also show in the one you pick) and <b>Reset group</b> (back in their own groups, copies removed). The destination can be one of your own custom groups (new or existing) or a group of any playlist; it is applied on the TV at once, without Save. <b>Fallbacks</b> on a row: channels to play, in your order, if this one fails (from any playlist).</p></div>
     <div class="card"><h3 style="margin-top:0">Groups</h3>
       <p><b>Rename</b> a group by typing its new name. <b>Merge</b>: tick two or more groups, press <b>Merge selected</b> and give the new group a name (typing the same name on several groups does the same). <b>Move</b> groups by dragging the &#8942;&#8942; handle (ticked groups move together) or with the arrows, and <b>hide</b> them with the box. Hold <b>Shift</b> and tick a second box to tick every group in between. Press <b>Save groups</b>. <b>Movies</b> and <b>TV Shows</b> at the top list those categories: hide and move them the same way (they keep their provider's names). <b>Channels…</b> on a group (or <b>Channel order…</b>, which also lists your custom groups) puts its channels in your own order: drag them or use the arrows, then <b>Save order</b>. The guide's channel numbers follow it. <b>Number from…</b> there gives the group's channels your own numbers in that order (a group laid out like your cable lineup).</p></div>
+    <div class="card"><h3 style="margin-top:0">Organize like another playlist</h3>
+      <p>Two playlists of the same kind and one is already tidy? In <b>Groups</b>, press <b>Organize like…</b>: the playlist picked at the top takes the other one's group names, channel names, order and hidden items (Live TV, Movies and TV Shows). It finds the channels by name and shows what it found first. A channel it missed can be picked by hand. <b>Undo</b> there puts the playlist back as it was.</p></div>
     <div class="card"><h3 style="margin-top:0">Favourites</h3>
       <p>Your favourite live channels (the profile in use), from every playlist, in the order the TV lists them. Drag a channel by its &#8942;&#8942; handle, use the arrows, or tap its number to give it a place, then press <b>Save order</b>. <b>&#10005;</b> takes a channel out of Favourites at once (<b>Undo</b> puts it back). A channel that is there only because its whole group is starred says so: &#10005; offers to unstar that group. Search under the list to add channels from any playlist.</p></div>
     <div class="card"><h3 style="margin-top:0">Duplicates &amp; cleanup</h3>
@@ -118,7 +120,7 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
   <section id="t-groups" style="display:none">
     <div class="card dim">Type in a group's name box to <b>rename</b> it (in either list); give several groups the <b>same name to merge</b> them (a merged group stays shown if any part was). To remove a prefix such as <code>USA | </code> from every group at once, use a Rename rule with In: Group (Rules &amp; cleanup). Drag the &#8942;&#8942; handle (or use the arrows) to move a group; tick several and drag one of them to move them together. <b>Shift</b>-click a second box to tick a whole range. The hide box hides it: hidden groups move to <b>Hidden groups</b> at the bottom (tap it to open). To hide many at once, tick them (or filter, then <b>Tick listed</b>) and press <b>Hide ticked</b>. <b>Countries</b>: tap UK, US… to list only those groups; <b>Keep only these countries</b> hides every other group. Then <b>Save groups</b>.</div>
     <div class="row" id="gKinds" role="tablist" aria-label="Which groups"><button class="tag on" data-gk="tv">Live TV</button><button class="tag" data-gk="vod">Movies</button><button class="tag" data-gk="series">TV Shows</button><button class="tag" data-gk="all" id="gkAll" style="display:none" title="Every playlist's Live TV groups in one list (Mix playlists in groups on the TV)">All playlists</button><span class="dim" id="gKindMsg"></span></div>
-    <div class="row"><input id="gq" placeholder="Search groups" class="grow"><button id="mergeGroups">Merge selected…</button><button id="coOpen" title="Put a group's channels in your own order">Channel order…</button><button id="gUndo" title="Takes back the last change; after Save groups, puts the groups back as they were before it">Undo</button><button class="gold" id="saveGroups">Save groups</button></div>
+    <div class="row"><input id="gq" placeholder="Search groups" class="grow"><button id="mergeGroups">Merge selected…</button><button id="coOpen" title="Put a group's channels in your own order">Channel order…</button><button id="likeOpen" style="display:none" title="Take another playlist's groups, names, order and hidden items">Organize like…</button><button id="gUndo" title="Takes back the last change; after Save groups, puts the groups back as they were before it">Undo</button><button class="gold" id="saveGroups">Save groups</button></div>
     <div class="row"><select id="gView" aria-label="Which groups"><option value="">All groups</option><option value="shown">Shown only</option><option value="hidden">Hidden only</option></select>
       <button id="gTickAll" title="Tick every group listed now">Tick listed</button><button id="gUntick">Untick all</button>
       <button id="gHide" title="Hide the ticked groups (they go to Hidden groups at the bottom)">Hide ticked</button><button id="gShow">Show ticked</button></div>
@@ -240,6 +242,14 @@ button.tag.on{background:var(--gold);color:#111;border-color:var(--gold)}
   <p id="coMsg" class="dim"></p>
   <div class="row"><button id="coClose">Close</button><span class="grow"></span><button id="coNum" title="Your own channel numbers, in this order">Number from…</button><button id="coAz" title="Sort by name, A to Z">A–Z</button><button class="gold" id="coSave" disabled>Save order</button></div>
 </div></div>
+<div class="modal" id="likeModal"><div class="card">
+  <h3 style="margin-top:0">Organize <span id="likeName" style="color:var(--gold)"></span> like another playlist</h3>
+  <p class="dim">It takes the group names, channel names, order and hidden items of the playlist you pick. Nothing changes at your provider, and you can undo it.</p>
+  <div class="row"><label for="likeModel" class="dim">Like</label><select id="likeModel" class="grow"></select><button id="likeLook" class="gold">Compare</button></div>
+  <p id="likeMsg" class="dim"></p>
+  <div id="likePlan"></div>
+  <div class="row"><button id="likeClose">Close</button><button id="likeUndo" style="display:none">Undo</button><span class="grow"></span><button class="gold" id="likeGo" disabled>Organize</button></div>
+</div></div>
 <div class="modal" id="mvModal"><div class="card">
   <h3 style="margin-top:0" id="mvTitle">Move channels to…</h3>
   <p id="mvExplain"></p>
@@ -315,6 +325,7 @@ async function login() {
     $('pl').innerHTML = playlists.map(x => `<option value="${esc(x.id)}">${esc(x.name)} (${x.count})${x.enabled ? '' : ' - off'}</option>`).join('');
     $('fbPl').innerHTML = $('pl').innerHTML;
     $('gkAll').style.display = playlists.length > 1 ? '' : 'none';
+    $('likeOpen').style.display = playlists.length > 1 ? '' : 'none';
     const start = playlists.some(x => x.id === deepLink.pl) ? deepLink.pl : playlists[0]?.id;
     if (start) $('pl').value = start;
     await load(start);
@@ -360,7 +371,7 @@ function copyKey(name) {
   return tokens.length ? tag.replace(/[^A-Z0-9_+]/g, '') + '|' + tokens.join(' ') : '';
 }
 function copies() { const m = new Map(); for (const c of data.channels) { const k = copyKey(shownName(c)); if (!k) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(c); } return m; }
-function isHidden(c) { return c.th || c.gh || c.eh; }
+function isHidden(c) { return c.th || c.gh || c.eh || c.mg; }
 // The group the TV lists the channel in: where it was moved, else its group's
 // name after a rename / merge (Groups tab), else the provider's (Discord,
 // 2026-11-19: Duplicates showed the provider's group for moved channels).
@@ -384,6 +395,7 @@ function info(c) {
   if (c.th) t.push('<span class="tag">hidden on TV</span>');
   if (c.gh) t.push('<span class="tag">group hidden</span>');
   if (c.eh) t.push('<span class="tag r">hidden by editor</span>');
+  if (c.mg) t.push(`<span class="tag g" title="Merged on the TV: it plays as a source of ${esc(c.mg)}. On the TV, hold OK on that channel to change or separate its copies.">merged into ${esc(c.mg)}</span>`);
   if (c.mv) t.push(`<span class="tag g" title="Moved from ${esc(c.g)}: shown only in ${esc(c.mv)} on the TV. Reset group puts it back.">moved</span>`);
   for (const g of c.cp || []) t.push(`<span class="tag ok" title="Copy: also shown in this group on the TV">copy in ${esc(g)}</span>`);
   if (c.p) t.push(`<span class="tag ${c.p.startsWith('dead') ? 'r' : 'ok'}">${esc(c.p)}</span>`);
@@ -1014,7 +1026,14 @@ async function loadGroups() {
       groups: all.map(g => ({t: g.k, d: g.d, p: g.p})),
       order: all.map(g => ({d: g.k, h: g.h}))};
     for (const g of groupData.groups) g.d0 = g.t;
-  } else for (const g of groupData.groups) g.d0 = gKind === 'tv' ? g.d : g.t;  // Movies / TV Shows: kept by the provider's name, renamed for show only
+  } else {
+    for (const g of groupData.groups) g.d0 = gKind === 'tv' ? g.d : g.t;  // Movies / TV Shows: kept by the provider's name, renamed for show only
+    if (gKind === 'tv') {
+      // Groups made of moved channels only (Organize like…): no provider group.
+      const known = new Set(groupData.groups.map(g => g.d0));
+      for (const o of groupData.order) if (!known.has(o.d)) groupData.groups.push({t: o.d, d: o.d, d0: o.d, m: 1});
+    }
+  }
   groupOrder = groupData.order.map(g => g.d);  // shown titles at load (d0)
   groupHidden = new Set(groupData.order.filter(g => g.h).map(g => g.d));
   groupSel = new Set(); groupRegionSel = new Set();
@@ -1131,7 +1150,7 @@ function renderGroups() {
   const head = hiddenRows.length ? `<h3><button data-ghtoggle="1" aria-expanded="${open}">${open ? '&#9662;' : '&#9656;'} Hidden groups (${hiddenRows.length})</button></h3>` : '';
   $('groupOrder').innerHTML = (shownRows.join('') || (hiddenRows.length ? '<p class="dim">No shown groups here.</p>' : '<p class="dim">No groups.</p>')) +
     head + (open ? hiddenRows.join('') : '');
-  $('groupRows').innerHTML = groupData.groups.filter(g => !q || g.t.toLowerCase().includes(q) || g.d.toLowerCase().includes(q)).slice(0, 600)
+  $('groupRows').innerHTML = groupData.groups.filter(g => !g.m).filter(g => !q || g.t.toLowerCase().includes(q) || g.d.toLowerCase().includes(q)).slice(0, 600)
     .map(g => `<tr><td>${esc(g.t)}</td><td><input data-gname="${esc(g.t)}" value="${esc(g.d)}" style="width:100%"></td><td class="dim">${g.n}</td></tr>`).join('');
 }
 $('gq').addEventListener('input', () => { lastGroupSel = null; renderGroups(); });
@@ -1245,16 +1264,131 @@ $('saveGroups').onclick = async () => {
     } catch (e) { alert('Could not save: ' + e.message); }
     return;
   }
-  const names = {}; for (const g of groupData.groups) if (g.d && g.d !== (g.r || g.t)) names[g.t] = g.d;
+  const names = {}, moved = {}; for (const g of groupData.groups) if (g.d && g.d !== (g.r || g.t)) (g.m ? moved : names)[g.t] = g.d;
   const order = []; for (const d of groupOrder) { const n = shownOf(d); if (!order.includes(n)) order.push(n); }
   for (const g of groupData.groups) if (!order.includes(g.d)) order.push(g.d);
   // A name shared by a shown group and a hidden one (a merge, or a name
   // typed twice) stays shown: a shown group never vanishes into a hidden one.
   const shownNames = new Set(); for (const d of groupOrder) if (!groupHidden.has(d)) shownNames.add(shownOf(d));
   const hidden = [...new Set([...groupHidden].map(shownOf))].filter(n => !shownNames.has(n));
-  try { await api('/api/groups?pl=' + encodeURIComponent(pl), {names, order, hidden}); $('status').textContent = 'Groups saved: the TV shows them now.'; await loadGroups(); await load(pl); }
+  try { await api('/api/groups?pl=' + encodeURIComponent(pl), {names, order, hidden, ...(Object.keys(moved).length ? {moved} : {})}); $('status').textContent = 'Groups saved: the TV shows them now.'; await loadGroups(); await load(pl); }
   catch (e) { alert('Could not save: ' + e.message); }
 };
+// Organize like another playlist: the TV works out both plans (the rest
+// hidden, the rest kept), this shows them; a channel it didn't find can be
+// picked by hand from this playlist's list.
+const like = {plan: null, model: '', pairs: {}, hide: true, parts: {live: true, movies: true, shows: true}, busy: false};
+function likeNow() { return like.plan ? (like.hide ? like.plan.clean : like.plan.keep) : null; }
+function likeButtons() {
+  const p = likeNow();
+  $('likeGo').disabled = like.busy || !p || !['live', 'movies', 'shows'].some(k => p[k] && like.parts[k]);
+  $('likeLook').disabled = like.busy; $('likeUndo').disabled = like.busy; $('likeModel').disabled = like.busy;
+}
+function likeList(title, rows, note) {
+  return rows.length ? `<details class="card"><summary>${esc(title)} (${rows.length})</summary>${note ? `<p class="dim">${esc(note)}</p>` : ''}<div style="max-height:34vh;overflow:auto">${rows.join('')}</div></details>` : '';
+}
+function renderLike() {
+  const p = likeNow(); likeButtons();
+  if (!p) { $('likePlan').innerHTML = ''; return; }
+  const mine = $('likeName').textContent, theirs = $('likeModel').selectedOptions?.[0]?.textContent || '';
+  const part = (k, label, unit) => p[k] ? `<div class="row"><label><input type="checkbox" data-lpart="${k}" ${like.parts[k] ? 'checked' : ''}> <b>${label}</b> <span class="dim">${p[k].found} of ${p[k].of} ${unit} found${k === 'live' ? (p[k].slots ? ', ' + p[k].slots + ' event channels' : '') : (p[k].hides ? ', ' + p[k].hides + ' will be hidden' : '')}</span></label></div>` : '';
+  const picks = p.live ? p.live.not_found.map(m => {
+    const to = like.pairs[m.id], c = to && data.channels.find(x => x.r === to);
+    return `<div class="row"><span class="grow">${esc(m.name)} <span class="dim">${esc(m.group)}</span></span>${c ? `<span class="tag ok">${esc(shownName(c))}</span>` : ''}<button data-lpick="${esc(m.id)}">${c ? 'Change' : 'Pick…'}</button></div>`;
+  }) : [];
+  const events = Object.entries(p.live?.slots_not_found || {}).map(([g, n]) => `<div class="row">${esc(g)} <span class="dim">${n} event channels</span></div>`);
+  const plain = list => list.map(x => `<div class="row">${esc(x)}</div>`);
+  $('likePlan').innerHTML = (p.live && p.live.poor && !like.hide ? '<div class="card warn">Few of these channels were found, so hiding the rest is off. Turn it on to keep only what was found.</div>' : '') +
+    part('live', 'Live TV', 'channels') + part('movies', 'Movies', 'categories') + part('shows', 'TV Shows', 'categories') +
+    `<div class="row"><label><input type="checkbox" id="likeHide" ${like.hide ? 'checked' : ''}> Hide what ${esc(theirs)} doesn't have <span class="dim">${like.hide ? (p.live ? p.live.hides + ' channels will be hidden' : '') : 'it stays, after the rest'}</span></label></div>` +
+    likeList('Live channels not found in ' + mine, picks, 'Pick… chooses the channel yourself; it is used when you press Organize. An AI app connected to VesperTV can do it too: ask it to organize this playlist like the other one.') +
+    likeList('Event channels not found', events) +
+    likeList('Names that differ a little', p.live ? p.live.check.map(x => `<div class="row">${esc(x.like)} <span class="dim">&#8592; ${esc(x.here)}</span></div>`) : [], 'Taken for the same channel.') +
+    likeList('Movie categories not found', p.movies ? plain(p.movies.not_found) : []) +
+    likeList('TV show categories not found', p.shows ? plain(p.shows.not_found) : []) +
+    likeList('Live groups only in ' + mine, p.live ? p.live.only_here.map(g => `<div class="row">${esc(g.group)} <span class="dim">${g.channels} channels</span></div>`) : []);
+}
+async function openLike() {
+  if (dirty && !confirm('Unsaved changes will be lost. Continue?')) return;
+  if (groupData && groupState() !== groupSnap && !confirm('Unsaved group changes will be lost. Continue?')) return;
+  like.plan = null; like.pairs = {}; like.busy = false;
+  $('likeName').textContent = playlists.find(x => x.id === pl)?.name || '';
+  $('likeMsg').textContent = ''; renderLike(); $('likeModal').style.display = 'flex';
+  await likeState();
+}
+async function likeState() {
+  try {
+    const d = await api('/api/like?pl=' + encodeURIComponent(pl));
+    const keep = $('likeModel').value;
+    $('likeModel').innerHTML = d.models.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+    if (d.models.some(m => m.id === keep)) $('likeModel').value = keep;
+    if (!d.models.length) $('likeMsg').textContent = 'Turn on both playlists for this profile first.';
+    $('likeLook').style.display = d.models.length ? '' : 'none';
+    $('likeUndo').style.display = d.undo ? '' : 'none';
+    if (d.undo) $('likeUndo').title = 'Organized like ' + d.undo.model + ', ' + new Date(d.undo.at).toLocaleString() + '. What was changed on it since goes too.';
+  } catch (e) { if (e.message !== 'auth' && e.message !== 'viewer') $('likeMsg').textContent = 'Could not reach the TV: ' + e.message; }
+}
+async function likeRun(text, work) {
+  if (like.busy) return;
+  like.busy = true; $('likeMsg').textContent = text; likeButtons();
+  try { await work(); }
+  catch (e) { if (e.message !== 'auth' && e.message !== 'viewer') $('likeMsg').textContent = 'Could not do it: ' + e.message; }
+  like.busy = false; likeButtons();
+}
+$('likeOpen').onclick = openLike;
+$('likeClose').onclick = () => { $('likeModal').style.display = 'none'; };
+$('likeModel').onchange = () => { like.plan = null; like.pairs = {}; renderLike(); };
+$('likeLook').onclick = () => likeRun('Comparing the two playlists…', async () => {
+  like.model = $('likeModel').value; like.pairs = {};
+  const r = await api('/api/like/preview?pl=' + encodeURIComponent(pl), {model: like.model});
+  if (r.error) { $('likeMsg').textContent = r.error; return; }
+  like.plan = r; like.parts = {live: true, movies: true, shows: true};
+  // Two different line-ups: hiding the rest would hide nearly everything.
+  like.hide = !(r.clean.live && r.clean.live.poor);
+  $('likeMsg').textContent = 'Nothing is changed yet.'; renderLike();
+});
+$('likeGo').onclick = () => likeRun('Organizing…', async () => {
+  const r = await api('/api/like?pl=' + encodeURIComponent(pl), {model: like.model, pairs: like.pairs, hideRest: like.hide, ...like.parts});
+  if (r.error) { $('likeMsg').textContent = r.error; return; }
+  like.plan = null; like.pairs = {}; setDirty(false); renderLike();
+  await load(pl); await likeState();
+  $('likeMsg').textContent = 'Done: the TV shows it now. Undo puts it back as it was.';
+});
+$('likeUndo').onclick = () => {
+  if (!confirm('Put this playlist back as it was before Organize? What was changed on it since goes too.')) return;
+  return likeRun('Putting it back…', async () => {
+    const r = await api('/api/like/undo?pl=' + encodeURIComponent(pl), {});
+    like.plan = null; like.pairs = {}; setDirty(false); renderLike();
+    await load(pl); await likeState();
+    $('likeMsg').textContent = r.ok ? 'The playlist is back as it was.' : 'Nothing to undo.';
+  });
+};
+$('likePlan').addEventListener('change', e => {
+  if (e.target.id === 'likeHide') { like.hide = e.target.checked; renderLike(); return; }
+  const k = e.target.dataset.lpart; if (k) { like.parts[k] = e.target.checked; likeButtons(); }
+});
+// Pick…: a name typed, then the channels of this playlist that have it.
+function likeFind(q) {
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length ? data.channels.filter(c => { const n = (c.n + ' ' + shownName(c)).toLowerCase(); return words.every(w => n.includes(w)); }).slice(0, 12) : [];
+}
+$('likePlan').addEventListener('click', e => {
+  const id = e.target.dataset.lpick, to = e.target.dataset.lto;
+  if (id !== undefined) {
+    const row = e.target.closest('.row'); if (row.nextElementSibling?.dataset.lfind !== undefined) { row.nextElementSibling.remove(); return; }
+    const box = document.createElement('div'); box.dataset.lfind = id; box.className = 'card';
+    box.innerHTML = '<input placeholder="Search this playlist\'s channels" style="width:100%"><div></div>';
+    row.after(box); const input = box.querySelector('input'); input.focus();
+    input.oninput = () => { box.lastElementChild.innerHTML = likeFind(input.value).map(c => `<div class="row"><button data-lto="${esc(c.r)}">${esc(shownName(c))}</button><span class="dim">${esc(groupNow(c))}</span></div>`).join(''); };
+  } else if (to !== undefined) {
+    const box = e.target.closest('[data-lfind]'), a = box.dataset.lfind, row = box.previousElementSibling;
+    for (const k of Object.keys(like.pairs)) if (like.pairs[k] === to) delete like.pairs[k];
+    like.pairs[a] = to; const c = data.channels.find(x => x.r === to);
+    row.querySelector('.tag')?.remove();
+    row.querySelector('.grow').insertAdjacentHTML('afterend', `<span class="tag ok">${esc(shownName(c))}</span>`);
+    row.querySelector('[data-lpick]').textContent = 'Change'; box.remove();
+  }
+});
 $('savePl').onclick = async () => {
   try { await api('/api/settings', {crossFallback: $('xfb').checked, merge: $('merge').checked}); $('plMsg').textContent = 'Saved.'; }
   catch (e) { $('plMsg').textContent = 'Could not save: ' + e.message; }

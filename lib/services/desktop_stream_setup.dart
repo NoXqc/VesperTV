@@ -875,7 +875,7 @@ Future<void> openDesktopStream(Player player, Channel channel,
     if (_streamAccounts.remove(player) != null) _reportStreams();
   } else {
     await RecordingService.instance.yieldConnection(channel);
-    _streamAccounts[player] = channel.playlistId;
+    _streamAccounts[player] = channel.streamPlaylistId;
     _reportStreams();
   }
   final live = channel.isLive && !channel.transientPlayback;

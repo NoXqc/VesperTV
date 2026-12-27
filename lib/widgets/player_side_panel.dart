@@ -10,6 +10,8 @@ import '../utils/time_format.dart';
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/sports.dart';
+import '../services/addon_games.dart';
+import '../services/archive_service.dart';
 import '../services/epg_service.dart';
 import '../services/app_preferences.dart';
 import '../services/playback_service.dart';
@@ -22,6 +24,7 @@ import '../services/sports_service.dart';
 import '../services/storage_service.dart';
 import '../screens/sports_live_list_screen.dart';
 import '../screens/sports_screen.dart' show pickChannelForGame;
+import 'addon_game_tiles.dart' show AddonGameStatus;
 import 'hidden_channel_tag.dart';
 import 'hold_to_activate.dart';
 import 'sports_widgets.dart';
@@ -30,7 +33,8 @@ import 'player_panel_parts.dart';
 /// Left on the remote in the fullscreen live player: a see-through panel
 /// over the left of the picture with up to five tabs — This game (the
 /// other sources of the game on the playing channel, only while one is
-/// found, then "Choose a different channel" to search them all), Last
+/// found, its streams in the viewer's TV add-ons when that switch is on
+/// ([AddonGames]), then "Choose a different channel" to search them all), Last
 /// channels, Favourites (the TV tab's Favourites group, in its order),
 /// My Teams (today's games of followed teams) and
 /// Live now (games playing right now in the viewer's active leagues). OK
@@ -107,6 +111,18 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
   List<SportsGame> _liveGames = const [];
   Map<String, List<ChannelMatch>> _matches = const {};
   PlayingGame? _playing;
+
+  /// [_playing]'s streams in the viewer's TV add-ons, asked for once This
+  /// game shows; null = not offered.
+  AddonGameLookup? _addons;
+
+  /// Their rows between the sources and "Choose a different channel": one
+  /// that says so while there is no stream. [_addonsChanged] keeps it, so
+  /// the highlight stays on what it was on when rows arrive.
+  int _addonRows = 0;
+
+  /// The stream whose link is being looked up.
+  String? _opening;
   bool _sportsLoading = true;
   bool _hasFollows = false;
   bool _hideScores = false;
@@ -179,6 +195,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
   void dispose() {
     _zapTimer?.cancel();
     _poll?.cancel();
+    _addons?.removeListener(_addonsChanged);
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -253,8 +270,10 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
   }
 
   int get _count => switch (_shown) {
-        // The game's sources + "Choose a different channel".
-        _PanelTab.game => _playing == null ? 0 : _playing!.sources.length + 1,
+        // The game's sources, its add-on streams + "Choose a different
+        // channel".
+        _PanelTab.game =>
+          _playing == null ? 0 : _playing!.sources.length + _addonRows + 1,
         _PanelTab.recent => _recent.length,
         _PanelTab.favourites => _favourites.length,
         _PanelTab.teams => _teamGames.length,
@@ -310,7 +329,8 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     ];
     // Games the playing channel may be showing: live, or starting within
     // 30 min (the pre-game show), in any of the viewer's leagues.
-    final nearby = PlayingGame.nearby(games, DateTime.now());
+    final nearby = PlayingGame.nearby(games, DateTime.now(),
+        channel: widget.current);
     setState(() {
       _teamGames = team;
       _liveGames = live;
@@ -338,8 +358,8 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     SportsChannelLists(storage)
         .mergeAddedSources(wanted, matches, channels, picks);
     // Shared with the player's Game stats option ([PlayingGame]).
-    final found = PlayingGame.record(
-        widget.current.id, gameOnChannel(widget.current, nearby, matches));
+    final found = PlayingGame.record(widget.current.id,
+        AddonGames.instance.gameOn(widget.current, nearby, matches));
     setState(() {
       _matches = matches;
       if (found == null) {
@@ -354,16 +374,92 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
   /// unless the viewer already moved in the panel or opened it on
   /// Favourites (This game is then one tab away).
   void _showPlaying(PlayingGame p) {
+    final before = _playing?.sources.length;
     _playing = p;
     final n = p.sources.length;
     if (!_moved && !widget.startOnFavourites) {
-      final at = p.sources.indexWhere((m) => m.channel.id == p.channelId);
       _tab = _PanelTab.game;
-      _index[_PanelTab.game] = at < 0 ? 0 : at;
+      _askAddons();
+      _index[_PanelTab.game] = _playingRow(p);
       _reveal();
-    } else if (_index[_PanelTab.game]! > n) {
-      // n = the "Choose a different channel" row.
-      _index[_PanelTab.game] = n;
+      return;
+    }
+    final i = _index[_PanelTab.game]!;
+    if (_addonRows > 0 && before != null && i >= before) {
+      // On an add-on stream, or the last row: the rows above it changed.
+      _index[_PanelTab.game] = i + n - before;
+    }
+    if (_tab == _PanelTab.game) _askAddons();
+    if (_index[_PanelTab.game]! > n + _addonRows) {
+      // The "Choose a different channel" row.
+      _index[_PanelTab.game] = n + _addonRows;
+    }
+  }
+
+  /// The row of the channel playing, the first one when it isn't listed.
+  int _playingRow(PlayingGame p) {
+    var at = p.sources.indexWhere((m) => m.channel.id == p.channelId);
+    if (at >= 0) return at;
+    at = _addons?.streams.indexWhere((s) => s.channel.id == p.channelId) ?? -1;
+    return at < 0 ? 0 : p.sources.length + at;
+  }
+
+  /// Asks the viewer's TV add-ons for the game on screen (Settings > Sports
+  /// Trak > Games from TV add-ons), once per game while the panel is open.
+  void _askAddons({bool again = false}) {
+    final game = _playing?.game;
+    if (!again &&
+        game != null &&
+        _addons != null &&
+        SportsChannelPicks.eventKey(_addons!.game) ==
+            SportsChannelPicks.eventKey(game)) {
+      return;
+    }
+    final hub = context.read<ArchiveService?>();
+    final storage = context.read<StorageService>();
+    final offered =
+        game != null && hub != null && AddonGames.offered(hub, storage, game);
+    final next = offered
+        ? AddonGames.instance.lookup(game,
+            hub: hub,
+            epg: context.read<EpgService>(),
+            storage: storage,
+            again: again)
+        : null;
+    if (identical(next, _addons)) return;
+    _addons?.removeListener(_addonsChanged);
+    _addons = next;
+    next?.addListener(_addonsChanged);
+    _countAddons();
+  }
+
+  void _addonsChanged() {
+    if (mounted) setState(_countAddons);
+  }
+
+  void _countAddons() {
+    final addons = _addons;
+    final rows = addons == null
+        ? 0
+        : addons.streams.isEmpty
+            ? 1
+            : addons.streams.length;
+    final p = _playing;
+    final before = _addonRows;
+    _addonRows = rows;
+    if (p == null) return;
+    final i = _index[_PanelTab.game]!;
+    if (!_moved && _shown == _PanelTab.game) {
+      final at = _playingRow(p);
+      if (at != i) {
+        _index[_PanelTab.game] = at;
+        _reveal();
+      }
+    } else if (i >= p.sources.length + before) {
+      _index[_PanelTab.game] = p.sources.length + rows;
+      if (rows != before && _shown == _PanelTab.game) _reveal();
+    } else if (i >= p.sources.length + rows) {
+      _index[_PanelTab.game] = p.sources.length + (rows > 0 ? rows - 1 : 0);
     }
   }
 
@@ -374,6 +470,8 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
       if (!widget.startOnFavourites) _lastTab = tab;
       _index[tab] = index;
       _message = null;
+      // Moving on gives up a stream still being looked up.
+      _opening = null;
     });
     _reveal();
   }
@@ -396,6 +494,7 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
   void _switchTab(_PanelTab tab) {
     if (tab == _shown) return;
     _zapTimer?.cancel();
+    if (tab == _PanelTab.game) setState(_askAddons);
     if (_scroll.hasClients) _scroll.jumpTo(0);
     // This game and Favourites keep their row (the playing source /
     // channel at first).
@@ -422,12 +521,17 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     if (tab == _PanelTab.game) {
       final p = _playing;
       if (p == null) return;
-      if (i == p.sources.length) {
+      final last = p.sources.length + _addonRows;
+      if (i == last) {
         // Never from a resting highlight: it opens a page.
         if (!fromMove) unawaited(_findChannel(p.game));
         return;
       }
-      if (i > p.sources.length) return;
+      if (i > last) return;
+      if (i >= p.sources.length) {
+        await _activateAddon(p.game, i - p.sources.length, fromMove: fromMove);
+        return;
+      }
       channel = p.sources[i].channel;
       if (channel.id == widget.current.id) {
         if (!fromMove) widget.onClose();
@@ -472,6 +576,45 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
       if (!fromMove) widget.onClose();
       return;
     }
+    await _play(channel);
+  }
+
+  /// An add-on's row: plays the stream once its link is looked up (the
+  /// panel stays until then, Back gives up). Never the game's pick.
+  Future<void> _activateAddon(SportsGame game, int i,
+      {required bool fromMove}) async {
+    final addons = _addons;
+    final hub = context.read<ArchiveService?>();
+    if (addons == null || hub == null) return;
+    if (addons.streams.isEmpty) {
+      if (!fromMove && !addons.looking) {
+        setState(() => _askAddons(again: true));
+      }
+      return;
+    }
+    if (i >= addons.streams.length) return;
+    final stream = addons.streams[i];
+    final id = stream.channel.id;
+    if (id == widget.current.id) {
+      if (!fromMove) widget.onClose();
+      return;
+    }
+    if (_opening == id) return;
+    setState(() {
+      _opening = id;
+      _message = null;
+    });
+    final channel = await AddonGames.instance.open(stream, game, hub);
+    // Closed, or another row picked meanwhile.
+    if (!mounted || _opening != id) return;
+    setState(() {
+      _opening = null;
+      if (channel == null && !fromMove) {
+        _message = tr('No playable stream for this title.');
+      }
+    });
+    if (channel == null) return;
+    if (!_keepOpen) widget.onClose();
     await _play(channel);
   }
 
@@ -773,8 +916,11 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
           child: _gameRow(p.game, withChannel: false),
         ),
         Expanded(
-          child: _list(p.sources.length + 1, accent, (i) {
-            if (i == p.sources.length) return _findRow();
+          child: _list(p.sources.length + _addonRows + 1, accent, (i) {
+            if (i == p.sources.length + _addonRows) return _findRow();
+            if (i >= p.sources.length) {
+              return _addonRow(i - p.sources.length, accent);
+            }
             final m = p.sources[i];
             final c = m.channel;
             final program = epg.getCurrentProgram(c.epgId)?.title ?? '';
@@ -802,12 +948,46 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
             );
           }),
         ),
-        if (p.sources.length == 1)
+        if (p.sources.length == 1 && _addonRows == 0)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(tr('No other source found for this game.'),
                 style: const TextStyle(color: Colors.white70, fontSize: 13)),
           ),
+      ],
+    );
+  }
+
+  /// A stream from a TV add-on; the one row while there is none.
+  Widget _addonRow(int i, Color accent) {
+    final addons = _addons;
+    final stream =
+        addons == null || i >= addons.streams.length ? null : addons.streams[i];
+    final status =
+        stream == null && addons != null ? AddonGameStatus.of(addons) : null;
+    final channel = stream?.channel;
+    return Row(
+      children: [
+        channel != null
+            ? _channelLogo(channel)
+            : const SizedBox(
+                width: 36,
+                height: 36,
+                child: Icon(Icons.travel_explore, color: Colors.white70)),
+        const SizedBox(width: 12),
+        Expanded(
+            child: _twoLines(stream?.title ?? status?.title ?? '',
+                stream?.subtitle ?? status?.detail ?? '')),
+        if (channel != null && channel.id == _opening) ...[
+          const SizedBox(width: 6),
+          SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2, color: accent)),
+        ] else if (channel != null && channel.id == widget.current.id) ...[
+          const SizedBox(width: 6),
+          _watchingTag(accent),
+        ],
       ],
     );
   }

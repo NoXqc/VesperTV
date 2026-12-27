@@ -21,6 +21,7 @@ import '../widgets/catchup_save_sheet.dart';
 import '../widgets/game_poster.dart';
 import '../widgets/programme_art_view.dart';
 import '../widgets/glass_menu.dart';
+import '../widgets/merge_copies.dart';
 import '../widgets/group_icon_picker.dart';
 import '../widgets/group_icon_view.dart';
 import '../widgets/group_multi_pick.dart';
@@ -195,11 +196,41 @@ import 'news/news_screen.dart';
 /// rather than added once at the list level, since a `ListView` has no
 /// single hook for "one of my descendants just got focused."
 ///
-/// A jump, not an animation (§10 rule): a held arrow restarted the 150 ms
-/// scroll on every row, and the groups column stuttered on the Homatics
-/// (owner, 2026-11-12).
+/// Never `Scrollable`'s own animation (§10 rule): a held arrow restarted its
+/// 150 ms on every row, and the groups column stuttered on the Homatics
+/// (owner, 2026-11-12). The long lists glide as the guide's rows do
+/// ([RowGlideList]), the others jump.
 void _ensureVisible(BuildContext context) {
+  if (RowGlideList.center(context)) return;
   Scrollable.ensureVisible(context, alignment: 0.5);
+}
+
+/// Tells its listeners when [scroll] passes [edge] pixels, either way, not at
+/// every pixel in between.
+class _ScrolledPast extends ChangeNotifier {
+  _ScrolledPast(this.scroll, this.edge) {
+    scroll.addListener(_moved);
+  }
+
+  final ScrollController scroll;
+  final double edge;
+
+  /// As its widget last drew it: a tab change starts another list at its top
+  /// without a scroll.
+  bool shown = false;
+
+  bool get past =>
+      scroll.hasClients && scroll.positions.length == 1 && scroll.offset > edge;
+
+  void _moved() {
+    if (past != shown) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    scroll.removeListener(_moved);
+    super.dispose();
+  }
 }
 
 /// [node]'s widget is on screen now. Flutter's `FocusAttachment.detach`
@@ -796,6 +827,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// one of them is ever mounted (keyed by tab). Lets the Playlists jump
   /// scroll to rows the lazy list hasn't built yet.
   final ScrollController _groupsScroll = ScrollController();
+
+  /// Ticks when the groups leave their top or are back there: the magnifier
+  /// over the first row followed every frame of a scroll.
+  late final _groupsAtTop = _ScrolledPast(_groupsScroll, 8);
 
   /// True once a Left press at the leftmost poster in the browse grid has
   /// found nowhere further left to go, but hasn't yet been confirmed by a
@@ -2445,6 +2480,27 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onPressed: () => Navigator.of(context).pop('resetName'),
               child: Text(tr("Use the provider's name")),
             ),
+          // Copies of one channel in one row (owner, 2026-12-27).
+          if (playlist.canMergeCopies(channel)) ...[
+            if (playlist.mergedIdsOf(channel) case final merged)
+              TvDialogOption(
+                onPressed: () => Navigator.of(context).pop('merge'),
+                child: merged.isEmpty
+                    ? Text(tr('Merge copies…'))
+                    : twoLines(
+                        tr('Merged copies…'),
+                        tr('{count} in this channel',
+                            {'count': merged.length})),
+              ),
+            if (playlist.mergedIdsOf(channel).isNotEmpty ||
+                playlist.mainIdOf(channel) != null)
+              TvDialogOption(
+                onPressed: () => Navigator.of(context).pop('separate'),
+                child: playlist.mergedIdsOf(channel).isEmpty
+                    ? Text(tr("Play this channel's own stream"))
+                    : Text(tr('Separate copies')),
+              ),
+          ],
           if (inMyGroup)
             TvDialogOption(
               onPressed: () => Navigator.of(context).pop('ungroup'),
@@ -2603,6 +2659,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         if (name != null && mounted) await _renameChannel(channel, name);
       case 'resetName':
         await _renameChannel(channel, '');
+      case 'merge':
+        final note = await showMergeCopies(context, channel);
+        if (note != null && mounted) _say(note);
+      case 'separate':
+        final many = playlist.mergedIdsOf(channel).isNotEmpty;
+        await playlist.separateCopies(channel);
+        if (mounted) {
+          _say(many
+              ? tr('The copies of {channel} are back in the list.',
+                  {'channel': channel.name})
+              : tr('{channel} plays its own stream again.',
+                  {'channel': channel.name}));
+        }
       case 'uncopy':
         final from = _effectiveLiveGroup(playlist);
         if (from != null) await playlist.removeCopyFrom(channel, from);
@@ -2925,6 +2994,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final ticked = _selection.value;
     if (ticked == null) return;
     final n = ticked.length;
+    final playlist = context.read<PlaylistManager>();
     final choice = await showGlassMenu<String>(
       context: context,
       builder: (context) => GlassMenuDialog(
@@ -2964,6 +3034,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onPressed: () => Navigator.of(context).pop('hide'),
               child: Text(tr('Hide these channels')),
             ),
+            if (n > 1 && ticked.values.every(playlist.canMergeCopies))
+              TvDialogOption(
+                onPressed: () => Navigator.of(context).pop('merge'),
+                child: Text(tr('Merge into one channel…')),
+              ),
           ],
           TvDialogOption(
             autofocus: n == 0,
@@ -2988,6 +3063,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     if (choice == 'hide') {
       await _hideSelection(ticked.values.toList());
+      return;
+    }
+    if (choice == 'merge') {
+      final note = await mergeTickedChannels(context, ticked.values.toList());
+      if (note == null || !mounted) return;
+      _endSelection();
+      _say(note);
       return;
     }
     if (choice == 'move_group') {
@@ -6107,6 +6189,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     _tabGridScroll.dispose();
     _playlistsRowFocusNode.dispose();
+    _groupsAtTop.dispose();
     _groupsScroll.dispose();
     _guideFocus.dispose();
     _guideDetailsGrow.dispose();
@@ -8605,12 +8688,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         top: 4,
         right: 4,
         child: ListenableBuilder(
-          listenable: Listenable.merge([_groupsScroll, _tabSearchFocusNode]),
+          listenable: Listenable.merge([_groupsAtTop, _tabSearchFocusNode]),
           builder: (context, _) {
             final focused = _tabSearchFocusNode.hasFocus;
-            final scrolled = _groupsScroll.hasClients &&
-                _groupsScroll.positions.length == 1 &&
-                _groupsScroll.offset > 8;
+            final scrolled = _groupsAtTop.shown = _groupsAtTop.past;
             final accent = Theme.of(context).colorScheme.primary;
             return Visibility(
               visible: focused || !scrolled,
@@ -8745,12 +8826,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         _tab == 'Movies' ? tr('Search Movies') : tr('Search TV Shows');
     final h = _largeUi ? 44.0 : (_compactUi ? 32.0 : 38.0);
     return ListenableBuilder(
-      listenable: Listenable.merge([_groupsScroll, _tabSearchFocusNode]),
+      listenable: Listenable.merge([_groupsAtTop, _tabSearchFocusNode]),
       builder: (context, _) {
         final focused = _tabSearchFocusNode.hasFocus;
-        final scrolled = _groupsScroll.hasClients &&
-            _groupsScroll.positions.length == 1 &&
-            _groupsScroll.offset > 8;
+        final scrolled = _groupsAtTop.shown = _groupsAtTop.past;
         final accent = Theme.of(context).colorScheme.primary;
         final radius = BorderRadius.horizontal(
             right: Radius.circular(_dunes != null ? 2 : h / 2));
@@ -12236,7 +12315,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   _groupSortFocusNode.requestFocus();
                   return KeyEventResult.handled;
                 },
-                child: ListView(
+                child: RowGlideList(
+                    controller: _groupsScroll,
+                    child: ListView(
                   key: const ValueKey('TV'),
                   controller: _groupsScroll,
                   children: [
@@ -12455,7 +12536,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                       ),
                     ),
                   ],
-                ))),
+                )))),
       ],
     );
   }
@@ -12640,7 +12721,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             (_watchListFor(_tab).isNotEmpty ? 1 : 0) +
             myGroups.length);
 
-    return ListView(
+    return RowGlideList(
+        controller: _groupsScroll,
+        child: ListView(
       key: ValueKey(_tab),
       controller: _groupsScroll,
       children: [
@@ -12750,7 +12833,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           ),
         ],
       ],
-    );
+    ));
   }
 
   Widget _buildMainArea(PlaylistManager playlist, EpgService epg) {
@@ -14813,7 +14896,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
 
     return Consumer<PlaybackService>(
-      builder: (context, playback, _) => ListView.builder(
+      builder: (context, playback, _) => RowGlideList(
+          controller: _liveListController,
+          child: ListView.builder(
         // Keyed by which group is actually showing — without this,
         // switching groups (including the Live TV tab's own "Favourites"
         // entry) left Flutter free to reuse each row's Element/FocusNode
@@ -14851,7 +14936,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             ],
           );
         },
-      ),
+      )),
     );
   }
 

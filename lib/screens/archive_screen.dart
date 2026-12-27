@@ -17,7 +17,6 @@ import '../models/hub_collection.dart';
 import '../services/perf_diagnostics.dart';
 import '../services/archive_ready_watch.dart';
 import '../services/archive_service.dart';
-import '../services/archive_stream_session.dart';
 import '../services/hub_digital_releases.dart';
 import '../utils/image_urls.dart';
 import '../utils/app_store.dart';
@@ -40,7 +39,6 @@ import '../widgets/poster_card.dart';
 import '../widgets/roll_down_menu.dart';
 import '../widgets/row_side_clip.dart';
 import '../widgets/wide_card_art.dart';
-import '../widgets/tv_text_field_gate.dart';
 import '../services/app_preferences.dart';
 import '../services/storage_service.dart';
 import '../services/viewer_profile_service.dart';
@@ -50,6 +48,7 @@ import 'archive_catalog_screen.dart';
 import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
 import 'hub_folder_screen.dart';
+import 'hub_search_screen.dart';
 import 'settings/archive_sources_screen.dart';
 import 'settings/media_server_screen.dart';
 import '../utils/desktop_platform.dart';
@@ -120,11 +119,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   final _railRefreshNode = FocusNode(debugLabel: 'archive-rail-refresh');
   final _railSourcesNode = FocusNode(debugLabel: 'archive-rail-sources');
   final _railServerNode = FocusNode(debugLabel: 'archive-rail-server');
-  final _barClearNode = FocusNode(debugLabel: 'archive-bar-clear');
   final _barGenreNode = FocusNode(debugLabel: 'archive-bar-genre');
   final _barNewestNode = FocusNode(debugLabel: 'archive-bar-newest');
   final _barCatalogsNode = FocusNode(debugLabel: 'archive-bar-catalogs');
-  final _barSourceNode = FocusNode(debugLabel: 'archive-search-source');
   final _barManageNode = FocusNode(debugLabel: 'archive-bar-manage');
   final _barBackNode = FocusNode(debugLabel: 'archive-bar-back');
 
@@ -138,6 +135,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   (String, int, String)? _sliceOpen;
   String? _sliceArt;
   Timer? _sliceTimer;
+  final _sliceRest = SliceRest();
   final _sliceTrailer = ValueNotifier<bool>(false);
 
   /// The bar's What's New: a page of its own, the slideshow over the whole
@@ -328,7 +326,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     if (from <= 0) return rows;
     final order = service.rowPreferences['order'];
     if (order is List && order.contains(rows[from].key)) return rows;
-    final to = rows.indexWhere((r) => !r.isSearch && r.continuations == null);
+    final to = rows.indexWhere((r) => r.continuations == null);
     if (to < 0 || to >= from) return rows;
     return [...rows]
       ..removeAt(from)
@@ -361,7 +359,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   }
 
   static bool _isWhatsNew(ArchiveRow row) =>
-      !row.isSearch &&
       row.collection == null &&
       row.itemSources == null &&
       row.continuations == null &&
@@ -628,15 +625,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   late final VoidCallback _releaseResumeHint;
 
-  /// Media Hub pages open right now (one can open over another: Vesper,
-  /// Sports Trak). Leaving the last one ends its searches.
-  static int _openPages = 0;
   late final ArchiveService _hub;
 
   @override
   void initState() {
     super.initState();
-    _openPages++;
     _hub = context.read<ArchiveService>();
     // Only collections (Strand needs no add-on): straight to them.
     if (_hub.sources.isEmpty && _hub.collectionRows().isNotEmpty) {
@@ -664,35 +657,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         (_tilesPage ? _tilesNode : _firstRailNode).requestFocus();
       }
       final query = widget.initialQuery?.trim() ?? '';
-      if (query.isNotEmpty) unawaited(_searchFor(query));
+      if (query.isNotEmpty) unawaited(_openSearch(query: query));
     });
-  }
-
-  /// [initialQuery]: movies first, TV shows when no movie matches; focus on
-  /// the first result like the rail's Search.
-  Future<void> _searchFor(String query) async {
-    final service = context.read<ArchiveService>();
-    for (final type in ArchiveType.values) {
-      if (!mounted) return;
-      if (!service.canSearch(type)) continue;
-      _setType(type);
-      setState(() => _focusedRow = 0);
-      if (_scroll.hasClients) _scroll.jumpTo(0);
-      await service.search(type, query);
-      if (!mounted || _type != type) return;
-      final rows = _rowsOf(service, type);
-      if (rows.isNotEmpty &&
-          rows.first.isSearch &&
-          rows.first.items.isNotEmpty) {
-        _lastIndex[rows.first.key] = 0;
-        _rowScrolls[rows.first.key]?.jumpTo(0);
-        _focusRow(rows, 0);
-        return;
-      }
-    }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(tr('No results for "{query}"', {'query': query}))));
   }
 
   @override
@@ -742,13 +708,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   // (owner photo, 2026-11-19).
   static const double _railWide = 190;
 
-  /// Search's pull-out and dialog take the focus: the rail stays open
-  /// behind them instead of closing under the menu.
-  bool _railPinned = false;
-
   void _onRailFocus() {
     if (!mounted || _barLook) return;
-    final open = _railScope.hasFocus || _railPinned;
+    final open = _railScope.hasFocus;
     if (open == _railOpen || !mounted) return;
     setState(() => _railOpen = open);
   }
@@ -769,14 +731,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   @override
   void dispose() {
-    // Back out of the Media Hub = the search ends (owner, 2026-11-24: it
-    // was still there the next time). A title page or the player over the
-    // Media Hub keeps it.
-    if (--_openPages == 0) {
-      for (final type in ArchiveType.values) {
-        _hub.clearSearch(type);
-      }
-    }
     _focusTick.dispose();
     _spotUp.dispose();
     _spotScope.dispose();
@@ -813,13 +767,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _railRefreshNode.dispose();
     _railSourcesNode.dispose();
     _railServerNode.dispose();
-    _barClearNode.dispose();
     _barGenreNode.dispose();
     _barNewestNode.dispose();
     _barCatalogsNode.dispose();
     _barBackNode.dispose();
     _barManageNode.dispose();
-    _barSourceNode.dispose();
     for (final n in _barRowNodes.values) {
       n.dispose();
     }
@@ -1034,6 +986,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// The frame is on slice [i]: it opens once the remote rests, its pictures
   /// load meanwhile, and its trailer starts in it ([CardTrailerSlot]).
   void _armSlice(ArchiveRow row, int i) {
+    final rest = _sliceRest.step();
     final clicked = _clickedCard;
     _clickedCard = null;
     _clearWidePreview();
@@ -1104,7 +1057,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
     final already = _sliceOpenAt(row) == i;
     if (!already || _sliceArt == null) {
-      _wideArtTimer = Timer(WideCardArt.warmAfter, () {
+      _wideArtTimer = Timer(_sliceRest.warm, () {
         _wideArtTimer = null;
         loadArt();
       });
@@ -1115,7 +1068,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) => openIt());
         WidgetsBinding.instance.scheduleFrame();
       } else {
-        _sliceTimer = Timer(HubSliceRow.rest, openIt);
+        _sliceTimer = Timer(rest, openIt);
       }
     }
     _armCardTrailer(row, i, onStart: () {
@@ -1475,11 +1428,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// source's own catalog names are shown as sent. With a genre picked the
   /// rows say so: "Popular · Horror".
   String _rowTitle(ArchiveService service, ArchiveRow row) {
-    if (row.isSearch) {
-      // Several search rows: name the source(s) each one comes from.
-      return '${tr('Results for "{query}"', {'query': row.searchQuery})}'
-          ' · ${row.labelAt(0)}';
-    }
     if (row.customTitle != null) return row.customTitle!;
     if (row.continuations != null) return tr(row.title);
     if (row.isHistory) return tr('Recently watched');
@@ -1568,131 +1516,13 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     await service.setGenre(type, genre);
   }
 
-  /// Search for the current category: a field plus that category's recent
-  /// searches as one-press pills (the first focused when there are any, so
-  /// the keyboard doesn't open by itself).
-  Future<void> _openSearch(ArchiveService service) async {
-    final type = _type;
-    final query = await showDialog<String>(
-      context: context,
-      barrierColor: Colors.black54,
-      builder: (_) => _SearchPanel(
-        title: type == ArchiveType.movie
-            ? tr('Search movies')
-            : tr('Search TV shows'),
-        initial: service.searchQuery(type) ?? '',
-        recent: service.recentSearches(type),
-        onForgetRecent: () => service.forgetRecentSearches(type),
-      ),
-    );
-    if (query == null || query.trim().isEmpty || !mounted) return;
-    // From the Collections page (a phone's search field).
-    _setType(type);
-    setState(() => _focusedRow = 0);
-    if (_scroll.hasClients) _scroll.jumpTo(0);
-    await service.search(type, query);
-    if (!mounted || type != _type) return;
-    if (!_railSearchNode.hasFocus ||
-        ModalRoute.of(context)?.isCurrent != true) {
-      return;
-    }
-    final rows = _rowsOf(service, type);
-    if (rows.isNotEmpty && rows.first.isSearch) {
-      _lastIndex[rows.first.key] = 0;
-      _rowScrolls[rows.first.key]?.jumpTo(0);
-      _focusRow(rows, 0);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content:
-              Text(tr('No results for "{query}"', {'query': query.trim()}))));
-    }
-  }
-
-  /// Search on a wide screen lives in the left rail: it pulls a small menu
-  /// out to its right (Movies / TV Shows), then opens that category's search.
-  /// A category no source can search isn't offered.
-  Future<void> _pickSearchType(ArchiveService service) async {
-    final types = [
-      for (final t in ArchiveType.values)
-        if (service.canSearch(t)) t,
-    ];
-    if (types.isEmpty) return;
-    _railPinned = true;
-    try {
-      await _searchFromRail(service, types);
-    } finally {
-      _railPinned = false;
-      _onRailFocus();
-    }
-  }
-
-  Future<void> _searchFromRail(
-      ArchiveService service, List<ArchiveType> types) async {
-    final anchor = rollDownAnchorOf(_railSearchNode.context);
-    final type = types.length == 1
-        ? types.first
-        : await showRollDownMenu<ArchiveType>(
-            context,
-            // Beside the button, not under it (the menu sits 8 px below its
-            // anchor's bottom).
-            anchor: anchor == null
-                ? null
-                : Rect.fromLTWH(anchor.right + 6, anchor.top - 8, 1, 0),
-            centered: false,
-            width: 220,
-            title: tr('Search'),
-            items: [
-              for (final t in types)
-                RollDownMenuItem(
-                    value: t,
-                    icon: t == ArchiveType.movie
-                        ? Icons.movie
-                        : Icons.video_library,
-                    label:
-                        t == ArchiveType.movie ? tr('Movies') : tr('TV Shows'),
-                    selected: t == _type),
-            ],
-          );
-    if (!mounted) return;
-    _railSearchNode.requestFocus();
-    if (type == null) return;
-    _setType(type);
-    await _openSearch(service);
-  }
-
-  Future<void> _chooseSearchSource(ArchiveService service) async {
-    final picked = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AnimatedBuilder(
-            animation: service,
-            builder: (_, child) =>
-                SimpleDialog(title: Text(tr('Search sources')), children: [
-                  GlassFocusFrame(
-                      child: SimpleDialogOption(
-                          onPressed: () => Navigator.pop(ctx, ''),
-                          child: Text(tr('All sources')))),
-                  for (final entry in service.searchStates(_type).entries)
-                    GlassFocusFrame(
-                        child: SimpleDialogOption(
-                            onPressed: () => Navigator.pop(ctx, entry.key),
-                            child: Text(
-                                '${service.searchSourceNames(_type)[entry.key] ?? ''} · ${switch (entry.value) {
-                              ArchiveSourceStatus.loading => tr('Loading'),
-                              ArchiveSourceStatus.ready => tr('Results'),
-                              ArchiveSourceStatus.empty => tr('No results'),
-                              ArchiveSourceStatus.failed => tr('Unavailable'),
-                            }}')))
-                ])));
-    if (!mounted || picked == null) return;
-    service.selectSearchSource(_type, picked.isEmpty ? null : picked);
-    _focusBarNode(_barSourceNode);
-  }
-
-  void _clearSearch(ArchiveService service) {
-    setState(() => _focusedRow = 0);
-    if (_scroll.hasClients) _scroll.jumpTo(0);
-    service.clearSearch(_type);
-  }
+  /// Movies and TV shows together, on a page of its own (hub_search_screen
+  /// .dart); under Other it searches those sources alone.
+  Future<void> _openSearch({String? query}) => Navigator.of(context).push<void>(
+      MaterialPageRoute(
+          builder: (_) => HubSearchScreen(
+              initialQuery: query,
+              other: _hub.genre(_type) == ArchiveService.otherGenre)));
 
   void _setType(ArchiveType type) {
     if (type == _type && _page == _HubPage.titles) return;
@@ -2200,8 +2030,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
               _enterContent(service, rows),
         },
         // The same floating glass pill as the top bar (owner, 2026-11-01),
-        // stood up: Search (pulls out Movies / TV Shows), the two
-        // categories, then Refresh and the sources. Closed: icons only.
+        // stood up: Search, the two categories, then Refresh and the
+        // sources. Closed: icons only.
         child: ListView(
           padding: const EdgeInsets.fromLTRB(8, 16, 4, 16),
           children: [
@@ -2241,11 +2071,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                     _railButton(
                       node: _railSearchNode,
                       icon: Icons.search,
-                      label:
-                          service.searching ? tr('Searching…') : tr('Search'),
-                      active: ArchiveType.values
-                          .any((t) => service.searchQuery(t) != null),
-                      onTap: () => _pickSearchType(service),
+                      label: tr('Search'),
+                      onTap: _openSearch,
                     ),
                     _railDivider(),
                   ],
@@ -2402,7 +2229,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       _narrow && !(context.read<AppPreferences?>()?.isTelevision ?? false);
 
   Widget _buildPhoneTop(ArchiveService service) {
-    final query = service.searchQuery(_type);
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 4, 4, 4),
       // The rail's scope: Back from the rows still has somewhere to go.
@@ -2421,15 +2247,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(width: 10),
           Expanded(
-            child: service.canSearch(_type)
-                ? _PhoneSearchPill(
-                    label: service.searching
-                        ? tr('Searching…')
-                        : query ?? tr('Search'),
-                    active: query != null,
-                    onTap: () => _openSearch(service),
-                    onClear: query == null ? null : () => _clearSearch(service),
-                  )
+            child: ArchiveType.values.any(service.canSearch)
+                ? _PhoneSearchPill(onTap: _openSearch)
                 : const SizedBox.shrink(),
           ),
           if (service.hasLiveTv)
@@ -2561,11 +2380,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     );
   }
 
-  /// Rows that get a jump button in the floating bar: all but search
-  /// results (the lit Search button stands for those).
+  /// Rows that get a jump button in the floating bar.
   List<int> _barRows(List<ArchiveRow> rows) => [
         for (var r = 0; r < rows.length; r++)
-          if (!rows[r].isSearch && rows[r].collection == null) r,
+          if (rows[r].collection == null) r,
       ];
 
   /// Hold OK (or long-press) on a row's jump button: a small menu rolls
@@ -2673,10 +2491,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           if (_showMoreCatalogs(service)) _barCatalogsNode,
           if (_showNewest(service)) _barNewestNode,
           if (_narrow && service.canSearch(_type)) _railSearchNode,
-          if (service.searchQuery(_type) != null) ...[
-            _barSourceNode,
-            _barClearNode
-          ],
           if (service.genre(_type) == ArchiveService.otherGenre) _barBackNode,
         ],
         for (final r in _barRows(rows)) _barRowNode(rows[r].key),
@@ -2684,12 +2498,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       ];
 
   /// More catalogs: only when an add-on keeps catalogs of this type off
-  /// the home screen ([ArchiveService.browseOnlyCatalogs]), not while
-  /// searching.
+  /// the home screen ([ArchiveService.browseOnlyCatalogs]).
   bool _showMoreCatalogs(ArchiveService service) =>
-      !_tilesPage &&
-      service.searchQuery(_type) == null &&
-      service.browseOnlyCatalogs(_type).isNotEmpty;
+      !_tilesPage && service.browseOnlyCatalogs(_type).isNotEmpty;
 
   /// The catalogs an add-on keeps off the home screen (AIOMetadata's Home
   /// switch off), one button each; OK opens the whole catalog as a grid,
@@ -2783,9 +2594,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final nodes = _barNodes(service, rows);
     if (nodes.isEmpty) return;
     final r = _focusedRow;
-    final current = r >= 0 && r < rows.length && !rows[r].isSearch
-        ? _barRowNodes[rows[r].key]
-        : null;
+    final current =
+        r >= 0 && r < rows.length ? _barRowNodes[rows[r].key] : null;
     _focusBarNode(current ?? nodes.first);
   }
 
@@ -2807,7 +2617,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       ArchiveService service, List<ArchiveRow> rows) async {
     final movies = _type == ArchiveType.movie;
     final genre = _tilesPage ? null : service.genre(_type);
-    final query = _tilesPage ? null : service.searchQuery(_type);
     final items = <(IconData, String, bool, Future<void> Function())>[
       (
         Icons.bookmark_rounded,
@@ -2837,13 +2646,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           tr('Back to main'),
           false,
           () => _applyGenre(service, null)
-        ),
-      if (query != null)
-        (
-          Icons.filter_list,
-          tr('Sources'),
-          false,
-          () => _chooseSearchSource(service)
         ),
       for (final r in _barRows(rows))
         (
@@ -2914,7 +2716,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       }
     }
 
-    final query = _tilesPage ? null : service.searchQuery(_type);
     final genre = service.genre(_type);
     final movies = _type == ArchiveType.movie;
     return Padding(
@@ -2994,37 +2795,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                       _BarButton(
                         focusNode: _railSearchNode,
                         icon: Icons.search,
-                        label: service.searching
-                            ? tr('Searching…')
-                            : query ??
-                                (movies
-                                    ? tr('Search movies')
-                                    : tr('Search TV shows')),
-                        active: query != null,
-                        onTap: () => _openSearch(service),
+                        label: tr('Search'),
+                        onTap: _openSearch,
                       ),
-                    if (query != null)
-                      _BarButton(
-                          focusNode: _barSourceNode,
-                          icon: Icons.filter_list,
-                          label: service.searching
-                              ? tr('Sources · searching…')
-                              : tr('Sources'),
-                          onTap: () => _chooseSearchSource(service)),
-                    if (query != null)
-                      _BarButton(
-                        focusNode: _barClearNode,
-                        icon: Icons.close,
-                        // Wide screens: the rail's Search button no longer
-                        // shows the query, so this one does.
-                        label: _narrow ? null : '"$query"',
-                        tooltip: tr('Clear search'),
-                        onTap: () {
-                          _clearSearch(service);
-                          _focusBarNode(_railSearchNode);
-                        },
-                      ),
-                    if ((canSearch || query != null) &&
+                    if (canSearch &&
                         (other || barRows.isNotEmpty || hasGenres))
                       Container(
                         width: 1,
@@ -3603,7 +3377,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                                     fromServer: row.sourceAt(i).server != null,
                                   );
                                   service.prioritizeRow(row);
-                                  service.retainSearchFocus(row);
                                   _focusedRowKey = row.key;
                                   _lastIndex[row.key] = i;
                                   if (i >= row.items.length - 12) {
@@ -3670,10 +3443,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         if (service.collectionRows().isNotEmpty) _tilesNode,
         if (_hasNewPage(service)) _barNewNode,
         _railWatchListNode,
-        if (service.canSearch(_type)) _railSearchNode,
-        // These three belong to Movies / TV Shows.
+        if (ArchiveType.values.any(service.canSearch)) _railSearchNode,
+        // These two belong to Movies / TV Shows.
         if (_page == _HubPage.titles) ...[
-          if (service.searchQuery(_type) != null) _barClearNode,
           if (service.genres(_type).isNotEmpty) _barGenreNode,
           if (_showMoreCatalogs(service)) _barCatalogsNode,
         ],
@@ -3682,7 +3454,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   Widget _buildSliceBar(ArchiveService service, List<ArchiveRow> rows) {
     final nodes = _sliceBarNodes(service, rows);
-    final query = service.searchQuery(_type);
     final genre = service.genre(_type);
     void move(int delta) {
       final i = nodes.indexWhere((n) => n.hasFocus);
@@ -3756,23 +3527,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                     onPicture: _newPage || _full,
                     focusNode: _railSearchNode,
                     icon: Icons.search,
-                    label: service.searching ? tr('Searching…') : tr('Search'),
-                    onTap: () {
-                      // Results are a page of Movies / TV Shows.
-                      _setType(_type);
-                      _openSearch(service);
-                    }),
-              if (nodes.contains(_barClearNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _barClearNode,
-                    icon: Icons.close,
-                    label: '"$query"',
-                    lit: true,
-                    onTap: () {
-                      _clearSearch(service);
-                      _railSearchNode.requestFocus();
-                    }),
+                    label: tr('Search'),
+                    onTap: _openSearch),
               if (nodes.contains(_barGenreNode))
                 HubBarItem(
                     onPicture: _newPage || _full,
@@ -3799,9 +3555,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     );
   }
 
-  /// The bar's two ends, on one line whatever the language and with a search
-  /// on: all of it a little smaller when it would run past the edge (Greek,
-  /// or six words and a search in English).
+  /// The bar's two ends, on one line whatever the language: all of it a
+  /// little smaller when it would run past the edge (Greek).
   static Widget _barFit(List<Widget> left, List<Widget> right) => SizedBox(
         height: 34,
         width: double.infinity,
@@ -3827,8 +3582,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       ArchiveService service, List<ArchiveRow> rows) async {
     final history = rows.indexWhere((r) => r.isHistory);
     final options = <(String, String)>[
-      if (_page == _HubPage.titles && service.searchQuery(_type) != null)
-        ('searchSources', tr('Search sources')),
       if (history >= 0) ('history', tr('Recently watched')),
       if (rows.length > 1) ('row', tr('Go to row')),
       if (_page == _HubPage.titles && _showNewest(service))
@@ -3857,8 +3610,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     );
     if (!mounted) return;
     switch (choice) {
-      case 'searchSources':
-        await _chooseSearchSource(service);
       case 'history':
         _setType(_type);
         _focusRow(rows, history);
@@ -4120,7 +3871,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         void hold() => holdArchiveTitle(context, row, row.sourceAt(i), meta);
         void focused() {
           service.prioritizeRow(row);
-          service.retainSearchFocus(row);
           _focusedRowKey = row.key;
           _lastIndex[row.key] = i;
           if (i >= row.items.length - 12) service.loadMore(row);
@@ -4594,151 +4344,21 @@ class _FloatingPanel extends StatelessWidget {
   }
 }
 
-/// Search box + the category's recent searches. Pops the query to search.
-class _SearchPanel extends StatefulWidget {
-  const _SearchPanel({
-    required this.title,
-    required this.initial,
-    required this.recent,
-    required this.onForgetRecent,
-  });
-
-  final String title;
-  final String initial;
-  final List<String> recent;
-  final Future<void> Function() onForgetRecent;
-
-  @override
-  State<_SearchPanel> createState() => _SearchPanelState();
-}
-
-class _SearchPanelState extends State<_SearchPanel> {
-  late final _controller = TextEditingController(text: widget.initial);
-  final _fieldNode = FocusNode(debugLabel: 'archive-search-field');
-  final _firstRecentNode = FocusNode(debugLabel: 'archive-search-recent');
-  late List<String> _recent = widget.recent;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    _fieldNode.dispose();
-    _firstRecentNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return _FloatingPanel(
-      title: widget.title,
-      child: Flexible(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Down from the field = the recent searches (a text field
-              // keeps the arrows otherwise).
-              CallbackShortcuts(
-                bindings: {
-                  if (_recent.isNotEmpty)
-                    const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-                        _firstRecentNode.requestFocus(),
-                },
-                child: TvTextFieldGate(
-                  focusNode: _fieldNode,
-                  builder: (context, readOnly) => TextField(
-                    controller: _controller,
-                    focusNode: _fieldNode,
-                    readOnly: readOnly,
-                    autofocus: _recent.isEmpty,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: tr('Title'),
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.06),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28),
-                        borderSide: const BorderSide(color: Colors.white24),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28),
-                        borderSide: const BorderSide(color: Colors.white24),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(28),
-                        borderSide: BorderSide(color: scheme.primary, width: 2),
-                      ),
-                    ),
-                    onSubmitted: (v) => Navigator.of(context).pop(v),
-                  ),
-                ),
-              ),
-              if (_recent.isNotEmpty) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-                  child: Text(tr('Recent searches'),
-                      style:
-                          const TextStyle(fontSize: 13, color: Colors.white54)),
-                ),
-                for (final (i, q) in _recent.indexed)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: _BarButton(
-                      focusNode: i == 0 ? _firstRecentNode : null,
-                      autofocus: i == 0,
-                      expand: true,
-                      icon: Icons.history,
-                      label: q,
-                      onTap: () => Navigator.of(context).pop(q),
-                    ),
-                  ),
-                _BarButton(
-                  expand: true,
-                  icon: Icons.delete_outline,
-                  label: tr('Clear recent searches'),
-                  onTap: () async {
-                    await widget.onForgetRecent();
-                    if (!mounted) return;
-                    setState(() => _recent = const []);
-                    _fieldNode.requestFocus();
-                  },
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// A rail row: same focus look as the detail pages' pills.
-/// The phone top row's search: a small outlined pill (the query and a
-/// clear cross while searching).
+/// The phone top row's search: a small outlined pill.
 class _PhoneSearchPill extends StatelessWidget {
-  const _PhoneSearchPill({
-    required this.label,
-    required this.onTap,
-    this.active = false,
-    this.onClear,
-  });
+  const _PhoneSearchPill({required this.onTap});
 
-  final String label;
-  final bool active;
   final VoidCallback onTap;
-  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
       label: tr('Search'),
       child: Material(
         color: Colors.transparent,
-        shape: StadiumBorder(
-            side: BorderSide(color: active ? scheme.primary : Colors.white54)),
+        shape: const StadiumBorder(side: BorderSide(color: Colors.white54)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -4753,25 +4373,13 @@ class _PhoneSearchPill extends StatelessWidget {
                       const Icon(Icons.search, size: 18),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(label,
+                        child: Text(tr('Search'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 14,
-                                color: active ? Colors.white : Colors.white70)),
+                            style: const TextStyle(
+                                fontSize: 14, color: Colors.white70)),
                       ),
-                      if (onClear case final clear?)
-                        InkResponse(
-                          onTap: clear,
-                          radius: 18,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Icon(Icons.close,
-                                size: 18, semanticLabel: tr('Clear search')),
-                          ),
-                        )
-                      else
-                        const SizedBox(width: 10),
+                      const SizedBox(width: 10),
                     ]),
             ),
           ),

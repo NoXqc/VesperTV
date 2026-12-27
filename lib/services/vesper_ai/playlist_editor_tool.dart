@@ -21,6 +21,175 @@ const _editorChangeActions = {
   'set_option',
 };
 
+/// Organize like another playlist ([PlaylistManagerLike]): the AI says which
+/// groups and categories are the same (a few hundred names it can read), the
+/// TV matches the tens of thousands of channels in them, and the AI pairs
+/// what is left. What it says is kept for the two playlists.
+Future<Map<String, Object?>> _organizeLike(VesperToolbox box,
+    Map<String, Object?> args, VesperCaller caller, bool preview) async {
+  final targetName = _str(args, 'playlist');
+  final undo = _str(args, 'action') == 'undo_organize';
+  if (targetName.isEmpty) {
+    throw VesperToolError('Give playlist: the one to organize.');
+  }
+  final target = _editorSessions(box, targetName).single.profile;
+  final list = _str(args, 'action') == 'like_groups';
+  if (undo) {
+    final was = await box.playlist.likeUndoOf(target.id);
+    if (was == null) {
+      throw VesperToolError('${target.name} has nothing to put back.');
+    }
+    final what = {
+      'playlist': target.name,
+      'organized_like': was.model,
+      'when': '${_day(was.at)} ${_clock(was.at)}',
+    };
+    if (preview) return {'preview': true, 'would_put_back': what};
+    await _confirmRemote(
+        box,
+        caller,
+        'An AI app wants to put your playlist {name} back as it was.',
+        {'name': target.name});
+    if (!await box.playlist.undoLike(target.id)) {
+      throw VesperToolError('${target.name} has nothing to put back.');
+    }
+    return {'changed': true, 'put_back': what};
+  }
+  final modelName = _str(args, 'like_playlist');
+  if (modelName.isEmpty) {
+    throw VesperToolError(
+        'Give like_playlist: the tidy one that playlist follows.');
+  }
+  final model = _editorSessions(box, modelName).single.profile;
+  final parts = _strList(args, 'parts');
+  for (final p in parts) {
+    if (!const {'live', 'movies', 'shows'}.contains(p)) {
+      throw VesperToolError('parts are "live", "movies" and "shows".');
+    }
+  }
+  bool part(String p) => parts.isEmpty || parts.contains(p);
+  final pairs = <String, String>{};
+  if (args['pairs'] case final List list when list.isNotEmpty) {
+    // Hundreds at once: the channels are looked up once.
+    Set<String> ids(PlaylistProfile p) => {
+          for (final c in box.playlist.editorSession(p.id)?.allLiveChannels ??
+              const <Channel>[])
+            c.rawId
+        };
+    final likeIds = ids(model), hereIds = ids(target);
+    String rawOf(Object? id, PlaylistProfile p, Set<String> known) {
+      var key = '${id ?? ''}'.trim();
+      if (known.contains(key)) return key;
+      final item = key.contains('::') ? null : box.lookup(key);
+      if (item is Channel) key = item.id;
+      if (key.startsWith('${p.id}::')) {
+        final raw = key.substring(p.id.length + 2);
+        if (known.contains(raw)) return raw;
+      }
+      throw VesperToolError('In pairs, "like" is a channel id of '
+          '${model.name} and "here" one of ${target.name}: "$id" is not one '
+          'of ${p.name}.');
+    }
+
+    for (final p in list) {
+      if (p is! Map) continue;
+      pairs[rawOf(p['like'], model, likeIds)] =
+          rawOf(p['here'], target, hereIds);
+    }
+  }
+  try {
+    if (_bool(args, 'forget') ?? false) {
+      await box.playlist.forgetLike(model.id, target.id);
+    }
+    final said = box.playlist.readLikeHints(model.id, target.id,
+        groups: _likeSaid(args, 'groups'),
+        movies: _likeSaid(args, 'movie_categories'),
+        shows: _likeSaid(args, 'show_categories'),
+        pairs: pairs);
+    await box.playlist.rememberLike(model.id, target.id, said.hints);
+    final plan = await box.playlist.previewLike(model.id, target.id,
+        live: part('live'),
+        movies: part('movies'),
+        shows: part('shows'),
+        suggest: preview || list);
+    if (list) {
+      return {
+        'playlist': target.name,
+        'like_playlist': model.name,
+        ...box.playlist.likeGroupLists(plan),
+        'next': 'Decide which of here_groups are each of like_groups, and '
+            'the same for the categories, then organize_like with preview.',
+      };
+    }
+    // Hiding the rest is the default, but not between two playlists that
+    // have little in common.
+    final hideRest =
+        _bool(args, 'hide_rest') ?? !(plan.live?.clean.poor ?? false);
+    final here = {
+      if (preview)
+        for (final c
+            in box.playlist.editorSession(target.id)?.allLiveChannels ??
+                const <Channel>[])
+          c.rawId: c.sourceName
+    };
+    final page = _int(args, 'page', 1);
+    final result = <String, Object?>{
+      'playlist': target.name,
+      'like_playlist': model.name,
+      'hide_rest': hideRest,
+      if (said.unknown.isNotEmpty) 'no_such_name': said.unknown,
+      ...plan.toJson(
+          hideRest: hideRest,
+          names: preview ? 100 : 20,
+          page: page,
+          nameHere: preview ? (id) => here[id] ?? '' : null),
+    };
+    if (preview) {
+      return {
+        'preview': true,
+        ...result,
+        'next': 'Nothing changed yet. Run the same call without preview to '
+            'apply it.',
+      };
+    }
+    await _confirmRemote(
+        box,
+        caller,
+        'An AI app wants to organize your playlist {name} like {other}.',
+        {'name': target.name, 'other': model.name});
+    await box.playlist.applyLike(plan, hideRest: hideRest);
+    return {
+      'changed': true,
+      ...result,
+      'undo': 'playlist_editor action "undo_organize" with playlist '
+          '"${target.name}" (not action undo).',
+    };
+  } on LikeException catch (e) {
+    throw VesperToolError(switch (e.problem) {
+      LikeProblem.kids => 'This profile cannot edit playlists.',
+      LikeProblem.off => 'Both playlists must be on for the profile in use, '
+          'and they must be two different ones.',
+      LikeProblem.empty => 'There is nothing to compare: one of the two has '
+          'no content on this device yet (Update Content first).',
+    });
+  }
+}
+
+/// `[{"like": "Sports", "here": ["US| SPORTS", ...]}, ...]`.
+Map<String, List<String>> _likeSaid(Map<String, Object?> args, String key) => {
+      if (args[key] case final List list)
+        for (final e in list)
+          if (e is Map && '${e['like'] ?? ''}'.trim().isNotEmpty)
+            '${e['like']}'.trim(): switch (e['here']) {
+              final List l => [
+                  for (final t in l)
+                    if ('$t'.trim().isNotEmpty) '$t'.trim()
+                ],
+              final String t when t.trim().isNotEmpty => [t.trim()],
+              _ => const <String>[],
+            }
+    };
+
 /// The playlists an action works on: [name] (id or name), or every enabled
 /// playlist when empty and [allowAll], else the only one.
 List<PlaylistSession> _editorSessions(VesperToolbox box, String name,
@@ -398,6 +567,11 @@ Future<Map<String, Object?>> _runPlaylistEditor(
     return _editorFind(box, playlist, _str(args, 'query'), _str(args, 'only'));
   }
   if (action == 'undo') return _editorUndo(box, args, caller, preview);
+  if (action == 'organize_like' ||
+      action == 'like_groups' ||
+      action == 'undo_organize') {
+    return _organizeLike(box, args, caller, preview);
+  }
   if (!_editorChangeActions.contains(action)) {
     throw VesperToolError('Unknown action "$action". Call vesper_help with '
         'topic "playlist_editor".');
@@ -803,6 +977,22 @@ Future<Map<String, Object?>> _editorUndo(VesperToolbox box,
   };
 }
 
+const _likeSaidItem = {
+  'type': 'object',
+  'properties': {
+    'like': {
+      'type': 'string',
+      'description': 'The name in like_playlist.',
+    },
+    'here': {
+      'type': 'array',
+      'items': {'type': 'string'},
+      'description': 'The name(s) in playlist that are it.',
+    },
+  },
+  'required': ['like', 'here'],
+};
+
 const _playlistEditorTool = VesperTool(
   name: 'playlist_editor',
   description:
@@ -811,7 +1001,9 @@ const _playlistEditorTool = VesperTool(
       'without guide data or measured dead, hide / show channels, add hide '
       'or find-and-replace rules (e.g. strip a "CA: " prefix), rename '
       'channels and groups, set fallback channels, collapse lower-quality '
-      'copies. A playlist\'s TV guides (EPG links, more guides, their '
+      'copies. organize_like makes one playlist follow another\'s groups, '
+      'names, order and hidden items in one call (live TV, movies, TV '
+      'shows). A playlist\'s TV guides (EPG links, more guides, their '
       'order, channel guide links) are tool epg_matching; moving or '
       'copying channels into groups is my_groups. Every change returns a '
       'change_id and can be undone. Call '
@@ -826,13 +1018,81 @@ const _playlistEditorTool = VesperTool(
           'list',
           'find_channels',
           ..._editorChangeActions,
+          'like_groups',
+          'organize_like',
+          'undo_organize',
           'undo',
         ],
       },
       'playlist': {
         'type': 'string',
         'description': 'Playlist name or id. Omitted = every enabled '
-            'playlist (or the one channel_id belongs to).',
+            'playlist (or the one channel_id belongs to). like_groups / '
+            'organize_like / undo_organize: the playlist that changes '
+            '(required).',
+      },
+      'like_playlist': {
+        'type': 'string',
+        'description': 'like_groups / organize_like: name or id of the tidy '
+            'playlist to follow. It is not changed.',
+      },
+      'hide_rest': {
+        'type': 'boolean',
+        'description': 'organize_like: also hide what like_playlist doesn\'t '
+            'have (default true, false when the two have little in common).',
+      },
+      'parts': {
+        'type': 'array',
+        'items': {
+          'type': 'string',
+          'enum': ['live', 'movies', 'shows'],
+        },
+        'description': 'organize_like: only these (default all three).',
+      },
+      'pairs': {
+        'type': 'array',
+        'items': {
+          'type': 'object',
+          'properties': {
+            'like': {
+              'type': 'string',
+              'description': 'Channel id in like_playlist (not_found has it).',
+            },
+            'here': {
+              'type': 'string',
+              'description': 'Channel id in playlist (find_channels).',
+            },
+          },
+          'required': ['like', 'here'],
+        },
+        'description': 'organize_like: channels you matched yourself, as '
+            'many as you like in one call. Kept: no need to give them again.',
+      },
+      'groups': {
+        'type': 'array',
+        'items': _likeSaidItem,
+        'description': 'organize_like: live groups you say are the same '
+            '(names from like_groups). Kept, like pairs.',
+      },
+      'movie_categories': {
+        'type': 'array',
+        'items': _likeSaidItem,
+        'description': 'organize_like: the same for Movies categories.',
+      },
+      'show_categories': {
+        'type': 'array',
+        'items': _likeSaidItem,
+        'description': 'organize_like: the same for TV Shows categories.',
+      },
+      'forget': {
+        'type': 'boolean',
+        'description': 'organize_like: first forget the groups, categories '
+            'and pairs given before for these two playlists.',
+      },
+      'page': {
+        'type': 'integer',
+        'description': 'organize_like with preview: page of not_found '
+            '(100 a page).',
       },
       'preview': {
         'type': 'boolean',

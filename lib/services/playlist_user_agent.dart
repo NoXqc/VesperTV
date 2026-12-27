@@ -187,7 +187,7 @@ class PlaylistUserAgent {
       // Tuliprox's own servers only: this launch's X-TP-Session-Id
       // (TuliproxSession); the channel's own headers win.
       TuliproxSession.withSession(
-          withAgent(channel.httpHeaders, forPlaylist(channel.playlistId)),
+          withAgent(channel.httpHeaders, forPlaylist(channel.streamPlaylistId)),
           channel.url);
 
   /// Send log: one line per playlist with a User-Agent of its own.

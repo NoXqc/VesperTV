@@ -12,7 +12,7 @@ import 'phone_mic_server.dart' show askFromPhone;
 import 'vesper_ai.dart';
 import 'vesper_tools.dart';
 
-/// Settings > Vesper AI > AI apps: the viewer's own AI app (Claude,
+/// Settings > Vesper AI > Connect an AI app (MCP): the viewer's own AI app (Claude,
 /// ChatGPT, any MCP client) drives VesperTV through the relay
 /// (tools/pair_relay/ai_link.py). The app adds the connector URL
 /// [connectorUrl]; while VesperTV is open and the link is on, this polls the
@@ -35,6 +35,11 @@ class McpBridge {
   /// For Settings: when the relay last answered a poll (null = never).
   final lastContact = ValueNotifier<DateTime?>(null);
 
+  /// When an AI app last used the link (null = never with this address): what
+  /// Settings calls connected. [lastContact] is only the relay, which answers
+  /// before any app has the address.
+  final lastApp = ValueNotifier<DateTime?>(null);
+
   /// The last AI-app tool calls (Settings shows them), newest first.
   final activity = ValueNotifier<List<String>>(const []);
 
@@ -43,6 +48,7 @@ class McpBridge {
 
   void attach(StorageService storage) {
     _storage = storage;
+    lastApp.value = storage.getAiLinkLastApp();
     if (storage.getAiLinkEnabled()) start();
   }
 
@@ -133,6 +139,8 @@ class McpBridge {
     final storage = _storage;
     if (storage == null) return;
     await storage.setAiLinkSecret(newSecret());
+    lastApp.value = null;
+    await storage.setAiLinkLastApp(null);
     stop();
     if (enabled || phoneLinkActive) start();
   }
@@ -196,6 +204,25 @@ class McpBridge {
     }
   }
 
+  /// Settings > Connect an AI app is open: says at once whether the address
+  /// works. A quiet poll only answers after 25 s; the relay answers `ping`
+  /// itself, on the address the AI app uses.
+  Future<void> checkRelay() async {
+    final url = connectorUrl;
+    if (url == null || lastContact.value != null) return;
+    try {
+      final res = await _client
+          .post(Uri.parse(url),
+              headers: const {'content-type': 'application/json'},
+              body: jsonEncode(
+                  const {'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}))
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) lastContact.value ??= DateTime.now();
+    } catch (_) {
+      // No network: the poll's own answer tells when it is back.
+    }
+  }
+
   Future<void> _answer(
       String secret, String id, Map<String, Object?> msg) async {
     Map<String, Object?> reply;
@@ -218,6 +245,17 @@ class McpBridge {
           .timeout(const Duration(seconds: 20));
     } catch (e) {
       debugPrint('McpBridge: reply failed: $e');
+    }
+  }
+
+  /// An AI app asked for the tools or used one. Saved at most once a minute:
+  /// an app in the middle of a job calls many times.
+  void _noteApp() {
+    final now = DateTime.now();
+    final before = _storage?.getAiLinkLastApp();
+    lastApp.value = now;
+    if (before == null || now.difference(before).inMinutes.abs() >= 1) {
+      unawaited(_storage?.setAiLinkLastApp(now));
     }
   }
 
@@ -245,10 +283,11 @@ class McpBridge {
         'error': {
           'code': -32000,
           'message': 'AI apps are off on this TV. Turn them on in Settings > '
-              'Vesper AI > AI apps.'
+              'Vesper AI > Connect an AI app (MCP).'
         }
       };
     }
+    if (method is String && method.startsWith('tools/')) _noteApp();
     final box = VesperAi.instance.toolbox;
     if (box == null) {
       return {

@@ -98,6 +98,30 @@ class _Live extends PlaylistManager {
     return lastHidden!.length;
   }
 
+  /// Merge copies (owner, 2026-12-27): offered once a test says so.
+  bool mergeable = false;
+  Map<String, List<String>> mergedBy = {};
+  @override
+  bool canMergeCopies(Channel channel) => mergeable;
+  @override
+  List<String> mergedIdsOf(Channel channel) => mergedBy[channel.id] ?? const [];
+  @override
+  Future<int> mergeCopies(Channel into, Iterable<Channel> copies) async {
+    mergedBy = {
+      into.id: [for (final c in copies) c.id]
+    };
+    hidden.addAll(copies.map((c) => c.rawId));
+    notifyListeners();
+    return copies.length;
+  }
+
+  @override
+  Future<void> separateCopies(Channel channel) async {
+    mergedBy = {};
+    hidden.clear();
+    notifyListeners();
+  }
+
   @override
   int liveViewSignature() => Object.hash(super.liveViewSignature(),
       hidden.length, Object.hashAll(groupNames), Object.hashAll(all));
@@ -300,6 +324,45 @@ void main() {
       prefs.setHideHistoryGroup(false);
       await settle(tester);
       expect(row('History'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Select… > Merge into one channel…, then Separate copies on the one '
+        'that stayed', (tester) async {
+      final (playlist, _) = await pumpHome(tester);
+      playlist.mergeable = true;
+      await focus(tester, 'Liga', group: true);
+      await press(tester);
+      await focus(tester, 'Liga 2');
+      await hold(tester);
+      expect(find.text('Merge copies…'), findsOneWidget);
+      expect(find.text('Separate copies'), findsNothing);
+      await tapMenu(tester, 'Select…');
+      // One ticked: nothing to merge.
+      await hold(tester);
+      expect(find.text('Merge into one channel…'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      await focus(tester, 'Liga 3');
+      await press(tester);
+      await hold(tester);
+      await tapMenu(tester, 'Merge into one channel…');
+      expect(find.text('Which one stays in the list?'), findsOneWidget);
+      await tapMenu(tester, 'Liga 2');
+      expect(playlist.mergedBy, {
+        'p::a2': ['p::a3']
+      });
+      expect(row('Liga 3'), findsNothing);
+      expect(find.textContaining('selected'), findsNothing,
+          reason: 'selecting is over');
+      expect(focusedRow(), isNotNull, reason: 'the remote is on the list');
+      await tester.pump(const Duration(seconds: 5));
+
+      await focus(tester, 'Liga 2');
+      await hold(tester);
+      expect(find.text('Merged copies…'), findsOneWidget);
+      await tapMenu(tester, 'Separate copies');
+      expect(row('Liga 3'), findsOneWidget);
     });
 
     testWidgets(

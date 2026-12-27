@@ -2437,8 +2437,8 @@ const Map<String, String> kPl = {
   "Preferred channel countries": "Preferowane kraje kanałów",
   "Prefer local channels while keeping other matches available":
       "Preferuj lokalne kanały, zachowując dostępność innych dopasowań",
-  "Prefer these countries among channels that match the game. Other countries remain available. Your game and team channel choices still come first.":
-      "Preferuj te kraje wśród kanałów pasujących do meczu. Inne kraje pozostają dostępne. Twoje wybory kanałów dla meczów i drużyn nadal mają pierwszeństwo.",
+  "Prefer these countries among channels that match the game. With the United States chosen, the network the schedule lists (ABC, ESPN) goes before channels that only have the game in their name. Other countries remain available. Your game and team channel choices still come first.":
+      "Preferuj te kraje wśród kanałów pasujących do meczu. Gdy wybrano Stany Zjednoczone, stacja podana w terminarzu (ABC, ESPN) jest przed kanałami, które mają mecz tylko w nazwie. Inne kraje pozostają dostępne. Twoje wybory kanałów dla meczów i drużyn nadal mają pierwszeństwo.",
   "Selected countries have equal priority. Match evidence comes before country, then video quality within each group. Saved for this viewer.":
       "Wybrane kraje mają równy priorytet. Dowody dopasowania są ważniejsze niż kraj, a w każdej grupie liczy się potem jakość wideo. Zapisywane dla tego profilu.",
   "No country preference": "Brak preferencji kraju",
@@ -2870,8 +2870,6 @@ const Map<String, String> kPl = {
       "Zapisano. Dodaj swój klucz, aby z tego korzystać.",
   "Saved — it answered: {text}": "Zapisano — odpowiedź: {text}",
   "Your AI key": "Twój klucz AI",
-  "Tell VesperTV what you want: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"put on the Habs game\". Everyday commands work without any AI. Add your own AI below for anything else (\"make me a movie night list\", \"hide every Turkish group\"), or link the AI app you already use.":
-      "Powiedz VesperTV, czego chcesz: „play TSN 1”, „what's on”, „pause”, „go back 30 seconds”, „put on the Habs game” (po angielsku, francusku, hiszpańsku, włosku, niemiecku lub grecku). Codzienne polecenia działają bez żadnego AI. Dodaj własne AI poniżej do wszystkiego innego („zrób mi listę na wieczór filmowy”, „ukryj wszystkie tureckie grupy”) lub połącz aplikację AI, której już używasz.",
   "Talk to Vesper now": "Rozmawiaj z Vesper teraz",
   "Opens the Vesper panel": "Otwiera panel Vesper",
   "Voice": "Głos",
@@ -2894,7 +2892,6 @@ const Map<String, String> kPl = {
       "Na niektórych przystawkach Android TV przycisk asystenta na pilocie może otwierać Vesper nawet poza VesperTV. Na komputerze z ADB połączonym z przystawką uruchom:",
   "To undo it, pick your assistant again in the TV's settings (Apps > Default apps > Assistant), or run: adb shell settings delete secure assistant. Google TV and Fire TV may ignore it.":
       "Aby to cofnąć, wybierz swojego asystenta ponownie w ustawieniach telewizora (Aplikacje > Aplikacje domyślne > Asystent) lub uruchom: adb shell settings delete secure assistant. Google TV i Fire TV mogą to ignorować.",
-  "Your AI": "Twoje AI",
   "Bring your own AI key: VesperTV sends what you say and what it finds in your playlists straight to that AI, never through us. You pay the AI service for what you use.":
       "Użyj własnego klucza AI: VesperTV wysyła to, co mówisz, i to, co znajdzie w playlistach, prosto do tego AI, nigdy przez nas. Za wykorzystanie płacisz usłudze AI.",
   "OpenAI-compatible": "Zgodne z OpenAI",
@@ -2909,18 +2906,12 @@ const Map<String, String> kPl = {
   "Address": "Adres",
   "Save and test": "Zapisz i przetestuj",
   "Key from phone": "Klucz z telefonu",
-  "AI apps": "Aplikacje AI",
   "Use VesperTV from the AI app you already have (Claude, ChatGPT or any app with MCP connectors), on your phone or computer, by voice or text, with your own subscription. Plays and changes are confirmed on the TV.":
       "Używaj VesperTV z aplikacji AI, którą już masz (Claude, ChatGPT lub dowolna aplikacja z konektorami MCP), na telefonie lub komputerze, głosem lub tekstem, z własną subskrypcją. Odtwarzanie i zmiany są potwierdzane na telewizorze.",
   "Let AI apps control VesperTV": "Pozwól aplikacjom AI sterować VesperTV",
   "Requests pass through the VesperTV relay to this TV while the app is open. The relay keeps nothing.":
       "Żądania przechodzą przez przekaźnik VesperTV do tego telewizora, gdy aplikacja jest otwarta. Przekaźnik niczego nie przechowuje.",
-  "Scan with your phone to copy this connector address, then add it in your AI app:":
-      "Zeskanuj telefonem, aby skopiować adres tego konektora, a potem dodaj go w aplikacji AI:",
-  "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (developer mode, no authentication).":
-      "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (tryb dewelopera, bez uwierzytelniania).",
   "Connecting to the relay...": "Łączenie z przekaźnikiem...",
-  "Connected to the relay": "Połączono z przekaźnikiem",
   "Keep this address private: anyone with it can control VesperTV while it is open.":
       "Nie udostępniaj tego adresu: każdy, kto go ma, może sterować VesperTV, gdy jest otwarty.",
   "Ask on the TV first": "Najpierw pytaj na telewizorze",
@@ -2932,7 +2923,6 @@ const Map<String, String> kPl = {
   "Recent requests": "Ostatnie żądania",
   "Talk to VesperTV with your remote's microphone, your phone or by typing. Bring your own AI for more, or link the AI app you already use.":
       "Rozmawiaj z VesperTV przez mikrofon pilota, telefon lub pisząc. Dodaj własne AI, aby zrobić więcej, albo połącz aplikację AI, której już używasz.",
-  "Voice, your own AI, AI apps": "Głos, własne AI, aplikacje AI",
   "An AI app wants to play {title}.": "Aplikacja AI chce odtworzyć: {title}.",
   "An AI app wants to open {title}.": "Aplikacja AI chce otworzyć: {title}.",
   "An AI app wants to hide {count} groups ({words}).":
@@ -4080,6 +4070,14 @@ const Map<String, String> kPl = {
   "Find games in hidden groups": "Szukaj meczów w ukrytych grupach",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Kanały meczów mogą pochodzić też z ukrytych grup na żywo: grupa ukryta dla porządku w TV nadal daje swoje mecze. Kanały ukryte pojedynczo pozostają pominięte. Nigdy w profilu dziecięcym. Zapisane dla tego widza.",
+  // Settings > Sports Trak > Games from TV add-ons (2026-12-27).
+  "Games from TV add-ons": "Mecze z dodatków TV",
+  "A game's menu and the player's This game tab also list its streams in your TV add-ons (Media Hub sources), after your playlists' channels. The add-ons are only asked when you open one of them. These streams can't be recorded. Saved for this viewer.":
+      "Menu meczu i karta Ten mecz w odtwarzaczu pokazują też jego strumienie z twoich dodatków TV (źródła Media Hub), po kanałach z twoich playlist. Dodatki są pytane tylko wtedy, gdy otworzysz jedno z tych miejsc. Tych strumieni nie można nagrywać. Zapisywane dla tego widza.",
+  "From your TV add-ons": "Z twoich dodatków TV",
+  "Looking in your TV add-ons…": "Szukanie w twoich dodatkach TV…",
+  "Nothing in your TV add-ons": "Nic w twoich dodatkach TV",
+  "OK to look again": "OK, aby poszukać ponownie",
   // Settings > Appearance > Column lines (2026-11-25).
   "White": "Biały",
   "Column lines": "Linie kolumn",
@@ -7874,6 +7872,130 @@ const Map<String, String> kPl = {
       "Zarządzanie: {name} · Wstecz z kart, aby zakończyć",
   "Managing {name} · Press here to finish":
       "Zarządzanie: {name} · Naciśnij tutaj, aby zakończyć",
+  // Playlist Manager > Organize like another playlist.
+  "Organize like another playlist":
+      "Uporządkuj jak inną playlistę",
+  "{name} takes the group names, channel names, order and hidden items of the playlist you pick. Nothing changes at your provider, and you can undo it.":
+      "{name} przejmie nazwy grup, nazwy kanałów, kolejność i ukryte elementy wybranej playlisty. U dostawcy nic się nie zmienia i można to cofnąć.",
+  "Organize it like":
+      "Uporządkuj jak",
+  "Comparing the two playlists…":
+      "Porównywanie obu playlist…",
+  "Few of these channels were found, so hiding the rest is off. Turn it on to keep only what was found.":
+      "Znaleziono niewiele z tych kanałów, więc reszta nie zostanie ukryta. Włącz tę opcję, aby zostawić tylko to, co znaleziono.",
+  "{found} of {count} event channels":
+      "{found} z {count} kanałów z wydarzeniami",
+  "{count} event channels":
+      "Kanały z wydarzeniami: {count}",
+  "{count} will be hidden":
+      "do ukrycia: {count}",
+  "An AI app connected to VesperTV can recognize more: ask it to organize {name} like {other}.":
+      "Aplikacja AI połączona z VesperTV rozpozna więcej: poproś ją, aby uporządkowała {name} tak jak {other}.",
+  "{found} of {count} channels found":
+      "Znalezione kanały: {found} z {count}",
+  "{found} of {count} categories found":
+      "Znalezione kategorie: {found} z {count}",
+  "Hide what {name} doesn't have":
+      "Ukryj to, czego nie ma {name}",
+  "Connect an AI app (MCP)":
+      "Połącz aplikację AI (MCP)",
+  "Control VesperTV from Claude, ChatGPT...":
+      "Steruj VesperTV z Claude, ChatGPT...",
+  "Claude, OpenAI or Gemini answers inside Vesper":
+      "Claude, OpenAI lub Gemini odpowiada w Vesperze",
+  "Talk to Vesper":
+      "Rozmawiaj z Vesperem",
+  "Scan this code with your phone. The page it opens has your private address and a Copy button.":
+      "Zeskanuj ten kod telefonem. Otwarta strona zawiera Twój prywatny adres i przycisk Kopiuj.",
+  "Copy your private address.":
+      "Skopiuj swój prywatny adres.",
+  "Add it to your AI app as a custom connector (MCP server):":
+      "Dodaj go w swojej aplikacji AI jako własny konektor (serwer MCP):",
+  "Claude: Customize > Connectors > + > Add custom connector":
+      "Claude: Customize > Connectors > + > Add custom connector",
+  "ChatGPT: chatgpt.com/plugins on a computer > + > Add custom MCP server (not in every plan)":
+      "ChatGPT: chatgpt.com/plugins na komputerze > + > Add custom MCP server (nie w każdym planie)",
+  "Another AI app: a Streamable HTTP server at this address":
+      "Inna aplikacja AI: serwer Streamable HTTP pod tym adresem",
+  "Ask it something, like \"what's on TSN 1?\"":
+      "Zapytaj ją o coś, na przykład „co leci na TSN 1?”",
+  "Ready: waiting for your AI app":
+      "Gotowe: czeka na Twoją aplikację AI",
+  "Your AI app is connected. Last request: {time}":
+      "Twoja aplikacja AI jest połączona. Ostatnie zapytanie: {time}",
+  "Step by step: {url}":
+      "Krok po kroku: {url}",
+  "{count} channels will be hidden":
+      "Kanały do ukrycia: {count}",
+  "It stays, after the rest":
+      "Zostaje, po reszcie",
+  "Not found in {name}":
+      "Nie znaleziono w {name}",
+  "Names that differ a little":
+      "Nieco inne nazwy",
+  "Taken for the same channel":
+      "Uznane za ten sam kanał",
+  "Only in {name}":
+      "Tylko w {name}",
+  "{count} channels":
+      "Kanały: {count}",
+  "Organize {name}":
+      "Uporządkuj: {name}",
+  "Organizing…":
+      "Porządkowanie…",
+  "{name} is organized like {other} now.":
+      "{name} jest teraz uporządkowana jak {other}.",
+  "Put {name} back as it was":
+      "Przywróć {name} do poprzedniego stanu",
+  "Organized like {other}, {date}. What you changed on it since goes too.":
+      "Uporządkowana jak {other}, {date}. Późniejsze zmiany w niej też zostaną cofnięte.",
+  "{name} is back as it was.":
+      "{name} wróciła do poprzedniego stanu.",
+  "A Kids profile can't do this.":
+      "Profil dziecięcy nie może tego zrobić.",
+  "Turn on both playlists for this profile first.":
+      "Najpierw włącz obie playlisty dla tego profilu.",
+  "There is nothing to compare yet. Update the content of both playlists first.":
+      "Nie ma jeszcze czego porównać. Najpierw zaktualizuj zawartość obu playlist.",
+  "An AI app wants to organize your playlist {name} like {other}.":
+      "Aplikacja AI chce uporządkować playlistę {name} jak {other}.",
+  "An AI app wants to put your playlist {name} back as it was.":
+      "Aplikacja AI chce przywrócić playlistę {name} do poprzedniego stanu.",
+  // Merge copies (2026-12-27).
+  "Make this the main one":
+      "Ustaw jako główne źródło",
+  "OK: switch · Hold OK: make it the main one · Back: close":
+      "OK: przełącz · Przytrzymaj OK: ustaw jako główne · Wstecz: zamknij",
+  "{source} is now the main one for {channel}.":
+      "{source} jest teraz głównym źródłem kanału {channel}.",
+  "Merge copies…":
+      "Połącz kopie…",
+  "Merged copies…":
+      "Połączone kopie…",
+  "{count} in this channel":
+      "{count} w tym kanale",
+  "Play this channel's own stream":
+      "Odtwarzaj własny strumień tego kanału",
+  "Separate copies":
+      "Rozdziel kopie",
+  "The copies of {channel} are back in the list.":
+      "Kopie kanału {channel} wróciły na listę.",
+  "{channel} plays its own stream again.":
+      "{channel} znów odtwarza własny strumień.",
+  "Merge into one channel…":
+      "Połącz w jeden kanał…",
+  "Copies of {channel}":
+      "Kopie kanału {channel}",
+  "OK: tick · Right: merge them · Back: cancel":
+      "OK: zaznacz · Prawo: połącz · Wstecz: anuluj",
+  "Merge {count} into this channel":
+      "Połącz {count} z tym kanałem",
+  "Add another channel…":
+      "Dodaj inny kanał…",
+  "{count} merged into {channel}. Pick the main one in Sources while you watch it.":
+      "{count} w kanale {channel}. Podczas oglądania wybierz główne w Źródłach.",
+  "Which one stays in the list?":
+      "Który zostaje na liście?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

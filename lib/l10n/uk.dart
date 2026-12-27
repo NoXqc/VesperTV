@@ -2437,8 +2437,8 @@ const Map<String, String> kUk = {
   "Preferred channel countries": "Бажані країни каналів",
   "Prefer local channels while keeping other matches available":
       "Віддавати перевагу місцевим каналам, зберігаючи інші збіги",
-  "Prefer these countries among channels that match the game. Other countries remain available. Your game and team channel choices still come first.":
-      "Віддавати перевагу цим країнам серед каналів, що відповідають грі. Інші країни залишаються доступними. Ваш вибір каналів для гри та команди все одно йде першим.",
+  "Prefer these countries among channels that match the game. With the United States chosen, the network the schedule lists (ABC, ESPN) goes before channels that only have the game in their name. Other countries remain available. Your game and team channel choices still come first.":
+      "Віддавати перевагу цим країнам серед каналів, що відповідають грі. Якщо вибрано США, телемережа, вказана в розкладі (ABC, ESPN), іде перед каналами, які лише мають гру в назві. Інші країни залишаються доступними. Ваш вибір каналів для гри та команди все одно йде першим.",
   "Selected countries have equal priority. Match evidence comes before country, then video quality within each group. Saved for this viewer.":
       "Вибрані країни мають однаковий пріоритет. Ознаки збігу йдуть перед країною, потім якість відео в кожній групі. Зберігається для цього глядача.",
   "No country preference": "Без переваги країни",
@@ -2867,8 +2867,6 @@ const Map<String, String> kUk = {
       "Збережено. Додайте ключ, щоб користуватися.",
   "Saved — it answered: {text}": "Збережено — відповідь: {text}",
   "Your AI key": "Ваш ключ ШІ",
-  "Tell VesperTV what you want: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"put on the Habs game\". Everyday commands work without any AI. Add your own AI below for anything else (\"make me a movie night list\", \"hide every Turkish group\"), or link the AI app you already use.":
-      "Скажіть VesperTV, що хочете: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"put on the Habs game\". Повсякденні команди працюють без ШІ. Для всього іншого (\"make me a movie night list\", \"hide every Turkish group\") додайте нижче власний ШІ або пов'яжіть ШІ-застосунок, яким уже користуєтеся.",
   "Talk to Vesper now": "Поговорити з Vesper зараз",
   "Opens the Vesper panel": "Відкриває панель Vesper",
   "Voice": "Голос",
@@ -2891,7 +2889,6 @@ const Map<String, String> kUk = {
       "На деяких Android TV пристроях кнопка помічника на пульті може відкривати Vesper навіть поза VesperTV. З комп'ютера з ADB, підключеним до пристрою, виконайте:",
   "To undo it, pick your assistant again in the TV's settings (Apps > Default apps > Assistant), or run: adb shell settings delete secure assistant. Google TV and Fire TV may ignore it.":
       "Щоб скасувати, знову виберіть свого помічника в налаштуваннях телевізора (Застосунки > Застосунки за замовчуванням > Помічник) або виконайте: adb shell settings delete secure assistant. Google TV і Fire TV можуть це ігнорувати.",
-  "Your AI": "Ваш ШІ",
   "Bring your own AI key: VesperTV sends what you say and what it finds in your playlists straight to that AI, never through us. You pay the AI service for what you use.":
       "Власний ключ ШІ: VesperTV надсилає те, що ви кажете, і те, що знаходить у ваших плейлистах, напряму цьому ШІ, ніколи через нас. Ви платите сервісу ШІ за використане.",
   "OpenAI-compatible": "Сумісний з OpenAI",
@@ -2906,18 +2903,12 @@ const Map<String, String> kUk = {
   "Address": "Адреса",
   "Save and test": "Зберегти й перевірити",
   "Key from phone": "Ключ з телефона",
-  "AI apps": "ШІ-застосунки",
   "Use VesperTV from the AI app you already have (Claude, ChatGPT or any app with MCP connectors), on your phone or computer, by voice or text, with your own subscription. Plays and changes are confirmed on the TV.":
       "Користуйтеся VesperTV з ШІ-застосунку, який у вас уже є (Claude, ChatGPT чи будь-який застосунок з конекторами MCP), на телефоні чи комп'ютері, голосом або текстом, із власною підпискою. Відтворення та зміни підтверджуються на телевізорі.",
   "Let AI apps control VesperTV": "Дозволити ШІ-застосункам керувати VesperTV",
   "Requests pass through the VesperTV relay to this TV while the app is open. The relay keeps nothing.":
       "Запити проходять через ретранслятор VesperTV до цього телевізора, поки застосунок відкрито. Ретранслятор нічого не зберігає.",
-  "Scan with your phone to copy this connector address, then add it in your AI app:":
-      "Скануйте телефоном, щоб скопіювати адресу цього конектора, а потім додайте її у своєму ШІ-застосунку:",
-  "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (developer mode, no authentication).":
-      "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (режим розробника, без автентифікації).",
   "Connecting to the relay...": "Підключення до ретранслятора...",
-  "Connected to the relay": "Підключено до ретранслятора",
   "Keep this address private: anyone with it can control VesperTV while it is open.":
       "Тримайте цю адресу в таємниці: будь-хто з нею може керувати VesperTV, поки він відкритий.",
   "Ask on the TV first": "Спершу питати на телевізорі",
@@ -2929,7 +2920,6 @@ const Map<String, String> kUk = {
   "Recent requests": "Нещодавні запити",
   "Talk to VesperTV with your remote's microphone, your phone or by typing. Bring your own AI for more, or link the AI app you already use.":
       "Говоріть з VesperTV мікрофоном пульта, телефоном або друкуйте. Додайте власний ШІ для більшого чи пов'яжіть ШІ-застосунок, яким уже користуєтеся.",
-  "Voice, your own AI, AI apps": "Голос, власний ШІ, ШІ-застосунки",
   "An AI app wants to play {title}.": "ШІ-застосунок хоче відтворити {title}.",
   "An AI app wants to open {title}.": "ШІ-застосунок хоче відкрити {title}.",
   "An AI app wants to hide {count} groups ({words}).":
@@ -4064,6 +4054,14 @@ const Map<String, String> kUk = {
   "Find games in hidden groups": "Шукати матчі в прихованих групах",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Канали матчів можуть братися й із прихованих груп наживо: група, прихована для порядку в ТБ, і далі дає свої матчі. Канали, приховані поодинці, залишаються поза пошуком. Ніколи в дитячому профілі. Збережено для цього глядача.",
+  // Settings > Sports Trak > Games from TV add-ons (2026-12-27).
+  "Games from TV add-ons": "Матчі з ТВ-додатків",
+  "A game's menu and the player's This game tab also list its streams in your TV add-ons (Media Hub sources), after your playlists' channels. The add-ons are only asked when you open one of them. These streams can't be recorded. Saved for this viewer.":
+      "Меню матчу та вкладка «Ця гра» у плеєрі показують також його потоки з ваших ТВ-додатків (джерела Media Hub), після каналів ваших плейлистів. Додатки опитуються лише тоді, коли ви відкриваєте одне з них. Ці потоки не можна записувати. Зберігається для цього глядача.",
+  "From your TV add-ons": "З ваших ТВ-додатків",
+  "Looking in your TV add-ons…": "Пошук у ваших ТВ-додатках…",
+  "Nothing in your TV add-ons": "Нічого у ваших ТВ-додатках",
+  "OK to look again": "OK, щоб шукати ще раз",
   // Settings > Appearance > Column lines (2026-11-25).
   "White": "Білий",
   "Column lines": "Лінії колонок",
@@ -7871,6 +7869,130 @@ const Map<String, String> kUk = {
       "Керування: {name} · «Назад» із вкладок, щоб завершити",
   "Managing {name} · Press here to finish":
       "Керування: {name} · Натисніть тут, щоб завершити",
+  // Playlist Manager > Organize like another playlist.
+  "Organize like another playlist":
+      "Упорядкувати як інший плейлист",
+  "{name} takes the group names, channel names, order and hidden items of the playlist you pick. Nothing changes at your provider, and you can undo it.":
+      "{name} отримає назви груп, назви каналів, порядок і приховане з вибраного плейлиста. У провайдера нічого не змінюється, і це можна скасувати.",
+  "Organize it like":
+      "Упорядкувати як",
+  "Comparing the two playlists…":
+      "Порівняння двох плейлистів…",
+  "Few of these channels were found, so hiding the rest is off. Turn it on to keep only what was found.":
+      "Знайдено лише небагато цих каналів, тому решту не буде приховано. Увімкніть цю опцію, щоб залишити тільки знайдене.",
+  "{found} of {count} event channels":
+      "{found} з {count} каналів подій",
+  "{count} event channels":
+      "Канали подій: {count}",
+  "{count} will be hidden":
+      "буде приховано: {count}",
+  "An AI app connected to VesperTV can recognize more: ask it to organize {name} like {other}.":
+      "Програма ШІ, підключена до VesperTV, розпізнає більше: попросіть її впорядкувати {name} так, як {other}.",
+  "{found} of {count} channels found":
+      "Знайдено каналів: {found} з {count}",
+  "{found} of {count} categories found":
+      "Знайдено категорій: {found} з {count}",
+  "Hide what {name} doesn't have":
+      "Приховати те, чого немає в {name}",
+  "Connect an AI app (MCP)":
+      "Під'єднати ШІ-застосунок (MCP)",
+  "Control VesperTV from Claude, ChatGPT...":
+      "Керуйте VesperTV з Claude, ChatGPT...",
+  "Claude, OpenAI or Gemini answers inside Vesper":
+      "Claude, OpenAI або Gemini відповідає у Vesper",
+  "Talk to Vesper":
+      "Поговорити з Vesper",
+  "Scan this code with your phone. The page it opens has your private address and a Copy button.":
+      "Відскануйте цей код телефоном. На сторінці, що відкриється, є ваша приватна адреса й кнопка «Копіювати».",
+  "Copy your private address.":
+      "Скопіюйте свою приватну адресу.",
+  "Add it to your AI app as a custom connector (MCP server):":
+      "Додайте її у свій ШІ-застосунок як власний конектор (сервер MCP):",
+  "Claude: Customize > Connectors > + > Add custom connector":
+      "Claude: Customize > Connectors > + > Add custom connector",
+  "ChatGPT: chatgpt.com/plugins on a computer > + > Add custom MCP server (not in every plan)":
+      "ChatGPT: chatgpt.com/plugins на комп'ютері > + > Add custom MCP server (не в кожному тарифі)",
+  "Another AI app: a Streamable HTTP server at this address":
+      "Інший ШІ-застосунок: сервер Streamable HTTP за цією адресою",
+  "Ask it something, like \"what's on TSN 1?\"":
+      "Запитайте щось, наприклад «що йде на TSN 1?»",
+  "Ready: waiting for your AI app":
+      "Готово: очікування вашого ШІ-застосунку",
+  "Your AI app is connected. Last request: {time}":
+      "Ваш ШІ-застосунок під'єднано. Останній запит: {time}",
+  "Step by step: {url}":
+      "Крок за кроком: {url}",
+  "{count} channels will be hidden":
+      "Буде приховано каналів: {count}",
+  "It stays, after the rest":
+      "Залишається, після решти",
+  "Not found in {name}":
+      "Не знайдено в {name}",
+  "Names that differ a little":
+      "Назви, що трохи відрізняються",
+  "Taken for the same channel":
+      "Вважаються тим самим каналом",
+  "Only in {name}":
+      "Лише в {name}",
+  "{count} channels":
+      "Каналів: {count}",
+  "Organize {name}":
+      "Упорядкувати {name}",
+  "Organizing…":
+      "Упорядкування…",
+  "{name} is organized like {other} now.":
+      "{name} тепер упорядковано як {other}.",
+  "Put {name} back as it was":
+      "Повернути {name} як було",
+  "Organized like {other}, {date}. What you changed on it since goes too.":
+      "Упорядковано як {other}, {date}. Те, що змінено в ньому відтоді, теж скасується.",
+  "{name} is back as it was.":
+      "{name} знову як раніше.",
+  "A Kids profile can't do this.":
+      "Дитячий профіль не може цього зробити.",
+  "Turn on both playlists for this profile first.":
+      "Спершу ввімкніть обидва плейлисти для цього профілю.",
+  "There is nothing to compare yet. Update the content of both playlists first.":
+      "Поки немає що порівнювати. Спершу оновіть вміст обох плейлистів.",
+  "An AI app wants to organize your playlist {name} like {other}.":
+      "ШІ-застосунок хоче упорядкувати плейлист {name} як {other}.",
+  "An AI app wants to put your playlist {name} back as it was.":
+      "ШІ-застосунок хоче повернути плейлист {name} як було.",
+  // Merge copies (2026-12-27).
+  "Make this the main one":
+      "Зробити основним джерелом",
+  "OK: switch · Hold OK: make it the main one · Back: close":
+      "OK: перемкнути · Утримуйте OK: зробити основним · «Назад»: закрити",
+  "{source} is now the main one for {channel}.":
+      "{source} тепер основне джерело каналу {channel}.",
+  "Merge copies…":
+      "Об'єднати копії…",
+  "Merged copies…":
+      "Об'єднані копії…",
+  "{count} in this channel":
+      "{count} у цьому каналі",
+  "Play this channel's own stream":
+      "Відтворювати власний потік цього каналу",
+  "Separate copies":
+      "Роз'єднати копії",
+  "The copies of {channel} are back in the list.":
+      "Копії каналу {channel} знову у списку.",
+  "{channel} plays its own stream again.":
+      "{channel} знову відтворює власний потік.",
+  "Merge into one channel…":
+      "Об'єднати в один канал…",
+  "Copies of {channel}":
+      "Копії каналу {channel}",
+  "OK: tick · Right: merge them · Back: cancel":
+      "OK: позначити · праворуч: об'єднати · «Назад»: скасувати",
+  "Merge {count} into this channel":
+      "Об'єднати {count} із цим каналом",
+  "Add another channel…":
+      "Додати інший канал…",
+  "{count} merged into {channel}. Pick the main one in Sources while you watch it.":
+      "{count} у каналі {channel}. Під час перегляду виберіть основне в «Джерелах».",
+  "Which one stays in the list?":
+      "Який залишиться у списку?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

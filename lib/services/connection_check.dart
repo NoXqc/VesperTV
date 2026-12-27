@@ -115,7 +115,7 @@ class ConnectionCheck {
     if (!channel.isLive || channel.transientPlayback || channel.url.isEmpty) {
       return null;
     }
-    final account = accountOf(channel.playlistId);
+    final account = accountOf(channel.streamPlaylistId);
     if (account == null || !account.limited || serverInMiddle(channel)) {
       return null;
     }
@@ -179,6 +179,7 @@ class ConnectionCheck {
     // The copy's own playlist's User-Agent goes with its link.
     return channel.copyWith(
         url: copy.url,
+        streamPlaylistId: copy.streamPlaylistId,
         httpHeaders:
             PlaylistUserAgent.instance.channelHeadersWithFormat(copy));
   }

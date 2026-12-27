@@ -1,74 +1,12 @@
-import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nox_iptv/models/archive_models.dart';
-import 'package:nox_iptv/services/archive_api_service.dart';
-import 'package:nox_iptv/services/archive_cache.dart';
 import 'package:nox_iptv/services/archive_discovery_service.dart';
-import 'package:nox_iptv/services/archive_service.dart';
-import 'package:nox_iptv/services/storage_service.dart';
-import 'package:nox_iptv/utils/constants.dart';
-
-class _Cache extends ArchiveCache {
-  @override
-  Future<List<ArchiveMeta>> read(String source, ArchiveCatalog catalog) async =>
-      [];
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('later catalog matches append instead of replacing the focused result',
-      () async {
-    const source = ArchiveSource(
-        manifestUrl: 'https://catalog.example/manifest.json',
-        name: 'Catalog',
-        searchCatalogsChecked: true,
-        catalogs: [
-          ArchiveCatalog(
-              type: ArchiveType.movie,
-              id: 'first',
-              name: 'First',
-              searchable: true),
-          ArchiveCatalog(
-              type: ArchiveType.movie,
-              id: 'late',
-              name: 'Late',
-              searchable: true)
-        ]);
-    SharedPreferences.setMockInitialValues({
-      AppConstants.keyArchiveSources: jsonEncode([source.toJson()])
-    });
-    final storage = StorageService();
-    await storage.init();
-    final late = Completer<http.Response>();
-    final api = ArchiveApiService(
-        client: MockClient((r) async => r.url.path.contains('/late/')
-            ? await late.future
-            : http.Response(
-                '{"metas":[{"id":"tt1","type":"movie","name":"Spider 2"}]}',
-                200)));
-    final hub = ArchiveService(storage, api: api, cache: _Cache());
-    final first = Completer<void>();
-    hub.addListener(() {
-      if (!first.isCompleted && hub.rows(ArchiveType.movie).isNotEmpty) {
-        first.complete();
-      }
-    });
-    final search = hub.search(ArchiveType.movie, 'Spider');
-    await first.future;
-    expect(hub.rows(ArchiveType.movie).single.items.first.id, 'tt1');
-    hub.retainSearchFocus(hub.rows(ArchiveType.movie).single);
-    late.complete(http.Response(
-        '{"metas":[{"id":"tt2","type":"movie","name":"Spider"}]}', 200));
-    await search;
-    expect(hub.rows(ArchiveType.movie).single.items.map((m) => m.id),
-        ['tt1', 'tt2']);
-    hub.dispose();
-    api.close();
-  });
   test(
       'collections, recommendations and cast load on demand; identify only chosen title',
       () async {
@@ -126,55 +64,5 @@ void main() {
     final credits = await api.credits(result.cast.single, 'fixture-key', 'en');
     expect(credits.map((m) => m.type), [ArchiveType.movie, ArchiveType.series]);
     api.dispose();
-  });
-
-  test(
-      'search publishes fast catalogs while slow ones load and drops cleared results',
-      () async {
-    ArchiveSource source(String id) => ArchiveSource(
-            manifestUrl: 'https://$id.example/manifest.json',
-            name: id,
-            searchCatalogsChecked: true,
-            catalogs: const [
-              ArchiveCatalog(
-                  type: ArchiveType.movie,
-                  id: 'movies',
-                  name: 'Movies',
-                  searchable: true)
-            ]);
-    final slow = source('slow'), fast = source('fast');
-    SharedPreferences.setMockInitialValues({
-      AppConstants.keyArchiveSources: jsonEncode([slow.toJson(), fast.toJson()])
-    });
-    final storage = StorageService();
-    await storage.init();
-    final blocked = Completer<http.Response>();
-    final api = ArchiveApiService(
-        client: MockClient((r) async => r.url.host == 'slow.example'
-            ? await blocked.future
-            : http.Response(
-                '{"metas":[{"id":"tt1","type":"movie","name":"Spider"}]}',
-                200)));
-    final hub = ArchiveService(storage, api: api, cache: _Cache());
-    final appeared = Completer<void>();
-    hub.addListener(() {
-      if (!appeared.isCompleted &&
-          hub.rows(ArchiveType.movie).any((r) => r.isSearch)) {
-        appeared.complete();
-      }
-    });
-    final search = hub.search(ArchiveType.movie, 'Spider');
-    await appeared.future;
-    expect(hub.searching, true);
-    expect(hub.rows(ArchiveType.movie).first.source.name, 'fast');
-    hub.clearSearch(ArchiveType.movie);
-    blocked.complete(http.Response(
-        '{"metas":[{"id":"tt2","type":"movie","name":"Spider 2"}]}', 200));
-    await search;
-    expect(hub.searchQuery(ArchiveType.movie), null);
-    expect(hub.rows(ArchiveType.movie), isEmpty);
-    expect(hub.searching, false);
-    hub.dispose();
-    api.close();
   });
 }

@@ -85,7 +85,7 @@ class PlaylistDnsRelay {
       final server = await _ensureServer();
       // The channel's headers + its playlist's User-Agent
       // (PlaylistUserAgent): mpv sends the same ones, these fill any gap.
-      final sid = _sessionFor(channel.playlistId,
+      final sid = _sessionFor(channel.streamPlaylistId,
           PlaylistUserAgent.instance.channelHeaders(channel));
       debugPrint('PlaylistDnsRelay: a stream opens through the relay '
           '(${choice ?? 'system DNS'}${tls ? ", TLS by the app: mpv's "

@@ -19,7 +19,7 @@ class Channel {
     required this.playlistId,
     required String name,
     required this.group,
-    required this.url,
+    required String url,
     String? logoUrl,
     this.subtitleUrl,
     this.subtitles = const [],
@@ -50,10 +50,13 @@ class Channel {
     this.streamId,
     this.imdbId,
     int? number,
+    String? streamPlaylistId,
   })  : sourceName = name,
+        sourceUrl = url,
+        _streamPlaylist = streamPlaylistId,
         sourceNumber = number,
         sourceLogoUrl = logoUrl,
-        httpHeaders = playlistHeaders.isEmpty
+        _headers = playlistHeaders.isEmpty
             ? httpHeaders
             : httpHeaders.isEmpty
                 ? playlistHeaders
@@ -144,7 +147,36 @@ class Channel {
 
   String get name => nameOverride ?? sourceName;
   final String group;
-  final String url;
+
+  /// The channel's own stream, as its playlist gives it. What is saved, and
+  /// what catch-up, a stream test and the saved-line identity use; [url] is
+  /// what plays.
+  final String sourceUrl;
+
+  /// The copy that plays instead of the channel's own stream (`PlaylistEdits
+  /// .mains`: "Make this the main one", owner 2026-12-27), stamped by
+  /// `PlaylistManager.recomputeMerge`. Only the stream is the copy's: [url],
+  /// [httpHeaders] and the account behind them ([streamPlaylistId]); the id,
+  /// name, group, number, guide and favourite stay this channel's, so
+  /// everything that opens the channel (players, Multiview, recordings,
+  /// another player app) follows without knowing. Never saved with the
+  /// channel, but the history keeps it beside its entry for a launch that
+  /// plays before the lists load (`PlaybackService._writeHistory`).
+  Channel? mainStream;
+
+  /// The stream to open: the main copy's, else the channel's own.
+  String get url => mainStream?.sourceUrl ?? sourceUrl;
+
+  final String? _streamPlaylist;
+
+  /// The playlist whose account, server and connection [url] uses: the main
+  /// copy's, a picked source's ([copyWith]), else the channel's own.
+  String get streamPlaylistId =>
+      mainStream?.playlistId ?? _streamPlaylist ?? playlistId;
+
+  /// This channel on its own stream, whatever its main one is.
+  Channel get ownStream =>
+      mainStream == null ? this : (copyWith()..mainStream = null);
 
   /// One-off trailer playback: no library history, resume or watch tracking.
   /// In memory only; trailers are never persisted as catalog entries.
@@ -177,8 +209,9 @@ class Channel {
 
   /// Every header the stream is opened with: [playlistHeaders] plus any the
   /// app adds (a Dispatcharr pick's X-API-Key, an add-on's proxy headers).
-  /// Only [playlistHeaders] is saved.
-  final Map<String, String> httpHeaders;
+  /// Only [playlistHeaders] is saved. The main copy's with [mainStream].
+  Map<String, String> get httpHeaders => mainStream?._headers ?? _headers;
+  final Map<String, String> _headers;
 
   /// What the M3U entry itself declares (`M3uParser`): `#EXTVLCOPT:http-*`,
   /// `#EXTHTTP`, Kodi `#KODIPROP` stream headers, and its DRM under
@@ -355,7 +388,7 @@ class Channel {
   }
 
   Channel _withUniqueRawId(Set<String> used) {
-    final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
+    final segments = Uri.tryParse(sourceUrl)?.pathSegments ?? const <String>[];
     var key = segments.isEmpty ? '' : segments.last;
     final dot = key.lastIndexOf('.');
     if (dot > 0) key = key.substring(0, dot);
@@ -369,62 +402,71 @@ class Channel {
         id: '$playlistId::$newRaw', rawId: newRaw, epgKey: epgKey ?? rawId);
   }
 
+  /// A given [url] or [httpHeaders] is another stream of the same channel (a
+  /// picked source, a backup server): the copy plays exactly that, whatever
+  /// the main one is. [streamPlaylistId] = the playlist that stream is from.
   Channel copyWith(
-          {bool? isFavorite,
-          String? id,
-          String? rawId,
-          String? epgKey,
-          String? url,
-          Map<String, String>? httpHeaders,
-          MediaFileInfo? mediaFileInfo,
-          bool? onDemand,
-          int? catchupDays}) =>
-      Channel(
-        id: id ?? this.id,
-        rawId: rawId ?? this.rawId,
-        onDemand: onDemand ?? this.onDemand,
-        epgKey: epgKey ?? this.epgKey,
-        playlistId: playlistId,
-        name: sourceName,
-        group: group,
-        url: url ?? this.url,
-        logoUrl: sourceLogoUrl,
-        subtitleUrl: subtitleUrl,
-        subtitles: subtitles,
-        // A given map is the whole set (another copy's stream, with its own
-        // DRM): this entry's playlist headers must not leak into it.
-        httpHeaders: httpHeaders ??
-            (identical(this.httpHeaders, playlistHeaders)
-                ? const {}
-                : this.httpHeaders),
-        playlistHeaders: httpHeaders == null ? playlistHeaders : const {},
-        isFavorite: isFavorite ?? this.isFavorite,
-        rating: rating,
-        addedAt: addedAt,
-        seriesId: seriesId,
-        seriesName: seriesName,
-        seriesCoverUrl: seriesCoverUrl,
-        epgIdOverride: epgIdOverride,
-        tmdbId: tmdbId,
-        releaseDate: releaseDate,
-        providerYear: providerYear,
-        posterUrl: posterUrl,
-        backdropUrl: backdropUrl,
-        providerPosterUrl: providerPosterUrl,
-        tmdbCheckedMs: tmdbCheckedMs,
-        providerBackdropUrl: providerBackdropUrl,
-        transientPlayback: transientPlayback,
-        mediaFileInfo: mediaFileInfo ?? this.mediaFileInfo,
-        catchupDays: catchupDays ?? this.catchupDays,
-        catchupKind: catchupKind,
-        catchupSource: catchupSource,
-        streamId: streamId,
-        imdbId: imdbId,
-        number: sourceNumber,
-      )
-        ..nameOverride = nameOverride
-        ..logoOverride = logoOverride
-        ..numberOverride = numberOverride;
+      {bool? isFavorite,
+      String? id,
+      String? rawId,
+      String? epgKey,
+      String? url,
+      Map<String, String>? httpHeaders,
+      String? streamPlaylistId,
+      MediaFileInfo? mediaFileInfo,
+      bool? onDemand,
+      int? catchupDays}) {
+    final other = url != null || httpHeaders != null;
+    final main = other ? mainStream : null;
+    return Channel(
+      id: id ?? this.id,
+      rawId: rawId ?? this.rawId,
+      onDemand: onDemand ?? this.onDemand,
+      epgKey: epgKey ?? this.epgKey,
+      playlistId: playlistId,
+      name: sourceName,
+      group: group,
+      url: url ?? main?.sourceUrl ?? sourceUrl,
+      streamPlaylistId: streamPlaylistId ?? main?.playlistId ?? _streamPlaylist,
+      logoUrl: sourceLogoUrl,
+      subtitleUrl: subtitleUrl,
+      subtitles: subtitles,
+      // A given map is the whole set (another copy's stream, with its own
+      // DRM): this entry's playlist headers must not leak into it.
+      httpHeaders: httpHeaders ??
+          main?._headers ??
+          (identical(_headers, playlistHeaders) ? const {} : _headers),
+      playlistHeaders:
+          httpHeaders == null && main == null ? playlistHeaders : const {},
+      isFavorite: isFavorite ?? this.isFavorite,
+      rating: rating,
+      addedAt: addedAt,
+      seriesId: seriesId,
+      seriesName: seriesName,
+      seriesCoverUrl: seriesCoverUrl,
+      epgIdOverride: epgIdOverride,
+      tmdbId: tmdbId,
+      releaseDate: releaseDate,
+      providerYear: providerYear,
+      posterUrl: posterUrl,
+      backdropUrl: backdropUrl,
+      providerPosterUrl: providerPosterUrl,
+      tmdbCheckedMs: tmdbCheckedMs,
+      providerBackdropUrl: providerBackdropUrl,
+      transientPlayback: transientPlayback,
+      mediaFileInfo: mediaFileInfo ?? this.mediaFileInfo,
+      catchupDays: catchupDays ?? this.catchupDays,
+      catchupKind: catchupKind,
+      catchupSource: catchupSource,
+      streamId: streamId,
+      imdbId: imdbId,
+      number: sourceNumber,
+    )
+      ..nameOverride = nameOverride
+      ..logoOverride = logoOverride
+      ..numberOverride = numberOverride
+      ..mainStream = other ? null : mainStream;
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -434,7 +476,7 @@ class Channel {
         'playlistId': playlistId,
         'name': sourceName,
         'group': group,
-        'url': url,
+        'url': sourceUrl,
         'logoUrl': sourceLogoUrl,
         'subtitleUrl': subtitleUrl,
         if (playlistHeaders.isNotEmpty) 'headers': playlistHeaders,

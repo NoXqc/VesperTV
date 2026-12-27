@@ -95,9 +95,37 @@ class SportsChannelCountries {
     return null;
   }
 
+  /// US states whose two letters are also a country here: California /
+  /// Canada, Delaware / Germany, Alabama / Albania, Arkansas / Argentina,
+  /// Montana / Malta.
+  static const _statesLikeCountries = {'CA', 'DE', 'AL', 'AR', 'MT'};
+  static final _segments = RegExp(r'\s*[|:]\s*|\s+-\s+');
+  static final _usNetworkWord =
+      RegExp(r'\b(?:ABC|CBS|NBC|FOX|PBS|MYTV|MYNETWORK|ION|TELEMUNDO|UNIVISION'
+          r'|CW)(?![A-Z])');
+  static final _usCallSign =
+      RegExp(r'\b(?!WEST\b|WWE\b|KIDS\b)[KW][A-Z]{2,3}(?:-(?:TV|DT|CD|LD))?\b');
+
+  /// "CA | Los Angeles | ABC 7 KABC" in a "US | Local ABC" group: the two
+  /// letters are the state (LOG-DLKKV5). Only for a local station written
+  /// state, city, station (a US network's name or a call sign), so a Canadian
+  /// channel somebody keeps in a US group ("CA | ABC Spark") stays Canadian.
+  static bool isUsLocalStation(Channel channel) {
+    final name = channel.name.trim().toUpperCase();
+    if (name.length < 2 ||
+        !_statesLikeCountries.contains(name.substring(0, 2))) {
+      return false;
+    }
+    final parts = name.split(_segments);
+    if (parts.length < 3 || parts.first.length != 2) return false;
+    if (_prefix(channel.group) != 'US') return false;
+    final station = parts.skip(2).join(' ');
+    return _usNetworkWord.hasMatch(station) || _usCallSign.hasMatch(station);
+  }
+
   static String? infer(Channel channel) {
     final explicit = _prefix(channel.name);
-    if (explicit != null) return explicit;
+    if (explicit != null) return isUsLocalStation(channel) ? 'US' : explicit;
     final group = _prefix(channel.group);
     if (group != null) return group;
     final network = sportsNetworkOf(channel)?.id;
@@ -151,4 +179,10 @@ class SportsCountryPreferences {
     }
     return selected.contains(SportsChannelCountries.infer(channel));
   }
+
+  /// Whether [channel] is a [code] channel (the viewer's own Country tag
+  /// first, as in [prefers]).
+  bool isIn(Channel channel, String code) =>
+      overrides[channel.id]?.contains(code) ??
+      SportsChannelCountries.infer(channel) == code;
 }

@@ -650,7 +650,7 @@ class RecordingService extends ChangeNotifier {
       endAt: _gameEnd(game).add(Duration(minutes: settings.minutesAfter)),
       channelId: channel.id,
       channelName: channel.name,
-      playlistId: channel.playlistId,
+      playlistId: channel.streamPlaylistId,
       url: channel.url,
       // Its own User-Agent from the M3U (the recorder sends it).
       headers: PlaylistUserAgent.ownAgentHeaders(channel),
@@ -893,7 +893,7 @@ class RecordingService extends ChangeNotifier {
     if (!_roomOn(vol) || _file == null) {
       throw StateError('Recording storage unavailable');
     }
-    _connections[channel.playlistId] = maxConnections;
+    _connections[channel.streamPlaylistId] = maxConnections;
     final entry = _programmeEntry(channel, programme, vol!);
     _items.add(entry);
     try {
@@ -936,7 +936,7 @@ class RecordingService extends ChangeNotifier {
         endAt: programme.stop.toLocal(),
         channelId: channel.id,
         channelName: channel.name,
-        playlistId: channel.playlistId,
+        playlistId: channel.streamPlaylistId,
         url: channel.url,
         // Its own User-Agent from the M3U (the recorder sends it).
         headers: PlaylistUserAgent.ownAgentHeaders(channel),
@@ -961,7 +961,7 @@ class RecordingService extends ChangeNotifier {
         .where((r) =>
             // A past programme being saved gives way by itself.
             !r.isCatchup &&
-            r.playlistId == channel.playlistId &&
+            r.playlistId == channel.streamPlaylistId &&
             (r.state == RecState.scheduled ||
                 r.state == RecState.recording ||
                 r.state == RecState.waiting) &&
@@ -1037,7 +1037,7 @@ class RecordingService extends ChangeNotifier {
       endAt: end,
       channelId: channel.id,
       channelName: channel.name,
-      playlistId: channel.playlistId,
+      playlistId: channel.streamPlaylistId,
       url: channel.url,
       // Its own User-Agent from the M3U (the recorder sends it).
       headers: PlaylistUserAgent.ownAgentHeaders(channel),
@@ -1477,13 +1477,13 @@ class RecordingService extends ChangeNotifier {
   RecordingEntry? conflictFor(Channel channel, List<PlaylistProfile> profiles) {
     if (!supported) return null;
     final profile =
-        profiles.where((p) => p.id == channel.playlistId).firstOrNull;
+        profiles.where((p) => p.id == channel.streamPlaylistId).firstOrNull;
     final limit = profile?.maxConnections ?? 1;
     // A download gives its connection back to the player by itself.
     final mine = _items.where((r) =>
         !r.isFetched &&
         r.state == RecState.recording &&
-        r.playlistId == channel.playlistId);
+        r.playlistId == channel.streamPlaylistId);
     if (mine.any((r) => r.channelId == channel.id)) return null;
     final others = mine.toList();
     return others.length >= limit ? others.firstOrNull : null;
@@ -1796,30 +1796,30 @@ class RecordingService extends ChangeNotifier {
   /// first (the provider would kick one of the two). Quick when nothing is
   /// downloading from it.
   Future<void> yieldConnection(Channel channel) async {
-    if (!_running || channel.playlistId.isEmpty) return;
+    if (!_running || channel.streamPlaylistId.isEmpty) return;
     final fetching = _items
         .where((r) =>
             r.isFetched &&
             r.state == RecState.recording &&
-            r.playlistId == channel.playlistId)
+            r.playlistId == channel.streamPlaylistId)
         .toList();
     if (fetching.isEmpty) return;
     final download = fetching.first;
     final limit = download.maxConnections > 0 ? download.maxConnections : 1;
     final used = fetching.length +
-        _multiview.where((a) => a == channel.playlistId).length +
+        _multiview.where((a) => a == channel.streamPlaylistId).length +
         _items
             .where((r) =>
                 !r.isFetched &&
                 r.state == RecState.recording &&
-                r.playlistId == channel.playlistId)
+                r.playlistId == channel.streamPlaylistId)
             .length;
     if (used < limit) return; // room for the player too
     _mainPlaying = true;
-    _mainAccount = channel.playlistId;
+    _mainAccount = channel.streamPlaylistId;
     await _sendPolicy();
     try {
-      await _invoke('yield', {'account': channel.playlistId})
+      await _invoke('yield', {'account': channel.streamPlaylistId})
           .timeout(const Duration(seconds: 6));
     } catch (_) {}
     // The provider needs a moment to free the connection.
@@ -1902,7 +1902,7 @@ class RecordingService extends ChangeNotifier {
         skipRepeats: skipRepeats,
         created: _now());
     _series.add(rule);
-    _connections[channel.playlistId] = maxConnections;
+    _connections[channel.streamPlaylistId] = maxConnections;
     final before = List.of(_items);
     final plan = _planSeries(
         rule, channel, [programme, ...upcoming], maxConnections, vol);
@@ -1963,8 +1963,8 @@ class RecordingService extends ChangeNotifier {
         }
         final list = await programmes(channel);
         if (!_series.contains(rule)) continue;
-        final connections = maxConnections?.call(channel.playlistId) ?? 1;
-        _connections[channel.playlistId] = connections;
+        final connections = maxConnections?.call(channel.streamPlaylistId) ?? 1;
+        _connections[channel.streamPlaylistId] = connections;
         final plan = _planSeries(rule, channel, list, connections, vol);
         changed |= plan.changed;
         added += plan.added;
@@ -2022,7 +2022,10 @@ class RecordingService extends ChangeNotifier {
         continue;
       }
       if (channel.url.isNotEmpty && r.url != channel.url) {
-        r.url = channel.url;
+        r
+          ..url = channel.url
+          // Another copy is its main one now: that copy's account.
+          ..playlistId = channel.streamPlaylistId;
         changed = true;
       }
       final same = list
@@ -2190,7 +2193,7 @@ class RecordingService extends ChangeNotifier {
           existing
             ..channelId = best.id
             ..channelName = best.name
-            ..playlistId = best.playlistId
+            ..playlistId = best.streamPlaylistId
             ..url = best.url
             ..state = RecState.scheduled;
           changed = true;

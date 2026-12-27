@@ -1293,9 +1293,9 @@ const CATS = [
     {i: 'bolt', t: 'Fast startup', s: 'Open before Movies and TV Shows load', k: 'sw', key: 'fast', def: true, h: 'Opens without waiting for Movies and TV Shows; they fill in a few seconds later.'},
   ]},
   {i: 'auto_awesome', t: 'Vesper AI', d: 'Talk to VesperTV: the remote\'s microphone, your phone, or by typing.', rows: [
+    {i: 'hub', t: 'Connect an AI app (MCP)', s: 'Control VesperTV from Claude, ChatGPT...', k: 'act', v: 'Off', h: 'Link the AI app you already use: "play the hockey game", "fill in my missing guide on this playlist"…', done: 'In the app: a private connector address for your AI app.'},
+    {i: 'key', t: 'Your AI key', s: 'Claude, OpenAI or Gemini answers inside Vesper', k: 'act', v: 'Off', h: 'Bring your own AI for longer requests. Simple commands work without it.', done: 'In the app: paste a key from your phone.'},
     {i: 'mic', t: 'Talk to Vesper now', s: 'Opens the Vesper panel', k: 'act', h: 'Ask for a channel, a movie, a game or a setting. Try it here (or press V).', run: () => openVesper()},
-    {i: 'key', t: 'Your AI key', s: 'Optional: Claude, OpenAI-compatible, Gemini', k: 'act', v: 'Not set', h: 'Bring your own AI for longer requests. Simple commands work without it.', done: 'In the app: paste a key from your phone.'},
-    {i: 'hub', t: 'Let AI apps control VesperTV', s: 'Claude, ChatGPT and others', k: 'act', v: 'Off', h: 'Link the AI app you already use: "play the hockey game", "fill in my missing guide on this playlist"…', done: 'In the app: a private connector address for your AI app.'},
   ]},
   {i: 'devices', t: 'Backup & devices', d: 'Keep your setup safe, move it, update.', rows: [
     {i: 'sync', t: 'Sync', s: 'Setup and progress on all your devices', k: 'act', v: 'Off', h: 'Keeps your setup and watch progress the same on every device.', done: 'In the app: a sync code, no account.'},

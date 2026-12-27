@@ -73,13 +73,15 @@ class ChannelCopyFallback {
     final copies = [
       for (final c in pool)
         if (c.id != channel.id &&
-            c.url != channel.url &&
-            c.url.isNotEmpty &&
+            // Its own stream: another copy may play for it (Make this the
+            // main one).
+            c.sourceUrl != channel.url &&
+            c.sourceUrl.isNotEmpty &&
             channelCopyMayMatch(c.name, probe) &&
             channelCopyKey(c.name) == key)
           c
     ];
-    int value(Channel c) => score(c) * 10 - failuresOf(c.url).clamp(0, 9);
+    int value(Channel c) => score(c) * 10 - failuresOf(c.sourceUrl).clamp(0, 9);
     copies.sort((a, b) => value(b).compareTo(value(a)));
     return copies;
   }

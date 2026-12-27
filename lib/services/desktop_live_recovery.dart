@@ -222,6 +222,7 @@ class DesktopLiveRecovery {
         // The copy's own playlist's User-Agent goes with its link.
         target: channel.copyWith(
             url: copy.url,
+            streamPlaylistId: copy.streamPlaylistId,
             httpHeaders: PlaylistUserAgent.instance.channelHeaders(copy)),
         server: null,
         copy: copy,
@@ -328,12 +329,12 @@ class DesktopLiveRecovery {
     final channel = _channel;
     final server = _server;
     if (channel != null && server != null) {
-      final profile = playlistOf(channel.playlistId);
+      final profile = playlistOf(channel.streamPlaylistId);
       debugPrint('BackupServer: "${channel.name}" plays on server '
           '${_servers.tried} of ${_servers.total} '
           '(${serverRole(profile, server)}) after try $_attempt, '
           'tried first next time for this playlist');
-      rememberServer(channel.playlistId, server);
+      rememberServer(channel.streamPlaylistId, server);
     }
     _server = null;
     _servers.reset();
@@ -381,7 +382,7 @@ class DesktopLiveRecovery {
     _recovering = true;
     _troubleAt ??= DateTime.now();
     final failed = (_playing ?? channel).url;
-    final profile = playlistOf(channel.playlistId);
+    final profile = playlistOf(channel.streamPlaylistId);
     final toServer = _attempt >= 3 && _servers.hasNext(profile, failed);
     final wait = waitFor(reason, _attempt,
         quick: quickFirstReopenAfterEnd, server: toServer);
@@ -413,7 +414,7 @@ class DesktopLiveRecovery {
 
   Future<void> _reopen(Channel channel) async {
     if (_channel?.id != channel.id) return;
-    final profile = playlistOf(channel.playlistId);
+    final profile = playlistOf(channel.streamPlaylistId);
     final lastWasServer = _server != null;
     final pick = pickTarget(
       channel: channel,

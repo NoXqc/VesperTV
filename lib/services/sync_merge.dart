@@ -403,7 +403,18 @@ class _SyncPlaylistRemap {
           'fallbacks': {
             for (final e in (data['fallbacks'] as Map).entries)
               e.key: _list(e.value),
-          }
+          },
+        // Merge copies: what is merged, and the copy that plays.
+        if (data['merged'] is Map)
+          'merged': {
+            for (final e in (data['merged'] as Map).entries)
+              e.key: _list(e.value),
+          },
+        if (data['mains'] is Map)
+          'mains': {
+            for (final e in (data['mains'] as Map).entries)
+              e.key: e.value is String ? composite(e.value as String) : e.value,
+          },
       };
     }
     if (bare.startsWith('${AppConstants.keyChannelLinks}_')) {

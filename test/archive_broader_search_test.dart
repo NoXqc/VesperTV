@@ -6,6 +6,7 @@ import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/archive_api_service.dart';
 import 'package:nox_iptv/services/archive_cache.dart';
 import 'package:nox_iptv/services/archive_service.dart';
+import 'package:nox_iptv/services/hub_search.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -110,10 +111,13 @@ void main() {
         global.single.items.map((m) => m.id), ['one', 'two', 'cache', 'alias']);
     expect(requests.length, 2);
     expect(requests.every((u) => u.host == 'source.example'), isTrue);
-    expect(service.searchQuery(ArchiveType.movie), isNull);
-    await service.search(ArchiveType.movie, 'spiderman');
-    expect(service.rows(ArchiveType.movie).first.items.map((m) => m.id),
-        global.single.items.map((m) => m.id));
+    // The Media Hub's own search: the same titles, one list.
+    final hub = HubSearch(service);
+    addTearDown(hub.dispose);
+    await hub.search('spiderman');
+    expect(hub.hits.map((h) => h.meta.id),
+        unorderedEquals(['one', 'two', 'cache', 'alias']));
+    expect(hub.hits.first.meta.id, 'one');
   });
 
   test('required-search catalogs are queried but never fetched for browsing',
@@ -158,7 +162,8 @@ void main() {
         await api.fetchManifest('https://source.example/manifest.json');
     // A required genre alone keeps the catalog for collection tiles only
     // (homeHidden): never browsed, never searched.
-    expect(source.catalogs.map((c) => c.id), ['modern', 'legacy', 'unsupported']);
+    expect(
+        source.catalogs.map((c) => c.id), ['modern', 'legacy', 'unsupported']);
     expect(source.catalogs.last.homeHidden, isTrue);
     expect(
         source.catalogs

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/screens/archive_screen.dart';
+import 'package:nox_iptv/screens/hub_search_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -80,7 +81,7 @@ Future<_Service> _pump(WidgetTester tester,
 }
 
 void main() {
-  testWidgets('Search sits in the rail and pulls out Movies / TV Shows',
+  testWidgets('Search sits in the rail and opens the search page',
       (tester) async {
     final service = await _pump(tester);
     // One Search entry, in the rail; the top bar no longer has one.
@@ -91,16 +92,7 @@ void main() {
 
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle();
-    // The pull-out: its title plus the two categories (also in the rail).
-    expect(find.text('Search'), findsNWidgets(2));
-    expect(find.text('TV Shows'), findsNWidgets(2));
-    final menuItem = tester.getRect(find.text('TV Shows').last);
-    expect(menuItem.left, greaterThan(rail.right),
-        reason: 'the menu opens beside the button');
-
-    await tester.tap(find.text('TV Shows').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Search TV shows'), findsOneWidget);
+    expect(find.byType(HubSearchScreen), findsOneWidget);
 
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

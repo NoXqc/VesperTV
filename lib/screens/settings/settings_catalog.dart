@@ -78,6 +78,7 @@ import '../../widgets/phone_pill_bar.dart';
 import '../../utils/time_format.dart';
 import '../../utils/theme_light.dart';
 import '../../services/vesper_ai/vesper_ai.dart';
+import '../../services/vesper_ai/voice_key.dart';
 import '../../services/youtube_streams.dart';
 import '../vesper_ai/phone_mic_sheet.dart';
 import 'addons_screen.dart';
@@ -116,7 +117,7 @@ import 'sync/sync_how_it_works.dart';
 import 'tmdb_settings_screen.dart';
 import 'trackers_screen.dart';
 import 'transfer_screen.dart';
-import 'vesper_ai_settings_screen.dart';
+import 'vesper_ai_pages.dart';
 import '../walkthrough/walkthrough_screen.dart';
 import '../vesper_remote/vesper_remote_screen.dart';
 import '../vesper_remote/web_remote_qr_screen.dart';
@@ -2349,7 +2350,7 @@ class SettingsCatalog {
                 subtitle: tr(
                     'Prefer local channels while keeping other matches available'),
                 help: tr(
-                    'Prefer these countries among channels that match the game. Other countries remain available. Your game and team channel choices still come first.'),
+                    'Prefer these countries among channels that match the game. With the United States chosen, the network the schedule lists (ABC, ESPN) goes before channels that only have the game in their name. Other countries remain available. Your game and team channel choices still come first.'),
                 value: countries.isEmpty ? null : countries.join(', '),
                 page: (_) => const SportsCountrySettingsScreen()),
             SettingsChoice(
@@ -2397,6 +2398,16 @@ class SettingsCatalog {
                 value: _storage.getSportsSearchHiddenGroups(),
                 onChanged: (v) =>
                     _saveViewer(() => _storage.setSportsSearchHiddenGroups(v))),
+            if (!appStoreBuild)
+              SettingsToggle(
+                  id: 'sports_addon_games',
+                  icon: Icons.travel_explore,
+                  title: tr('Games from TV add-ons'),
+                  help: tr(
+                      "A game's menu and the player's This game tab also list its streams in your TV add-ons (Media Hub sources), after your playlists' channels. The add-ons are only asked when you open one of them. These streams can't be recorded. Saved for this viewer."),
+                  value: _storage.getSportsAddonGames(),
+                  onChanged: (v) =>
+                      _saveViewer(() => _storage.setSportsAddonGames(v))),
             SettingsToggle(
                 id: 'sports_redzone',
                 icon: Icons.sports_football,
@@ -3100,8 +3111,37 @@ class SettingsCatalog {
         title: 'Vesper AI',
         description: tr(
             'Talk to VesperTV with your remote\'s microphone, your phone or by typing. Bring your own AI for more, or link the AI app you already use.'),
+        // Connecting an AI first, on its own rows (owner, 2026-12-27: "very
+        // hard to find how and where to connect a MCP connector": it was
+        // halfway down a page behind the last row). One titled section only:
+        // two would fold (settingsSectionsFold).
         sections: [
           SettingsSection([
+            SettingsLink(
+                id: 'vesper_connect',
+                icon: Icons.hub_outlined,
+                title: tr('Connect an AI app (MCP)'),
+                subtitle: tr('Control VesperTV from Claude, ChatGPT...'),
+                help: tr(
+                    'Use VesperTV from the AI app you already have (Claude, ChatGPT or any app with MCP connectors), on your phone or computer, by voice or text, with your own subscription. Plays and changes are confirmed on the TV.'),
+                keywords: 'mcp connector server ai app claude chatgpt gemini '
+                    'grok copilot link relay address',
+                value: _storage.getAiLinkEnabled() ? tr('On') : tr('Off'),
+                page: (_) => const ConnectAiAppScreen()),
+            SettingsLink(
+                id: 'vesper_key',
+                icon: Icons.key_outlined,
+                title: tr('Your AI key'),
+                subtitle: tr('Claude, OpenAI or Gemini answers inside Vesper'),
+                help: tr(
+                    'Bring your own AI key: VesperTV sends what you say and what it finds in your playlists straight to that AI, never through us. You pay the AI service for what you use.'),
+                keywords: 'api key provider model claude anthropic openai '
+                    'gemini openrouter groq mistral ollama lm studio',
+                value: aiProviderName(_storage.getAiProvider()) ?? tr('Off'),
+                floating: true,
+                page: (_) => const AiKeyScreen()),
+          ]),
+          SettingsSection(title: tr('Talk to Vesper'), [
             SettingsAction(
                 id: 'vesper_talk',
                 icon: Icons.auto_awesome,
@@ -3114,6 +3154,13 @@ class SettingsCatalog {
                 title: tr('Talk from my phone'),
                 subtitle: tr('A QR code for your phone: type or speak there'),
                 run: (c) async => showPhoneMicSheet(c)),
+            SettingsLink(
+                id: 'vesper_examples',
+                icon: Icons.lightbulb_outline,
+                title: tr('Things to ask'),
+                keywords: 'examples commands help voice',
+                floating: true,
+                page: (_) => const VesperExamplesScreen()),
             SettingsToggle(
                 id: 'vesper_shortcut',
                 icon: Icons.mic_none,
@@ -3131,20 +3178,31 @@ class SettingsCatalog {
                       "The microphone / search button of your remote, while VesperTV is open. Off: it opens the device's own assistant."),
                   value: _storage.getAiVoiceButton(),
                   onChanged: (v) => _save(() => _storage.setAiVoiceButton(v))),
+            if (Platform.isAndroid)
+              SettingsAction(
+                  id: 'vesper_learn_button',
+                  icon: Icons.settings_remote_outlined,
+                  title: tr('Teach it your remote\'s button'),
+                  help: tr(
+                      'For a remote whose button is not found by itself'),
+                  value: switch (_storage.getAiLearnedKey()) {
+                    final int key => VoiceKey.describe(key),
+                    null => null,
+                  },
+                  run: showLearnVoiceButton),
             SettingsToggle(
                 id: 'vesper_speak',
                 icon: Icons.volume_up_outlined,
                 title: tr('Read replies aloud'),
                 value: _storage.getAiSpeakReplies(),
                 onChanged: (v) => _save(() => _storage.setAiSpeakReplies(v))),
-            // The rest (your own AI's key, AI apps, teaching the remote's
-            // button) is a page: text fields, a connector address, tests.
-            SettingsLink(
-                id: 'vesper_ai',
-                icon: Icons.tune,
-                title: 'Vesper AI',
-                subtitle: tr('Voice, your own AI, AI apps'),
-                page: (_) => const VesperAiSettingsScreen()),
+            if (Platform.isAndroid)
+              SettingsLink(
+                  id: 'vesper_assistant',
+                  icon: Icons.terminal,
+                  title: tr('Make Vesper the TV\'s assistant (advanced)'),
+                  floating: true,
+                  page: (_) => const VesperAssistantScreen()),
           ]),
         ],
       );

@@ -1782,7 +1782,11 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         playing,
         source,
         (s) async => _assign(
-            index, playing.copyWith(url: s.url, httpHeaders: s.httpHeaders),
+            index,
+            playing.copyWith(
+                url: s.url,
+                httpHeaders: s.httpHeaders,
+                streamPlaylistId: s.streamPlaylistId),
             asPicked: true),
         playChannel: (c) async => _assign(index, c, asPicked: true),
         reconnect: (after, _, __) async {

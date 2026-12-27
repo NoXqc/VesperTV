@@ -196,16 +196,58 @@ class HubSliceRow extends StatefulWidget {
   final int at;
   final IndexedWidgetBuilder itemBuilder;
 
-  /// How long the remote rests on a slice before it opens. Not at once: cards
-  /// that opened on every press of a normal pace (~0.5 s) were too restless
-  /// (owner, 2026-12-17).
-  static const rest = Duration(milliseconds: 700);
-
   /// How long a slice takes to open.
   static const openFor = Duration(milliseconds: 220);
 
   @override
   State<HubSliceRow> createState() => _HubSliceRowState();
+}
+
+/// How long the remote rests on a slice before it opens: soon after one
+/// press, later than the viewer's own pace while they move along a row.
+///
+/// Cards that opened on every press of a normal pace (~0.5 s) were too
+/// restless, and the 700 ms that stopped it felt slow for one press (owner,
+/// 2026-12-17 and 2026-12-27).
+class SliceRest {
+  static const quick = Duration(milliseconds: 400);
+  static const most = Duration(milliseconds: 650);
+
+  /// A press this long after the one before isn't part of a run.
+  static const _pause = Duration(seconds: 1);
+
+  @visibleForTesting
+  static DateTime Function() now = DateTime.now;
+
+  DateTime? _last;
+
+  /// The run's last gaps: nobody presses evenly, so the longest counts.
+  final List<Duration> _gaps = [];
+
+  /// When its pictures are asked for: sooner after one press, or a slice
+  /// that opens sooner would open without them; as every wide card's while
+  /// the remote moves along ([WideCardArt.warmAfter]).
+  Duration get warm =>
+      _gaps.isEmpty ? const Duration(milliseconds: 150) : WideCardArt.warmAfter;
+
+  /// The rest for a press made now.
+  Duration step() {
+    final at = now();
+    final gap = at.difference(_last ?? at.subtract(_pause));
+    _last = at;
+    if (gap >= _pause || gap.isNegative) {
+      _gaps.clear();
+      return quick;
+    }
+    if (_gaps.length == 3) _gaps.removeAt(0);
+    _gaps.add(gap);
+    final rest = _gaps.reduce((a, b) => a > b ? a : b) * 1.25;
+    return rest < quick
+        ? quick
+        : rest > most
+            ? most
+            : rest;
+  }
 }
 
 class _HubSliceRowState extends State<HubSliceRow>

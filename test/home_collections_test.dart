@@ -18,6 +18,7 @@ import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
+import 'package:nox_iptv/widgets/hub_slices.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -177,7 +178,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HubFolderScreen), findsOneWidget);
     expect(find.text('Netflix Movies'), findsOneWidget);
-    expect(find.text('A Netflix film'), findsOneWidget);
+    expect(
+        find.byWidgetPredicate(
+            (w) => w is HubSliceCard && w.meta.name == 'A Netflix film'),
+        findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pumpAndSettle();

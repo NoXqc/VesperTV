@@ -2573,8 +2573,8 @@ const Map<String, String> kFr = {
   "Preferred channel countries": "Pays préférés pour les chaînes",
   "Prefer local channels while keeping other matches available":
       "Privilégier les chaînes locales tout en gardant les autres correspondances",
-  "Prefer these countries among channels that match the game. Other countries remain available. Your game and team channel choices still come first.":
-      "Privilégiez ces pays parmi les chaînes correspondant au match. Les autres pays restent disponibles. Vos choix de chaîne pour un match ou une équipe restent prioritaires.",
+  "Prefer these countries among channels that match the game. With the United States chosen, the network the schedule lists (ABC, ESPN) goes before channels that only have the game in their name. Other countries remain available. Your game and team channel choices still come first.":
+      "Privilégiez ces pays parmi les chaînes correspondant au match. Avec les États-Unis choisis, le réseau indiqué au calendrier (ABC, ESPN) passe avant les chaînes qui ont seulement le match dans leur nom. Les autres pays restent disponibles. Vos choix de chaîne pour un match ou une équipe restent prioritaires.",
   "Selected countries have equal priority. Match evidence comes before country, then video quality within each group. Saved for this viewer.":
       "Les pays sélectionnés ont la même priorité. Les indices du match passent avant le pays, puis la qualité vidéo dans chaque groupe. Enregistré pour ce profil.",
   "No country preference": "Aucune préférence de pays",
@@ -3022,8 +3022,6 @@ const Map<String, String> kFr = {
       "Enregistré. Ajoutez votre clé pour l'utiliser.",
   "Saved — it answered: {text}": "Enregistré — réponse : {text}",
   "Your AI key": "Votre clé d'IA",
-  "Tell VesperTV what you want: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"put on the Habs game\". Everyday commands work without any AI. Add your own AI below for anything else (\"make me a movie night list\", \"hide every Turkish group\"), or link the AI app you already use.":
-      "Dites à VesperTV ce que vous voulez : « mets TSN 1 », « qu'est-ce qui joue », « pause », « recule de 30 secondes », « mets le match du Canadien ». Les commandes de tous les jours fonctionnent sans IA. Ajoutez votre propre IA ci-dessous pour tout le reste (« fais-moi une liste de films pour vendredi », « masque tous les groupes turcs »), ou reliez l'app d'IA que vous utilisez déjà.",
   "Talk to Vesper now": "Parler à Vesper",
   "Opens the Vesper panel": "Ouvre le panneau Vesper",
   "Voice": "Voix",
@@ -3048,7 +3046,6 @@ const Map<String, String> kFr = {
       "Sur certains boîtiers Android TV, le bouton assistant de la télécommande peut ouvrir Vesper même hors de VesperTV. Depuis un ordinateur avec ADB connecté au boîtier, lancez :",
   "To undo it, pick your assistant again in the TV's settings (Apps > Default apps > Assistant), or run: adb shell settings delete secure assistant. Google TV and Fire TV may ignore it.":
       "Pour annuler, choisissez de nouveau votre assistant dans les paramètres de la télé (Applications > Applications par défaut > Assistant), ou lancez : adb shell settings delete secure assistant. Google TV et Fire TV peuvent l'ignorer.",
-  "Your AI": "Votre IA",
   "Bring your own AI key: VesperTV sends what you say and what it finds in your playlists straight to that AI, never through us. You pay the AI service for what you use.":
       "Apportez votre propre clé d'IA : VesperTV envoie ce que vous dites et ce qu'il trouve dans vos listes directement à cette IA, jamais par nous. Vous payez le service d'IA pour ce que vous utilisez.",
   "OpenAI-compatible": "Compatible OpenAI",
@@ -3063,18 +3060,12 @@ const Map<String, String> kFr = {
   "Address": "Adresse",
   "Save and test": "Enregistrer et tester",
   "Key from phone": "Clé depuis le téléphone",
-  "AI apps": "Apps d'IA",
   "Use VesperTV from the AI app you already have (Claude, ChatGPT or any app with MCP connectors), on your phone or computer, by voice or text, with your own subscription. Plays and changes are confirmed on the TV.":
       "Utilisez VesperTV depuis l'app d'IA que vous avez déjà (Claude, ChatGPT ou toute app avec des connecteurs MCP), sur votre téléphone ou ordinateur, à la voix ou par écrit, avec votre propre abonnement. Les lectures et changements sont confirmés sur la télé.",
   "Let AI apps control VesperTV": "Laisser les apps d'IA contrôler VesperTV",
   "Requests pass through the VesperTV relay to this TV while the app is open. The relay keeps nothing.":
       "Les requêtes passent par le relais VesperTV jusqu'à cette télé quand l'app est ouverte. Le relais ne garde rien.",
-  "Scan with your phone to copy this connector address, then add it in your AI app:":
-      "Scannez avec votre téléphone pour copier cette adresse de connecteur, puis ajoutez-la dans votre app d'IA :",
-  "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (developer mode, no authentication).":
-      "Claude : Paramètres > Connecteurs > Ajouter un connecteur personnalisé. ChatGPT : Paramètres > Connecteurs > Créer (mode développeur, sans authentification).",
   "Connecting to the relay...": "Connexion au relais...",
-  "Connected to the relay": "Connecté au relais",
   "Keep this address private: anyone with it can control VesperTV while it is open.":
       "Gardez cette adresse privée : quiconque l'a peut contrôler VesperTV quand il est ouvert.",
   "Ask on the TV first": "Demander d'abord sur la télé",
@@ -3086,7 +3077,6 @@ const Map<String, String> kFr = {
   "Recent requests": "Requêtes récentes",
   "Talk to VesperTV with your remote's microphone, your phone or by typing. Bring your own AI for more, or link the AI app you already use.":
       "Parlez à VesperTV avec le micro de la télécommande, votre téléphone ou en tapant. Apportez votre propre IA pour aller plus loin, ou reliez l'app d'IA que vous utilisez déjà.",
-  "Voice, your own AI, AI apps": "Voix, votre IA, apps d'IA",
   "An AI app wants to play {title}.": "Une app d'IA veut lire {title}.",
   "An AI app wants to open {title}.": "Une app d'IA veut ouvrir {title}.",
   "An AI app wants to hide {count} groups ({words}).":
@@ -4257,6 +4247,14 @@ const Map<String, String> kFr = {
   "Find games in hidden groups": "Chercher les matchs dans les groupes masqués",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Les chaînes des matchs peuvent aussi venir des groupes en direct que vous avez masqués : un groupe masqué pour garder la télé en ordre garde ses matchs. Les chaînes masquées une à une restent exclues. Jamais sur un profil Enfants. Enregistré pour ce spectateur.",
+  // Settings > Sports Trak > Games from TV add-ons (2026-12-27).
+  "Games from TV add-ons": "Matchs des add-ons TV",
+  "A game's menu and the player's This game tab also list its streams in your TV add-ons (Media Hub sources), after your playlists' channels. The add-ons are only asked when you open one of them. These streams can't be recorded. Saved for this viewer.":
+      "Le menu d'un match et l'onglet Ce match du lecteur montrent aussi ses flux dans vos add-ons TV (sources Media Hub), après les chaînes de vos playlists. Les add-ons ne sont interrogés que lorsque vous ouvrez l'un des deux. Ces flux ne peuvent pas être enregistrés. Enregistré pour ce spectateur.",
+  "From your TV add-ons": "De vos add-ons TV",
+  "Looking in your TV add-ons…": "Recherche dans vos add-ons TV…",
+  "Nothing in your TV add-ons": "Rien dans vos add-ons TV",
+  "OK to look again": "OK pour chercher à nouveau",
   // Settings > Appearance > Column lines (2026-11-25).
   "White": "Blanc",
   "Column lines": "Lignes des colonnes",
@@ -8034,6 +8032,130 @@ const Map<String, String> kFr = {
       "Gestion de {name} · Retour depuis les onglets pour terminer",
   "Managing {name} · Press here to finish":
       "Gestion de {name} · Appuyez ici pour terminer",
+  // Playlist Manager > Organize like another playlist.
+  "Organize like another playlist":
+      "Organiser comme une autre liste",
+  "{name} takes the group names, channel names, order and hidden items of the playlist you pick. Nothing changes at your provider, and you can undo it.":
+      "{name} prend les noms de groupes, les noms de chaînes, l'ordre et les éléments masqués de la liste que vous choisissez. Rien ne change chez votre fournisseur, et vous pouvez annuler.",
+  "Organize it like":
+      "L'organiser comme",
+  "Comparing the two playlists…":
+      "Comparaison des deux listes…",
+  "Few of these channels were found, so hiding the rest is off. Turn it on to keep only what was found.":
+      "Peu de ces chaînes ont été trouvées : le reste n'est donc pas masqué. Activez l'option pour ne garder que ce qui a été trouvé.",
+  "{found} of {count} event channels":
+      "{found} chaînes d'événements sur {count}",
+  "{count} event channels":
+      "{count} chaînes d'événements",
+  "{count} will be hidden":
+      "{count} seront masquées",
+  "An AI app connected to VesperTV can recognize more: ask it to organize {name} like {other}.":
+      "Une application d'IA connectée à VesperTV peut en reconnaître plus : demandez-lui d'organiser {name} comme {other}.",
+  "{found} of {count} channels found":
+      "{found} chaînes trouvées sur {count}",
+  "{found} of {count} categories found":
+      "{found} catégories trouvées sur {count}",
+  "Hide what {name} doesn't have":
+      "Masquer ce que {name} n'a pas",
+  "Connect an AI app (MCP)":
+      "Connecter une app d'IA (MCP)",
+  "Control VesperTV from Claude, ChatGPT...":
+      "Contrôlez VesperTV depuis Claude, ChatGPT...",
+  "Claude, OpenAI or Gemini answers inside Vesper":
+      "Claude, OpenAI ou Gemini répond dans Vesper",
+  "Talk to Vesper":
+      "Parler à Vesper",
+  "Scan this code with your phone. The page it opens has your private address and a Copy button.":
+      "Scannez ce code avec votre téléphone. La page qui s'ouvre contient votre adresse privée et un bouton Copier.",
+  "Copy your private address.":
+      "Copiez votre adresse privée.",
+  "Add it to your AI app as a custom connector (MCP server):":
+      "Ajoutez-la à votre app d'IA comme connecteur personnalisé (serveur MCP) :",
+  "Claude: Customize > Connectors > + > Add custom connector":
+      "Claude : Personnaliser > Connecteurs > + > Ajouter un connecteur personnalisé",
+  "ChatGPT: chatgpt.com/plugins on a computer > + > Add custom MCP server (not in every plan)":
+      "ChatGPT : chatgpt.com/plugins sur un ordinateur > + > Ajouter un serveur MCP personnalisé (pas dans tous les forfaits)",
+  "Another AI app: a Streamable HTTP server at this address":
+      "Autre app d'IA : un serveur Streamable HTTP à cette adresse",
+  "Ask it something, like \"what's on TSN 1?\"":
+      "Demandez-lui quelque chose, comme « qu'est-ce qui joue à TSN 1 ? »",
+  "Ready: waiting for your AI app":
+      "Prêt : en attente de votre app d'IA",
+  "Your AI app is connected. Last request: {time}":
+      "Votre app d'IA est connectée. Dernière demande : {time}",
+  "Step by step: {url}":
+      "Étape par étape : {url}",
+  "{count} channels will be hidden":
+      "{count} chaînes seront masquées",
+  "It stays, after the rest":
+      "Ça reste, après le reste",
+  "Not found in {name}":
+      "Introuvable dans {name}",
+  "Names that differ a little":
+      "Noms un peu différents",
+  "Taken for the same channel":
+      "Considérées comme la même chaîne",
+  "Only in {name}":
+      "Seulement dans {name}",
+  "{count} channels":
+      "{count} chaînes",
+  "Organize {name}":
+      "Organiser {name}",
+  "Organizing…":
+      "Organisation en cours…",
+  "{name} is organized like {other} now.":
+      "{name} est maintenant organisée comme {other}.",
+  "Put {name} back as it was":
+      "Remettre {name} comme avant",
+  "Organized like {other}, {date}. What you changed on it since goes too.":
+      "Organisée comme {other}, {date}. Ce que vous y avez changé depuis est aussi annulé.",
+  "{name} is back as it was.":
+      "{name} est revenue comme avant.",
+  "A Kids profile can't do this.":
+      "Un profil Enfants ne peut pas faire ça.",
+  "Turn on both playlists for this profile first.":
+      "Activez d'abord les deux listes pour ce profil.",
+  "There is nothing to compare yet. Update the content of both playlists first.":
+      "Il n'y a encore rien à comparer. Mettez d'abord à jour le contenu des deux listes.",
+  "An AI app wants to organize your playlist {name} like {other}.":
+      "Une app d'IA veut organiser votre liste {name} comme {other}.",
+  "An AI app wants to put your playlist {name} back as it was.":
+      "Une app d'IA veut remettre votre liste {name} comme avant.",
+  // Merge copies (2026-12-27).
+  "Make this the main one":
+      "En faire le flux principal",
+  "OK: switch · Hold OK: make it the main one · Back: close":
+      "OK : changer · OK maintenu : en faire le principal · Retour : fermer",
+  "{source} is now the main one for {channel}.":
+      "{source} est maintenant le flux principal de {channel}.",
+  "Merge copies…":
+      "Fusionner les copies…",
+  "Merged copies…":
+      "Copies fusionnées…",
+  "{count} in this channel":
+      "{count} dans cette chaîne",
+  "Play this channel's own stream":
+      "Lire le flux d'origine de cette chaîne",
+  "Separate copies":
+      "Séparer les copies",
+  "The copies of {channel} are back in the list.":
+      "Les copies de {channel} sont de retour dans la liste.",
+  "{channel} plays its own stream again.":
+      "{channel} utilise de nouveau son propre flux.",
+  "Merge into one channel…":
+      "Fusionner en une seule chaîne…",
+  "Copies of {channel}":
+      "Copies de {channel}",
+  "OK: tick · Right: merge them · Back: cancel":
+      "OK : cocher · Droite : fusionner · Retour : annuler",
+  "Merge {count} into this channel":
+      "Fusionner {count} dans cette chaîne",
+  "Add another channel…":
+      "Ajouter une autre chaîne…",
+  "{count} merged into {channel}. Pick the main one in Sources while you watch it.":
+      "{count} dans {channel}. Choisissez le flux principal dans Sources pendant que vous la regardez.",
+  "Which one stays in the list?":
+      "Laquelle reste dans la liste ?",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

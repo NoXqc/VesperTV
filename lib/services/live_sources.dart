@@ -50,6 +50,7 @@ LiveSourceRow? _tuliproxSplitRow(Channel playing) {
     id: playing.id,
     rawId: playing.rawId,
     playlistId: playing.playlistId,
+    streamPlaylistId: playing.streamPlaylistId,
     name: tr('Your own connection'),
     group: playing.group,
     url: '${playing.url}${Tuliprox.splitMark}',
@@ -70,16 +71,25 @@ LiveSourceRow? _tuliproxSplitRow(Channel playing) {
 Future<({List<LiveSourceRow> rows, bool canAdd})> _liveSourceRows(
     PlaylistManager manager, Channel playing) async {
   final sources = manager.liveSourcesFor(playing);
+  // Copies merged into it (or a main one picked): the first row is the copy
+  // that plays for it, under that copy's own name, tagged Main.
+  final settled = sources.isNotEmpty &&
+      (manager.mainIdOf(sources.first) != null ||
+          manager.mergedIdsOf(sources.first).isNotEmpty);
   final app = <LiveSourceRow>[
-    for (final c in sources)
+    for (final (i, c) in sources.indexed)
       (
         c,
         LiveSourceEntry(
-          channel: c,
+          channel: c.mainStream ?? c,
+          main: i == 0 && settled,
+          mainId: i == 0 || !manager.canMergeCopies(c)
+              ? null
+              : '${c.playlistId}::${c.rawId}',
           // The editor's own fallbacks say so, like Dispatcharr's and
           // Tuliprox's rows name their server (owner, 2026-11-19).
           playlist: [
-            manager.playlistNameFor(c.playlistId).trim(),
+            manager.playlistNameFor(c.streamPlaylistId).trim(),
             if (manager.isEditorFallback(sources.first, c)) tr('Fallback'),
           ].where((s) => s.isNotEmpty).join(' · '),
           // Its own-connection copy (Tuliprox split) is still it.
@@ -142,6 +152,7 @@ Future<({List<LiveSourceRow> rows, bool canAdd})> _liveSourceRows(
       id: own.id,
       rawId: own.rawId,
       playlistId: own.playlistId,
+      streamPlaylistId: own.streamPlaylistId,
       name: s.name.isEmpty ? own.name : s.name,
       group: own.group,
       url: url,
@@ -173,7 +184,8 @@ Future<({List<LiveSourceRow> rows, bool canAdd})> _liveSourceRows(
   final ownRow = (
     own,
     LiveSourceEntry(
-      channel: own,
+      channel: first.channel,
+      main: first.main,
       playlist: [first.playlist, tr('Automatic')]
           .where((s) => s.isNotEmpty)
           .join(' · '),
@@ -207,7 +219,8 @@ Future<List<LiveSourceRow>?> _tuliproxRows(
     (
       own,
       LiveSourceEntry(
-        channel: own,
+        channel: first.channel,
+        main: first.main,
         playlist: [first.playlist, tr('Automatic')]
             .where((s) => s.isNotEmpty)
             .join(' · '),
@@ -222,6 +235,7 @@ Future<List<LiveSourceRow>?> _tuliproxRows(
       id: own.id,
       rawId: own.rawId,
       playlistId: own.playlistId,
+      streamPlaylistId: own.streamPlaylistId,
       name: m.title.isEmpty ? own.name : m.title,
       group: own.group,
       url: Tuliprox.instance.notePick(own, group.uid, m, player: group.player),
@@ -248,6 +262,18 @@ Future<List<LiveSourceRow>?> _tuliproxRows(
   // rows = the channel itself, then the server's members.
   return arrangeDispatcharrSources(mode, [rows.first, ...app.skip(1)],
       rows.skip(1).toList(), (r) => r.$2.current);
+}
+
+/// "Make this the main one" on [row] of [playing]'s Sources: that copy
+/// plays for the channel from now on, at once when another one is on
+/// ([play]). Returns the message to show, or null when it couldn't be.
+Future<String?> makeLiveSourceMain(PlaylistManager manager, Channel playing,
+    LiveSourceRow row, Future<void> Function(Channel source) play) async {
+  final id = row.$2.mainId;
+  if (id == null || !await manager.setMainSource(playing, id)) return null;
+  if (!row.$2.current) await play(row.$1);
+  return tr('{source} is now the main one for {channel}.',
+      {'source': row.$2.channel.sourceName, 'channel': playing.name});
 }
 
 /// The playlist's own channels for the streams Tuliprox says [playing]'s

@@ -357,6 +357,8 @@ class _HubFolderLookState extends State<HubFolderLook> {
     if (now != null) _ticks[now.$1]?.value++;
   }
 
+  final _rest = SliceRest();
+
   void _stopOpening() {
     _openTimer?.cancel();
     _artTimer?.cancel();
@@ -367,6 +369,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
   /// Slices: [i] opens once the remote rests on it; its picture loads
   /// meanwhile, and comes in later when it is late.
   void _openSoon(ArchiveRow row, int i, {required bool atOnce}) {
+    final rest = _rest.step();
     _stopOpening();
     if (_open != null && _open!.$1 != row.key) _setOpen(null);
     final id = (row.key, i, row.items[i].id);
@@ -377,7 +380,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
     }
 
     if (_open != id || _openArt == null) {
-      _artTimer = Timer(WideCardArt.warmAfter, () {
+      _artTimer = Timer(_rest.warm, () {
         if (!_still(row, i)) return;
         final width = _metrics.open;
         final art = _art = WideCardArt.load(context,
@@ -398,7 +401,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
       WidgetsBinding.instance.addPostFrameCallback((_) => open());
       WidgetsBinding.instance.scheduleFrame();
     } else {
-      _openTimer = Timer(HubSliceRow.rest, open);
+      _openTimer = Timer(rest, open);
     }
   }
 

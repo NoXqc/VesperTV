@@ -84,11 +84,9 @@ void main() {
     expect(service.showCinemetaCatalog, isTrue);
     await service.refresh(force: true);
     expect(service.rows(ArchiveType.movie).length, 4);
-    await service.search(ArchiveType.movie, 'Test');
-    expect(service.rows(ArchiveType.movie).where((r) => r.isSearch).length, 2);
+    expect((await service.searchRows(ArchiveType.movie, 'Test')).length, 2);
 
     await service.setShowCinemetaCatalog(false);
-    expect(service.searchQuery(ArchiveType.movie), isNull);
     expect(service.rows(ArchiveType.movie).map((r) => r.title), ['Mine']);
     expect(service.rows(ArchiveType.series), isEmpty);
     expect(service.hasAny(ArchiveType.series), isFalse);

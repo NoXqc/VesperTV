@@ -137,6 +137,14 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
           (r) => !r.$2.current && !r.$1.url.endsWith(Tuliprox.splitMark));
     };
     SubtitleDelay.instance.addListener(_subtitleDelayChanged);
+    // Another copy becomes the main one while this channel plays: what
+    // plays stays what was opened (its stream is ended and named by it).
+    _playlistManager.streamChanging.add((channel) {
+      if (identical(currentChannel, channel)) {
+        currentChannel = channel.copyWith();
+      }
+    });
+    _playlistManager.addListener(_followMains);
   }
 
   // Subtitle sync ([SubtitleDelay]): the playing title's own delay on the
@@ -284,7 +292,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
   static ReadAheadSource readAheadSourceOf(
       Channel? channel, List<PlaylistProfile> profiles) {
     if (channel == null) return (iptv: true, allowed: null);
-    var playlistId = channel.playlistId;
+    var playlistId = channel.streamPlaylistId;
     if (playlistId == ArchiveService.playlistId) {
       final copyOf = HubIptvSources.playlistOfCopy(channel.url);
       if (copyOf == null) return (iptv: false, allowed: 3);
@@ -574,7 +582,10 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     _copyFallbackFor = playing.id;
     debugPrint('PlaybackService: source picked -> ${source.name}');
     await play(
-        playing.copyWith(url: source.url, httpHeaders: source.httpHeaders),
+        playing.copyWith(
+            url: source.url,
+            httpHeaders: source.httpHeaders,
+            streamPlaylistId: source.streamPlaylistId),
         recordHistory: false,
         switchSource: true);
   }
@@ -686,10 +697,80 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
+  Future<void> _writeHistory() {
+    _mainsSaved = _historyMains();
+    return _storage.writeCacheFile(
+        _recentlyPlayedCacheKeyForViewer,
+        jsonEncode([
+          for (final c in _recentlyPlayed)
+            {
+              ...c.toJson(),
+              // The copy that plays for it ("Make this the main one"): a
+              // launch opens the last channel before the lists load.
+              if (c.isLive && c.mainStream != null)
+                'main': c.mainStream!.toJson(),
+            }
+        ]));
+  }
+
+  /// The main copies in the history's file. Compared with the entries': one
+  /// can be the list's own channel, stamped before this hears of it.
+  String _mainsSaved = '';
+
+  String _historyMains() => [
+        for (final c in _recentlyPlayed)
+          if (c.isLive && c.mainStream != null)
+            '${c.id} ${c.mainStream!.id} ${c.mainStream!.sourceUrl}'
+      ].join('\n');
+
+  static Channel? _savedMain(Map<String, dynamic> json) {
+    try {
+      return Channel.fromJson(json['main'] as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Whose history [_recentlyPlayed] is (its file's name); null while it is
+  /// being read. A profile switch brings the next profile's main copies
+  /// before its history.
+  String? _historyOf;
+  Object? _mainsSeen;
+
+  /// The main copies changed (picked, undone, their playlist loaded): the
+  /// history's live channels play the same ones as the list's.
+  void _followMains() {
+    if (_historyOf != _recentlyPlayedCacheKeyForViewer ||
+        identical(_mainsSeen, _playlistManager.mainsState)) {
+      return;
+    }
+    _stampHistory();
+    if (_historyMains() == _mainsSaved) return;
+    unawaited(_writeHistory());
+    notifyListeners();
+  }
+
+  /// An entry is replaced, never changed: it can be the very channel a
+  /// player has open.
+  void _stampHistory() {
+    _mainsSeen = _playlistManager.mainsState;
+    for (var i = 0; i < _recentlyPlayed.length; i++) {
+      final c = _recentlyPlayed[i];
+      if (!c.isLive) continue;
+      final main = _playlistManager.mainStreamFor(c);
+      final old = c.mainStream;
+      if (main?.id == old?.id && main?.sourceUrl == old?.sourceUrl) continue;
+      _recentlyPlayed[i] = c.copyWith()..mainStream = main;
+    }
+  }
+
   Future<void> _readHistory() async {
-    final raw = await _storage.readCacheFile(_recentlyPlayedCacheKeyForViewer);
+    final key = _recentlyPlayedCacheKeyForViewer;
+    _historyOf = null;
+    final raw = await _storage.readCacheFile(key);
     if (raw == null) {
       _recentlyPlayed = [];
+      _historyOf = key;
       return;
     }
     try {
@@ -701,13 +782,17 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
           .map((p) => p.id)
           .toSet();
       _recentlyPlayed = (jsonDecode(raw) as List)
-          .map((e) => Channel.fromJson(e as Map<String, dynamic>))
+          .map((e) => Channel.fromJson(e as Map<String, dynamic>)
+            ..mainStream = _savedMain(e))
           .map((c) =>
               m3uIds.contains(c.playlistId) ? M3uParser.withCatalogType(c) : c)
           .toList();
+      _mainsSaved = _historyMains();
+      _stampHistory();
     } catch (_) {
       _recentlyPlayed = [];
     }
+    _historyOf = key;
   }
 
   /// Called by `ViewerProfileService.switchTo` after the active viewer has
@@ -740,7 +825,8 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
       if (_playlistManager.isPlaylistOffForViewer(c.playlistId)) continue;
       // A group locked with the PIN.
       if (_playlistManager.isChannelLocked(c)) continue;
-      result.add(c);
+      // Saved with its own stream: its main one is the playlist's.
+      result.add(_playlistManager.withMainStream(c));
       if (result.length >= limit) break;
     }
     return result;
@@ -759,8 +845,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
         (channel.seriesId != null &&
             c.seriesId == channel.seriesId &&
             c.playlistId == channel.playlistId));
-    await _storage.writeCacheFile(_recentlyPlayedCacheKeyForViewer,
-        jsonEncode(_recentlyPlayed.map((c) => c.toJson()).toList()));
+    await _writeHistory();
     if (!channel.isLive && channel.seriesId == null) {
       await TrackerSync.instance.hidePausedMovie(_storage, channel.id);
     }
@@ -792,8 +877,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     ];
     _recentlyPlayed.removeWhere((c) => !c.isLive && which(c));
     if (_recentlyPlayed.length == before) return;
-    await _storage.writeCacheFile(_recentlyPlayedCacheKeyForViewer,
-        jsonEncode(_recentlyPlayed.map((c) => c.toJson()).toList()));
+    await _writeHistory();
     for (final c in gone) {
       if (c.seriesId == null) {
         await TrackerSync.instance.hidePausedMovie(_storage, c.id);
@@ -807,10 +891,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
   /// movies/episodes (Continue Watching) plus their saved positions.
   Future<void> clearRecentlyPlayed({required bool live}) async {
     _recentlyPlayed.removeWhere((c) => c.isLive == live);
-    await _storage.writeCacheFile(
-      _recentlyPlayedCacheKeyForViewer,
-      jsonEncode(_recentlyPlayed.map((c) => c.toJson()).toList()),
-    );
+    await _writeHistory();
     if (!live) {
       await _storage.clearPlaybackPositions();
       await TrackerSync.instance.hideAllPausedMovies(_storage);
@@ -828,10 +909,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     _recentlyPlayed.removeWhere((c) => c.id == channel.id);
     _recentlyPlayed.insert(0, channel);
     _recentlyPlayed = keepRecentlyPlayed(_recentlyPlayed);
-    await _storage.writeCacheFile(
-      _recentlyPlayedCacheKeyForViewer,
-      jsonEncode(_recentlyPlayed.map((c) => c.toJson()).toList()),
-    );
+    await _writeHistory();
     notifyListeners();
   }
 
@@ -1048,7 +1126,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     // stream still plays, so its connection counts as this one's.
     final picked = await ConnectionCheck.instance.pick(channel,
         replacingPlaylist:
-            controller != null ? currentChannel?.playlistId : null);
+            controller != null ? currentChannel?.streamPlaylistId : null);
     if (gen != _playGen) return;
     if (picked != null) channel = picked;
     // The channel being recorded plays from the recorder's local tap, so
@@ -2948,6 +3026,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     // The copy's own playlist's User-Agent goes with its link.
     unawaited(play(channel.copyWith(
         url: copy.url,
+        streamPlaylistId: copy.streamPlaylistId,
         httpHeaders:
             PlaylistUserAgent.instance.channelHeadersWithFormat(copy))));
     return true;
@@ -2975,7 +3054,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
 
     PlaylistProfile? profile;
     for (final p in _playlistManager.profiles) {
-      if (p.id == channel.playlistId) {
+      if (p.id == channel.streamPlaylistId) {
         profile = p;
         break;
       }
@@ -3366,6 +3445,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
 
   @override
   void dispose() {
+    _playlistManager.removeListener(_followMains);
     SubtitleDelay.instance.removeListener(_subtitleDelayChanged);
     _hiddenRelease?.cancel();
     _stopTimeshift();

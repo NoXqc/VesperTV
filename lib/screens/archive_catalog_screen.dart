@@ -9,6 +9,7 @@ import '../services/app_preferences.dart';
 import '../services/archive_ready_watch.dart';
 import '../services/archive_service.dart';
 import '../services/device_memory_service.dart';
+import '../services/hub_search.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/display_title.dart';
 import '../utils/hub_title_order.dart';
@@ -42,6 +43,9 @@ import '../utils/refined_finish.dart';
 /// expanded instead: every title of all its catalogs in one grid, each
 /// title once (hold OK on the tile, Media Hub tab and Home).
 ///
+/// [ArchiveCatalogScreen.search]: a search's movies or TV shows (the row's
+/// Expand catalog on [HubSearchScreen]).
+///
 /// Settings > Interface > Tabs > Wide cards gives 16:9 backdrop cards, as
 /// in the IPTV Movies / TV Shows expanded catalog.
 class ArchiveCatalogScreen extends StatefulWidget {
@@ -50,7 +54,8 @@ class ArchiveCatalogScreen extends StatefulWidget {
     required ArchiveType this.type,
     required String this.rowKey,
     required this.title,
-  }) : folder = null;
+  })  : folder = null,
+        search = null;
 
   ArchiveCatalogScreen.folder({
     super.key,
@@ -58,9 +63,18 @@ class ArchiveCatalogScreen extends StatefulWidget {
     String? collection,
   })  : type = null,
         rowKey = null,
+        search = null,
         title = collection == null || collection.isEmpty
             ? folder.title
             : '$collection   ·   ${folder.title}';
+
+  const ArchiveCatalogScreen.search({
+    super.key,
+    required HubSearch this.search,
+    required ArchiveType this.type,
+    required this.title,
+  })  : folder = null,
+        rowKey = null;
 
   final ArchiveType? type;
 
@@ -70,6 +84,10 @@ class ArchiveCatalogScreen extends StatefulWidget {
 
   /// The expanded collection tile (instead of [rowKey]).
   final HubFolder? folder;
+
+  /// The search page's own search (it stays open under this page): its
+  /// titles of [type], late ones too.
+  final HubSearch? search;
 
   @override
   State<ArchiveCatalogScreen> createState() => _ArchiveCatalogScreenState();
@@ -149,7 +167,9 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
   @override
   void initState() {
     super.initState();
-    final last = _last[_choiceKey];
+    // A search's choices end with it: the next one has other titles.
+    final last = widget.search == null ? _last[_choiceKey] : null;
+    widget.search?.addListener(_onSearch);
     if (last != null) {
       _type = last.type;
       _sort = last.sort;
@@ -166,6 +186,10 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     _focusFirst();
   }
 
+  void _onSearch() {
+    if (mounted) setState(() {});
+  }
+
   bool get _narrowed =>
       _sort != HubSort.source ||
       _catalog != null ||
@@ -174,12 +198,14 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
 
   void _changed(VoidCallback change) {
     setState(change);
-    _last[_choiceKey] = _GridChoice(
-        type: _type,
-        sort: _sort,
-        catalog: _catalog,
-        genre: _genre,
-        decade: _decade);
+    if (widget.search == null) {
+      _last[_choiceKey] = _GridChoice(
+          type: _type,
+          sort: _sort,
+          catalog: _catalog,
+          genre: _genre,
+          decade: _decade);
+    }
     _spot.value = null;
     _cardTrailer.stop();
   }
@@ -373,6 +399,14 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
   (List<ArchiveMeta>, List<ArchiveSource>, List<ArchiveRow>, List<Set<String>>)
       _content(ArchiveService service) {
     final folder = widget.folder;
+    if (widget.search?.of(widget.type!) case final hits?) {
+      return (
+        [for (final h in hits) h.meta],
+        [for (final h in hits) h.source],
+        const [],
+        [for (var i = 0; i < hits.length; i++) const {}],
+      );
+    }
     if (folder == null) {
       for (final r in service.rows(widget.type!)) {
         if (r.key == widget.rowKey) {
@@ -438,15 +472,18 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
     List<ArchiveSource> sources,
   }) _view(ArchiveService service) {
     final folder = widget.folder;
+    final search = widget.search;
     final current = folder != null
         ? service.folderRows(folder)
         : [
-            for (final r in service.rows(widget.type!))
-              if (r.key == widget.rowKey) r
+            if (search == null)
+              for (final r in service.rows(widget.type!))
+                if (r.key == widget.rowKey) r
           ];
     // A catalog's list is replaced (not grown) when pages arrive.
     final key = <Object?>[
       for (final r in current) ...[r.key, r.items],
+      search?.of(widget.type!),
       _type,
       _sort,
       _catalog,
@@ -506,6 +543,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
 
   @override
   void dispose() {
+    widget.search?.removeListener(_onSearch);
     for (final n in [_sortNode, _filtersNode, ..._typeNodes]) {
       n.dispose();
     }
@@ -784,7 +822,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
             isFavorite: context.read<ArchiveService>().isFavorite(source, meta),
             // Same hold as the row it came from; a tile's
             // grid: favourite / mark watched.
-            onToggleFavorite: () => folder == null
+            onToggleFavorite: () => folder == null && rows.isNotEmpty
                 ? holdArchiveTitle(context, rows.first, source, meta)
                 : holdHubTitleMenu(context, source, meta),
             onFocusGained: () {

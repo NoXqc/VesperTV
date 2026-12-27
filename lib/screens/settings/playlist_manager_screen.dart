@@ -26,6 +26,7 @@ import '../../widgets/tv_switch_list_tile.dart';
 import 'add_playlist_screen.dart';
 import 'group_management_screen.dart';
 import 'hidden_channels_screen.dart';
+import 'playlist_like_screen.dart';
 import 'playlist_owner.dart';
 import 'playlist_priority_screen.dart';
 import 'wireguard_screen.dart';
@@ -796,6 +797,18 @@ class _PlaylistDetailsPaneState extends State<_PlaylistDetailsPane> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
+          if (playlist.likeModels(profile.id).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: OutlinedButton.icon(
+                key: const ValueKey('organize-like'),
+                icon: const Icon(Icons.auto_fix_high),
+                label: Text(tr('Organize like another playlist')),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) =>
+                        PlaylistLikeScreen(playlistId: profile.id))),
+              ),
+            ),
         ],
       ),
     ]);

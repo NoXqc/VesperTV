@@ -718,7 +718,7 @@ class AppConstants {
 
   // --- Vesper AI (lib/services/vesper_ai/) --------------------------------
 
-  /// Settings > Vesper AI > Your AI: which provider answers free-form
+  /// Settings > Vesper AI > Your AI key: which provider answers free-form
   /// requests ('anthropic', 'openai', 'gemini'; absent = built-in commands
   /// only), its model, the user's own key and (OpenAI-compatible) base URL.
   /// Part of the setup: transferred and synced like the TMDB key.
@@ -736,6 +736,8 @@ class AppConstants {
   static const String keyAiSpeakReplies = 'vesper_ai_dev_speak';
   static const String keyAiLinkSecret = 'vesper_ai_dev_link_secret';
   static const String keyAiLinkEnabled = 'vesper_ai_dev_link_on';
+  /// When an AI app last used this device's link (ms; Settings' "connected").
+  static const String keyAiLinkLastApp = 'vesper_ai_dev_link_last_app';
   static const String keyAiConfirmRemotePlay = 'vesper_ai_dev_confirm_play';
   static const String keyAiPhoneToken = 'vesper_ai_dev_phone_token';
   static const String keyAiShortcut = 'vesper_ai_dev_shortcut';

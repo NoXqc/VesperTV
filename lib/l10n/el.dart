@@ -2518,8 +2518,8 @@ const Map<String, String> kEl = {
   "Preferred channel countries": "Προτιμώμενες χώρες καναλιών",
   "Prefer local channels while keeping other matches available":
       "Προτεραιότητα στα τοπικά κανάλια με διαθέσιμες και τις άλλες αντιστοιχίσεις",
-  "Prefer these countries among channels that match the game. Other countries remain available. Your game and team channel choices still come first.":
-      "Δώστε προτεραιότητα σε αυτές τις χώρες μεταξύ των καναλιών που αντιστοιχούν στον αγώνα. Οι άλλες χώρες παραμένουν διαθέσιμες. Οι επιλογές καναλιών για αγώνες και ομάδες έχουν πάντα προτεραιότητα.",
+  "Prefer these countries among channels that match the game. With the United States chosen, the network the schedule lists (ABC, ESPN) goes before channels that only have the game in their name. Other countries remain available. Your game and team channel choices still come first.":
+      "Δώστε προτεραιότητα σε αυτές τις χώρες μεταξύ των καναλιών που αντιστοιχούν στον αγώνα. Αν έχετε επιλέξει τις Ηνωμένες Πολιτείες, το δίκτυο που αναφέρει το πρόγραμμα (ABC, ESPN) μπαίνει πριν από τα κανάλια που έχουν απλώς τον αγώνα στο όνομά τους. Οι άλλες χώρες παραμένουν διαθέσιμες. Οι επιλογές καναλιών για αγώνες και ομάδες έχουν πάντα προτεραιότητα.",
   "Selected countries have equal priority. Match evidence comes before country, then video quality within each group. Saved for this viewer.":
       "Οι επιλεγμένες χώρες έχουν ίση προτεραιότητα. Τα στοιχεία αντιστοίχισης προηγούνται της χώρας και ακολουθεί η ποιότητα βίντεο σε κάθε ομάδα. Αποθηκεύεται για αυτό το προφίλ.",
   "No country preference": "Χωρίς προτίμηση χώρας",
@@ -2970,8 +2970,6 @@ const Map<String, String> kEl = {
       "Αποθηκεύτηκε. Πρόσθεσε το κλειδί σου για να το χρησιμοποιήσεις.",
   "Saved — it answered: {text}": "Αποθηκεύτηκε — απάντησε: {text}",
   "Your AI key": "Το κλειδί της AI σου",
-  "Tell VesperTV what you want: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"put on the Habs game\". Everyday commands work without any AI. Add your own AI below for anything else (\"make me a movie night list\", \"hide every Turkish group\"), or link the AI app you already use.":
-      "Πες στο VesperTV τι θέλεις: «play TSN 1», «what's on», «pause», «go back 30 seconds», «put on the Olympiacos game». Οι καθημερινές εντολές λειτουργούν χωρίς AI. Πρόσθεσε παρακάτω τη δική σου AI για οτιδήποτε άλλο («κάνε μου λίστα ταινιών για την Παρασκευή», «κρύψε όλες τις τουρκικές ομάδες»), ή σύνδεσε την εφαρμογή AI που ήδη χρησιμοποιείς.",
   "Talk to Vesper now": "Μίλα στο Vesper τώρα",
   "Opens the Vesper panel": "Ανοίγει τον πίνακα του Vesper",
   "Voice": "Φωνή",
@@ -2996,7 +2994,6 @@ const Map<String, String> kEl = {
       "Σε ορισμένα box Android TV το κουμπί βοηθού του τηλεχειριστηρίου μπορεί να ανοίγει το Vesper και εκτός VesperTV. Από υπολογιστή με ADB συνδεδεμένο στο box, εκτέλεσε:",
   "To undo it, pick your assistant again in the TV's settings (Apps > Default apps > Assistant), or run: adb shell settings delete secure assistant. Google TV and Fire TV may ignore it.":
       "Για αναίρεση, διάλεξε ξανά τον βοηθό στις ρυθμίσεις της τηλεόρασης (Εφαρμογές > Προεπιλεγμένες εφαρμογές > Βοηθός) ή εκτέλεσε: adb shell settings delete secure assistant. Το Google TV και το Fire TV μπορεί να το αγνοήσουν.",
-  "Your AI": "Η AI σου",
   "Bring your own AI key: VesperTV sends what you say and what it finds in your playlists straight to that AI, never through us. You pay the AI service for what you use.":
       "Φέρε το δικό σου κλειδί AI: το VesperTV στέλνει ό,τι λες και ό,τι βρίσκει στις λίστες σου απευθείας σε εκείνη την AI, ποτέ μέσω εμάς. Πληρώνεις την υπηρεσία AI για ό,τι χρησιμοποιείς.",
   "OpenAI-compatible": "Συμβατό με OpenAI",
@@ -3011,18 +3008,12 @@ const Map<String, String> kEl = {
   "Address": "Διεύθυνση",
   "Save and test": "Αποθήκευση και δοκιμή",
   "Key from phone": "Κλειδί από το κινητό",
-  "AI apps": "Εφαρμογές AI",
   "Use VesperTV from the AI app you already have (Claude, ChatGPT or any app with MCP connectors), on your phone or computer, by voice or text, with your own subscription. Plays and changes are confirmed on the TV.":
       "Χρησιμοποίησε το VesperTV από την εφαρμογή AI που ήδη έχεις (Claude, ChatGPT ή όποια εφαρμογή έχει συνδέσμους MCP), στο κινητό ή στον υπολογιστή, με φωνή ή κείμενο, με τη δική σου συνδρομή. Οι αναπαραγωγές και οι αλλαγές επιβεβαιώνονται στην τηλεόραση.",
   "Let AI apps control VesperTV": "Οι εφαρμογές AI ελέγχουν το VesperTV",
   "Requests pass through the VesperTV relay to this TV while the app is open. The relay keeps nothing.":
       "Τα αιτήματα περνούν από τον αναμεταδότη του VesperTV σε αυτή την τηλεόραση όσο είναι ανοιχτή η εφαρμογή. Ο αναμεταδότης δεν κρατά τίποτα.",
-  "Scan with your phone to copy this connector address, then add it in your AI app:":
-      "Σάρωσε με το κινητό για να αντιγράψεις αυτή τη διεύθυνση συνδέσμου και πρόσθεσέ την στην εφαρμογή AI:",
-  "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (developer mode, no authentication).":
-      "Claude: Ρυθμίσεις > Σύνδεσμοι > Προσθήκη προσαρμοσμένου συνδέσμου. ChatGPT: Ρυθμίσεις > Σύνδεσμοι > Δημιουργία (λειτουργία προγραμματιστή, χωρίς έλεγχο ταυτότητας).",
   "Connecting to the relay...": "Σύνδεση με τον αναμεταδότη...",
-  "Connected to the relay": "Συνδέθηκε με τον αναμεταδότη",
   "Keep this address private: anyone with it can control VesperTV while it is open.":
       "Κράτα αυτή τη διεύθυνση ιδιωτική: όποιος την έχει μπορεί να ελέγχει το VesperTV όσο είναι ανοιχτό.",
   "Ask on the TV first": "Ερώτηση πρώτα στην τηλεόραση",
@@ -3034,7 +3025,6 @@ const Map<String, String> kEl = {
   "Recent requests": "Πρόσφατα αιτήματα",
   "Talk to VesperTV with your remote's microphone, your phone or by typing. Bring your own AI for more, or link the AI app you already use.":
       "Μίλα στο VesperTV με το μικρόφωνο του τηλεχειριστηρίου, το κινητό ή γράφοντας. Φέρε τη δική σου AI για περισσότερα ή σύνδεσε την εφαρμογή AI που ήδη χρησιμοποιείς.",
-  "Voice, your own AI, AI apps": "Φωνή, η AI σου, εφαρμογές AI",
   "An AI app wants to play {title}.":
       "Μια εφαρμογή AI θέλει να παίξει το {title}.",
   "An AI app wants to open {title}.":
@@ -4206,6 +4196,14 @@ const Map<String, String> kEl = {
   "Find games in hidden groups": "Εύρεση αγώνων σε κρυφές ομάδες",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Τα κανάλια των αγώνων μπορούν να έρθουν και από τις ζωντανές ομάδες που κρύψατε: μια ομάδα κρυμμένη για να μένει τακτοποιημένη η τηλεόραση εξακολουθεί να δίνει τους αγώνες της. Τα κανάλια που κρύψατε ένα-ένα μένουν έξω. Ποτέ σε προφίλ Παιδιών. Αποθηκεύεται για αυτόν τον θεατή.",
+  // Settings > Sports Trak > Games from TV add-ons (2026-12-27).
+  "Games from TV add-ons": "Αγώνες από πρόσθετα TV",
+  "A game's menu and the player's This game tab also list its streams in your TV add-ons (Media Hub sources), after your playlists' channels. The add-ons are only asked when you open one of them. These streams can't be recorded. Saved for this viewer.":
+      "Το μενού ενός αγώνα και η καρτέλα Αυτός ο αγώνας του player δείχνουν και τις ροές του στα πρόσθετα TV σας (πηγές Media Hub), μετά τα κανάλια των λιστών σας. Τα πρόσθετα ερωτώνται μόνο όταν ανοίγετε ένα από τα δύο. Αυτές οι ροές δεν μπορούν να εγγραφούν. Αποθηκεύεται για αυτόν τον θεατή.",
+  "From your TV add-ons": "Από τα πρόσθετα TV σας",
+  "Looking in your TV add-ons…": "Αναζήτηση στα πρόσθετα TV σας…",
+  "Nothing in your TV add-ons": "Τίποτα στα πρόσθετα TV σας",
+  "OK to look again": "OK για νέα αναζήτηση",
   // Settings > Appearance > Column lines (2026-11-25).
   "White": "Λευκό",
   "Column lines": "Γραμμές στηλών",
@@ -7986,6 +7984,130 @@ const Map<String, String> kEl = {
       "Διαχείριση προφίλ: {name} · Πίσω από τις καρτέλες για να τελειώσει",
   "Managing {name} · Press here to finish":
       "Διαχείριση προφίλ: {name} · Πάτα εδώ για να τελειώσει",
+  // Playlist Manager > Organize like another playlist.
+  "Organize like another playlist":
+      "Οργάνωση όπως άλλη λίστα",
+  "{name} takes the group names, channel names, order and hidden items of the playlist you pick. Nothing changes at your provider, and you can undo it.":
+      "Η λίστα {name} παίρνει τα ονόματα ομάδων, τα ονόματα καναλιών, τη σειρά και τα κρυφά στοιχεία της λίστας που επιλέγετε. Τίποτα δεν αλλάζει στον πάροχό σας και μπορείτε να το αναιρέσετε.",
+  "Organize it like":
+      "Οργάνωση όπως",
+  "Comparing the two playlists…":
+      "Σύγκριση των δύο λιστών…",
+  "Few of these channels were found, so hiding the rest is off. Turn it on to keep only what was found.":
+      "Βρέθηκαν λίγα από αυτά τα κανάλια, οπότε τα υπόλοιπα δεν κρύβονται. Ενεργοποιήστε την επιλογή για να μείνουν μόνο όσα βρέθηκαν.",
+  "{found} of {count} event channels":
+      "{found} από {count} κανάλια εκδηλώσεων",
+  "{count} event channels":
+      "{count} κανάλια εκδηλώσεων",
+  "{count} will be hidden":
+      "{count} θα κρυφτούν",
+  "An AI app connected to VesperTV can recognize more: ask it to organize {name} like {other}.":
+      "Μια εφαρμογή AI συνδεδεμένη στο VesperTV μπορεί να αναγνωρίσει περισσότερα: ζητήστε της να οργανώσει το {name} όπως το {other}.",
+  "{found} of {count} channels found":
+      "Βρέθηκαν {found} από {count} κανάλια",
+  "{found} of {count} categories found":
+      "Βρέθηκαν {found} από {count} κατηγορίες",
+  "Hide what {name} doesn't have":
+      "Απόκρυψη όσων δεν έχει η λίστα {name}",
+  "Connect an AI app (MCP)":
+      "Σύνδεση εφαρμογής AI (MCP)",
+  "Control VesperTV from Claude, ChatGPT...":
+      "Έλεγχος του VesperTV από το Claude, το ChatGPT...",
+  "Claude, OpenAI or Gemini answers inside Vesper":
+      "Το Claude, το OpenAI ή το Gemini απαντά μέσα στο Vesper",
+  "Talk to Vesper":
+      "Μίλα στο Vesper",
+  "Scan this code with your phone. The page it opens has your private address and a Copy button.":
+      "Σάρωσε αυτόν τον κωδικό με το κινητό σου. Η σελίδα που ανοίγει έχει την ιδιωτική σου διεύθυνση και ένα κουμπί Αντιγραφή.",
+  "Copy your private address.":
+      "Αντίγραψε την ιδιωτική σου διεύθυνση.",
+  "Add it to your AI app as a custom connector (MCP server):":
+      "Πρόσθεσέ την στην εφαρμογή AI σου ως προσαρμοσμένη σύνδεση (διακομιστής MCP):",
+  "Claude: Customize > Connectors > + > Add custom connector":
+      "Claude: Customize > Connectors > + > Add custom connector",
+  "ChatGPT: chatgpt.com/plugins on a computer > + > Add custom MCP server (not in every plan)":
+      "ChatGPT: chatgpt.com/plugins σε υπολογιστή > + > Add custom MCP server (όχι σε όλα τα προγράμματα)",
+  "Another AI app: a Streamable HTTP server at this address":
+      "Άλλη εφαρμογή AI: διακομιστής Streamable HTTP σε αυτή τη διεύθυνση",
+  "Ask it something, like \"what's on TSN 1?\"":
+      "Ρώτησέ την κάτι, όπως «τι παίζει στο TSN 1;»",
+  "Ready: waiting for your AI app":
+      "Έτοιμο: αναμονή για την εφαρμογή AI σου",
+  "Your AI app is connected. Last request: {time}":
+      "Η εφαρμογή AI σου είναι συνδεδεμένη. Τελευταίο αίτημα: {time}",
+  "Step by step: {url}":
+      "Βήμα βήμα: {url}",
+  "{count} channels will be hidden":
+      "Θα κρυφτούν {count} κανάλια",
+  "It stays, after the rest":
+      "Μένουν, μετά τα υπόλοιπα",
+  "Not found in {name}":
+      "Δεν βρέθηκαν στη λίστα {name}",
+  "Names that differ a little":
+      "Ονόματα που διαφέρουν λίγο",
+  "Taken for the same channel":
+      "Θεωρήθηκαν το ίδιο κανάλι",
+  "Only in {name}":
+      "Μόνο στη λίστα {name}",
+  "{count} channels":
+      "{count} κανάλια",
+  "Organize {name}":
+      "Οργάνωση: {name}",
+  "Organizing…":
+      "Γίνεται οργάνωση…",
+  "{name} is organized like {other} now.":
+      "Η λίστα {name} είναι πλέον οργανωμένη όπως η {other}.",
+  "Put {name} back as it was":
+      "Επαναφορά της {name} όπως ήταν",
+  "Organized like {other}, {date}. What you changed on it since goes too.":
+      "Οργανώθηκε όπως η {other}, {date}. Αναιρούνται και όσα αλλάξατε σε αυτήν από τότε.",
+  "{name} is back as it was.":
+      "Η λίστα {name} είναι ξανά όπως ήταν.",
+  "A Kids profile can't do this.":
+      "Ένα παιδικό προφίλ δεν μπορεί να το κάνει αυτό.",
+  "Turn on both playlists for this profile first.":
+      "Ενεργοποιήστε πρώτα και τις δύο λίστες για αυτό το προφίλ.",
+  "There is nothing to compare yet. Update the content of both playlists first.":
+      "Δεν υπάρχει ακόμη κάτι για σύγκριση. Ενημερώστε πρώτα το περιεχόμενο και των δύο λιστών.",
+  "An AI app wants to organize your playlist {name} like {other}.":
+      "Μια εφαρμογή AI θέλει να οργανώσει τη λίστα σας {name} όπως η {other}.",
+  "An AI app wants to put your playlist {name} back as it was.":
+      "Μια εφαρμογή AI θέλει να επαναφέρει τη λίστα σας {name} όπως ήταν.",
+  // Merge copies (2026-12-27).
+  "Make this the main one":
+      "Ορισμός ως κύρια πηγή",
+  "OK: switch · Hold OK: make it the main one · Back: close":
+      "OK: αλλαγή · Κρατήστε OK: ορισμός ως κύρια · Πίσω: κλείσιμο",
+  "{source} is now the main one for {channel}.":
+      "Η πηγή {source} είναι πλέον η κύρια για το {channel}.",
+  "Merge copies…":
+      "Συγχώνευση αντιγράφων…",
+  "Merged copies…":
+      "Συγχωνευμένα αντίγραφα…",
+  "{count} in this channel":
+      "{count} σε αυτό το κανάλι",
+  "Play this channel's own stream":
+      "Αναπαραγωγή της δικής του ροής",
+  "Separate copies":
+      "Διαχωρισμός αντιγράφων",
+  "The copies of {channel} are back in the list.":
+      "Τα αντίγραφα του {channel} επέστρεψαν στη λίστα.",
+  "{channel} plays its own stream again.":
+      "Το {channel} παίζει ξανά τη δική του ροή.",
+  "Merge into one channel…":
+      "Συγχώνευση σε ένα κανάλι…",
+  "Copies of {channel}":
+      "Αντίγραφα του {channel}",
+  "OK: tick · Right: merge them · Back: cancel":
+      "OK: επιλογή · Δεξιά: συγχώνευση · Πίσω: ακύρωση",
+  "Merge {count} into this channel":
+      "Συγχώνευση {count} σε αυτό το κανάλι",
+  "Add another channel…":
+      "Προσθήκη άλλου καναλιού…",
+  "{count} merged into {channel}. Pick the main one in Sources while you watch it.":
+      "{count} στο {channel}. Επιλέξτε την κύρια στις Πηγές ενώ το παρακολουθείτε.",
+  "Which one stays in the list?":
+      "Ποιο μένει στη λίστα;",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

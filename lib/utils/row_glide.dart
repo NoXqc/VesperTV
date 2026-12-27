@@ -3,6 +3,7 @@
 
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -45,6 +46,12 @@ class RowGlide {
 
   double _from = 0;
   double? _target;
+
+  /// Where the last frame put the view, and how far it may be from there:
+  /// further and something else moved it (a jump to a group, a finger), and
+  /// the glide lets go. Rows of differing heights shift it a little.
+  double _at = 0;
+  double _slack = 0;
   Duration _length = single;
   Duration _last = Duration.zero;
   double _doneMs = 0;
@@ -72,7 +79,8 @@ class RowGlide {
       return;
     }
     if (target == _target) return;
-    _from = at;
+    _from = _at = at;
+    _slack = rowExtent;
     _target = target;
     _length = heldKey ? held : single;
     _doneMs = 0;
@@ -93,12 +101,13 @@ class RowGlide {
     _first = false;
     _last = elapsed;
     final target = _target;
-    if (target == null || !_scroll.hasClients) return stop();
+    if (target == null || _scroll.positions.length != 1) return stop();
+    if ((_scroll.offset - _at).abs() > _slack) return stop();
     _doneMs += ms;
     final t = math.min(1.0, _doneMs / _length.inMilliseconds);
     if (t >= 1) return jump(target);
     final k = _length == held ? t : Curves.easeOutCubic.transform(t);
-    _scroll.jumpTo(_from + (target - _from) * k);
+    _scroll.jumpTo(_at = _from + (target - _from) * k);
   }
 
   /// There at once.
@@ -118,4 +127,79 @@ class RowGlide {
   }
 
   void dispose() => _ticker.dispose();
+}
+
+/// A list whose rows bring themselves to its middle when the remote reaches
+/// them, gliding there ([RowGlide]): the live groups, the Movies / TV Shows
+/// groups, the plain channel list. A jump per press looked rough beside the
+/// guide (owner, 2026-12-26: "the same channels scroll fixes to the groups").
+class RowGlideList extends StatefulWidget {
+  const RowGlideList(
+      {super.key, required this.controller, required this.child});
+
+  /// The one of the list in [child].
+  final ScrollController controller;
+  final Widget child;
+
+  /// Brings the row at [context] to the middle of its list. False when it
+  /// isn't in such a list, or that list isn't laid out yet.
+  static bool center(BuildContext context) {
+    final glide = context.getInheritedWidgetOfExactType<_GlideOf>()?.glide;
+    final row = context.findRenderObject();
+    final scroll = glide?._scroll;
+    if (glide == null ||
+        row is! RenderBox ||
+        !row.hasSize ||
+        scroll!.positions.length != 1 ||
+        !identical(Scrollable.maybeOf(context)?.position, scroll.position) ||
+        !scroll.position.hasContentDimensions) {
+      return false;
+    }
+    final position = scroll.position;
+    final target = RenderAbstractViewport.of(row)
+        .getOffsetToReveal(row, 0.5)
+        .offset
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    final held = glide.step();
+    if (target != glide.offset) {
+      glide.to(target, rowExtent: row.size.height, heldKey: held);
+    }
+    return true;
+  }
+
+  @override
+  State<RowGlideList> createState() => _RowGlideListState();
+}
+
+class _RowGlideListState extends State<RowGlideList>
+    with SingleTickerProviderStateMixin {
+  late RowGlide _glide = RowGlide(this, widget.controller);
+
+  @override
+  void didUpdateWidget(RowGlideList old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      _glide.dispose();
+      _glide = RowGlide(this, widget.controller);
+    }
+  }
+
+  @override
+  void dispose() {
+    _glide.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _GlideOf(glide: _glide, child: widget.child);
+}
+
+class _GlideOf extends InheritedWidget {
+  const _GlideOf({required this.glide, required super.child});
+
+  final RowGlide glide;
+
+  @override
+  bool updateShouldNotify(_GlideOf old) => false;
 }

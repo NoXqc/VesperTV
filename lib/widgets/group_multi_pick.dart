@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -31,17 +32,29 @@ class GroupPickEntry {
 /// Right from any group, or Up from the first, then OK = on to the colour.
 /// Back cancels (owner, 1019). Returns the ticked indexes, null = cancelled.
 /// [action] names the button for how many are ticked.
+///
+/// Merge copies… lists channels with it: its own [hint], and a last row
+/// [addLabel] whose [onAdd] finds one more entry, added ticked (null = none).
 Future<Set<int>?> showGroupMultiPick(BuildContext context,
         {required String title,
         required String Function(int count) action,
         required List<GroupPickEntry> entries,
-        int start = 0}) =>
+        int start = 0,
+        String? hint,
+        String? addLabel,
+        Future<GroupPickEntry?> Function()? onAdd}) =>
     showGlassMenu<Set<int>>(
       context: context,
       builder: (_) => GlassMenuDialog.custom(
         maxWidth: 460,
         child: GroupMultiPick(
-            title: title, action: action, entries: entries, start: start),
+            title: title,
+            action: action,
+            entries: entries,
+            start: start,
+            hint: hint,
+            addLabel: addLabel,
+            onAdd: onAdd),
       ),
     );
 
@@ -51,12 +64,18 @@ class GroupMultiPick extends StatefulWidget {
       required this.title,
       required this.action,
       required this.entries,
-      this.start = 0});
+      this.start = 0,
+      this.hint,
+      this.addLabel,
+      this.onAdd});
 
   final String title;
   final String Function(int count) action;
   final List<GroupPickEntry> entries;
   final int start;
+  final String? hint;
+  final String? addLabel;
+  final Future<GroupPickEntry?> Function()? onAdd;
 
   @override
   State<GroupMultiPick> createState() => _GroupMultiPickState();
@@ -66,12 +85,36 @@ class _GroupMultiPickState extends State<GroupMultiPick> {
   static const _rowHeight = 52.0;
   final _focus = FocusNode(debugLabel: 'group-multi-pick');
   final _scroll = ScrollController();
+  late final List<GroupPickEntry> _entries = List.of(widget.entries);
   late final Set<int> _ticked = {
-    for (final (i, e) in widget.entries.indexed)
+    for (final (i, e) in _entries.indexed)
       if (e.checked) i,
   };
-  late int _index =
-      widget.start.clamp(0, math.max(0, widget.entries.length - 1));
+  late int _index = widget.start.clamp(0, math.max(0, _rows - 1));
+
+  /// The entries, and the "add one" row under them.
+  int get _rows => _entries.length + (widget.onAdd != null ? 1 : 0);
+  bool _adding = false;
+
+  Future<void> _add() async {
+    if (_adding || _closing) return;
+    _adding = true;
+    try {
+      final added = await widget.onAdd!();
+      if (!mounted) return;
+      if (added != null) {
+        setState(() {
+          _entries.add(added);
+          _ticked.add(_entries.length - 1);
+          _index = _lastRow = _entries.length - 1;
+        });
+      }
+      _focus.requestFocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+    } finally {
+      _adding = false;
+    }
+  }
 
   /// The group the remote left for the button (Down / Left come back).
   late int _lastRow = _index;
@@ -114,7 +157,7 @@ class _GroupMultiPickState extends State<GroupMultiPick> {
 
   void _moveTo(int index) {
     setState(() {
-      _index = index.clamp(-1, widget.entries.length - 1);
+      _index = index.clamp(-1, _rows - 1);
       if (_index >= 0) _lastRow = _index;
     });
     _reveal();
@@ -122,8 +165,13 @@ class _GroupMultiPickState extends State<GroupMultiPick> {
 
   void _toButton() => setState(() => _index = -1);
 
-  void _toggle(int i) =>
-      setState(() => _ticked.contains(i) ? _ticked.remove(i) : _ticked.add(i));
+  void _toggle(int i) {
+    if (i >= _entries.length) {
+      unawaited(_add());
+      return;
+    }
+    setState(() => _ticked.contains(i) ? _ticked.remove(i) : _ticked.add(i));
+  }
 
   void _done() {
     if (_ticked.isEmpty || _closing) return;
@@ -166,7 +214,8 @@ class _GroupMultiPickState extends State<GroupMultiPick> {
 
   Widget _row(int i) {
     final scheme = Theme.of(context).colorScheme;
-    final e = widget.entries[i];
+    final adds = i >= _entries.length;
+    final e = adds ? GroupPickEntry(title: widget.addLabel ?? '') : _entries[i];
     final focused = i == _index;
     final on = _ticked.contains(i);
     return GestureDetector(
@@ -186,21 +235,30 @@ class _GroupMultiPickState extends State<GroupMultiPick> {
               color: focused ? scheme.primary : Colors.transparent, width: 2),
         ),
         child: Row(children: [
-          Icon(on ? Icons.check_box : Icons.check_box_outline_blank,
-              size: 22, color: on ? scheme.primary : Colors.white70),
+          Icon(
+              adds
+                  ? Icons.add
+                  : on
+                      ? Icons.check_box
+                      : Icons.check_box_outline_blank,
+              size: 22,
+              color: on ? scheme.primary : Colors.white70),
           const SizedBox(width: 12),
-          Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: e.color,
-              border: e.color == null
-                  ? Border.all(color: Colors.white38, width: 1.2)
-                  : null,
+          // The colour each group wears; channels have none.
+          if (widget.hint == null) ...[
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: e.color,
+                border: e.color == null
+                    ? Border.all(color: Colors.white38, width: 1.2)
+                    : null,
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,7 +334,8 @@ class _GroupMultiPickState extends State<GroupMultiPick> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Text(
-                tr('OK: tick · Back: cancel · Right: choose the colour'),
+                widget.hint ??
+                    tr('OK: tick · Back: cancel · Right: choose the colour'),
                 style: const TextStyle(color: Colors.white70, fontSize: 12)),
           ),
           button,
@@ -287,7 +346,7 @@ class _GroupMultiPickState extends State<GroupMultiPick> {
               shrinkWrap: true,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               itemExtent: _rowHeight,
-              itemCount: widget.entries.length,
+              itemCount: _rows,
               itemBuilder: (_, i) => _row(i),
             ),
           ),
