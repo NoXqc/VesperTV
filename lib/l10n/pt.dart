@@ -131,6 +131,7 @@ const Map<String, String> kPt = {
   "Leave empty to reset": "Deixa vazio para repor",
   "Loading": "A carregar",
   "Loading recommendations…": "A carregar recomendações…",
+  "Finding source…": "A procurar uma fonte…",
   "Looking for streams…": "A procurar streams…",
   "Maximum quality": "Qualidade máxima",
   "Any language": "Qualquer idioma",

@@ -131,6 +131,7 @@ const Map<String, String> kEs = {
   "Leave empty to reset": "Déjalo vacío para restablecer",
   "Loading": "Cargando",
   "Loading recommendations…": "Cargando recomendaciones…",
+  "Finding source…": "Buscando una fuente…",
   "Looking for streams…": "Buscando flujos…",
   "Maximum quality": "Calidad máxima",
   "Any language": "Cualquier idioma",

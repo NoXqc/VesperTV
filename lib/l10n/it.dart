@@ -131,6 +131,7 @@ const Map<String, String> kIt = {
   "Leave empty to reset": "Lascia vuoto per ripristinare",
   "Loading": "Caricamento",
   "Loading recommendations…": "Caricamento consigli…",
+  "Finding source…": "Ricerca di una fonte…",
   "Looking for streams…": "Ricerca flussi…",
   "Maximum quality": "Qualità massima",
   "Any language": "Qualsiasi lingua",

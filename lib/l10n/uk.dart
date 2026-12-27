@@ -127,6 +127,7 @@ const Map<String, String> kUk = {
   "Leave empty to reset": "Залиште порожнім, щоб скинути",
   "Loading": "Завантаження",
   "Loading recommendations…": "Завантаження рекомендацій…",
+  "Finding source…": "Пошук джерела…",
   "Looking for streams…": "Пошук потоків…",
   "Maximum quality": "Максимальна якість",
   "Any language": "Будь-яка мова",

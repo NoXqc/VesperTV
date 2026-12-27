@@ -127,6 +127,7 @@ const Map<String, String> kPl = {
   "Leave empty to reset": "Zostaw puste, aby zresetować",
   "Loading": "Wczytywanie",
   "Loading recommendations…": "Wczytywanie rekomendacji…",
+  "Finding source…": "Szukanie źródła…",
   "Looking for streams…": "Szukanie strumieni…",
   "Maximum quality": "Maksymalna jakość",
   "Any language": "Dowolny język",

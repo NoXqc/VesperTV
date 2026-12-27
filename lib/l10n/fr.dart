@@ -130,6 +130,7 @@ const Map<String, String> kFr = {
   "Leave empty to reset": "Laissez vide pour réinitialiser",
   "Loading": "Chargement",
   "Loading recommendations…": "Chargement des recommandations…",
+  "Finding source…": "Recherche d'une source…",
   "Looking for streams…": "Recherche de flux…",
   "Maximum quality": "Qualité maximale",
   "Any language": "Toutes les langues",

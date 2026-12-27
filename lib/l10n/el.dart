@@ -131,6 +131,7 @@ const Map<String, String> kEl = {
   "Leave empty to reset": "Αφήστε κενό για επαναφορά",
   "Loading": "Φόρτωση",
   "Loading recommendations…": "Φόρτωση προτάσεων…",
+  "Finding source…": "Αναζήτηση πηγής…",
   "Looking for streams…": "Αναζήτηση ροών…",
   "Maximum quality": "Μέγιστη ποιότητα",
   "Any language": "Οποιαδήποτε γλώσσα",

@@ -32,6 +32,7 @@ import '../services/silo_api.dart';
 import '../services/stream_resolver.dart';
 import '../services/watch_tracker.dart';
 import '../services/vesper_ai/watch_list.dart';
+import '../widgets/archive_auto_play_cover.dart';
 import '../widgets/archive_stream_picker.dart';
 import '../services/archive_stream_session.dart';
 import '../services/archive_playback_preferences.dart';
@@ -51,8 +52,9 @@ import '../widgets/top_notice_overlay.dart';
 /// [SeriesDetailScreen] through [openArchiveSeries].
 ///
 /// Play asks the source(s) for every direct stream: one plays at once,
-/// several open [pickArchiveStream]. An episode's queue (Next, auto-
-/// advance) holds placeholder channels without a URL; the resolver handed
+/// several open [pickArchiveStream], or with Auto-play / Largest file the
+/// [ArchiveAutoPlayCover] until one is chosen. An episode's queue (Next,
+/// auto-advance) holds placeholder channels without a URL; the resolver handed
 /// to the player looks the next one's streams up when it's due and keeps
 /// to the pick made here — same source, same stream name (quality) when
 /// it has one — via [preferredArchiveStream].
@@ -279,6 +281,42 @@ Future<void> playArchiveTitle(
   // choice says; the app can't open it = VesperTV's player, with a notice.
   bool external = false,
 }) async {
+  final storage = context.read<StorageService>();
+  // These choose by themselves: the poster, not a list that closes again.
+  final cover = chosen == null &&
+          (storage.getArchiveAutoLargest() ||
+              ArchivePlaybackPreferences.read(storage).autoPlay)
+      ? ArchiveAutoPlayCover.show(context,
+          meta: meta, details: _streamListDetails(meta, episode))
+      : null;
+  try {
+    await _playArchiveTitle(context,
+        source: source,
+        meta: meta,
+        episode: episode,
+        queue: queue,
+        videosById: videosById,
+        chosen: chosen,
+        external: external,
+        cover: cover);
+  } finally {
+    cover?.close();
+  }
+}
+
+Future<void> _playArchiveTitle(
+  BuildContext context, {
+  required ArchiveSource source,
+  required ArchiveMeta meta,
+  required ArchiveVideo? episode,
+  required List<Channel>? queue,
+  required Map<String, ArchiveVideo> videosById,
+  required ArchiveStreamOption? chosen,
+  required bool external,
+  required ArchiveAutoPlayCover? cover,
+}) async {
+  // Back on the cover.
+  bool cancelled() => cover?.cancelled ?? false;
   final service = context.read<ArchiveService>();
   final playback = context.read<PlaybackService>();
   final storage = context.read<StorageService>();
@@ -294,43 +332,63 @@ Future<void> playArchiveTitle(
   final session = service.searchStreams(source, meta, episode: episode);
   ArchiveResumeChoice? savedChoice;
   final notice = ValueNotifier<String?>(null);
-  var picked = chosen ??
-      await pickArchiveStream(context, session.options,
-          session: session,
-          notice: notice,
-          meta: meta,
-          episode: episode, autoSelect: (options) async {
-        if (!resumeSource.isCurrent) return null;
-        savedChoice = await resumeSource.restore(options);
-        if (!resumeSource.isCurrent) return null;
-        final usable = savedChoice!.options;
-        for (final option in options) {
-          if (!usable.contains(option)) session.exclude(option);
-        }
-        // Resuming a stream the user picked that can't be found again: ask,
-        // don't guess (the largest file looked like the app ignored the pick,
-        // LOG-3NEYPN; owner, 2026-11-07).
-        if (savedChoice!.picked == null &&
-            const {
-              ArchiveResumeReason.unmatched,
-              ArchiveResumeReason.unavailable,
-              ArchiveResumeReason.missingSource,
-            }.contains(savedChoice!.reason)) {
-          notice.value = tr(
-              "Couldn't replay the stream you picked. Choose one to resume.");
-          return null;
-        }
-        final prefs = ArchivePlaybackPreferences.read(storage);
-        late final ranked = prefs.ranked(usable);
-        // Largest file before Auto-play: the narrower choice wins, as in
-        // hubBestStream (an AI app's "best").
-        return savedChoice!.picked ??
-            (storage.getArchiveAutoLargest()
-                ? largestArchiveStream(prefs.bestLanguage(ranked))
-                : null) ??
-            (prefs.autoPlay ? ranked.firstOrNull : null) ??
-            (usable.length == 1 && ranked.isNotEmpty ? usable.single : null);
-      });
+  var choosing = true;
+  Future<ArchiveStreamOption?> autoSelect(
+      List<ArchiveStreamOption> options) async {
+    if (!resumeSource.isCurrent) return null;
+    savedChoice = await resumeSource.restore(options);
+    if (!choosing || !resumeSource.isCurrent) return null;
+    final usable = savedChoice!.options;
+    for (final option in options) {
+      if (!usable.contains(option)) session.exclude(option);
+    }
+    // Resuming a stream the user picked that can't be found again: ask,
+    // don't guess (the largest file looked like the app ignored the pick,
+    // LOG-3NEYPN; owner, 2026-11-07).
+    if (savedChoice!.picked == null &&
+        const {
+          ArchiveResumeReason.unmatched,
+          ArchiveResumeReason.unavailable,
+          ArchiveResumeReason.missingSource,
+        }.contains(savedChoice!.reason)) {
+      notice.value =
+          tr("Couldn't replay the stream you picked. Choose one to resume.");
+      return null;
+    }
+    final prefs = ArchivePlaybackPreferences.read(storage);
+    late final ranked = prefs.ranked(usable);
+    // Largest file before Auto-play: the narrower choice wins, as in
+    // hubBestStream (an AI app's "best").
+    return savedChoice!.picked ??
+        (storage.getArchiveAutoLargest()
+            ? largestArchiveStream(prefs.bestLanguage(ranked))
+            : null) ??
+        (prefs.autoPlay ? ranked.firstOrNull : null) ??
+        (usable.length == 1 && ranked.isNotEmpty ? usable.single : null);
+  }
+
+  var picked = chosen;
+  if (picked == null && cover != null) {
+    final found = await cover.find(session, autoSelect);
+    if (found.cancelled) return;
+    picked = found.option;
+    if (picked == null) {
+      // Nothing to choose by itself, or the viewer wants the list.
+      choosing = false;
+      cover.close();
+      if (!context.mounted || !resumeSource.isCurrent) return;
+      picked = await pickArchiveStream(context, session.options,
+          session: session, notice: notice, meta: meta, episode: episode);
+    }
+  } else {
+    picked ??= await pickArchiveStream(context, session.options,
+        session: session,
+        notice: notice,
+        meta: meta,
+        episode: episode,
+        autoSelect: autoSelect);
+  }
+  choosing = false;
   notice.dispose();
   if (picked == null || !context.mounted || !resumeSource.isCurrent) return;
   var options = session.options;
@@ -349,7 +407,8 @@ Future<void> playArchiveTitle(
     } on LinkOpenFailed {
       // The release can't be read (articles gone, a compressed archive, the
       // server refused): said like a dead link, the others offered.
-      if (!context.mounted || !resumeSource.isCurrent) return;
+      if (!context.mounted || !resumeSource.isCurrent || cancelled()) return;
+      cover?.close();
       _providerFailed(context);
       session.exclude(picked);
       options = session.options;
@@ -362,15 +421,17 @@ Future<void> playArchiveTitle(
       continue;
     } catch (error) {
       if (!_isSilo(picked)) rethrow;
+      if (cancelled()) return;
       if (context.mounted) _serverPlayFailed(context, error);
       return;
     }
-    if (!context.mounted || !resumeSource.isCurrent) return;
+    if (!context.mounted || !resumeSource.isCurrent || cancelled()) return;
     if (!archiveProviderFailed(picked, link.url, link.totalBytes)) {
       resolvedUrl = link.url;
       resolvedHeaders = link.headers;
       break;
     }
+    cover?.close();
     _providerFailed(context);
     session.exclude(picked);
     options = session.options;
@@ -383,6 +444,7 @@ Future<void> playArchiveTitle(
   }
   final first = picked!;
   if (first.stream.ytId case final video?) {
+    cover?.close();
     await playYouTubeVideo(context, video, meta.name,
         mediaFileInfo: archiveMediaFileInfo(first));
     return;
@@ -413,7 +475,7 @@ Future<void> playArchiveTitle(
   try {
     await resumeSource.remember(first);
   } catch (_) {/* Playback still works if preferences cannot be written. */}
-  if (!context.mounted || !resumeSource.isCurrent) {
+  if (!context.mounted || !resumeSource.isCurrent || cancelled()) {
     return;
   }
   // Extras' "Recently watched" row (the show, for an episode).
@@ -548,7 +610,7 @@ Future<void> playArchiveTitle(
   // Same split as MovieDetailScreen._play: Windows has its own player.
   if (usesMediaKit) {
     DesktopMiniPlayer.instance.clear();
-    await Navigator.of(context).push(MaterialPageRoute(
+    final player = MaterialPageRoute<void>(
         builder: (_) => DesktopPlayerScreen(
               channel: channel,
               sources: sources,
@@ -557,13 +619,16 @@ Future<void> playArchiveTitle(
               queueSeasons: hasQueue
                   ? {for (final e in videosById.entries) e.key: e.value.season}
                   : null,
-            )));
+            ));
+    final closed = Navigator.of(context).push(player);
+    cover?.closeUnder(player);
+    await closed;
   } else {
     // Settings > Playback > external player (one title: no Up Next).
     if (await ExternalPlayer.instance.handOff(channel, force: external)) {
       return;
     }
-    if (!context.mounted) return;
+    if (!context.mounted || cancelled()) return;
     playback.setUpNextQueue(hasQueue ? queue : null,
         resolve: hasQueue ? resolve : null,
         seasons: hasQueue
@@ -572,9 +637,18 @@ Future<void> playArchiveTitle(
     // Awaited so PlayerScreen's own play() doesn't race this one (see
     // TvHomeScreen._selectChannel).
     await playback.play(channel);
+    if (cancelled()) {
+      // Back while it was opening: no sound without a player.
+      playback.setUpNextQueue(null);
+      await playback.stop();
+      return;
+    }
     if (!context.mounted) return;
-    await Navigator.of(context).push(PlayerPageRoute(
-        builder: (_) => PlayerScreen(channel: channel, sources: sources)));
+    final player = PlayerPageRoute<void>(
+        builder: (_) => PlayerScreen(channel: channel, sources: sources));
+    final closed = Navigator.of(context).push(player);
+    cover?.closeUnder(player);
+    await closed;
   }
 }
 

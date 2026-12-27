@@ -124,6 +124,7 @@ const Map<String, String> kDe = {
   "Leave empty to reset": "Leer lassen zum Zurücksetzen",
   "Loading": "Wird geladen",
   "Loading recommendations…": "Empfehlungen werden geladen…",
+  "Finding source…": "Quelle wird gesucht…",
   "Looking for streams…": "Suche nach Streams…",
   "Maximum quality": "Maximale Qualität",
   "Any language": "Alle Sprachen",
