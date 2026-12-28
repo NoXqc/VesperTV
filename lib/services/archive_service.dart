@@ -808,7 +808,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
 
   bool get showCinemetaCatalog => _storage.getArchiveCinemetaCatalog();
 
-  /// Settings > Appearance > Movies & TV Shows > What's New ([_digitalOn]).
+  /// Settings > Appearance > Movies & TV Shows > What's New > Row in the Media Hub ([_digitalOn]).
   bool get whatsNewOn => _storage.getHubWhatsNewRow();
 
   Future<void> setWhatsNewOn(bool on) async {

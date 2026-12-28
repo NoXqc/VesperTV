@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'baked_backdrop.dart';
 
-// Settings > Appearance > Live TV > Fade the guide into the picture (owner,
+// Settings > Appearance > Live TV > More for the guide > Fade the guide into the picture (owner,
 // 2026-12-24: "have the guides contour fade-in into the player instead of a
 // shadow rectangle"): what the Live guide's list and details stand on, over
 // the video. Each shade is one small baked picture ([BakedBackdrop]): a live

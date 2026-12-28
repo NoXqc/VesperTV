@@ -95,9 +95,13 @@ void main() {
         SettingsSection([row('playlists'), row('epg')])
       ]),
       category('appearance', [
-        SettingsSection([row('palette')], title: 'Look'),
-        SettingsSection([row('language'), row('clock_24h'), row('wallpaper')],
-            title: 'Language and clock'),
+        SettingsSection([row('look'), row('palette')], title: 'Theme'),
+        SettingsSection([row('ui_size'), row('language'), row('clock_24h')],
+            title: 'Size, language & clock'),
+      ]),
+      category('playback', [
+        SettingsSection([row('player_bar_transparency')], title: 'Player'),
+        SettingsSection([row('music_settings')], title: 'V-Musik'),
       ]),
       category('profiles', [
         SettingsSection([row('profiles'), row('launch_with_profiles')]),
@@ -131,6 +135,9 @@ void main() {
     expect(shape(), {
       'appearance': [
         ['language', 'clock_24h'],
+      ],
+      'playback': [
+        ['music_settings'],
       ],
       'profiles': [
         ['profiles', 'launch_with_profiles'],

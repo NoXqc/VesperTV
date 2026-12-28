@@ -79,7 +79,7 @@ class VesperKeyboard with TextInputControl {
 
   final NavigatorState _navigator;
 
-  /// Settings > Appearance > Look > Interface size: Large = a little bigger
+  /// Settings > Appearance > Size, language & clock > Interface size: Large = a little bigger
   /// keys and text (not a wider panel).
   final bool _large;
 

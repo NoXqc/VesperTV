@@ -98,6 +98,7 @@ mixin _PhoneRows<W extends StatefulWidget> on _OnDemandState<W> {
 
   Widget _phoneRows(List<ArchiveRow> rows, {VoidCallback? onCategories}) {
     final look = PosterLook.current;
+    PosterLook.followText(context);
     final wide = context.select<AppPreferences, bool>((p) => p.wideCards);
     // Tabs > What's New is these tabs' own; What's New slideshow, under this
     // page's look, is the Media Hub's too (owner, 2026-12-27: he tried both

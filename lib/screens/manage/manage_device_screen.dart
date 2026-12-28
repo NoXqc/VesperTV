@@ -19,6 +19,7 @@ import '../../services/storage_service.dart';
 import '../../services/sync_parts.dart';
 import '../../services/viewer_profile_service.dart';
 import '../../utils/desktop_platform.dart' show usesMediaKit;
+import '../../utils/app_store.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/keep_focus_here.dart';
 import '../../widgets/pin_pad.dart';
@@ -129,13 +130,18 @@ class _ManageDeviceScreenState extends State<ManageDeviceScreen> {
     final label = _label;
     if (_checked && label != null) {
       if (label.kind != 'tv') {
-        return tr('For Android TV boxes and Fire TV only.');
+        // No other platform's name on Apple (App Review 2.3.10).
+        return appStoreBuild
+            ? tr("This kind of device can't be controlled from here.")
+            : tr('For Android TV boxes and Fire TV only.');
       }
       // No list: just joined, or Play on TV is off there. Asking tells.
       final features = label.features;
       if (features != null && !features.contains(kManageFeature)) {
-        return tr(
-            'It needs this version of VesperTV there, on an Android TV box or Fire TV.');
+        return appStoreBuild
+            ? tr('It needs this version of VesperTV there.')
+            : tr(
+                'It needs this version of VesperTV there, on an Android TV box or Fire TV.');
       }
     }
     return tr(

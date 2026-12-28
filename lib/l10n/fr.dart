@@ -1155,7 +1155,6 @@ const Map<String, String> kFr = {
       "Lit la dernière chaîne en direct dans le petit aperçu, avec la liste des chaînes.",
   'Both off: nothing plays at startup (a "Hold > to resume" reminder instead).':
       "Les deux désactivés : rien ne joue au démarrage (un rappel « Maintenir > pour reprendre » à la place).",
-  'Tabs': "Onglets",
   'Hide Movies and TV Shows': "Masquer Films et Séries",
   'Removes both tabs and their search results, e.g. if you watch movies and shows elsewhere.':
       "Retire les deux onglets et leurs résultats de recherche, par ex. si vous regardez films et séries ailleurs.",
@@ -3480,7 +3479,6 @@ const Map<String, String> kFr = {
   "Look": "Style",
   "The colour of the focus outline, the selected tab and badges. Each profile has its own.":
       "La couleur du contour de sélection, de l'onglet choisi et des badges. Chaque profil a la sienne.",
-  "Language and clock": "Langue et heure",
   "A picture of your own behind Home and Settings, just for this profile.":
       "Une image à vous derrière l'Accueil et les Paramètres, pour ce profil seulement.",
   "Profiles row on Home": "Rangée des profils à l'Accueil",
@@ -4629,8 +4627,6 @@ const Map<String, String> kFr = {
       "Nouvelle saison {n}",
   "More info":
       "Plus d'infos",
-  "What's New on Home":
-      "Nouveautés sur l'Accueil",
   "A slideshow of new movies and shows":
       "Un diaporama de nouveaux films et séries",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
@@ -4797,8 +4793,6 @@ const Map<String, String> kFr = {
   "Settings & Sources": "Réglages et sources",
   "How the Media Hub looks and plays.":
       "L'apparence et la lecture du Media Hub.",
-  "What's New slideshow":
-      "Diaporama Nouveautés",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
       "Le diaporama des nouveaux films et séries en haut de Films et Séries dans le Media Hub. Désactivé : ils s'ouvrent sur leurs rangées. Sur téléphone, aussi celui en haut des onglets Films et Séries.",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
@@ -4843,8 +4837,8 @@ const Map<String, String> kFr = {
       "Cet ordinateur n'accepte que SMB 3, que VesperTV ne peut pas encore utiliser sur cet appareil",
   "Saved. Its videos show in Recordings.":
       "Enregistré. Ses vidéos apparaissent dans Enregistrements.",
-  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
-      "Regardez ce qu'un autre appareil VesperTV (un boîtier Android) enregistre ou télécharge dans un dossier partagé sur un ordinateur ou un NAS. Utilisez le même dossier, nom d'utilisateur et mot de passe que sur cet appareil.",
+  "Watch what another VesperTV device records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Regardez ce qu'un autre appareil VesperTV enregistre ou télécharge dans un dossier partagé sur un ordinateur ou un NAS. Utilisez le même dossier, nom d'utilisateur et mot de passe que sur cet appareil.",
   "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
       "Le nom d'utilisateur et le mot de passe restent sur cet appareil. Les vidéos apparaissent dans Enregistrements > Dans le dossier réseau.",
   "Folder inside it":
@@ -5940,8 +5934,6 @@ const Map<String, String> kFr = {
   "{name} is helping you · Stop it in Settings > Help": "{name} vous aide · Arrêtez dans Paramètres > Aide",
   // Settings > Appearance > Theme > OLED black (2026-12-09).
   "OLED black": "Noir OLED",
-  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
-      "Un fond noir pur, sans cases derrière les lignes : juste l'icône et le texte, jusqu'à ce que la télécommande soit sur une ligne. Seulement pour ce profil.",
   // Sports Trak: open on All leagues instead of the favourite league.
   "Open on my favourite league": "Ouvrir sur ma ligue favorite",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
@@ -6203,8 +6195,8 @@ const Map<String, String> kFr = {
       "Le guide et vos playlists restent à jour pendant la nuit, prêts à l'ouverture de l'app.",
   "Your own media server: Jellyfin, Emby, Plex or Silo.":
       "Votre propre serveur multimédia : Jellyfin, Emby, Plex ou Silo.",
-  "A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
-      "Un serveur V-Musik : un boîtier Android ou un ordinateur avec VesperTV partage son V-Musik. Ajoutez son adresse comme un serveur Jellyfin.",
+  "A V-Musik server: a box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
+      "Un serveur V-Musik : un boîtier ou un ordinateur avec VesperTV partage son V-Musik. Ajoutez son adresse comme un serveur Jellyfin.",
   "Trakt or Simkl: your watch list and what you watched, as rows.":
       "Trakt ou Simkl : votre liste à voir et ce que vous avez regardé, en rangées.",
   "Media Hub plays films and shows from sources you add yourself. VesperTV comes with no content of its own. You can add them now or later in Settings > Media Hub sources.":
@@ -6428,8 +6420,6 @@ const Map<String, String> kFr = {
       "Lettres, chiffres et symboles. Fire TV n'offre pas la saisie vocale aux applications : pour le micro de la télécommande, gardez le clavier de la télé",
   // Frost theme (2026-12-14).
   "Frost theme": "Thème givré",
-  "Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.":
-      "Des panneaux en verre dépoli sur une lueur douce aux couleurs de votre thème, ou sur votre fond d’écran de l’accueil. Pour ce profil seulement.",
   "Remote: {phone}":
       "Télécommande : {phone}",
   "Allow {phone} to control VesperTV on this TV?":
@@ -7410,14 +7400,8 @@ const Map<String, String> kFr = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Filament",
-  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Des lignes fines et de grandes lettres à la place des cadres, sur du noir, un rouge, un vert ou un bleu très foncé. Quand la télécommande se repose, une étincelle suit les lignes jusqu'à l'élément choisi. Pour les télés et les ordinateurs. Désactive les autres apparences. Seulement pour ce profil.",
   "Dunes":
       "Dunes",
-  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Un désert la nuit : l'élément choisi est une bande de sable ondulé et, quand la télécommande se repose, le vent en emporte le bout. Choisissez la couleur du sable. Pour les télés et les ordinateurs. Désactive les autres apparences. Seulement pour ce profil.",
-  "Dunes off":
-      "Désactivé",
   "Night, tan sand":
       "Nuit, sable blond",
   "Night, blue sand":
@@ -7426,8 +7410,6 @@ const Map<String, String> kFr = {
       "Nuit, sable blanc",
   "Black sun, white sand":
       "Soleil noir, sable blanc",
-  "Filament off":
-      "Désactivé",
   "Oxblood (very dark red)":
       "Sang-de-bœuf (rouge très foncé)",
   "Forest (very dark green)":
@@ -7444,14 +7426,10 @@ const Map<String, String> kFr = {
       "Les numéros à côté des groupes dans Filament. Désactivé : seulement les noms. Seulement pour ce profil.",
   // Settings > Appearance > Theme > Vesper theme (2026-12-23; its blue was
   // "Deep blue").
-  "Vesper theme off":
-      "Désactivé",
   "Vesper theme":
       "Thème Vesper",
   "Deep blue":
       "Bleu nuit",
-  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.":
-      "L'apparence d'origine sous un ciel de nuit avec des étoiles dorées et, de temps en temps, une étoile filante : noir pur, rouge très foncé, vert très foncé ou bleu nuit. Désactive les autres apparences. Seulement pour ce profil.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "ESPN a aussi refusé l’assistant VPN : dans votre app VPN, laissez VesperTV VPN helper hors du VPN (tunnel fractionné).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
@@ -8179,6 +8157,36 @@ const Map<String, String> kFr = {
       "Ce titre n'est plus dans vos playlists.",
   "Hold OK: Expand catalog":
       "Maintenir OK : catalogue complet",
+  // Settings > Appearance in six places (2026-12-28).
+  'A plain dark colour. Its thin lines and big type are for TVs and computers.': "Une couleur sombre unie. Ses lignes fines et ses grandes lettres sont pour les téléviseurs et les ordinateurs.",
+  "This kind of device can't be controlled from here.": "Ce type d'appareil ne peut pas être contrôlé d'ici.",
+  "It needs this version of VesperTV there.": "Il faut cette version de VesperTV là-bas.",
+  "{device} can't be controlled from here, or needs this version of VesperTV.": "{device} ne peut pas être contrôlé d'ici, ou a besoin de cette version de VesperTV.",
+  'What would you like to change?': "Que voulez-vous changer ?",
+  'Menu & tabs': "Menu et onglets",
+  'Size, language & clock': "Taille, langue et horloge",
+  'More options': "Plus d'options",
+  'More for the guide': "Plus pour le guide",
+  'Groups and lists': "Groupes et listes",
+  'Which tabs show': "Onglets affichés",
+  'Which tabs show, and where they sit.': "Quels onglets s'affichent, et où ils se trouvent.",
+  'Turn each tab on or off.': "Activez ou désactivez chaque onglet.",
+  'Standard dark': "Sombre standard",
+  'Shade': "Teinte",
+  'How VesperTV looks. Just for this profile.': "L'allure de VesperTV. Pour ce profil seulement.",
+  'Soft dark boxes behind the lists.': "Des cadres sombres et doux derrière les listes.",
+  'Pure black: no boxes, just the icon and the text.': "Noir pur : aucun cadre, juste l'icône et le texte.",
+  "The theme's own colour. Just for this profile.": "La couleur propre au thème. Pour ce profil seulement.",
+  'Your wallpaper, and what Home shows.': "Votre fond d'écran, et ce que l'Accueil affiche.",
+  'Wallpaper and rows': "Fond d'écran et rangées",
+  'The guide, its channels and your groups.': "Le guide, ses chaînes et vos groupes.",
+  'How the movie and show pages look.': "L'allure des pages de films et de séries.",
+  'Reading size, language, times and the screen saver.': "Taille de lecture, langue, heures et économiseur d'écran.",
+  'Every place new movies and shows can appear.': "Tous les endroits où les nouveaux films et séries peuvent apparaître.",
+  'In Movies and TV Shows': "Dans Films et Séries",
+  'Row in the Media Hub': "Rangée dans le Media Hub",
+  'Slideshow in the Media Hub': "Diaporama dans le Media Hub",
+  '{count} of {total}': "{count} sur {total}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

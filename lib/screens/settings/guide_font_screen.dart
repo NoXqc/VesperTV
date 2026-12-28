@@ -15,7 +15,7 @@ import '../../widgets/settings_scaffold.dart';
 import '../../widgets/settings_step_row.dart';
 import '../tv_home_screen.dart' show GuideFontPreview;
 
-/// Settings > Appearance > Look > Guide text: everything about the guide's
+/// Settings > Appearance > Live TV > Guide text: everything about the guide's
 /// writing in one place (owner, 2026-12-26: "Guide font and colour should be
 /// in the same customize windows"): text size, font and bold ([GuideFont])
 /// and the colour ([guideTextColorOf]). The viewer's own guide rows at the

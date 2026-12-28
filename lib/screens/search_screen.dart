@@ -1500,6 +1500,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _pageWidth = size.width;
     // Poster look (size, corners, spacing, titles): PosterCard's sizes.
     context.select<AppPreferences, PosterLook>((p) => p.posterLook);
+    PosterLook.followText(context);
     _wideGrid = context.select<AppPreferences, bool>((p) => p.wideCards);
     final portraitPhone = PhoneLayout.portrait(size);
     _gridMinColumns = _wideGrid && portraitPhone ? 2 : 1;

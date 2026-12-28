@@ -733,7 +733,7 @@ final List<_AiSetting> _aiSettings = [
     }
     b.prefs.setThemeLight(v as int);
   }),
-  // Settings > Appearance > Look > Guide text (these rows on one page).
+  // Settings > Appearance > Live TV > Guide text (these rows on one page).
   _AiSetting(
       'guide_text_size',
       'look',

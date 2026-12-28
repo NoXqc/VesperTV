@@ -4344,7 +4344,7 @@ class PlaylistManager extends ChangeNotifier {
 
   // --- Mix playlists in groups ---------------------------------------------
 
-  /// Settings > Appearance > Live TV > Mix playlists in groups (per viewer,
+  /// Settings > Appearance > Live TV > Groups and lists > Mix playlists in groups (per viewer,
   /// Discord, Ruben2020): the TV tab's live groups are one list across
   /// playlists, in [mixedTvGroups]' order, instead of a run per playlist.
   bool get mixGroupPlaylists => _storage.getMixGroupPlaylists();

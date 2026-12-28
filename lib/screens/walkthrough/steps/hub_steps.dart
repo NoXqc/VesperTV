@@ -56,7 +56,7 @@ class HubIntroStep extends WalkthroughStep {
         if (Platform.isIOS)
           (
             Icons.library_music_outlined,
-            tr('A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.')
+            tr('A V-Musik server: a box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.')
           ),
         // On the const itself, so an App Store binary has none of it.
         if (!kAppStoreBinary)

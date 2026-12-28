@@ -28,7 +28,7 @@ bool _tvLayout(BuildContext context) {
 }
 
 /// Main tabs as pictures: Left column / Top pill / Top pill that slides
-/// away (Settings > Appearance > Look > Main tabs, the same setter).
+/// away (Settings > Appearance > Menu & tabs > Main tabs, the same setter).
 class LookTabsStep extends WalkthroughStep {
   const LookTabsStep();
 
@@ -46,9 +46,9 @@ class LookTabsStep extends WalkthroughStep {
   Widget build(BuildContext context, WalkthroughHost host) {
     final prefs = context.watch<AppPreferences>();
     final options = [
-      ('column', tr('Left column'), _TabsLayout.column),
-      ('pill', tr('Top pill'), _TabsLayout.pill),
-      ('pill_auto', tr('Top pill, slides away'), _TabsLayout.pillSlides),
+      ('column', tr('Left column'), TabsLayout.column),
+      ('pill', tr('Top pill'), TabsLayout.pill),
+      ('pill_auto', tr('Top pill, slides away'), TabsLayout.pillSlides),
     ];
     return WalkthroughCard(
       title: tr('Where do you want the tabs?'),
@@ -62,7 +62,7 @@ class LookTabsStep extends WalkthroughStep {
             label: label,
             selected: prefs.mainTabs == value,
             onTap: () => prefs.setMainTabs(value),
-            picture: _TabsPicture(layout: layout),
+            picture: TabsPicture(layout: layout),
           ),
       ]),
     );
@@ -70,7 +70,7 @@ class LookTabsStep extends WalkthroughStep {
 }
 
 /// Interface size with a guide row drawn at each size (Settings >
-/// Appearance > Look > Interface size).
+/// Appearance > Size, language & clock > Interface size).
 class LookSizeStep extends WalkthroughStep {
   const LookSizeStep();
 
@@ -472,7 +472,17 @@ class PictureChoice extends StatefulWidget {
     required this.onTap,
     required this.picture,
     this.steady = false,
+    this.focusNode,
+    this.autofocus,
+    this.onFocusChange,
   });
+
+  /// Settings' gallery moves the remote itself.
+  final FocusNode? focusNode;
+
+  /// null = the one picked takes the remote as the page opens (setup).
+  final bool? autofocus;
+  final ValueChanged<bool>? onFocusChange;
 
   final String label;
   final bool selected;
@@ -502,10 +512,14 @@ class _PictureChoiceState extends State<PictureChoice> {
     final outline = widget.selected || _focused ? 2.0 : 1.0;
     return InkLayer(
       child: InkWell(
-        autofocus: widget.selected,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus ?? widget.selected,
         borderRadius: BorderRadius.circular(14),
         onTap: widget.onTap,
-        onFocusChange: (f) => setState(() => _focused = f),
+        onFocusChange: (f) {
+          setState(() => _focused = f);
+          widget.onFocusChange?.call(f);
+        },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           padding: EdgeInsets.all(steady ? 9 - outline : 8),
@@ -569,13 +583,16 @@ class _PictureChoiceState extends State<PictureChoice> {
   }
 }
 
-enum _TabsLayout { column, pill, pillSlides }
+enum TabsLayout { column, pill, pillSlides }
 
 /// A small TV screen drawn with boxes in the theme's colours: the tabs, the
 /// groups and the guide. Built, not a screenshot (never out of date).
-class _TabsPicture extends StatelessWidget {
-  const _TabsPicture({required this.layout});
-  final _TabsLayout layout;
+class TabsPicture extends StatelessWidget {
+  const TabsPicture({super.key, required this.layout, this.tabs = 5});
+  final TabsLayout layout;
+
+  /// How many tabs are drawn (Settings: as many as show, 8 at most).
+  final int tabs;
 
   @override
   Widget build(BuildContext context) {
@@ -619,13 +636,13 @@ class _TabsPicture extends StatelessWidget {
         color: Colors.white10,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-            color: layout == _TabsLayout.pillSlides
+            color: layout == TabsLayout.pillSlides
                 ? accent.withValues(alpha: 0.45)
                 : accent),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         bar(10, color: accent),
-        for (var i = 0; i < 4; i++) ...[const SizedBox(width: 4), bar(8)],
+        for (var i = 1; i < tabs; i++) ...[const SizedBox(width: 4), bar(8)],
       ]),
     );
     return Container(
@@ -636,7 +653,7 @@ class _TabsPicture extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: switch (layout) {
-        _TabsLayout.column => Row(
+        TabsLayout.column => Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
@@ -645,7 +662,7 @@ class _TabsPicture extends StatelessWidget {
                 padding: const EdgeInsets.all(4),
                 child: Column(children: [
                   bar(14, color: accent),
-                  for (var i = 0; i < 4; i++) bar(14),
+                  for (var i = 1; i < tabs; i++) bar(14),
                 ]),
               ),
               groups,
@@ -655,10 +672,10 @@ class _TabsPicture extends StatelessWidget {
         _ => Column(
             children: [
               Opacity(
-                opacity: layout == _TabsLayout.pillSlides ? 0.55 : 1,
+                opacity: layout == TabsLayout.pillSlides ? 0.55 : 1,
                 child: pill,
               ),
-              if (layout == _TabsLayout.pillSlides)
+              if (layout == TabsLayout.pillSlides)
                 Icon(Icons.keyboard_arrow_up, size: 10, color: accent),
               Expanded(
                 child: Row(

@@ -1,7 +1,9 @@
+import 'appearance_pictures.dart';
 import 'guide_font_screen.dart';
 import 'poster_look_screen.dart';
 import 'theme_light_screen.dart';
 import '../../utils/hub_look.dart';
+import '../../utils/looks.dart';
 import '../../utils/on_demand_look.dart';
 import '../../utils/page_opening.dart';
 import '../../utils/phone_layout.dart';
@@ -119,6 +121,8 @@ import 'tmdb_settings_screen.dart';
 import 'trackers_screen.dart';
 import 'transfer_screen.dart';
 import 'vesper_ai_pages.dart';
+import '../walkthrough/steps/look_pictures.dart';
+import '../walkthrough/steps/look_steps.dart' show TabsLayout, TabsPicture;
 import '../walkthrough/walkthrough_screen.dart';
 import '../vesper_remote/vesper_remote_screen.dart';
 import '../vesper_remote/web_remote_qr_screen.dart';
@@ -139,7 +143,16 @@ sealed class SettingsItem {
       required this.icon,
       required this.title,
       this.subtitle,
-      this.help});
+      this.help,
+      this.keywords,
+      this.indent = false});
+
+  /// Extra words Settings search matches (a row that opens a page named
+  /// differently from itself).
+  final String? keywords;
+
+  /// Belongs to the row above it.
+  final bool indent;
 
   /// Stable, for tests and (later) search.
   final String id;
@@ -157,17 +170,14 @@ class SettingsLink extends SettingsItem {
       required super.title,
       super.subtitle,
       super.help,
+      super.keywords,
+      super.indent,
       required this.page,
       this.value,
-      this.keywords,
       this.floating = false});
 
   final WidgetBuilder page;
   final String? value;
-
-  /// Extra words Settings search matches (a row that opens a page named
-  /// differently from itself).
-  final String? keywords;
 
   /// A short page (a form, a QR code): a glass panel over Settings on a TV
   /// box or computer instead of a page of its own ([openSettingsPage]).
@@ -182,6 +192,8 @@ class SettingsToggle extends SettingsItem {
       required super.title,
       super.subtitle,
       super.help,
+      super.keywords,
+      super.indent,
       required this.value,
       required this.onChanged});
 
@@ -207,11 +219,22 @@ class SettingsChoice extends SettingsItem {
       required super.title,
       super.subtitle,
       super.help,
+      super.keywords,
+      super.indent,
       required this.options,
       required this.selected,
       required this.onPick,
       this.onStep,
-      this.valueText});
+      this.valueText,
+      this.picture,
+      this.dots});
+
+  /// In its place ([SettingsPlace]) the choices show as pictures...
+  final Widget Function(String value)? picture;
+
+  /// ...or as dots in these colours, picked right in the row. Anywhere else
+  /// (search) they roll down as usual.
+  final Map<String, List<Color>>? dots;
 
   final List<SettingsOption> options;
   final String selected;
@@ -235,10 +258,26 @@ class SettingsAction extends SettingsItem {
       required super.title,
       super.subtitle,
       super.help,
+      super.indent,
       required this.run,
       this.value});
 
   final Future<void> Function(BuildContext context) run;
+  final String? value;
+}
+
+/// Opens another of the category's places ([SettingsPlace.nested]): a few
+/// switches that belong together. Not in search, which has the switches.
+class SettingsGoto extends SettingsItem {
+  const SettingsGoto(
+      {required super.id,
+      required super.icon,
+      required super.title,
+      super.help,
+      required this.place,
+      this.value});
+
+  final String place;
   final String? value;
 }
 
@@ -261,6 +300,53 @@ class SettingsSection {
   final bool highlight;
 }
 
+/// One part of a big category, opened from a picture of it: a few rows, the
+/// rest folded under [more] (Appearance; owner, 2026-12-28).
+class SettingsPlace {
+  const SettingsPlace(
+      {required this.id,
+      required this.icon,
+      required this.title,
+      required this.description,
+      required this.main,
+      this.summary = '',
+      this.picture,
+      this.pictureInside = true,
+      this.more = const [],
+      this.nested = false});
+
+  final String id;
+  final IconData icon;
+  final String title;
+  final String description;
+
+  /// What is chosen now, under the picture.
+  final String summary;
+
+  /// Drawn as the settings are; [pictureInside] = at the top of the place
+  /// too, following its switches.
+  final Widget Function()? picture;
+  final bool pictureInside;
+  final List<SettingsItem> main;
+  final List<SettingsSection> more;
+
+  /// Opened by a row ([SettingsGoto]), without a picture of its own.
+  final bool nested;
+
+  /// [places] as plain sections: Settings search, and "Settings >
+  /// Appearance > Live TV" as its results name it.
+  static List<SettingsSection> sectionsOf(List<SettingsPlace> places) => [
+        for (final p in places) ...[
+          SettingsSection([
+            for (final i in p.main)
+              if (i is! SettingsGoto) i
+          ], title: p.title),
+          for (final m in p.more)
+            SettingsSection(m.items, title: '${p.title} › ${m.title}'),
+        ],
+      ];
+}
+
 /// A category that is one page of its own ([SettingsCategory.page]): [entry]
 /// = Settings' right pane (the node its Right from the categories focuses,
 /// [help] its help line); both null = the page opened on its own (a phone).
@@ -274,8 +360,13 @@ class SettingsCategory {
       required this.title,
       required this.description,
       required this.sections,
+      this.places = const [],
       this.advanced = false,
       this.page});
+
+  /// Shown as pictures to open instead of [sections], which then only feed
+  /// Settings search.
+  final List<SettingsPlace> places;
 
   final String id;
   final IconData icon;
@@ -411,8 +502,14 @@ class SettingsCatalog {
         for (final c in categories)
           if (c.id == 'vesper')
             c
-          else if (const {'appearance', 'profiles', 'sync', 'devices', 'help'}
-              .contains(c.id))
+          else if (const {
+            'appearance',
+            'playback',
+            'profiles',
+            'sync',
+            'devices',
+            'help'
+          }.contains(c.id))
             SettingsCategory(
               id: c.id,
               icon: c.icon,
@@ -686,120 +783,154 @@ class SettingsCatalog {
 
   // ------------------------------------------------------------- appearance
 
-  /// The Vesper theme's / Filament's colour on its row, which has no room for
-  /// "(very dark red)"; null = the option's own label.
-  static String? _shortGround(String id) => switch (id) {
-        'oxblood' => tr('Oxblood (very dark red)').split(' (').first,
-        'forest' => tr('Forest (very dark green)').split(' (').first,
-        'midnight' => tr('Midnight (very dark blue)').split(' (').first,
-        _ => null,
+  /// The colours each look had last, for the run: coming back to one gives
+  /// it the same, and its picture shows what a press gives.
+  static final Map<AppLook, String> _lookVersions = {};
+
+  /// The look in use as Settings > Appearance > Theme names it: the standard
+  /// one is two there, with and without its boxes (OLED black).
+  static String lookId(AppPreferences prefs) => switch (prefs.look) {
+        AppLook.standard => prefs.oledBlack ? 'oled' : 'dark',
+        final look => look.id,
       };
 
+  static void pickLook(AppPreferences prefs, String id) {
+    final look = AppLook.of(id);
+    if (look != null && look != AppLook.standard) {
+      prefs.setLook(look, _lookVersions[look] ?? '');
+      return;
+    }
+    // Another look going off puts OLED black back when it was on before.
+    prefs.setLook(AppLook.standard);
+    final oled = id == 'oled';
+    if (prefs.oledBlack != oled) prefs.setOledBlack(oled);
+  }
+
+  Widget _lookPicture(AppPreferences prefs, String id) {
+    final look = AppLook.of(id) ?? AppLook.standard;
+    return LookPicture(
+        look: look,
+        version: _lookVersions[look] ?? '',
+        palette: prefs.palette,
+        oled: id != 'dark');
+  }
+
+  /// Appearance in six places (owner, 2026-12-28: "aaaaaalot in there which
+  /// can be tedious to read through for a new user"; mockup:
+  /// dev-notes/settings-revamp.md): pictures first, three to seven rows in
+  /// each, the rest folded. Every row keeps its id, key and default.
   SettingsCategory _appearance(AppPreferences prefs) {
-    final timeline = prefs.guideViewMode == 'timeline';
-    final archive = context.watch<ArchiveService?>();
+    final places = _appearancePlaces(prefs);
     return SettingsCategory(
       id: 'appearance',
       icon: Icons.palette_outlined,
       title: tr('Appearance'),
       description: tr('Colours, language, Home, tabs and how lists look.'),
-      sections: [
-        // Owner, 2026-12-22: OLED black sat far below the other looks;
-        // "create a standalone : theme / UI tab in appearance". The colour
-        // and the looks that take each other's place, then the finish.
-        SettingsSection(title: tr('Theme'), [
-          _paletteChoice('palette', prefs),
-          // Owner, 2026-12-09 (a photo of the TV home): no dark-blue boxes
-          // behind the rows, pure black.
-          SettingsToggle(
-              id: 'oled_black',
-              icon: Icons.contrast,
-              title: tr('OLED black'),
-              help: tr(
-                  'A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.'),
-              value: prefs.oledBlack,
-              onChanged: prefs.setOledBlack),
-          // Owner, 2026-12-18 and 2026-12-23 (utils/vesper_sky.dart): the
-          // original look under golden and shooting stars, in Filament's
-          // colours and the blue it began with (it was "Deep blue").
+      places: places,
+      sections: SettingsPlace.sectionsOf(places),
+    );
+  }
+
+  List<SettingsPlace> _appearancePlaces(AppPreferences prefs) {
+    final timeline = prefs.guideViewMode == 'timeline';
+    final archive = context.watch<ArchiveService?>();
+    final accent = prefs.palette.swatch.first;
+    if (prefs.lookVersion.isNotEmpty) {
+      _lookVersions[prefs.look] = prefs.lookVersion;
+    }
+    final look = prefs.look;
+    // A phone held upright only gets the ground of some looks. All of them
+    // are here all the same (first setup leaves those out): Filament went
+    // from the owner's phone the moment they tried another one.
+    final wide = prefs.isTelevision ||
+        isDesktopTarget ||
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final whatsNew = _whatsNewRows(prefs, archive);
+    final tabs = _tabRows(prefs);
+    String shown(List<SettingsItem> rows) {
+      final all = rows.whereType<SettingsToggle>();
+      return tr('{count} of {total}', {
+        'count': '${all.where((t) => t.value).length}',
+        'total': '${all.length}',
+      });
+    }
+
+    final tabsOn =
+        tabs.whereType<SettingsToggle>().where((t) => t.value).length;
+    SettingsGoto newTitles() => SettingsGoto(
+        id: 'whats_new',
+        icon: Icons.new_releases_outlined,
+        title: tr("What's New"),
+        help: tr('Every place new movies and shows can appear.'),
+        value: shown(whatsNew),
+        place: 'whats_new');
+    final looks = [
+      'dark',
+      'oled',
+      for (final l in AppLook.values)
+        if (l != AppLook.standard) l.id,
+    ];
+    String lookName(String id) => switch (id) {
+          'dark' => tr('Standard dark'),
+          'oled' => tr('OLED black'),
+          _ => AppLook.of(id)!.label,
+        };
+    return [
+      SettingsPlace(
+        id: 'theme',
+        icon: Icons.palette_outlined,
+        title: tr('Theme'),
+        description: tr('How VesperTV looks. Just for this profile.'),
+        summary: '${lookName(lookId(prefs))} · ${tr(prefs.palette.label)}',
+        picture: () => ThemePicture(
+            look: look,
+            version: prefs.lookVersion,
+            oled: prefs.oledBlack,
+            palette: prefs.palette,
+            palettes: AppConstants.cyberpunkPalettes),
+        // The gallery is the picture.
+        pictureInside: false,
+        main: [
+          // Owner, 2026-12-28: OLED black, the Vesper theme, Frost, Filament
+          // and Dunes turn each other off, and were five rows that didn't
+          // say so.
           SettingsChoice(
-              id: 'vesper_theme',
+              id: 'look',
               icon: Icons.nights_stay_outlined,
-              title: tr('Vesper theme'),
-              help: tr(
-                  'The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.'),
+              title: tr('Theme'),
+              help: tr('How VesperTV looks. Just for this profile.'),
+              keywords: [
+                for (final l in AppLook.values)
+                  for (final v in l.versions) v.label
+              ].join(' '),
               options: [
-                SettingsOption('', tr('Vesper theme off')),
-                SettingsOption('black', tr('OLED black')),
-                SettingsOption('oxblood', tr('Oxblood (very dark red)')),
-                SettingsOption('forest', tr('Forest (very dark green)')),
-                SettingsOption('blue', tr('Deep blue')),
+                for (final id in looks)
+                  SettingsOption(id, lookName(id),
+                      subtitle: switch (id) {
+                        'dark' => tr('Soft dark boxes behind the lists.'),
+                        'oled' => tr(
+                            'Pure black: no boxes, just the icon and the text.'),
+                        _ => AppLook.of(id)!.lineFor(upright: !wide),
+                      }),
               ],
-              selected: prefs.vesper,
-              valueText: _shortGround(prefs.vesper),
-              onPick: prefs.setVesper),
-          // Owner, 2026-12-14 (FrostScope): users find the app "not very
-          // modern"; frosted glass beside plain black.
-          SettingsToggle(
-              id: 'frost_theme',
-              icon: Icons.blur_on,
-              title: tr('Frost theme'),
-              help: tr(
-                  'Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.'),
-              value: prefs.frostTheme,
-              onChanged: prefs.setFrostTheme),
-          // Owner, 2026-12-22 (utils/filament.dart).
-          SettingsChoice(
-              id: 'filament',
-              icon: Icons.electric_bolt_outlined,
-              title: tr('Filament'),
-              help: tr(
-                  'Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.'),
-              options: [
-                SettingsOption('', tr('Filament off')),
-                SettingsOption('black', tr('Black')),
-                SettingsOption('oxblood', tr('Oxblood (very dark red)')),
-                SettingsOption('forest', tr('Forest (very dark green)')),
-                SettingsOption('midnight', tr('Midnight (very dark blue)')),
-              ],
-              selected: prefs.filament,
-              valueText: _shortGround(prefs.filament),
-              onPick: prefs.setFilament),
-          if (prefs.filament.isNotEmpty) ...[
-            SettingsToggle(
-                id: 'filament_borderless',
-                icon: Icons.border_clear,
-                title: tr('Borderless'),
-                help: tr(
-                    'Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.'),
-                value: prefs.filamentBorderless,
-                onChanged: prefs.setFilamentBorderless),
-            SettingsToggle(
-                id: 'filament_numbers',
-                icon: Icons.format_list_numbered,
-                title: tr('Group numbers'),
-                help: tr(
-                    'The numbers beside the groups in Filament. Off: only the names. Just for this profile.'),
-                value: prefs.filamentNumbers,
-                onChanged: prefs.setFilamentNumbers),
-          ],
-          // Owner, 2026-12-24 (utils/dunes.dart): "Build all four as
-          // different options".
-          SettingsChoice(
-              id: 'dunes',
-              icon: Icons.landscape_outlined,
-              title: tr('Dunes'),
-              help: tr(
-                  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile."),
-              options: [
-                SettingsOption('', tr('Dunes off')),
-                SettingsOption('night_tan', tr('Night, tan sand')),
-                SettingsOption('night_blue', tr('Night, blue sand')),
-                SettingsOption('night_white', tr('Night, white sand')),
-                SettingsOption('black_sun', tr('Black sun, white sand')),
-              ],
-              selected: prefs.dunes,
-              onPick: prefs.setDunes),
+              selected: lookId(prefs),
+              picture: (id) => _lookPicture(prefs, id),
+              onPick: (id) => pickLook(prefs, id)),
+          if (look.versions.isNotEmpty)
+            SettingsChoice(
+                id: 'look_colour',
+                icon: Icons.gradient,
+                title: tr('Shade'),
+                help: tr("The theme's own colour. Just for this profile."),
+                options: [
+                  for (final v in look.versions) SettingsOption(v.id, v.label)
+                ],
+                selected: prefs.lookVersion,
+                dots: {
+                  for (final v in look.versions) v.id: [v.dot]
+                },
+                onPick: (id) => prefs.setLook(look, id)),
+          _paletteChoice('palette', prefs),
           // Owner, 2026-12-26: "the deep blue looks nice on TV A but looks
           // too light on TV B". Not for pure black: nothing to change.
           if (prefs.themeLightKey != null)
@@ -814,218 +945,89 @@ class SettingsCatalog {
                     ? null
                     : tr('{percent}%', {'percent': '${prefs.themeLight}'}),
                 page: (_) => const ThemeLightScreen()),
-          SettingsToggle(
-              id: 'refined_finish',
-              icon: Icons.auto_awesome_outlined,
-              title: tr('Refined finish'),
-              help: tr(
-                  'Glossy surfaces, reflections and blur. Uses more graphics resources.'),
-              value: prefs.refinedFinish,
-              onChanged: prefs.setRefinedFinish),
-          // Owner, 2026-12-08: a "less flashy" look (FocusLook).
-          SettingsChoice(
-              id: 'focus_style',
-              icon: Icons.center_focus_weak,
-              title: tr('Focus style'),
-              help: tr(
-                  'How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.'),
-              options: [
-                SettingsOption('standard', tr('Standard')),
-                SettingsOption('quiet', tr('Quiet')),
-              ],
-              selected: prefs.quietFocus ? 'quiet' : 'standard',
-              onPick: (v) => prefs.setQuietFocus(v == 'quiet')),
-        ]),
-        SettingsSection(title: tr('Look'), [
-          SettingsToggle(
-              id: 'minimalist',
-              icon: Icons.crop_square,
-              title: tr('Minimalist'),
-              help: tr(
-                  'A plain IPTV player: the classic compact guide, groups that fold away, no Refined finish, and no Home, profiles, Sports Trak or Media Hub. Turn it off to put everything back as it was. Tabs can also be turned back on one by one.'),
-              value: prefs.minimalist,
-              onChanged: (v) => unawaited(prefs.setMinimalist(v))),
-          SettingsChoice(
-              id: 'ui_size',
-              icon: Icons.format_size,
-              title: tr('Interface size'),
-              help: tr(
-                  'Compact fits more on screen. Large has bigger text and rows, easier to read. Just for this profile.'),
-              options: [
-                SettingsOption('compact', tr('Compact')),
-                SettingsOption('normal', tr('Normal')),
-                SettingsOption('large', tr('Large')),
-              ],
-              selected: prefs.uiSize,
-              onPick: prefs.setUiSize),
-          // Owner, 2026-12-12: "quick toggle vertical or 16:9 as right now
-          // and a make it your own setting where they can do more". Was the
-          // Wide cards switch (Movies & TV Shows), per profile now.
-          SettingsChoice(
-              id: 'wide_cards',
-              icon: Icons.crop_16_9,
-              title: tr('Posters'),
-              help: tr(
-                  'How movies and shows show in rows and grids. Wide: bigger 16:9 cards with the backdrop; a title without one shows its poster until the provider sends it. Just for this profile.'),
-              options: [
-                SettingsOption('vertical', tr('Vertical')),
-                SettingsOption('wide', tr('Wide (16:9)')),
-              ],
-              selected: prefs.wideCards ? 'wide' : 'vertical',
-              onPick: (v) => prefs.setWideCards(v == 'wide'),
-              onStep: (_) => prefs.setWideCards(!prefs.wideCards)),
-          SettingsLink(
-              id: 'poster_look',
-              icon: Icons.tune,
-              title: tr('Make it your own…'),
-              subtitle: tr('Card size, rounded corners, spacing and titles'),
-              keywords: 'posters cards size corners spacing titles',
-              value: prefs.posterLook.isStandard ? null : tr('Custom'),
-              page: (_) => const PosterLookScreen()),
-          // Owner, 2026-11-29: "an optional Main tab style where our left
-          // tab becomes a top pill style (similar to our bottom one on
-          // phone)".
-          SettingsChoice(
-              id: 'main_tabs',
-              icon: Icons.view_week_outlined,
-              title: tr('Main tabs'),
-              help: tr(
-                  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile."),
-              options: [
-                SettingsOption('column', tr('Left column')),
-                SettingsOption('pill', tr('Top pill')),
-                SettingsOption('pill_auto', tr('Top pill, slides away')),
-              ],
-              selected: prefs.mainTabs,
-              onPick: prefs.setMainTabs),
-          // Interface speed audit, 2026-12-23 (SHELL-2): a lighter way in
-          // for weak boxes, the owner's to compare. Android only.
-          if (PageOpening.supported)
+        ],
+        more: [
+          SettingsSection(title: tr('More options'), [
+            // Owner, 2026-12-08: a "less flashy" look (FocusLook).
             SettingsChoice(
-                id: 'page_opening',
-                icon: Icons.animation,
-                title: tr('Page opening'),
+                id: 'focus_style',
+                icon: Icons.center_focus_weak,
+                title: tr('Focus style'),
                 help: tr(
-                    'How pages open and close. Standard: they slide and fade in. Slide: the new page slides in over the one before it, and back out on Back. Instant: no animation. Just for this profile.'),
+                    'How the selected item shows. Quiet: a slight lift with a thin outline and a light tint, no glow or gold ring, and no Refined finish. Just for this profile.'),
                 options: [
-                  SettingsOption(PageOpening.standard.id, tr('Standard')),
-                  SettingsOption(PageOpening.slide.id, tr('Slide')),
-                  SettingsOption(PageOpening.instant.id, tr('Instant')),
+                  SettingsOption('standard', tr('Standard')),
+                  SettingsOption('quiet', tr('Quiet')),
                 ],
-                selected: prefs.pageOpening.id,
-                onPick: (v) => prefs.setPageOpening(PageOpening.byId(v))),
-          // Owner, 2026-12-03 (a photo of a music app on an iPhone): "frosted
-          // but see through ... an option in appearance". Phones only
-          // (FrostedTabBar): a tablet's or a TV's layout has no tab pill.
-          if (FrostedTabBar.device(television: prefs.isTelevision) &&
-              MediaQuery.sizeOf(context).shortestSide < 600)
+                selected: prefs.quietFocus ? 'quiet' : 'standard',
+                onPick: (v) => prefs.setQuietFocus(v == 'quiet')),
             SettingsToggle(
-                id: 'frosted_tab_bar',
-                icon: Icons.blur_on,
-                title: tr('Frosted tab bar'),
+                id: 'refined_finish',
+                icon: Icons.auto_awesome_outlined,
+                title: tr('Refined finish'),
                 help: tr(
-                    'The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.'),
-                value: prefs.frostedTabBar,
-                onChanged: prefs.setFrostedTabBar),
-          // Owner, 2026-11-25: users want the lines between the columns in
-          // a colour (not background colours).
-          SettingsChoice(
-              id: 'column_lines',
-              icon: Icons.vertical_split_outlined,
-              title: tr('Column lines'),
-              help: tr(
-                  'The colour of the lines between the columns and in the guide. Just for this profile.'),
-              options: [
-                SettingsOption('', tr('Default')),
-                SettingsOption('accent', tr('Theme color')),
-                SettingsOption('white', tr('White')),
-                for (final c in GroupColor.presets)
-                  SettingsOption(c.id, tr(c.name)),
-                SettingsOption('none', tr('Transparent')),
-              ],
-              selected: prefs.columnLines,
-              onPick: prefs.setColumnLines),
-          // Discord, 2026-12-26: "change the guide font size ... like a
-          // slider how the poster art is"; owner: "also add font style",
-          // "font and colour should be in the same customize windows".
-          SettingsLink(
-              id: 'guide_font',
-              icon: Icons.text_fields,
-              title: tr('Guide text'),
-              subtitle: tr('Size, font, bold and colour of the guide\'s text'),
-              keywords: 'text size bigger smaller letters zoom typeface font '
-                  'color colour guide text',
-              value: GuideFontScreen.summary(prefs),
-              page: (_) => const GuideFontScreen()),
-          // Owner, 2026-12-11: its own colour, apart from Guide text.
-          SettingsChoice(
-              id: 'now_playing_tag_color',
-              icon: Icons.label_outline,
-              title: tr('Now playing tag'),
-              help: tr(
-                  'The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.'),
-              options: [
-                SettingsOption('', tr('Theme match')),
-                SettingsOption('white', tr('White')),
-                for (final c in GroupColor.presets)
-                  SettingsOption(c.id, tr(c.name)),
-              ],
-              selected: prefs.nowPlayingTagColor,
-              onPick: prefs.setNowPlayingTagColor),
-          // Owner, 2026-11-27: styles users make themselves.
-          SettingsLink(
-              id: 'my_live_styles',
-              icon: Icons.auto_awesome_outlined,
-              title: tr('Your live styles'),
-              help: tr(
-                  'Moving group backgrounds you make yourself: bring them in by link or from your phone, then pick them in Colour… > Live styles….'),
-              page: (_) => const MyLiveStylesScreen()),
-          SettingsChoice(
-              id: 'layout',
-              icon: Icons.devices_outlined,
-              title: tr('Layout'),
-              help: tr(
-                  'Auto picks phone vs TV layout by screen size — force one if your box isn\'t detected correctly.'),
-              options: [
-                SettingsOption('auto', tr('Auto')),
-                SettingsOption('tv', tr('TV')),
-                SettingsOption(PhoneLayout.mode, tr('Phone'),
-                    subtitle: tr('On a tall screen, like a car\'s')),
-              ],
-              selected: prefs.layoutMode,
-              onPick: prefs.setLayoutMode),
-        ]),
-        // Owner, 2026-12-24: "we have sleep timer and now photo but I don't
-        // see a specific *screen saver*".
-        if (ScreenSaverSettings.supported) screenSaverSection(refresh),
-        SettingsSection(title: tr('Language and clock'), [
-          _languageChoice('language', prefs),
-          SettingsToggle(
-              id: 'clock_24h',
-              icon: Icons.schedule,
-              title: tr('24-hour clock'),
-              subtitle: prefs.use24h
-                  ? tr('Times show as 21:30')
-                  : tr('Times show as 9:30 PM'),
-              value: prefs.use24h,
-              onChanged: prefs.setUse24h),
-          SettingsToggle(
-              id: 'show_clock',
-              icon: Icons.access_time,
-              title: tr('Show clock'),
-              subtitle: tr('Displays the current time in the top bar'),
-              value: prefs.showClock,
-              onChanged: prefs.setShowClock),
-          SettingsToggle(
-              id: 'player_clock',
-              icon: Icons.more_time,
-              title: tr('Clock in full screen'),
-              subtitle: tr(
-                  'A small clock in the top-right corner of the full-screen player'),
-              value: prefs.playerClock,
-              onChanged: prefs.setPlayerClock),
-        ]),
-        SettingsSection(title: tr('Home'), [
+                    'Glossy surfaces, reflections and blur. Uses more graphics resources.'),
+                value: prefs.refinedFinish,
+                onChanged: prefs.setRefinedFinish),
+            // Owner, 2026-11-25: users want the lines between the columns in
+            // a colour (not background colours).
+            SettingsChoice(
+                id: 'column_lines',
+                icon: Icons.vertical_split_outlined,
+                title: tr('Column lines'),
+                help: tr(
+                    'The colour of the lines between the columns and in the guide. Just for this profile.'),
+                options: [
+                  SettingsOption('', tr('Default')),
+                  SettingsOption('accent', tr('Theme color')),
+                  SettingsOption('white', tr('White')),
+                  for (final c in GroupColor.presets)
+                    SettingsOption(c.id, tr(c.name)),
+                  SettingsOption('none', tr('Transparent')),
+                ],
+                selected: prefs.columnLines,
+                onPick: prefs.setColumnLines),
+            if (prefs.filament.isNotEmpty) ...[
+              SettingsToggle(
+                  id: 'filament_borderless',
+                  icon: Icons.border_clear,
+                  title: tr('Borderless'),
+                  help: tr(
+                      'Filament without its lines between rows, programmes and columns. The light still runs where they were. Just for this profile.'),
+                  value: prefs.filamentBorderless,
+                  onChanged: prefs.setFilamentBorderless),
+              SettingsToggle(
+                  id: 'filament_numbers',
+                  icon: Icons.format_list_numbered,
+                  title: tr('Group numbers'),
+                  help: tr(
+                      'The numbers beside the groups in Filament. Off: only the names. Just for this profile.'),
+                  value: prefs.filamentNumbers,
+                  onChanged: prefs.setFilamentNumbers),
+            ],
+          ]),
+        ],
+      ),
+      SettingsPlace(
+        id: 'home',
+        icon: Icons.home_outlined,
+        title: tr('Home'),
+        description: tr('Your wallpaper, and what Home shows.'),
+        summary: tr('Wallpaper and rows'),
+        picture: () => HomePicture(
+            accent: accent,
+            profiles: !prefs.hideProfiles,
+            whatsNew: prefs.homeWhatsNew,
+            mini: prefs.homeMiniPlayer && !_isPhone(prefs),
+            rows: 1 +
+                (prefs.homeContinueApart ? 1 : 0) +
+                [
+                  if (HomeRows.recordingsHere) HomeRowKind.recordings,
+                  if (FamilyPhotos.instance.takes) HomeRowKind.familyPhotos,
+                ]
+                    .where((r) => !HomeRows.load(_storage).hidden.contains(r))
+                    .length),
+        main: [
           SettingsLink(
               id: 'wallpaper',
               floating: true,
@@ -1035,15 +1037,6 @@ class SettingsCatalog {
               help: tr(
                   'A picture of your own behind Home and Settings, just for this profile.'),
               page: (_) => const HomeWallpaperScreen()),
-          if (!_isPhone(prefs))
-            SettingsToggle(
-                id: 'home_mini_player',
-                icon: Icons.picture_in_picture_outlined,
-                title: tr('Mini player on Home'),
-                help: tr(
-                    'OK on a live card plays it at the top right of Home, OK again opens it full screen (with Preview on highlight on, the card you stop on plays by itself). Play/Pause or hold OK turns it off.'),
-                value: prefs.homeMiniPlayer,
-                onChanged: prefs.setHomeMiniPlayer),
           // Owner, 2026-12-08: one row by default (the look before
           // 2026-12-06); Critical (Discord) wanted them apart.
           SettingsChoice(
@@ -1058,21 +1051,23 @@ class SettingsCatalog {
               ],
               selected: prefs.homeContinueApart ? 'apart' : 'one',
               onPick: (v) => prefs.setHomeContinueApart(v == 'apart')),
-          // Media Hub's spotlight (HubSpotlight): needs a stream add-on, or on
-          // Apple TV the viewer's own media server (owner, 2026-12-01). On
-          // phones too since 2026-12-01 (the slideshow has a phone size).
+          newTitles(),
+          if (!_isPhone(prefs))
+            SettingsToggle(
+                id: 'home_mini_player',
+                icon: Icons.picture_in_picture_outlined,
+                title: tr('Mini player on Home'),
+                help: tr(
+                    'OK on a live card plays it at the top right of Home, OK again opens it full screen (with Preview on highlight on, the card you stop on plays by itself). Play/Pause or hold OK turns it off.'),
+                value: prefs.homeMiniPlayer,
+                onChanged: prefs.setHomeMiniPlayer),
           SettingsToggle(
-              id: 'home_whats_new',
-              icon: Icons.new_releases_outlined,
-              title: tr("What's New on Home"),
-              subtitle: tr('A slideshow of new movies and shows'),
-              help: appStoreBuild
-                  ? tr(
-                      "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.")
-                  : tr(
-                      "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons."),
-              value: prefs.homeWhatsNew,
-              onChanged: prefs.setHomeWhatsNew),
+              id: 'home_profiles',
+              icon: Icons.groups_outlined,
+              title: tr('Profiles row on Home'),
+              help: tr('The profile cards at the top of Home.'),
+              value: !prefs.hideProfiles,
+              onChanged: (v) => prefs.setHideProfiles(!v)),
           // Owner, 2026-12-12: "an option in the Home settings to show
           // recent recordings". The row's own switch (Home's row editors
           // have it too); off by default, only where VesperTV records.
@@ -1113,202 +1108,30 @@ class SettingsCatalog {
                   HomeRows.editedElsewhere.value++;
                   refresh();
                 }),
-          SettingsToggle(
-              id: 'home_profiles',
-              icon: Icons.groups_outlined,
-              title: tr('Profiles row on Home'),
-              help: tr('The profile cards at the top of Home.'),
-              value: !prefs.hideProfiles,
-              onChanged: (v) => prefs.setHideProfiles(!v)),
-        ]),
-        SettingsSection(title: tr('Tabs'), [
-          _tab(
-              'tab_home',
-              Icons.home_outlined,
-              tr('Home'),
-              tr('Removes the Home tab.'),
-              !prefs.hideHome,
-              (v) => prefs.setHideHome(!v)),
-          _tab(
-              'tab_live',
-              Icons.live_tv_outlined,
-              tr('Live TV'),
-              tr('Removes the Live TV tab.'),
-              !prefs.hideLiveTv,
-              (v) => prefs.setHideLiveTv(!v)),
-          _tab(
-              'tab_movies',
-              Icons.movie_outlined,
-              tr('Movies'),
-              tr('Removes the Movies tab and movie search results.'),
-              !prefs.hideMovies,
-              (v) => prefs.setHideMovies(!v)),
-          _tab(
-              'tab_shows',
-              Icons.tv_outlined,
-              tr('TV Shows'),
-              tr('Removes the TV Shows tab and show search results.'),
-              !prefs.hideShows,
-              (v) => prefs.setHideShows(!v)),
-          // Off by default (owner, 2026-12-05: "a toggle to put movies and
-          // tv shows favorites to the main tab"). With Movies and TV Shows
-          // both hidden it has nothing to show (AppPreferences.isTabHidden).
-          if (!prefs.hideMoviesShows)
-            _tab(
-                'tab_favourites',
-                Icons.star_outline,
-                tr('Favourites'),
-                tr('Adds a tab with your favourite movies and shows.'),
-                prefs.showFavouritesTab,
-                prefs.setShowFavouritesTab),
-          if (!kAppStoreBinary && NewsService.instance != null)
-            _tab(
-                'tab_news',
-                Icons.newspaper,
-                tr('News'),
-                tr('Adds a News tab: headlines from public news feeds for your country and region (Settings > News).'),
-                prefs.showNewsTab,
-                prefs.setShowNewsTab),
-          _tab(
-              'tab_whats_new',
-              Icons.new_releases_outlined,
-              tr("What's New"),
-              tr("Removes What's New from Movies and TV Shows: they open on All."),
-              !prefs.hideWhatsNew,
-              (v) => prefs.setHideWhatsNew(!v)),
-          if (!prefs.sportsOff)
-            _tab(
-                'tab_sports',
-                Icons.sports_outlined,
-                AppConstants.sportsTabName,
-                tr('Removes Sports Trak from navigation and turns off Sports Mode.'),
-                !prefs.hideSportsTrak,
-                (v) => prefs.setHideSportsTrak(!v)),
-          _tab(
-              'tab_hub',
-              Icons.local_movies_outlined,
-              tr('Media Hub'),
-              tr('Removes the Media Hub tab.'),
-              !prefs.hideArchive,
-              (v) => prefs.setHideArchive(!v)),
-          if (MusicPlayer.supported || MusicPlayer.serverOnly)
-            _tab(
-                'tab_music',
-                Icons.graphic_eq,
-                'V-Musik',
-                kAppStoreBinary
-                    ? tr(
-                        'Removes the V-Musik tab (music from your V-Musik server).')
-                    : tr('Removes the V-Musik tab (music from YouTube Music).'),
-                !prefs.hideMusic,
-                (v) => prefs.setHideMusic(!v)),
-          // V-Musik's own settings (owner, 2026-12-05: "I also don't see the
-          // settings for Musik"): the YouTube Music account, the sound.
-          if ((MusicPlayer.supported || MusicPlayer.serverOnly) &&
-              !prefs.hideMusic)
-            SettingsLink(
-                id: 'music_settings',
-                icon: Icons.tune,
-                title: tr('V-Musik settings'),
-                subtitle: kAppStoreBinary
-                    ? tr('Sound, look and storage')
-                    : tr('YouTube Music account, bars, sound'),
-                page: (_) => const MusicSettingsScreen()),
-          // Apple TV: the Tuliprox / Dispatcharr server's recordings, once
-          // its DVR is on, and the network folder's videos once one is set
-          // up.
-          if (RecordingService.downloadsSupported ||
-              (RecordingService.serverRecordingsOnly &&
-                  (Tuliprox.instance.serverDvr.value ||
-                      DispatcharrDvr.instance.serverDvr.value ||
-                      RecordingService.instance.networkFolderSet.value)))
-            _tab(
-                'tab_recordings',
-                _recordingsTab
-                    ? Icons.fiber_smart_record_outlined
-                    : Icons.download_outlined,
-                _recordingsTab ? tr('Recordings') : tr('Downloads'),
-                _recordingsTab
-                    ? tr('Removes the Recordings tab.')
-                    : tr('Removes the Downloads tab.'),
-                !prefs.hideRecordings,
-                (v) => prefs.setHideRecordings(!v)),
-          if (FamilyPhotos.instance.on)
-            _tab(
-                'tab_photos',
-                Icons.photo_library_outlined,
-                tr('Family photos'),
-                tr('Removes Family photos from the menu of this profile. Photos still come in.'),
-                !prefs.hideFamilyPhotos,
-                (v) => prefs.setHideFamilyPhotos(!v)),
-          _tab(
-              'tab_multiview',
-              Icons.grid_view,
-              tr('Multiview'),
-              tr('Removes the Multiview row and the player\'s Open in Multiview button.'),
-              !prefs.hideMultiview,
-              (v) => prefs.setHideMultiview(!v)),
-          // Apple TV: the Top Shelf (LauncherChannels.topShelf).
-          if ((Platform.isAndroid || isAppleTv) && prefs.isTelevision)
-            SettingsToggle(
-                id: 'launcher_rows',
-                icon: Icons.home_outlined,
-                title: tr('Show on the TV home screen'),
-                help: isAppleTv
-                    ? tr(
-                        "Continue watching, new episodes, your Watch list and your favourite channels above the Apple TV's home screen when VesperTV is in its top row (Top Shelf).")
-                    : tr(
-                        "Continue watching and your Watch list in the launcher's Watch Next row, plus a row of your favourite channels. For Android TV launchers such as Projectivy."),
-                value: prefs.launcherRows,
-                onChanged: (v) {
-                  prefs.setLauncherRows(v);
-                  unawaited(LauncherChannels.instance.publish(force: true));
-                }),
-          if (Platform.isAndroid &&
-              prefs.isTelevision &&
-              prefs.launcherRows &&
-              !prefs.sportsOff)
-            SettingsToggle(
-                id: 'launcher_live',
-                icon: Icons.sports_score_outlined,
-                title: tr('Live games on the TV home screen'),
-                help: tr(
-                    "A \"Live now in Sports\" row with the games on now in your Sports Trak leagues that one of your channels carries. A card plays the game's channel."),
-                value: prefs.launcherLive,
-                onChanged: (v) {
-                  prefs.setLauncherLive(v);
-                  unawaited(LauncherChannels.instance.publish(force: true));
-                }),
-          if (Platform.isAndroid &&
-              prefs.isTelevision &&
-              prefs.launcherRows &&
-              !prefs.sportsOff)
-            SettingsToggle(
-                id: 'launcher_today',
-                icon: Icons.event_outlined,
-                title: tr("Today's games on the TV home screen"),
-                help: tr(
-                    "A \"Today's games\" row with every game of the day in your Sports Trak leagues, the ones to come included. A card plays the game's channel, or opens Sports Trak when none of your channels carries it."),
-                value: prefs.launcherToday,
-                onChanged: (v) {
-                  prefs.setLauncherToday(v);
-                  unawaited(LauncherChannels.instance.publish(force: true));
-                }),
-          // Android TV's global search (LauncherSearchProvider.kt).
-          if (Platform.isAndroid && prefs.isTelevision)
-            SettingsToggle(
-                id: 'launcher_search',
-                icon: Icons.manage_search,
-                title: tr('Search from the TV home screen'),
-                help: tr(
-                    "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps."),
-                value: prefs.launcherSearch,
-                onChanged: (v) {
-                  prefs.setLauncherSearch(v);
-                  unawaited(LauncherSearch.instance.refresh(force: true));
-                }),
-        ]),
-        SettingsSection(title: tr('Live TV'), [
+        ],
+      ),
+      SettingsPlace(
+        id: 'live',
+        icon: Icons.live_tv_outlined,
+        title: tr('Live TV'),
+        description: tr('The guide, its channels and your groups.'),
+        summary: '${tr('Guide')} · ${timeline ? tr('Timeline') : tr('Live')}',
+        picture: () => GuidePicture(
+            accent: accent,
+            times: prefs.use24h
+                ? const ['21:00', '21:30', '22:00']
+                : const ['9:00', '9:30', '10:00'],
+            compact: prefs.guideCompact,
+            fullVideo: prefs.guideFullVideo,
+            timeline: timeline,
+            names: !prefs.guideLogosOnly,
+            nameWidth: switch (prefs.guideNameWidth) {
+              'wide' => 1.3,
+              'wider' => 1.6,
+              _ => 1,
+            },
+            numbers: prefs.guideChannelNumbers),
+        main: [
           SettingsChoice(
               id: 'guide_style',
               icon: Icons.view_timeline_outlined,
@@ -1321,36 +1144,6 @@ class SettingsCatalog {
               ],
               selected: prefs.guideViewMode,
               onPick: prefs.setGuideViewMode),
-          // The Live guide's list stands over the player.
-          if (!timeline)
-            SettingsToggle(
-                id: 'guide_fade',
-                icon: Icons.gradient,
-                title: tr('Fade the guide into the picture'),
-                help: tr(
-                    'The channel list and the details fade softly into the picture instead of sitting in dark boxes. Just for this profile.'),
-                value: prefs.guideFade,
-                onChanged: prefs.setGuideFade),
-          // Remote and keyboard only: a touch screen has no highlight to
-          // follow (a tap already previews).
-          if (prefs.isTelevision || isDesktopTarget)
-            SettingsToggle(
-                id: 'preview_on_highlight',
-                icon: Icons.visibility_outlined,
-                title: tr('Preview on highlight'),
-                help: tr(
-                    "The channel you stop on plays in the preview and in Home's mini player, without pressing OK. OK again opens it full screen."),
-                value: prefs.guideFocusPreview,
-                onChanged: prefs.setGuideFocusPreview),
-          if (timeline)
-            SettingsToggle(
-                id: 'compact_guide',
-                icon: Icons.density_medium,
-                title: tr('Compact guide'),
-                help: tr(
-                    'Shorter Timeline rows so more channels fit in the same space.'),
-                value: prefs.guideCompact,
-                onChanged: prefs.setGuideCompact),
           if (timeline) ...[
             SettingsToggle(
                 id: 'guide_full_video',
@@ -1364,6 +1157,7 @@ class SettingsCatalog {
             if (prefs.guideFullVideo) ...[
               SettingsChoice(
                   id: 'guide_transparency',
+                  indent: true,
                   icon: Icons.opacity,
                   title: tr('Guide transparency'),
                   help: tr('0% is solid; 100% is clear.'),
@@ -1380,6 +1174,7 @@ class SettingsCatalog {
                       (prefs.guideTransparency + 5 * dir).clamp(0, 100))),
               SettingsToggle(
                   id: 'guide_expanded',
+                  indent: true,
                   icon: Icons.unfold_more,
                   title: tr('Expand'),
                   help: tr('Fill the screen with the Timeline guide'),
@@ -1387,6 +1182,7 @@ class SettingsCatalog {
                   onChanged: prefs.setGuideExpanded),
               SettingsToggle(
                   id: 'guide_row_details',
+                  indent: true,
                   icon: Icons.subject,
                   title: tr('Programme details in the guide'),
                   help: tr(
@@ -1395,6 +1191,27 @@ class SettingsCatalog {
                   onChanged: prefs.setGuideRowDetails),
             ],
           ],
+          // Discord, 2026-12-26: "change the guide font size ... like a
+          // slider how the poster art is"; owner: "also add font style",
+          // "font and colour should be in the same customize windows".
+          SettingsLink(
+              id: 'guide_font',
+              icon: Icons.text_fields,
+              title: tr('Guide text'),
+              subtitle: tr('Size, font, bold and colour of the guide\'s text'),
+              keywords: 'text size bigger smaller letters zoom typeface font '
+                  'color colour guide text',
+              value: GuideFontScreen.summary(prefs),
+              page: (_) => const GuideFontScreen()),
+          if (timeline)
+            SettingsToggle(
+                id: 'compact_guide',
+                icon: Icons.density_medium,
+                title: tr('Compact guide'),
+                help: tr(
+                    'Shorter Timeline rows so more channels fit in the same space.'),
+                value: prefs.guideCompact,
+                onChanged: prefs.setGuideCompact),
           SettingsToggle(
               id: 'guide_channel_numbers',
               icon: Icons.format_list_numbered,
@@ -1403,24 +1220,6 @@ class SettingsCatalog {
               value: prefs.guideChannelNumbers,
               onChanged: prefs.setGuideChannelNumbers),
           SettingsToggle(
-              id: 'provider_channel_numbers',
-              icon: Icons.dialpad,
-              title: tr("Your provider's channel numbers"),
-              // The Siri Remote has no number keys: nothing to type there.
-              help: isAppleTv
-                  ? tr(
-                      "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, or your own from the playlist editor, in the guide. A playlist without numbers counts its rows.")
-                  : tr(
-                      "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, or your own from the playlist editor, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows."),
-              value: prefs.providerChannelNumbers,
-              onChanged: (on) {
-                prefs.setProviderChannelNumbers(on);
-                if (on) {
-                  unawaited(
-                      context.read<PlaylistManager>().refreshLiveNumbers());
-                }
-              }),
-          SettingsToggle(
               id: 'guide_logos_only',
               icon: Icons.image_outlined,
               title: tr('Logos only'),
@@ -1428,166 +1227,220 @@ class SettingsCatalog {
                   "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name."),
               value: prefs.guideLogosOnly,
               onChanged: prefs.setGuideLogosOnly),
-          // .r.o.m.a.n. (Discord, 2026-12-07): only with the viewer's own
-          // TMDB key (Settings > Media Hub > TMDB); hidden without one.
-          if ((_storage.getTmdbApiKey() ?? '').trim().isNotEmpty)
+        ],
+        more: [
+          SettingsSection(title: tr('More for the guide'), [
+            // The Live guide's list stands over the player.
+            if (!timeline)
+              SettingsToggle(
+                  id: 'guide_fade',
+                  icon: Icons.gradient,
+                  title: tr('Fade the guide into the picture'),
+                  help: tr(
+                      'The channel list and the details fade softly into the picture instead of sitting in dark boxes. Just for this profile.'),
+                  value: prefs.guideFade,
+                  onChanged: prefs.setGuideFade),
             SettingsToggle(
-                id: 'programme_art',
-                icon: Icons.photo_library_outlined,
-                title: tr('Programme pictures from TMDB'),
-                help: tr(
-                    "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title."),
-                value: prefs.programmeArt,
-                onChanged: prefs.setProgrammeArt),
-          // No names to wrap with Logos only.
-          if (!prefs.guideLogosOnly)
-            SettingsToggle(
-                id: 'guide_two_line_names',
-                icon: Icons.wrap_text,
-                title: tr('Long channel names on two lines'),
-                help: tr(
-                    'Channel names that don\'t fit go on a second line in the guide.'),
-                value: prefs.guideTwoLineNames,
-                onChanged: prefs.setGuideTwoLineNames),
-          // Discord suggestion (owner's photo, 2026-12-04): long names like
-          // "EPL | Chelsea vs Liverpool | Dec 5 @ 12:30" cut on two lines.
-          if (timeline && !prefs.guideLogosOnly)
-            SettingsChoice(
-                id: 'guide_name_width',
-                icon: Icons.width_normal_outlined,
-                title: tr('Channel name width'),
-                help: tr(
-                    "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room."),
-                options: [
-                  SettingsOption('normal', tr('Normal')),
-                  SettingsOption('wide', tr('Wide')),
-                  SettingsOption('wider', tr('Wider')),
-                ],
-                selected: prefs.guideNameWidth,
-                onPick: prefs.setGuideNameWidth),
-          SettingsToggle(
-              id: 'keep_groups_open',
-              icon: Icons.view_sidebar_outlined,
-              title: tr('Keep groups open'),
-              help: tr(
-                  "The TV tab's groups stay open beside the channels after you pick one."),
-              value: prefs.keepGroupsOpen,
-              onChanged: prefs.setKeepGroupsOpen),
-          // Remote and keyboard only, like Preview on highlight.
-          if (prefs.isTelevision || isDesktopTarget)
-            SettingsToggle(
-                id: 'groups_follow_focus',
-                icon: Icons.low_priority,
-                title: tr('Show channels while moving through groups'),
-                help: tr(
-                    'The channels of the group you move onto show right away, without pressing OK.'),
-                value: prefs.groupsFollowFocus,
-                onChanged: prefs.setGroupsFollowFocus),
-          SettingsToggle(
-              id: 'preview_badges',
-              icon: Icons.hd_outlined,
-              title: tr('Quality on the preview'),
-              help: tr(
-                  "HD, FHD or 4K and the frame rate in a corner of the guide's preview."),
-              value: prefs.previewBadges,
-              onChanged: prefs.setPreviewBadges),
-          SettingsToggle(
-              id: 'group_counts',
-              icon: Icons.pin_outlined,
-              title: tr('Show group counts'),
-              help: tr(
-                  'How many channels, movies or shows each group holds, beside its name.'),
-              value: prefs.showGroupCounts,
-              onChanged: prefs.setShowGroupCounts),
-          SettingsToggle(
-              id: 'recent_channels',
-              icon: Icons.fiber_new_outlined,
-              title: tr('Recently added channels'),
-              help: tr(
-                  'Adds a TV tab group with the channels your playlists added in the last 14 days.'),
-              value: prefs.recentChannelsGroup,
-              onChanged: prefs.setRecentChannelsGroup),
-          SettingsToggle(
-              id: 'history_group',
-              icon: Icons.history,
-              title: tr('History group'),
-              help: tr(
-                  'The TV tab\'s History row (the channels you watched last). Each profile has its own.'),
-              value: !prefs.hideHistoryGroup,
-              onChanged: (v) => prefs.setHideHistoryGroup(!v)),
-          // Owner, 2026-12-17: "a toggle to allow search to look through
-          // hidden groups" (Sports Trak had its own).
-          SettingsToggle(
-              id: 'search_hidden_groups',
-              icon: Icons.manage_search,
-              title: tr('Search in hidden groups'),
-              help: tr(
-                  'Search also finds the channels, movies and shows of the groups you hid. Channels you hid one by one and groups locked with the PIN stay out. Never on a Kids profile. Saved for this viewer.'),
-              value: _storage.getSearchHiddenGroups(),
-              onChanged: (v) =>
-                  _saveViewer(() => _storage.setSearchHiddenGroups(v))),
-          if (!isDesktop)
-            SettingsToggle(
-                id: 'catchup_group',
-                icon: Icons.history_toggle_off,
-                title: tr('Catch-up group'),
-                help: tr(
-                    'The TV tab\'s Catch-up row (every channel you can replay).'),
-                value: !prefs.hideCatchupGroup,
-                onChanged: (v) => prefs.setHideCatchupGroup(!v)),
-          SettingsToggle(
-              id: 'mix_favourites',
-              icon: Icons.star_outline,
-              title: tr('Mix playlists in Favourites'),
-              help: tr(
-                  'TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.'),
-              value: prefs.mixFavoritePlaylists,
-              onChanged: prefs.setMixFavoritePlaylists),
-          SettingsToggle(
-              id: 'mix_group_playlists',
-              icon: Icons.merge_type,
-              title: tr('Mix playlists in groups'),
-              help: tr(
-                  'The TV tab\'s groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.'),
-              value: prefs.mixGroupPlaylists,
-              onChanged: prefs.setMixGroupPlaylists),
-          SettingsToggle(
-              id: 'playlists_menu_alone',
-              icon: Icons.playlist_play,
-              title: tr('Playlists menu with one playlist'),
-              help: tr(
-                  'The TV tab\'s Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.'),
-              value: prefs.playlistsMenuAlone,
-              onChanged: prefs.setPlaylistsMenuAlone),
-        ]),
-        SettingsSection(title: tr('Movies & TV Shows'), [
-          if (archive != null)
-            SettingsToggle(
-                id: 'hub_whats_new_row',
-                icon: Icons.fiber_new_outlined,
-                title: tr("What's New"),
-                // App Store builds have no add-ons or Cinemeta: the titles
-                // play from the viewer's own media server (_digitalOn).
-                help: appStoreBuild
+                id: 'provider_channel_numbers',
+                icon: Icons.dialpad,
+                title: tr("Your provider's channel numbers"),
+                // The Siri Remote has no number keys: nothing to type there.
+                help: isAppleTv
                     ? tr(
-                        "New digital releases of movies and shows in the Media Hub. They play from your own media server.")
+                        "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, or your own from the playlist editor, in the guide. A playlist without numbers counts its rows.")
                     : tr(
-                        "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog."),
-                value: archive.whatsNewOn,
-                onChanged: archive.setWhatsNewOn),
-          SettingsChoice(
-              id: 'hub_look',
-              icon: Icons.view_carousel_outlined,
-              title: tr('Media Hub look'),
-              help: tr(
-                  'Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.'),
-              options: [
-                SettingsOption('slices', tr('Slices')),
-                SettingsOption('full', tr('Full picture')),
-                SettingsOption('classic', tr('Classic')),
-              ],
-              selected: prefs.hubLook.name,
-              onPick: (v) => prefs.setHubLook(HubLook.decode(v))),
+                        "The numbers your provider or server (like Tuliprox or Dispatcharr) gives its channels, or your own from the playlist editor, in the guide. Type one with the remote's number keys to change channel. A playlist without numbers counts its rows."),
+                value: prefs.providerChannelNumbers,
+                onChanged: (on) {
+                  prefs.setProviderChannelNumbers(on);
+                  if (on) {
+                    unawaited(
+                        context.read<PlaylistManager>().refreshLiveNumbers());
+                  }
+                }),
+            // No names to wrap with Logos only.
+            if (!prefs.guideLogosOnly)
+              SettingsToggle(
+                  id: 'guide_two_line_names',
+                  icon: Icons.wrap_text,
+                  title: tr('Long channel names on two lines'),
+                  help: tr(
+                      'Channel names that don\'t fit go on a second line in the guide.'),
+                  value: prefs.guideTwoLineNames,
+                  onChanged: prefs.setGuideTwoLineNames),
+            // Discord suggestion (owner's photo, 2026-12-04): long names like
+            // "EPL | Chelsea vs Liverpool | Dec 5 @ 12:30" cut on two lines.
+            if (timeline && !prefs.guideLogosOnly)
+              SettingsChoice(
+                  id: 'guide_name_width',
+                  icon: Icons.width_normal_outlined,
+                  title: tr('Channel name width'),
+                  help: tr(
+                      "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room."),
+                  options: [
+                    SettingsOption('normal', tr('Normal')),
+                    SettingsOption('wide', tr('Wide')),
+                    SettingsOption('wider', tr('Wider')),
+                  ],
+                  selected: prefs.guideNameWidth,
+                  onPick: prefs.setGuideNameWidth),
+            // Owner, 2026-12-11: its own colour, apart from Guide text.
+            SettingsChoice(
+                id: 'now_playing_tag_color',
+                icon: Icons.label_outline,
+                title: tr('Now playing tag'),
+                help: tr(
+                    'The colour of the Now playing tag on the programme of the channel playing, in the Timeline guide. Just for this profile.'),
+                options: [
+                  SettingsOption('', tr('Theme match')),
+                  SettingsOption('white', tr('White')),
+                  for (final c in GroupColor.presets)
+                    SettingsOption(c.id, tr(c.name)),
+                ],
+                selected: prefs.nowPlayingTagColor,
+                onPick: prefs.setNowPlayingTagColor),
+            SettingsToggle(
+                id: 'preview_badges',
+                icon: Icons.hd_outlined,
+                title: tr('Quality on the preview'),
+                help: tr(
+                    "HD, FHD or 4K and the frame rate in a corner of the guide's preview."),
+                value: prefs.previewBadges,
+                onChanged: prefs.setPreviewBadges),
+            // .r.o.m.a.n. (Discord, 2026-12-07): only with the viewer's own
+            // TMDB key (Settings > Media Hub > TMDB); hidden without one.
+            if ((_storage.getTmdbApiKey() ?? '').trim().isNotEmpty)
+              SettingsToggle(
+                  id: 'programme_art',
+                  icon: Icons.photo_library_outlined,
+                  title: tr('Programme pictures from TMDB'),
+                  help: tr(
+                      "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title."),
+                  value: prefs.programmeArt,
+                  onChanged: prefs.setProgrammeArt),
+            // Owner, 2026-11-27: styles users make themselves.
+            SettingsLink(
+                id: 'my_live_styles',
+                icon: Icons.auto_awesome_outlined,
+                title: tr('Your live styles'),
+                help: tr(
+                    'Moving group backgrounds you make yourself: bring them in by link or from your phone, then pick them in Colour… > Live styles….'),
+                page: (_) => const MyLiveStylesScreen()),
+          ]),
+          SettingsSection(title: tr('Groups and lists'), [
+            // Remote and keyboard only: a touch screen has no highlight to
+            // follow (a tap already previews).
+            if (prefs.isTelevision || isDesktopTarget)
+              SettingsToggle(
+                  id: 'preview_on_highlight',
+                  icon: Icons.visibility_outlined,
+                  title: tr('Preview on highlight'),
+                  help: tr(
+                      "The channel you stop on plays in the preview and in Home's mini player, without pressing OK. OK again opens it full screen."),
+                  value: prefs.guideFocusPreview,
+                  onChanged: prefs.setGuideFocusPreview),
+            // Remote and keyboard only, like Preview on highlight.
+            if (prefs.isTelevision || isDesktopTarget)
+              SettingsToggle(
+                  id: 'groups_follow_focus',
+                  icon: Icons.low_priority,
+                  title: tr('Show channels while moving through groups'),
+                  help: tr(
+                      'The channels of the group you move onto show right away, without pressing OK.'),
+                  value: prefs.groupsFollowFocus,
+                  onChanged: prefs.setGroupsFollowFocus),
+            SettingsToggle(
+                id: 'keep_groups_open',
+                icon: Icons.view_sidebar_outlined,
+                title: tr('Keep groups open'),
+                help: tr(
+                    "The TV tab's groups stay open beside the channels after you pick one."),
+                value: prefs.keepGroupsOpen,
+                onChanged: prefs.setKeepGroupsOpen),
+            SettingsToggle(
+                id: 'group_counts',
+                icon: Icons.pin_outlined,
+                title: tr('Show group counts'),
+                help: tr(
+                    'How many channels, movies or shows each group holds, beside its name.'),
+                value: prefs.showGroupCounts,
+                onChanged: prefs.setShowGroupCounts),
+            SettingsToggle(
+                id: 'recent_channels',
+                icon: Icons.fiber_new_outlined,
+                title: tr('Recently added channels'),
+                help: tr(
+                    'Adds a TV tab group with the channels your playlists added in the last 14 days.'),
+                value: prefs.recentChannelsGroup,
+                onChanged: prefs.setRecentChannelsGroup),
+            SettingsToggle(
+                id: 'history_group',
+                icon: Icons.history,
+                title: tr('History group'),
+                help: tr(
+                    'The TV tab\'s History row (the channels you watched last). Each profile has its own.'),
+                value: !prefs.hideHistoryGroup,
+                onChanged: (v) => prefs.setHideHistoryGroup(!v)),
+            if (!isDesktop)
+              SettingsToggle(
+                  id: 'catchup_group',
+                  icon: Icons.history_toggle_off,
+                  title: tr('Catch-up group'),
+                  help: tr(
+                      'The TV tab\'s Catch-up row (every channel you can replay).'),
+                  value: !prefs.hideCatchupGroup,
+                  onChanged: (v) => prefs.setHideCatchupGroup(!v)),
+            SettingsToggle(
+                id: 'mix_favourites',
+                icon: Icons.star_outline,
+                title: tr('Mix playlists in Favourites'),
+                help: tr(
+                    'TV, Movies and TV Shows favourites from every playlist in one A-Z list, instead of one list per playlist.'),
+                value: prefs.mixFavoritePlaylists,
+                onChanged: prefs.setMixFavoritePlaylists),
+            SettingsToggle(
+                id: 'mix_group_playlists',
+                icon: Icons.merge_type,
+                title: tr('Mix playlists in groups'),
+                help: tr(
+                    'The TV tab\'s groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.'),
+                value: prefs.mixGroupPlaylists,
+                onChanged: prefs.setMixGroupPlaylists),
+            SettingsToggle(
+                id: 'playlists_menu_alone',
+                icon: Icons.playlist_play,
+                title: tr('Playlists menu with one playlist'),
+                help: tr(
+                    'The TV tab\'s Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.'),
+                value: prefs.playlistsMenuAlone,
+                onChanged: prefs.setPlaylistsMenuAlone),
+            // Owner, 2026-12-17: "a toggle to allow search to look through
+            // hidden groups" (Sports Trak had its own).
+            SettingsToggle(
+                id: 'search_hidden_groups',
+                icon: Icons.manage_search,
+                title: tr('Search in hidden groups'),
+                help: tr(
+                    'Search also finds the channels, movies and shows of the groups you hid. Channels you hid one by one and groups locked with the PIN stay out. Never on a Kids profile. Saved for this viewer.'),
+                value: _storage.getSearchHiddenGroups(),
+                onChanged: (v) =>
+                    _saveViewer(() => _storage.setSearchHiddenGroups(v))),
+          ]),
+        ],
+      ),
+      SettingsPlace(
+        id: 'titles',
+        icon: Icons.local_movies_outlined,
+        title: tr('Movies & TV Shows'),
+        description: tr('How the movie and show pages look.'),
+        summary: switch (prefs.onDemandLook) {
+          OnDemandLook.full => tr('Full picture'),
+          OnDemandLook.slices => tr('Slices'),
+          OnDemandLook.categories => tr('Categories'),
+        },
+        picture: () => TitlesPicture(
+            accent: accent, look: prefs.onDemandLook, wide: prefs.wideCards),
+        main: [
           SettingsChoice(
               id: 'on_demand_look',
               icon: Icons.movie_filter_outlined,
@@ -1610,34 +1463,474 @@ class SettingsCatalog {
                       context.read<PlaylistManager>().refreshOnDemandLists());
                 }
               }),
-          SettingsToggle(
-              id: 'hub_whats_new',
-              icon: Icons.new_releases_outlined,
-              title: tr("What's New slideshow"),
+          SettingsChoice(
+              id: 'hub_look',
+              icon: Icons.view_carousel_outlined,
+              title: tr('Media Hub look'),
               help: tr(
-                  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs."),
-              value: prefs.hubWhatsNew,
-              onChanged: prefs.setHubWhatsNew),
-          SettingsToggle(
-              id: 'expanded_browse',
-              icon: Icons.grid_view,
-              title: tr('Open groups as expanded catalog'),
+                  'Slices: titles side by side as tall pictures; the one you stop on opens. Full picture: the title you are on fills the screen, with its row along the bottom. Classic: posters under a banner. On TVs, computers and tablets; phones keep their own layout. Just for this profile.'),
+              options: [
+                SettingsOption('slices', tr('Slices')),
+                SettingsOption('full', tr('Full picture')),
+                SettingsOption('classic', tr('Classic')),
+              ],
+              selected: prefs.hubLook.name,
+              onPick: (v) => prefs.setHubLook(HubLook.decode(v))),
+          // Owner, 2026-12-12: "quick toggle vertical or 16:9 as right now
+          // and a make it your own setting where they can do more". Was the
+          // Wide cards switch (Movies & TV Shows), per profile now.
+          SettingsChoice(
+              id: 'wide_cards',
+              icon: Icons.crop_16_9,
+              title: tr('Posters'),
               help: tr(
-                  'Movies and TV Shows groups open the full poster grid instead of the rows.'),
-              value: prefs.expandedBrowse,
-              onChanged: prefs.setExpandedBrowse),
-          SettingsToggle(
-              id: 'browse_history',
-              icon: Icons.history,
-              title: tr('History in Movies and TV Shows'),
+                  'How movies and shows show in rows and grids. Wide: bigger 16:9 cards with the backdrop; a title without one shows its poster until the provider sends it. Just for this profile.'),
+              options: [
+                SettingsOption('vertical', tr('Vertical')),
+                SettingsOption('wide', tr('Wide (16:9)')),
+              ],
+              selected: prefs.wideCards ? 'wide' : 'vertical',
+              onPick: (v) => prefs.setWideCards(v == 'wide'),
+              onStep: (_) => prefs.setWideCards(!prefs.wideCards)),
+          SettingsLink(
+              id: 'poster_look',
+              indent: true,
+              icon: Icons.tune,
+              title: tr('Make it your own…'),
+              subtitle: tr('Card size, rounded corners, spacing and titles'),
+              keywords: 'posters cards size corners spacing titles',
+              value: prefs.posterLook.isStandard ? null : tr('Custom'),
+              page: (_) => const PosterLookScreen()),
+          newTitles(),
+        ],
+        more: [
+          SettingsSection(title: tr('More options'), [
+            SettingsToggle(
+                id: 'expanded_browse',
+                icon: Icons.grid_view,
+                title: tr('Open groups as expanded catalog'),
+                help: tr(
+                    'Movies and TV Shows groups open the full poster grid instead of the rows.'),
+                value: prefs.expandedBrowse,
+                onChanged: prefs.setExpandedBrowse),
+            SettingsToggle(
+                id: 'browse_history',
+                icon: Icons.history,
+                title: tr('History in Movies and TV Shows'),
+                help: tr(
+                    'A History group in Movies and TV Shows: the titles you watched, newest first. Each profile has its own.'),
+                value: !prefs.hideBrowseHistory,
+                onChanged: (v) => prefs.setHideBrowseHistory(!v)),
+          ]),
+        ],
+      ),
+      SettingsPlace(
+        id: 'tabs',
+        icon: Icons.view_week_outlined,
+        title: tr('Menu & tabs'),
+        description: tr('Which tabs show, and where they sit.'),
+        summary: switch (prefs.mainTabs) {
+          'pill' || 'pill_auto' => tr('Top pill'),
+          _ => tr('Left column'),
+        },
+        picture: () => TabsPicture(
+            layout: switch (prefs.mainTabs) {
+              'pill' => TabsLayout.pill,
+              'pill_auto' => TabsLayout.pillSlides,
+              _ => TabsLayout.column,
+            },
+            tabs: tabsOn.clamp(1, 8)),
+        main: [
+          // Owner, 2026-11-29: "an optional Main tab style where our left
+          // tab becomes a top pill style (similar to our bottom one on
+          // phone)".
+          SettingsChoice(
+              id: 'main_tabs',
+              icon: Icons.view_week_outlined,
+              title: tr('Main tabs'),
               help: tr(
-                  'A History group in Movies and TV Shows: the titles you watched, newest first. Each profile has its own.'),
-              value: !prefs.hideBrowseHistory,
-              onChanged: (v) => prefs.setHideBrowseHistory(!v)),
-        ]),
-      ],
-    );
+                  "Where the main tabs sit: the column on the left, or a pill along the top (Settings, Update Content, Vesper AI and Exit are in its More). The pill can stay up or slide away while you browse: Up brings it back. Just for this profile."),
+              options: [
+                SettingsOption('column', tr('Left column')),
+                SettingsOption('pill', tr('Top pill')),
+                SettingsOption('pill_auto', tr('Top pill, slides away')),
+              ],
+              selected: prefs.mainTabs,
+              onPick: prefs.setMainTabs),
+          SettingsGoto(
+              id: 'shown_tabs',
+              icon: Icons.checklist,
+              title: tr('Which tabs show'),
+              help: tr('Turn each tab on or off.'),
+              value: shown(tabs),
+              place: 'shown_tabs'),
+          SettingsToggle(
+              id: 'minimalist',
+              icon: Icons.crop_square,
+              title: tr('Minimalist'),
+              help: tr(
+                  'A plain IPTV player: the classic compact guide, groups that fold away, no Refined finish, and no Home, profiles, Sports Trak or Media Hub. Turn it off to put everything back as it was. Tabs can also be turned back on one by one.'),
+              value: prefs.minimalist,
+              onChanged: (v) => unawaited(prefs.setMinimalist(v))),
+        ],
+        more: [
+          SettingsSection(title: tr('More options'), [
+            // Interface speed audit, 2026-12-23 (SHELL-2): a lighter way in
+            // for weak boxes, the owner's to compare. Android only.
+            if (PageOpening.supported)
+              SettingsChoice(
+                  id: 'page_opening',
+                  icon: Icons.animation,
+                  title: tr('Page opening'),
+                  help: tr(
+                      'How pages open and close. Standard: they slide and fade in. Slide: the new page slides in over the one before it, and back out on Back. Instant: no animation. Just for this profile.'),
+                  options: [
+                    SettingsOption(PageOpening.standard.id, tr('Standard')),
+                    SettingsOption(PageOpening.slide.id, tr('Slide')),
+                    SettingsOption(PageOpening.instant.id, tr('Instant')),
+                  ],
+                  selected: prefs.pageOpening.id,
+                  onPick: (v) => prefs.setPageOpening(PageOpening.byId(v))),
+            // Owner, 2026-12-03 (a photo of a music app on an iPhone): "frosted
+            // but see through ... an option in appearance". Phones only
+            // (FrostedTabBar): a tablet's or a TV's layout has no tab pill.
+            if (FrostedTabBar.device(television: prefs.isTelevision) &&
+                MediaQuery.sizeOf(context).shortestSide < 600)
+              SettingsToggle(
+                  id: 'frosted_tab_bar',
+                  icon: Icons.blur_on,
+                  title: tr('Frosted tab bar'),
+                  help: tr(
+                      'The tab bars at the bottom of the screen (main tabs, Media Hub) turn to see-through frosted glass: the page scrolls on under them, blurred. Just for this profile.'),
+                  value: prefs.frostedTabBar,
+                  onChanged: prefs.setFrostedTabBar),
+          ]),
+        ],
+      ),
+      SettingsPlace(
+        id: 'size',
+        icon: Icons.format_size,
+        title: tr('Size, language & clock'),
+        description: tr('Reading size, language, times and the screen saver.'),
+        summary: switch (prefs.uiSize) {
+          'compact' => tr('Compact'),
+          'large' => tr('Large'),
+          _ => tr('Normal'),
+        },
+        picture: () => SizePicture(
+            accent: accent,
+            size: prefs.uiSize,
+            clock: !prefs.showClock
+                ? null
+                : prefs.use24h
+                    ? '21:30'
+                    : '9:30 PM',
+            language: languageLabel(prefs.language)),
+        main: [
+          SettingsChoice(
+              id: 'ui_size',
+              icon: Icons.format_size,
+              title: tr('Interface size'),
+              help: tr(
+                  'Compact fits more on screen. Large has bigger text and rows, easier to read. Just for this profile.'),
+              options: [
+                SettingsOption('compact', tr('Compact')),
+                SettingsOption('normal', tr('Normal')),
+                SettingsOption('large', tr('Large')),
+              ],
+              selected: prefs.uiSize,
+              onPick: prefs.setUiSize),
+          _languageChoice('language', prefs),
+          SettingsToggle(
+              id: 'clock_24h',
+              icon: Icons.schedule,
+              title: tr('24-hour clock'),
+              subtitle: prefs.use24h
+                  ? tr('Times show as 21:30')
+                  : tr('Times show as 9:30 PM'),
+              value: prefs.use24h,
+              onChanged: prefs.setUse24h),
+          SettingsToggle(
+              id: 'show_clock',
+              icon: Icons.access_time,
+              title: tr('Show clock'),
+              subtitle: tr('Displays the current time in the top bar'),
+              value: prefs.showClock,
+              onChanged: prefs.setShowClock),
+          SettingsToggle(
+              id: 'player_clock',
+              icon: Icons.more_time,
+              title: tr('Clock in full screen'),
+              subtitle: tr(
+                  'A small clock in the top-right corner of the full-screen player'),
+              value: prefs.playerClock,
+              onChanged: prefs.setPlayerClock),
+          if (ScreenSaverSettings.supported)
+            ...screenSaverSection(refresh, amongOthers: true).items,
+        ],
+        more: [
+          SettingsSection(title: tr('More options'), [
+            SettingsChoice(
+                id: 'layout',
+                icon: Icons.devices_outlined,
+                title: tr('Layout'),
+                help: tr(
+                    'Auto picks phone vs TV layout by screen size — force one if your box isn\'t detected correctly.'),
+                options: [
+                  SettingsOption('auto', tr('Auto')),
+                  SettingsOption('tv', tr('TV')),
+                  SettingsOption(PhoneLayout.mode, tr('Phone'),
+                      subtitle: tr('On a tall screen, like a car\'s')),
+                ],
+                selected: prefs.layoutMode,
+                onPick: prefs.setLayoutMode),
+          ]),
+        ],
+      ),
+      // Opened from a row of the places above.
+      SettingsPlace(
+        id: 'whats_new',
+        nested: true,
+        icon: Icons.new_releases_outlined,
+        title: tr("What's New"),
+        description: tr('Every place new movies and shows can appear.'),
+        main: whatsNew,
+      ),
+      SettingsPlace(
+        id: 'shown_tabs',
+        nested: true,
+        icon: Icons.checklist,
+        title: tr('Which tabs show'),
+        description: tr('Turn each tab on or off.'),
+        main: tabs,
+      ),
+    ];
   }
+
+  /// The four switches named What's New, in one place (the owner looked for
+  /// the phone slideshow's in two others, 2026-12-27).
+  List<SettingsItem> _whatsNewRows(
+          AppPreferences prefs, ArchiveService? archive) =>
+      [
+        // Media Hub's spotlight (HubSpotlight): needs a stream add-on, or on
+        // Apple TV the viewer's own media server (owner, 2026-12-01). On
+        // phones too since 2026-12-01 (the slideshow has a phone size).
+        SettingsToggle(
+            id: 'home_whats_new',
+            icon: Icons.new_releases_outlined,
+            title: tr('On Home'),
+            subtitle: tr('A slideshow of new movies and shows'),
+            help: appStoreBuild
+                ? tr(
+                    "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your own media server.")
+                : tr(
+                    "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons."),
+            value: prefs.homeWhatsNew,
+            onChanged: prefs.setHomeWhatsNew),
+        SettingsToggle(
+            id: 'hub_whats_new',
+            icon: Icons.new_releases_outlined,
+            title: tr('Slideshow in the Media Hub'),
+            help: tr(
+                "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs."),
+            value: prefs.hubWhatsNew,
+            onChanged: prefs.setHubWhatsNew),
+        if (archive != null)
+          SettingsToggle(
+              id: 'hub_whats_new_row',
+              icon: Icons.fiber_new_outlined,
+              title: tr('Row in the Media Hub'),
+              // App Store builds have no add-ons or Cinemeta: the titles
+              // play from the viewer's own media server (_digitalOn).
+              help: appStoreBuild
+                  ? tr(
+                      "New digital releases of movies and shows in the Media Hub. They play from your own media server.")
+                  : tr(
+                      "New digital releases of movies and shows in the Media Hub, with any add-on that plays IMDb titles. Works with or without Cinemeta's catalog."),
+              value: archive.whatsNewOn,
+              onChanged: archive.setWhatsNewOn),
+        _tab(
+            'tab_whats_new',
+            Icons.new_releases_outlined,
+            tr('In Movies and TV Shows'),
+            tr("Removes What's New from Movies and TV Shows: they open on All."),
+            !prefs.hideWhatsNew,
+            (v) => prefs.setHideWhatsNew(!v)),
+      ];
+
+  List<SettingsItem> _tabRows(AppPreferences prefs) => [
+        _tab(
+            'tab_home',
+            Icons.home_outlined,
+            tr('Home'),
+            tr('Removes the Home tab.'),
+            !prefs.hideHome,
+            (v) => prefs.setHideHome(!v)),
+        _tab(
+            'tab_live',
+            Icons.live_tv_outlined,
+            tr('Live TV'),
+            tr('Removes the Live TV tab.'),
+            !prefs.hideLiveTv,
+            (v) => prefs.setHideLiveTv(!v)),
+        _tab(
+            'tab_movies',
+            Icons.movie_outlined,
+            tr('Movies'),
+            tr('Removes the Movies tab and movie search results.'),
+            !prefs.hideMovies,
+            (v) => prefs.setHideMovies(!v)),
+        _tab(
+            'tab_shows',
+            Icons.tv_outlined,
+            tr('TV Shows'),
+            tr('Removes the TV Shows tab and show search results.'),
+            !prefs.hideShows,
+            (v) => prefs.setHideShows(!v)),
+        // Off by default (owner, 2026-12-05: "a toggle to put movies and
+        // tv shows favorites to the main tab"). With Movies and TV Shows
+        // both hidden it has nothing to show (AppPreferences.isTabHidden).
+        if (!prefs.hideMoviesShows)
+          _tab(
+              'tab_favourites',
+              Icons.star_outline,
+              tr('Favourites'),
+              tr('Adds a tab with your favourite movies and shows.'),
+              prefs.showFavouritesTab,
+              prefs.setShowFavouritesTab),
+        if (!kAppStoreBinary && NewsService.instance != null)
+          _tab(
+              'tab_news',
+              Icons.newspaper,
+              tr('News'),
+              tr('Adds a News tab: headlines from public news feeds for your country and region (Settings > News).'),
+              prefs.showNewsTab,
+              prefs.setShowNewsTab),
+        if (!prefs.sportsOff)
+          _tab(
+              'tab_sports',
+              Icons.sports_outlined,
+              AppConstants.sportsTabName,
+              tr('Removes Sports Trak from navigation and turns off Sports Mode.'),
+              !prefs.hideSportsTrak,
+              (v) => prefs.setHideSportsTrak(!v)),
+        _tab(
+            'tab_hub',
+            Icons.local_movies_outlined,
+            tr('Media Hub'),
+            tr('Removes the Media Hub tab.'),
+            !prefs.hideArchive,
+            (v) => prefs.setHideArchive(!v)),
+        if (MusicPlayer.supported || MusicPlayer.serverOnly)
+          _tab(
+              'tab_music',
+              Icons.graphic_eq,
+              'V-Musik',
+              kAppStoreBinary
+                  ? tr(
+                      'Removes the V-Musik tab (music from your V-Musik server).')
+                  : tr('Removes the V-Musik tab (music from YouTube Music).'),
+              !prefs.hideMusic,
+              (v) => prefs.setHideMusic(!v)),
+        // Apple TV: the Tuliprox / Dispatcharr server's recordings, once
+        // its DVR is on, and the network folder's videos once one is set
+        // up.
+        if (RecordingService.downloadsSupported ||
+            (RecordingService.serverRecordingsOnly &&
+                (Tuliprox.instance.serverDvr.value ||
+                    DispatcharrDvr.instance.serverDvr.value ||
+                    RecordingService.instance.networkFolderSet.value)))
+          _tab(
+              'tab_recordings',
+              _recordingsTab
+                  ? Icons.fiber_smart_record_outlined
+                  : Icons.download_outlined,
+              _recordingsTab ? tr('Recordings') : tr('Downloads'),
+              _recordingsTab
+                  ? tr('Removes the Recordings tab.')
+                  : tr('Removes the Downloads tab.'),
+              !prefs.hideRecordings,
+              (v) => prefs.setHideRecordings(!v)),
+        if (FamilyPhotos.instance.on)
+          _tab(
+              'tab_photos',
+              Icons.photo_library_outlined,
+              tr('Family photos'),
+              tr('Removes Family photos from the menu of this profile. Photos still come in.'),
+              !prefs.hideFamilyPhotos,
+              (v) => prefs.setHideFamilyPhotos(!v)),
+        _tab(
+            'tab_multiview',
+            Icons.grid_view,
+            tr('Multiview'),
+            tr('Removes the Multiview row and the player\'s Open in Multiview button.'),
+            !prefs.hideMultiview,
+            (v) => prefs.setHideMultiview(!v)),
+      ];
+
+  /// VesperTV's rows, games and titles on the TV's own home screen
+  /// (Backup & devices).
+  List<SettingsItem> _launcherRows(AppPreferences prefs) => [
+        // Apple TV: the Top Shelf (LauncherChannels.topShelf).
+        if ((Platform.isAndroid || isAppleTv) && prefs.isTelevision)
+          SettingsToggle(
+              id: 'launcher_rows',
+              icon: Icons.home_outlined,
+              title: tr('Show on the TV home screen'),
+              help: isAppleTv
+                  ? tr(
+                      "Continue watching, new episodes, your Watch list and your favourite channels above the Apple TV's home screen when VesperTV is in its top row (Top Shelf).")
+                  : tr(
+                      "Continue watching and your Watch list in the launcher's Watch Next row, plus a row of your favourite channels. For Android TV launchers such as Projectivy."),
+              value: prefs.launcherRows,
+              onChanged: (v) {
+                prefs.setLauncherRows(v);
+                unawaited(LauncherChannels.instance.publish(force: true));
+              }),
+        if (Platform.isAndroid &&
+            prefs.isTelevision &&
+            prefs.launcherRows &&
+            !prefs.sportsOff)
+          SettingsToggle(
+              id: 'launcher_live',
+              icon: Icons.sports_score_outlined,
+              title: tr('Live games on the TV home screen'),
+              help: tr(
+                  "A \"Live now in Sports\" row with the games on now in your Sports Trak leagues that one of your channels carries. A card plays the game's channel."),
+              value: prefs.launcherLive,
+              onChanged: (v) {
+                prefs.setLauncherLive(v);
+                unawaited(LauncherChannels.instance.publish(force: true));
+              }),
+        if (Platform.isAndroid &&
+            prefs.isTelevision &&
+            prefs.launcherRows &&
+            !prefs.sportsOff)
+          SettingsToggle(
+              id: 'launcher_today',
+              icon: Icons.event_outlined,
+              title: tr("Today's games on the TV home screen"),
+              help: tr(
+                  "A \"Today's games\" row with every game of the day in your Sports Trak leagues, the ones to come included. A card plays the game's channel, or opens Sports Trak when none of your channels carries it."),
+              value: prefs.launcherToday,
+              onChanged: (v) {
+                prefs.setLauncherToday(v);
+                unawaited(LauncherChannels.instance.publish(force: true));
+              }),
+        // Android TV's global search (LauncherSearchProvider.kt).
+        if (Platform.isAndroid && prefs.isTelevision)
+          SettingsToggle(
+              id: 'launcher_search',
+              icon: Icons.manage_search,
+              title: tr('Search from the TV home screen'),
+              help: tr(
+                  "The TV's own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners' apps."),
+              value: prefs.launcherSearch,
+              onChanged: (v) {
+                prefs.setLauncherSearch(v);
+                unawaited(LauncherSearch.instance.refresh(force: true));
+              }),
+      ];
 
   SettingsChoice _paletteChoice(String id, AppPreferences prefs) =>
       SettingsChoice(
@@ -1651,6 +1944,9 @@ class SettingsCatalog {
               SettingsOption(p.id, tr(p.label)),
           ],
           selected: prefs.palette.id,
+          dots: {
+            for (final p in AppConstants.cyberpunkPalettes) p.id: p.swatch
+          },
           onPick: (id) => prefs.setPalette(
               AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == id)));
 
@@ -2124,6 +2420,20 @@ class SettingsCatalog {
                   onChanged: (v) =>
                       _save(() => _storage.setFreeConnectionAway(v))),
           ]),
+        SettingsSection(title: 'V-Musik', [
+          // V-Musik's own settings (owner, 2026-12-05: "I also don't see the
+          // settings for Musik"): the YouTube Music account, the sound.
+          if ((MusicPlayer.supported || MusicPlayer.serverOnly) &&
+              !prefs.hideMusic)
+            SettingsLink(
+                id: 'music_settings',
+                icon: Icons.tune,
+                title: tr('V-Musik settings'),
+                subtitle: kAppStoreBinary
+                    ? tr('Sound, look and storage')
+                    : tr('YouTube Music account, bars, sound'),
+                page: (_) => const MusicSettingsScreen()),
+        ]),
         SettingsSection(title: tr('Movies & TV Shows'), [
           if (archive != null)
             SettingsToggle(
@@ -3214,8 +3524,7 @@ class SettingsCatalog {
                   id: 'vesper_learn_button',
                   icon: Icons.settings_remote_outlined,
                   title: tr('Teach it your remote\'s button'),
-                  help: tr(
-                      'For a remote whose button is not found by itself'),
+                  help: tr('For a remote whose button is not found by itself'),
                   value: switch (_storage.getAiLearnedKey()) {
                     final int key => VoiceKey.describe(key),
                     null => null,
@@ -3429,6 +3738,7 @@ class SettingsCatalog {
                   page: (_) => const ReleaseNotesScreen()),
           ]),
           if (PlayOnTv.canReceive) _playOnTv(),
+          SettingsSection(title: tr('TV home screen'), _launcherRows(_prefs)),
           SettingsSection(title: tr('Family photos'), [
             SettingsLink(
                 id: 'family_photos',
@@ -3585,9 +3895,8 @@ class SettingsCatalog {
             selected: _storage.getResumeArrow(),
             onPick: (v) => unawaited(_pickResumeArrow(v))),
       // A computer's arrows have their own jobs (Settings > Playback).
-      for (final arrow in isDesktopTarget
-          ? const <PlayerArrow>[]
-          : PlayerArrow.values) ...[
+      for (final arrow
+          in isDesktopTarget ? const <PlayerArrow>[] : PlayerArrow.values) ...[
         SettingsChoice(
             id: 'player_arrow_${arrow.name}',
             icon: switch (arrow) {

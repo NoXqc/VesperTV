@@ -346,7 +346,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   }
 
   /// The bar has a What's New: its titles are in and the slideshow is on
-  /// (Settings > Appearance > Movies & TV Shows > What's New slideshow).
+  /// (Settings > Appearance > Movies & TV Shows > What's New > Slideshow in the Media Hub).
   bool _hasNewPage(ArchiveService service) =>
       _barLook &&
       _slideshowOn &&
@@ -862,7 +862,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         0,
         PosterCard.height -
             PosterCard.posterHeight -
-            (named ? 24 * look.scale : 0));
+            (named ? 24 * look.scale * PosterLook.textGrowth : 0));
   }
 
   /// The posters fanned on a tile without a cover (fetched once if none are
@@ -1608,7 +1608,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       !service.narrowed(_type) &&
       (_spotItems[_type]?.isNotEmpty ?? false);
 
-  /// Settings > Appearance > Movies & TV Shows > What's New slideshow.
+  /// Settings > Appearance > Movies & TV Shows > What's New > Slideshow in the Media Hub.
   bool get _slideshowOn => context.read<AppPreferences?>()?.hubWhatsNew ?? true;
 
   /// A phone's slideshow: about four fifths of the width high.
@@ -3004,7 +3004,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             usual: heroUsual(narrow, short),
             available: available,
             need: need(PosterLook.current),
-            standardNeed: need(PosterLook.standard),
+            standardNeed: need(PosterLook.standard) - PosterLook.textExtra,
             min: 88));
   }
 

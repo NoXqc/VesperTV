@@ -572,7 +572,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   final FrostBake _frostBake = FrostBake();
   int _phonePage = 2;
 
-  /// [_compact] with Settings > Appearance > Look > Frosted tab bar on
+  /// [_compact] with Settings > Appearance > Menu & tabs > More options > Frosted tab bar on
   /// (phones, [FrostedTabBar]): the pages run on down behind the
   /// see-through tab pill ([PhonePillLayout]). Refreshed every build.
   bool _frostedPill = false;
@@ -4270,7 +4270,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   static const double _groupFontSize = 13;
 
   // Favourites live in each tab (TV's Favourites entry, the Movies/TV Shows
-  // Favourites rows, pinned favourited groups). Settings > Appearance > Tabs
+  // Favourites rows, pinned favourited groups). Settings > Appearance > Menu & tabs > Which tabs show
   // > Favourites adds one more, off by default: favourite movies and shows
   // in one place ([_favouritesTab], owner 2026-12-05).
   static const _tabs = ['TV', 'Movies', 'TV Shows', _favouritesTab];
@@ -4312,7 +4312,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   static bool _isOnDemandTab(String tab) =>
       tab == 'Movies' || tab == 'TV Shows' || tab == _favouritesTab;
 
-  /// On Demand's choices still shown (Settings > Appearance > Tabs).
+  /// On Demand's choices still shown (Settings > Appearance > Menu & tabs > Which tabs show).
   List<String> get _onDemandTabs => context.read<AppPreferences>().onDemandTabs;
 
   /// On Demand's own node; with one choice left On Demand IS that tab (no
@@ -4543,7 +4543,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     return _onDemandTabs.any((t) => identical(_tabFocusNodes[t], primary));
   }
 
-  /// Settings > Appearance > Tabs > What's New off.
+  /// Settings > Appearance > Movies & TV Shows > What's New > In Movies and TV Shows off.
   bool get _hideWhatsNew => context.read<AppPreferences>().hideWhatsNew;
 
   /// Android phones/tablets: a browse poster's first tap previews it in
@@ -7721,7 +7721,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   // ------------------------------------------------------------ top pill --
 
-  /// Settings > Appearance > Look > Main tabs = Top pill (owner, 2026-11-29:
+  /// Settings > Appearance > Menu & tabs > Main tabs = Top pill (owner, 2026-11-29:
   /// "our left tab becomes a top pill style (similar to our bottom one on
   /// phone)"): the tabs column's entries in a pill along the top
   /// ([TvTopPill]) on [_col0Scope], depth 0 as the column was, so Back, the
@@ -7841,7 +7841,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   // ---- The main tabs' order, Move and More (owner, 2026-12-08) ------------
 
   /// A main tab ([AppPreferences.mainTabIds]) as shown here, or null when
-  /// it's hidden (Settings > Appearance > Tabs) or has nothing to open.
+  /// it's hidden (Settings > Appearance > Menu & tabs > Which tabs show) or has nothing to open.
   ({IconData icon, String label})? _destSpec(String id) {
     final prefs = context.read<AppPreferences>();
     return switch (id) {
@@ -7867,7 +7867,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       'music' => prefs.musicTabHidden
           ? null
           : (icon: Icons.graphic_eq, label: 'V-Musik'),
-      // News (opt-in, Settings > Appearance > Tabs; never on App Store
+      // News (opt-in, Settings > Appearance > Menu & tabs > Which tabs show; never on App Store
       // builds or a Kids profile: AppPreferences.newsTabHidden).
       'news' => prefs.newsTabHidden || NewsService.instance == null
           ? null
@@ -9813,7 +9813,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   /// All in the groups column: the tab's rows from the top, or with Settings
-  /// > Appearance > Movies & TV Shows > Open groups as expanded catalog, the
+  /// > Appearance > Movies & TV Shows > More options > Open groups as expanded catalog, the
   /// whole tab as one catalog ([_expandAll]).
   void _openAll() {
     _endTabSearch();
@@ -11385,7 +11385,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       items: [
         RollDownMenuItem(
             value: 'settings', icon: Icons.settings, label: tr('Settings')),
-        // The tabs the viewer moved to More (Settings > Appearance > Tabs).
+        // The tabs the viewer moved to More (Settings > Appearance > Menu & tabs > Which tabs show).
         for (final (id, spec) in _shownMoreTabs())
           if (_phonePillIds.contains(id))
             RollDownMenuItem(
@@ -12843,7 +12843,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       children: [
         // Pinned above the real categories, same shape as the Live TV
         // column's own "Favourites" entry — not a category, a view.
-        // Settings > Appearance > Tabs can hide it.
+        // Settings > Appearance > Menu & tabs > Which tabs show can hide it.
         if (whatsNew)
           CompositedTransformTarget(
             link: _firstGroupLink,
@@ -12884,7 +12884,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           ),
         ),
         // The titles watched, newest first (owner, 2026-12-11; Settings >
-        // Appearance > Movies & TV Shows > History in Movies and TV Shows).
+        // Appearance > Movies & TV Shows > More options > History in Movies and TV Shows).
         // Hold Select = Delete watched history….
         if (history)
           HoldToActivate(
@@ -15470,7 +15470,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   static const _favouriteMoviesRowTitle = '__favourite_movies__';
   static const _favouriteShowsRowTitle = '__favourite_shows__';
 
-  /// The Favourites tab (Settings > Appearance > Tabs > Favourites, owner
+  /// The Favourites tab (Settings > Appearance > Menu & tabs > Which tabs show > Favourites, owner
   /// 2026-12-05): the favourite movies, then the favourite shows, as the
   /// Movies / TV Shows tabs' Favourites view lists them (starred titles,
   /// one row per playlist or one A-Z row with Mix playlists; not the
@@ -17556,7 +17556,7 @@ const double _phoneWideCardFit = PosterLook.phoneWideRowFit;
 /// [_wideBrowseCards].
 bool _compactUi = false;
 
-/// Settings > Appearance > Interface size > Large (per viewer; owner,
+/// Settings > Appearance > Size, language & clock > Interface size > Large (per viewer; owner,
 /// 2026-11-11: for older viewers with weaker eyesight). Wider tabs/groups/
 /// guide channel columns, taller rows, bigger icons and logos, and text
 /// 1.2x through `_TvHomeScreenState._uiText`. Movies/TV Shows posters,
@@ -17598,17 +17598,17 @@ double guideColumnWidth(double base, String nameWidth, double screen,
 /// build.
 bool _logosOnly = false;
 
-/// Settings > Appearance > Column lines (per viewer): the colour of the
+/// Settings > Appearance > Theme > More options > Column lines (per viewer): the colour of the
 /// lines between the columns and the guide's own; null = the theme's. Set
 /// each TV home build, like [_largeUi].
 Color? _columnLineColor;
 
-/// Settings > Appearance > Guide text (`guideTextColorOf`): the Timeline
+/// Settings > Appearance > Live TV > Guide text (`guideTextColorOf`): the Timeline
 /// guide's programme titles and channel names; null = white. Set by
 /// [_TvHomeScreenState.build] like [_columnLineColor].
 Color? _guideTextColor;
 
-/// Settings > Appearance > Guide font ([GuideFont], per viewer): size,
+/// Settings > Appearance > Live TV > Guide text ([GuideFont], per viewer): size,
 /// typeface and bold of the Timeline's names, titles and hours and of the
 /// live list. Set by [_TvHomeScreenState.build] like [_columnLineColor].
 GuideFont _guideFont = GuideFont.standard;
@@ -17835,7 +17835,9 @@ class _BrowseHero extends StatelessWidget {
           need: _categoryRowHeightFor(PosterLook.current) + _bottomGap,
           standardNeed: wholeRow
               ? 0
-              : _categoryRowHeightFor(PosterLook.standard) + _bottomGap,
+              : _categoryRowHeightFor(PosterLook.standard) +
+                  _bottomGap -
+                  PosterLook.textExtra * _browseScale,
           hideBelow: 72);
 
   /// The banner before the poster look: 210 on a TV, a third of a
@@ -24085,7 +24087,7 @@ class _BlockNowPlaying extends StatelessWidget {
 
   Widget _withTag(BuildContext context, bool playing) {
     if (!playing) return child;
-    // Settings > Appearance > Now playing tag (theme colour by default).
+    // Settings > Appearance > Live TV > More for the guide > Now playing tag (theme colour by default).
     final chosen =
         context.select<AppPreferences, String>((p) => p.nowPlayingTagColor);
     final color = onSand ??
@@ -24187,7 +24189,7 @@ bool _isShortPhoneScreen(BuildContext context) {
       !isDesktopTarget;
 }
 
-/// Settings > Appearance > Look > Guide text: a few rows of the viewer's own
+/// Settings > Appearance > Live TV > Guide text: a few rows of the viewer's own
 /// Timeline, at their true size, drawn by the guide's own widgets (the hours,
 /// [_ChannelLabel], [_TimelineRow]). Shows only: no remote, no touch.
 class GuideFontPreview extends StatefulWidget {

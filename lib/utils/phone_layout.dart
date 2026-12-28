@@ -5,7 +5,7 @@ import 'dart:ui' show Size;
 
 /// The phone layout's size rule, shared by every screen that has one.
 ///
-/// A phone = under 600 wide. Settings > Appearance > Look > Layout > Phone
+/// A phone = under 600 wide. Settings > Appearance > Size, language & clock > Layout > Phone
 /// ([forced], layout mode `phone_tall`) makes any screen taller than it is
 /// wide a phone too: a car's portrait screen or a tablet held upright, 700-
 /// 900 wide, got the TV layout squeezed into it (owner, 2026-12-20). A wide

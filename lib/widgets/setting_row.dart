@@ -29,7 +29,11 @@ class SettingRow extends StatefulWidget {
     this.enabled = true,
     this.toggled,
     this.selected = false,
+    this.indent = false,
   });
+
+  /// Set in from the left: it belongs to the row above it.
+  final bool indent;
 
   final IconData icon;
   final String title;
@@ -99,7 +103,8 @@ class _SettingRowState extends State<SettingRow> {
     return Semantics(
       toggled: widget.toggled,
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: compact ? 1 : 2),
+        padding: EdgeInsets.fromLTRB(
+            widget.indent ? 26 : 0, compact ? 1 : 2, 0, compact ? 1 : 2),
         child: Focus(
           canRequestFocus: false,
           skipTraversal: true,

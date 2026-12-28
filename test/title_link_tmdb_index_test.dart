@@ -59,9 +59,19 @@ void main() {
 
   const both = {'idx_vod_tmdb', 'idx_series_tmdb'};
 
-  // Wait for the build a link started (it runs after the link's answer).
+  // Long enough for a build that must not have started.
   Future<void> settle() =>
       Future<void>.delayed(const Duration(milliseconds: 300));
+
+  // The build a link started runs after the link's answer: GitHub's machine
+  // took 317 ms for one, past the fixed wait this was (2026-12-28).
+  Future<void> built() async {
+    final until = DateTime.now().add(const Duration(seconds: 20));
+    while ((await tmdbIndexes()).length < both.length &&
+        DateTime.now().isBefore(until)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
 
   test('never at open, never from the idle search build: after a first link',
       () async {
@@ -75,7 +85,7 @@ void main() {
     expect(await tmdbIndexes(), isEmpty,
         reason: 'a device that never opens a title link never pays for it');
     expect(await catalog.idsWithTmdb('603'), ['p::1'], reason: 'a scan');
-    await settle();
+    await built();
     expect(await tmdbIndexes(), both);
     expect(await plan('vod_channels'), contains('idx_vod_tmdb'));
     expect(await plan('series_items'), contains('idx_series_tmdb'));
@@ -101,7 +111,7 @@ void main() {
     await catalog.upsertVodCategory(
         'p', 'Movies', [movie('1', 'The Matrix', tmdb: '603')]);
     await catalog.idsWithTmdb('603');
-    await settle();
+    await built();
     expect(await tmdbIndexes(), both);
     await catalog.beginBulkWrite();
     await catalog.upsertVodCategory('p', 'B',
@@ -115,7 +125,7 @@ void main() {
     expect(await tmdbIndexes(), isEmpty,
         reason: 'the update ending rebuilds the search indexes only');
     expect(await catalog.idsWithTmdb('679'), ['p::3']);
-    await settle();
+    await built();
     expect(await tmdbIndexes(), both);
   });
 }

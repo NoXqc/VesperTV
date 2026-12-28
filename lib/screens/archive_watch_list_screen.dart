@@ -157,6 +157,7 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
     // Poster look (size, corners, spacing, titles): PosterCard's sizes
     // follow it; rebuild when it changes.
     context.select<AppPreferences?, PosterLook?>((p) => p?.posterLook);
+    PosterLook.followText(context);
     final hub = context.watch<ArchiveService>();
     final byUrl = hub.titleSources;
     final items = [

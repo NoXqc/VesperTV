@@ -564,6 +564,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    PosterLook.followText(context);
     final service = context.watch<ArchiveService>();
     final folder = widget.folder;
     final (

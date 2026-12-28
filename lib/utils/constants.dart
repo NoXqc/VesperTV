@@ -599,7 +599,7 @@ class AppConstants {
   static const String keyHideMultiview = 'vesper_hide_multiview';
   static const String keyHideHome = 'vesper_hide_home';
 
-  /// Settings > Appearance > Tabs > Favourites: the opt-in tab of favourite
+  /// Settings > Appearance > Menu & tabs > Which tabs show > Favourites: the opt-in tab of favourite
   /// movies and shows (owner, 2026-12-05). Per viewer, off by default.
   static const String keyShowFavouritesTab = 'vesper_show_favourites_tab';
   // News (per viewer): the tab, and the country / region / outlets / topics /
@@ -640,7 +640,7 @@ class AppConstants {
   /// own). Unset = 1.0.75's order.
   static const String keyColumnTabOrder = 'vesper_tab_order_column';
 
-  /// Settings > Appearance > Minimalist, and the settings it changed (as
+  /// Settings > Appearance > Menu & tabs > Minimalist, and the settings it changed (as
   /// they were), put back when it's turned off. Per viewer, like the Tabs
   /// switches above (2026-11-25).
   static const String keyMinimalist = 'vesper_minimalist';
@@ -650,12 +650,12 @@ class AppConstants {
   /// A-Z, instead of one block per playlist.
   static const String keyMixFavoritePlaylists = 'vesper_mix_favorite_playlists';
 
-  /// Settings > Appearance > Live TV > Mix playlists in groups (per viewer,
+  /// Settings > Appearance > Live TV > Groups and lists > Mix playlists in groups (per viewer,
   /// off): the TV tab's live groups as one list across playlists, ordered
   /// freely ([keyMixedGroupOrder]) instead of one run per playlist.
   static const String keyMixGroupPlaylists = 'vesper_mix_group_playlists';
 
-  /// Settings > Appearance > Live TV > Playlists menu with one playlist (per
+  /// Settings > Appearance > Live TV > Groups and lists > Playlists menu with one playlist (per
   /// viewer, off): the groups column's Playlists row, there with 2+ playlists
   /// anyway, to hide the only one's groups ([keyHiddenPlaylistGroups]).
   static const String keyPlaylistsMenuAlone = 'vesper_playlists_menu_alone';
@@ -1071,7 +1071,7 @@ class AppConstants {
   /// Home's mini player (top right), per viewer; null = on.
   static const String keyHomeMiniPlayer = 'vesper_home_mini_player';
   static const String keyKeepLiveOnPages = 'vesper_keep_live_on_pages';
-  // Settings > Appearance > Home > What's New on Home (per viewer, off).
+  // Settings > Appearance > Home > What's New > On Home (per viewer, off).
   static const String keyHomeWhatsNew = 'vesper_home_whats_new';
   static const String keyHomeContinueApart = 'vesper_home_continue_apart';
   // Search's Sort chip per category (view id -> SearchSort id); per viewer.
@@ -1142,7 +1142,7 @@ class AppConstants {
   static const String keyPaletteId = 'nox_palette_id';
   static const String keyRefinedFinish = 'vesper_refined_finish';
 
-  /// Settings > Appearance > Theme > Focus style (per viewer): 'standard' or
+  /// Settings > Appearance > Theme > More options > Focus style (per viewer): 'standard' or
   /// 'quiet' (`FocusLook`).
   static const String keyFocusStyle = 'vesper_focus_style';
   static const String keyViewerPalettesMigrated =
@@ -1288,7 +1288,7 @@ class AppConstants {
   static const String keyGuideFade = 'vesper_guide_fade';
   static const String keyGuideChannelNumbers = 'vesper_guide_channel_numbers';
 
-  /// Settings > Appearance > Live TV > Your provider's channel numbers (per
+  /// Settings > Appearance > Live TV > More for the guide > Your provider's channel numbers (per
   /// viewer, off): the provider's numbers in the guide + the number keys.
   static const String keyProviderChannelNumbers =
       'vesper_provider_channel_numbers';
@@ -1313,7 +1313,7 @@ class AppConstants {
   /// list (this device only, never transferred).
   static const String keyStreamingLogos = 'vesper_streaming_logos';
 
-  /// Settings > Appearance > Live TV > Channel name width (per viewer,
+  /// Settings > Appearance > Live TV > More for the guide > Channel name width (per viewer,
   /// 'normal' / 'wide' / 'wider'): the Timeline's channel column 1x / 1.3x /
   /// 1.6x so long names fit (Discord suggestion, owner's photo 2026-12-04).
   static const String keyGuideNameWidth = 'vesper_guide_name_width';
@@ -1322,16 +1322,16 @@ class AppConstants {
   /// channel rows in the TV home (per viewer, like the guide layout).
   static const String keyCompactUi = 'vesper_compact_ui';
 
-  /// Settings > Appearance > Interface size: compact / normal / large (per
+  /// Settings > Appearance > Size, language & clock > Interface size: compact / normal / large (per
   /// viewer). Supersedes [keyCompactUi], which still seeds it when unset.
   static const String keyUiSize = 'vesper_ui_size';
 
-  /// Settings > Appearance > Look > Main tabs (per viewer): 'column' (the
+  /// Settings > Appearance > Menu & tabs > Main tabs (per viewer): 'column' (the
   /// left column), 'pill' (a pill along the top) or 'pill_auto' (the pill
   /// slides away while the remote is below it).
   static const String keyMainTabs = 'vesper_main_tabs';
 
-  /// Settings > Appearance > Look > Page opening (per viewer, Android):
+  /// Settings > Appearance > Menu & tabs > Page opening (per viewer, Android):
   /// 'standard', 'short_fade' or 'instant' (`PageOpening`).
   static const String keyPageOpening = 'vesper_page_opening';
 
@@ -1343,7 +1343,7 @@ class AppConstants {
   /// 'profiles' (`SyncMapStart`).
   static const String keySyncMapStart = 'vesper_sync_map_start';
 
-  /// Settings > Appearance > Column lines (per viewer; owner, 2026-11-25:
+  /// Settings > Appearance > Theme > More options > Column lines (per viewer; owner, 2026-11-25:
   /// users want the lines between the TV home's columns in a colour, not
   /// background colours): '' = the theme's, 'accent' = the palette colour,
   /// 'white', or a `GroupColor` id.
@@ -1407,22 +1407,22 @@ class AppConstants {
   /// 'filament:' and its ground; Dunes off puts it back.
   static const String keyDunesBefore = 'vesper_dunes_before';
 
-  /// Settings > Appearance > Guide text (per viewer): the Timeline guide's
+  /// Settings > Appearance > Live TV > Guide text (per viewer): the Timeline guide's
   /// programme titles and channel names. '' = white, 'accent' = the
   /// palette colour, or a `GroupColor` id (`guideTextColorOf`).
   static const String keyGuideTextColor = 'vesper_guide_text_color';
 
-  /// Settings > Appearance > Guide font (per viewer, JSON): the size, the
+  /// Settings > Appearance > Live TV > Guide text (per viewer, JSON): the size, the
   /// typeface and bold of the guide's writing (`GuideFont`); absent = as it
   /// always was.
   static const String keyGuideFont = 'vesper_guide_font';
 
-  /// Settings > Appearance > Now playing tag (per viewer): the Timeline
+  /// Settings > Appearance > Live TV > More for the guide > Now playing tag (per viewer): the Timeline
   /// guide's NOW PLAYING tag. '' = the theme's colour, 'white', or a
   /// `GroupColor` id (`nowPlayingTagColorOf`).
   static const String keyNowPlayingTagColor = 'vesper_now_playing_tag_color';
 
-  /// Settings > Appearance > Look > Frosted tab bar (per viewer, off;
+  /// Settings > Appearance > Menu & tabs > More options > Frosted tab bar (per viewer, off;
   /// phones only: `FrostedTabBar`): the bottom tab pills are see-through
   /// frosted glass and the page scrolls on under them.
   static const String keyFrostedTabBar = 'vesper_frosted_tab_bar';
@@ -1438,7 +1438,7 @@ class AppConstants {
   /// Movies / TV Shows rows as 16:9 cards (backdrops), device-only look.
   static const String keyWideCards = 'vesper_wide_cards';
 
-  /// Settings > Appearance > Look > Posters > Make it your own (per viewer,
+  /// Settings > Appearance > Movies & TV Shows > Posters > Make it your own (per viewer,
   /// JSON: `PosterLook.encode`).
   static const String keyPosterLook = 'vesper_poster_look';
 

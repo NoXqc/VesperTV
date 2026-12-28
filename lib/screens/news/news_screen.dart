@@ -50,7 +50,7 @@ String newsAge(DateTime? at, {DateTime? now}) {
       '${l.day.toString().padLeft(2, '0')}';
 }
 
-/// The News tab (Settings > Appearance > Tabs > News, owner 2026-12-15):
+/// The News tab (Settings > Appearance > Menu & tabs > Which tabs show > News, owner 2026-12-15):
 /// outlet chips, topic chips, the stories on the left, the one the remote is
 /// on big on the right. OK = the story page (summary, a code to read it on
 /// the phone, Watch live); hold OK = hide its outlet. Up / Down walk the

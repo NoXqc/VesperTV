@@ -2038,7 +2038,7 @@ class StorageService {
   Future<void> setSportsAddonGames(bool value) =>
       _prefs.setBool(_vk('vesper_sports_addon_games'), value);
 
-  /// Settings > Appearance > Live TV > Search in hidden groups (owner,
+  /// Settings > Appearance > Live TV > Groups and lists > Search in hidden groups (owner,
   /// 2026-12-17): Search also finds the channels, movies and shows of the
   /// groups the viewer hid (`PlaylistManager.searchesHiddenGroups`; never on
   /// a kids profile, never a PIN-locked group). Per viewer, off.
@@ -2137,7 +2137,7 @@ class StorageService {
   Future<void> setHubIptvSources(bool value) =>
       _prefs.setBool(_vk('vesper_hub_iptv_sources'), value);
 
-  /// Settings > Appearance > Movies & TV Shows > What's New: the Media Hub's
+  /// Settings > Appearance > Movies & TV Shows > What's New > Row in the Media Hub: the Media Hub's
   /// What's New row + slideshow (per viewer, on). Its own switch since
   /// 2026-12-02: it was tied to Show Cinemeta catalog, so viewers who hid
   /// Cinemeta's rows (AIOMetadata / AIOStreams catalogs) lost it too.

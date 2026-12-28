@@ -1100,7 +1100,6 @@ const Map<String, String> kUk = {
       "Відтворює останній канал у малому попередньому перегляді разом зі списком каналів.",
   "Both off: nothing plays at startup (a \"Hold > to resume\" reminder instead).":
       "Обидва вимкнено: під час запуску нічого не грає (натомість нагадування «Утримуйте >, щоб продовжити»).",
-  "Tabs": "Вкладки",
   "Hide Movies and TV Shows": "Приховати фільми та серіали",
   "Removes both tabs and their search results, e.g. if you watch movies and shows elsewhere.":
       "Прибирає обидві вкладки та їхні результати пошуку, напр. якщо ви дивитеся фільми й серіали деінде.",
@@ -3313,7 +3312,6 @@ const Map<String, String> kUk = {
   "Look": "Оформлення",
   "The colour of the focus outline, the selected tab and badges. Each profile has its own.":
       "Колір рамки фокуса, вибраної вкладки та позначок. У кожного профілю свій.",
-  "Language and clock": "Мова та годинник",
   "A picture of your own behind Home and Settings, just for this profile.":
       "Власне зображення за головною та налаштуваннями, лише для цього профілю.",
   "Profiles row on Home": "Рядок профілів на головній",
@@ -4434,8 +4432,6 @@ const Map<String, String> kUk = {
       "Новий сезон {n}",
   "More info":
       "Докладніше",
-  "What's New on Home":
-      "«Що нового» на Головній",
   "A slideshow of new movies and shows":
       "Слайд-шоу нових фільмів і серіалів",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
@@ -4602,8 +4598,6 @@ const Map<String, String> kUk = {
   "Settings & Sources": "Налаштування та джерела",
   "How the Media Hub looks and plays.":
       "Який вигляд має Media Hub і як він відтворює.",
-  "What's New slideshow":
-      "Слайд-шоу «Що нового»",
   "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
       "Слайд-шоу нових фільмів і серіалів угорі «Фільмів» і «Серіалів» у Media Hub. Вимкнено: вони відкриваються на своїх рядах. На телефонах також те, що вгорі вкладок «Фільми» і «Серіали».",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
@@ -4648,8 +4642,8 @@ const Map<String, String> kUk = {
       "Цей комп'ютер приймає лише SMB 3, який VesperTV поки не може використовувати на цьому пристрої",
   "Saved. Its videos show in Recordings.":
       "Збережено. Його відео показано в Записах.",
-  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
-      "Дивіться те, що інший пристрій VesperTV (приставка Android) записує або завантажує до спільної папки на комп'ютері чи NAS. Використовуйте ту саму папку, ім'я користувача й пароль, що й на тому пристрої.",
+  "Watch what another VesperTV device records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Дивіться те, що інший пристрій VesperTV записує або завантажує до спільної папки на комп'ютері чи NAS. Використовуйте ту саму папку, ім'я користувача й пароль, що й на тому пристрої.",
   "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
       "Ім'я користувача й пароль залишаються на цьому пристрої. Відео показано в Записах > У мережевій папці.",
   "Folder inside it":
@@ -5745,8 +5739,6 @@ const Map<String, String> kUk = {
   "{name} is helping you · Stop it in Settings > Help": "{name} допомагає вам · Зупиніть у Налаштування > Допомога",
   // Settings > Appearance > Theme > OLED black (2026-12-09).
   "OLED black": "Чорний OLED",
-  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
-      "Чисто чорне тло, без рамок за рядками: лише значок і текст, доки пульт не опиниться на рядку. Лише для цього профілю.",
   // Sports Trak: open on All leagues instead of the favourite league.
   "Open on my favourite league": "Відкривати на моїй улюбленій лізі",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
@@ -6008,8 +6000,8 @@ const Map<String, String> kUk = {
       "Телегід і ваші плейлисти оновлюються вночі, готові, коли ви відкриєте застосунок.",
   "Your own media server: Jellyfin, Emby, Plex or Silo.":
       "Ваш власний медіасервер: Jellyfin, Emby, Plex або Silo.",
-  "A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
-      "Сервер V-Musik: приставка Android або комп'ютер із VesperTV ділиться своїм V-Musik. Додайте його адресу як сервер Jellyfin.",
+  "A V-Musik server: a box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
+      "Сервер V-Musik: приставка або комп'ютер із VesperTV ділиться своїм V-Musik. Додайте його адресу як сервер Jellyfin.",
   "Trakt or Simkl: your watch list and what you watched, as rows.":
       "Trakt або Simkl: ваш список для перегляду й те, що ви дивилися, рядками.",
   "Media Hub plays films and shows from sources you add yourself. VesperTV comes with no content of its own. You can add them now or later in Settings > Media Hub sources.":
@@ -6233,8 +6225,6 @@ const Map<String, String> kUk = {
       "Літери, цифри та символи. Fire TV не дає застосункам голосового введення: для мікрофона пульта залиште клавіатуру телевізора",
   // Frost theme (2026-12-14).
   "Frost theme": "Тема «Іній»",
-  "Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.":
-      "Панелі з матового скла на м’якому сяйві в кольорах вашої теми або на шпалерах головної. Лише для цього профілю.",
   "Remote: {phone}":
       "Пульт: {phone}",
   "Allow {phone} to control VesperTV on this TV?":
@@ -7215,14 +7205,8 @@ const Map<String, String> kUk = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Нитка розжарення",
-  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Тонкі лінії та великі літери замість рамок, на чорному або дуже темному червоному, зеленому чи синьому. Коли пульт відпочиває, іскра біжить лініями до вибраного. Для телевізорів і комп’ютерів. Вимикає інші вигляди. Лише для цього профілю.",
   "Dunes":
       "Дюни",
-  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Пустеля вночі: вибраний елемент — смуга хвилястого піску, а коли пульт відпочиває, вітер здуває її край. Виберіть колір піску. Для телевізорів і комп’ютерів. Вимикає інші вигляди. Лише для цього профілю.",
-  "Dunes off":
-      "Вимкнено",
   "Night, tan sand":
       "Ніч, світлий пісок",
   "Night, blue sand":
@@ -7231,8 +7215,6 @@ const Map<String, String> kUk = {
       "Ніч, білий пісок",
   "Black sun, white sand":
       "Чорне сонце, білий пісок",
-  "Filament off":
-      "Вимкнено",
   "Oxblood (very dark red)":
       "Бордо (дуже темний червоний)",
   "Forest (very dark green)":
@@ -7249,14 +7231,10 @@ const Map<String, String> kUk = {
       "Номери поруч із групами в темі «Нитка розжарення». Вимкнено: лише назви. Лише для цього профілю.",
   // Settings > Appearance > Theme > Vesper theme (2026-12-23; its blue was
   // "Deep blue").
-  "Vesper theme off":
-      "Вимкнено",
   "Vesper theme":
       "Тема Vesper",
   "Deep blue":
       "Глибокий синій",
-  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.":
-      "Початковий вигляд під нічним небом із золотими зірками та час від часу падаючою зіркою: чистий чорний, дуже темний червоний, дуже темний зелений або глибокий синій. Вимикає інші вигляди. Лише для цього профілю.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "ESPN відхилив і помічника VPN: у застосунку VPN виключіть VesperTV VPN helper з VPN (розділене тунелювання).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
@@ -8016,6 +7994,36 @@ const Map<String, String> kUk = {
       "Цієї назви більше немає у ваших плейлистах.",
   "Hold OK: Expand catalog":
       "Утримувати OK: розгорнути каталог",
+  // Settings > Appearance in six places (2026-12-28).
+  'A plain dark colour. Its thin lines and big type are for TVs and computers.': "Простий темний колір. Тонкі лінії та великі літери — для телевізорів і комп'ютерів.",
+  "This kind of device can't be controlled from here.": "Пристроєм цього типу не можна керувати звідси.",
+  "It needs this version of VesperTV there.": "Там потрібна ця версія VesperTV.",
+  "{device} can't be controlled from here, or needs this version of VesperTV.": "Пристроєм {device} не можна керувати звідси, або йому потрібна ця версія VesperTV.",
+  'What would you like to change?': "Що ви хочете змінити?",
+  'Menu & tabs': "Меню та вкладки",
+  'Size, language & clock': "Розмір, мова та годинник",
+  'More options': "Більше параметрів",
+  'More for the guide': "Більше для телегіда",
+  'Groups and lists': "Групи та списки",
+  'Which tabs show': "Які вкладки показувати",
+  'Which tabs show, and where they sit.': "Які вкладки видно та де вони розташовані.",
+  'Turn each tab on or off.': "Увімкніть або вимкніть кожну вкладку.",
+  'Standard dark': "Стандартна темна",
+  'Shade': "Відтінок",
+  'How VesperTV looks. Just for this profile.': "Вигляд VesperTV. Лише для цього профілю.",
+  'Soft dark boxes behind the lists.': "М'які темні рамки за списками.",
+  'Pure black: no boxes, just the icon and the text.': "Чистий чорний: без рамок, лише значок і текст.",
+  "The theme's own colour. Just for this profile.": "Власний колір теми. Лише для цього профілю.",
+  'Your wallpaper, and what Home shows.': "Ваші шпалери та те, що показує Головна.",
+  'Wallpaper and rows': "Шпалери та ряди",
+  'The guide, its channels and your groups.': "Телегід, його канали та ваші групи.",
+  'How the movie and show pages look.': "Вигляд сторінок фільмів і серіалів.",
+  'Reading size, language, times and the screen saver.': "Розмір тексту, мова, час і екранна заставка.",
+  'Every place new movies and shows can appear.': "Усі місця, де можуть з'являтися нові фільми та серіали.",
+  'In Movies and TV Shows': "У Фільмах і Серіалах",
+  'Row in the Media Hub': "Ряд у Media Hub",
+  'Slideshow in the Media Hub': "Слайд-шоу в Media Hub",
+  '{count} of {total}': "{count} із {total}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
