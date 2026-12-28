@@ -3476,106 +3476,80 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
                 _enterContent(service, rows),
           },
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                HubSliceMetrics.side - 12, 22, HubSliceMetrics.side - 12, 10),
-            child: _barFit([
-              if (needsBackArrow)
-                ExcludeFocus(
-                  child: IconButton(
-                    tooltip: tr('Back'),
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
+          child: HubBarFrame(left: [
+            if (needsBackArrow)
+              ExcludeFocus(
+                child: IconButton(
+                  tooltip: tr('Back'),
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => Navigator.of(context).maybePop(),
                 ),
+              ),
+            HubBarItem(
+                onPicture: _newPage || _full,
+                focusNode: _firstRailNode,
+                label: tr('Movies'),
+                active: _page == _HubPage.titles &&
+                    _type == ArchiveType.movie,
+                onTap: () => _setType(ArchiveType.movie)),
+            HubBarItem(
+                onPicture: _newPage || _full,
+                focusNode: _railShowsNode,
+                label: tr('TV Shows'),
+                active: _page == _HubPage.titles &&
+                    _type == ArchiveType.series,
+                onTap: () => _setType(ArchiveType.series)),
+            if (nodes.contains(_tilesNode))
               HubBarItem(
                   onPicture: _newPage || _full,
-                  focusNode: _firstRailNode,
-                  label: tr('Movies'),
-                  active: _page == _HubPage.titles &&
-                      _type == ArchiveType.movie,
-                  onTap: () => _setType(ArchiveType.movie)),
+                  focusNode: _tilesNode,
+                  label: tr('Collections'),
+                  active: _tilesPage,
+                  onTap: _openCollections),
+            if (nodes.contains(_barNewNode))
               HubBarItem(
                   onPicture: _newPage || _full,
-                  focusNode: _railShowsNode,
-                  label: tr('TV Shows'),
-                  active: _page == _HubPage.titles &&
-                      _type == ArchiveType.series,
-                  onTap: () => _setType(ArchiveType.series)),
-              if (nodes.contains(_tilesNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _tilesNode,
-                    label: tr('Collections'),
-                    active: _tilesPage,
-                    onTap: _openCollections),
-              if (nodes.contains(_barNewNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _barNewNode,
-                    label: tr("What's New"),
-                    active: _newPage,
-                    onTap: _openNewPage),
+                  focusNode: _barNewNode,
+                  label: tr("What's New"),
+                  active: _newPage,
+                  onTap: _openNewPage),
+            HubBarItem(
+                onPicture: _newPage || _full,
+                focusNode: _railWatchListNode,
+                label: tr('Watch list'),
+                onTap: _openWatchList),
+          ], right: [
+            if (nodes.contains(_railSearchNode))
               HubBarItem(
                   onPicture: _newPage || _full,
-                  focusNode: _railWatchListNode,
-                  label: tr('Watch list'),
-                  onTap: _openWatchList),
-            ], [
-              if (nodes.contains(_railSearchNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _railSearchNode,
-                    icon: Icons.search,
-                    label: tr('Search'),
-                    onTap: _openSearch),
-              if (nodes.contains(_barGenreNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _barGenreNode,
-                    label: genre == null ? tr('Genres') : _genreName(genre),
-                    lit: genre != null,
-                    onTap: () => _pickGenre(service)),
-              if (nodes.contains(_barCatalogsNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _barCatalogsNode,
-                    label: tr('Catalogs'),
-                    onTap: () => _pickMoreCatalog(service)),
+                  focusNode: _railSearchNode,
+                  icon: Icons.search,
+                  label: tr('Search'),
+                  onTap: _openSearch),
+            if (nodes.contains(_barGenreNode))
               HubBarItem(
                   onPicture: _newPage || _full,
-                  focusNode: _barMoreNode,
-                  label: tr('More'),
-                  lit: _page == _HubPage.titles && service.newest(_type),
-                  onTap: () => _openSliceMore(service, rows)),
-            ]),
-          ),
+                  focusNode: _barGenreNode,
+                  label: genre == null ? tr('Genres') : _genreName(genre),
+                  lit: genre != null,
+                  onTap: () => _pickGenre(service)),
+            if (nodes.contains(_barCatalogsNode))
+              HubBarItem(
+                  onPicture: _newPage || _full,
+                  focusNode: _barCatalogsNode,
+                  label: tr('Catalogs'),
+                  onTap: () => _pickMoreCatalog(service)),
+            HubBarItem(
+                onPicture: _newPage || _full,
+                focusNode: _barMoreNode,
+                label: tr('More'),
+                lit: _page == _HubPage.titles && service.newest(_type),
+                onTap: () => _openSliceMore(service, rows)),
+          ]),
         ),
       ),
     );
   }
-
-  /// The bar's two ends, on one line whatever the language: all of it a
-  /// little smaller when it would run past the edge (Greek).
-  static Widget _barFit(List<Widget> left, List<Widget> right) => SizedBox(
-        height: 34,
-        width: double.infinity,
-        child: LayoutBuilder(
-          builder: (_, box) => FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: box.maxWidth),
-              child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(mainAxisSize: MainAxisSize.min, children: left),
-                    Row(mainAxisSize: MainAxisSize.min, children: right),
-                  ]),
-            ),
-          ),
-        ),
-      );
 
   /// Everything the bar has no room for.
   Future<void> _openSliceMore(

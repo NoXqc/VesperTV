@@ -53,7 +53,11 @@ class HubSpotlight extends StatefulWidget {
     this.trailerFor,
     this.touch,
     this.page = false,
+    this.badge,
   });
+
+  /// What the slides are; null = What's New.
+  final String? badge;
 
   /// The titles ([ArchiveService.whatsNewSlides]); the first [maxSlides] are
   /// shown.
@@ -452,6 +456,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
                     ? _Dots(count: slides.length, index: _index)
                     : null,
                 finding: finding,
+                badge: widget.badge,
                 video: trailer == null
                     ? null
                     : CardTrailer(
@@ -839,7 +844,10 @@ class _Slide extends StatelessWidget {
     this.dots,
     this.video,
     this.finding = false,
+    this.badge,
   });
+
+  final String? badge;
 
   final ArchiveMeta meta;
   final double scale;
@@ -896,7 +904,7 @@ class _Slide extends StatelessWidget {
             left: 28 * scale,
             top: 18 * scale,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              _Badge(label: tr("What's New"), scale: scale),
+              _Badge(label: badge ?? tr("What's New"), scale: scale),
               if (finding) ...[
                 SizedBox(width: 10 * scale),
                 SizedBox(
@@ -947,7 +955,13 @@ class _Slide extends StatelessWidget {
             ),
           ),
           if (dots case final dots?)
-            Positioned(right: 24 * scale, bottom: 26 * scale, child: dots),
+            // A phone's three buttons fill the slide's width: the dots were
+            // over the last one.
+            Positioned(
+                right: 24 * scale,
+                top: compact ? 26 * scale : null,
+                bottom: compact ? null : 26 * scale,
+                child: dots),
         ],
       );
     });

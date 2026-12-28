@@ -15,6 +15,7 @@ import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/guide_font.dart';
 import '../utils/hub_look.dart';
+import '../utils/on_demand_look.dart';
 import '../utils/looks.dart';
 import '../utils/page_opening.dart';
 import '../utils/poster_look.dart';
@@ -657,6 +658,16 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
+  /// How Movies / TV Shows are drawn on a TV, computer or tablet (owner,
+  /// 2026-12-27). Per viewer.
+  OnDemandLook get onDemandLook =>
+      OnDemandLook.decode(_storage.getOnDemandLook());
+
+  void setOnDemandLook(OnDemandLook value) {
+    _storage.setOnDemandLook(value.name);
+    notifyListeners();
+  }
+
   /// How the full-screen player sizes the picture (the options row's
   /// cycling button; device-only).
   late VideoFit videoFit;
@@ -673,6 +684,10 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// `PlaylistManager.mixGroupPlaylists`. Read from storage each time: the
   /// playlist editor's All playlists turns it on too.
   bool get mixGroupPlaylists => _storage.getMixGroupPlaylists();
+
+  /// Settings > Appearance > Live TV > Playlists menu with one playlist (per
+  /// viewer, off).
+  bool get playlistsMenuAlone => _storage.getPlaylistsMenuAlone();
 
   /// Settings > Interface > Tabs > Show group counts: how many channels,
   /// movies or shows each group holds, beside its name (off by default).
@@ -1772,6 +1787,11 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
 
   void setMixGroupPlaylists(bool value) {
     _storage.setMixGroupPlaylists(value);
+    notifyListeners();
+  }
+
+  void setPlaylistsMenuAlone(bool value) {
+    _storage.setPlaylistsMenuAlone(value);
     notifyListeners();
   }
 

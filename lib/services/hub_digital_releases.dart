@@ -59,6 +59,10 @@ class HubReleaseNote {
 class HubDigitalReleases {
   HubDigitalReleases({http.Client? client}) : _client = client ?? http.Client();
 
+  /// The app's own: the Media Hub's What's New and On Demand's New releases
+  /// (`OnDemandLists`) ask once a day between them.
+  static final shared = HubDigitalReleases();
+
   final http.Client _client;
 
   /// The rows' source: never saved, never in the Media Hub sources list.

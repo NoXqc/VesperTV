@@ -42,6 +42,7 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keyMyVodGroups,
     AppConstants.keyArchiveSourcePrefs,
     AppConstants.keyMixGroupPlaylists,
+    AppConstants.keyPlaylistsMenuAlone,
     AppConstants.keyMixedGroupOrder
   },
   ProfileCopy.home: {

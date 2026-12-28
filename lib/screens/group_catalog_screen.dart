@@ -67,6 +67,8 @@ class GroupCatalogScreen extends StatefulWidget {
   /// tab's row lists them, instead of one category from the catalog database.
   /// Each title opens through its own playlist ([MovieDetailScreen] /
   /// [SeriesDetailScreen] read it off the item), so no playlist id is needed.
+  /// Also any other row whose titles are at hand (Movies / TV Shows like the
+  /// Media Hub: Newest, Trending now, a genre).
   const GroupCatalogScreen.favourites({
     super.key,
     required this.title,

@@ -789,6 +789,8 @@ const Map<String, String> kPl = {
   "Hidden here · {n} groups": "Ukryte tutaj · grupy: {n}",
   "At least one playlist stays shown.":
       "Co najmniej jedna playlista pozostaje widoczna.",
+  "Playlists menu with one playlist": "Menu Playlisty przy jednej playliście",
+  "The TV tab's Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.": "Menu Playlisty na karcie TV także przy jednej playliście. W nim Prawo na playliście ukrywa wszystkie jej grupy; jej kanały zostają w Ulubionych i w Wyszukiwaniu. Każdy profil ma własne ustawienie.",
   "{name} hidden in {tab}": "{name} ukryta w {tab}",
   "{name} shown in {tab}": "{name} widoczna w {tab}",
   "Playlists": "Playlisty",
@@ -4617,8 +4619,8 @@ const Map<String, String> kPl = {
       "Jak wygląda i odtwarza Media Hub.",
   "What's New slideshow":
       "Pokaz Nowości",
-  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
-      "Pokaz slajdów z nowymi filmami i serialami na górze Filmów i Seriali w Media Hub. Wyłączony: otwierają się na swoich rzędach.",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
+      "Pokaz slajdów z nowymi filmami i serialami na górze Filmów i Seriali w Media Hub. Wyłączony: otwierają się na swoich rzędach. Na telefonach także ten na górze kart Filmy i Seriale.",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Nie udało się połączyć z Twoim serwerem Tuliprox ({host}). Sprawdź połączenie tego urządzenia z internetem i spróbuj ponownie.",
@@ -7996,6 +7998,27 @@ const Map<String, String> kPl = {
       "{count} w kanale {channel}. Podczas oglądania wybierz główne w Źródłach.",
   "Which one stays in the list?":
       "Który zostaje na liście?",
+  // Movies / TV Shows like the Media Hub (2026-12-27).
+  "Movies & TV Shows look":
+      "Wygląd Filmów i Seriali",
+  "Categories: the groups your provider made. Full picture and Slices: a page like the Media Hub, with rows such as Newest, Trending now, Popular, New releases, one per genre and All, holding only titles your playlists have. Your categories stay one press away. Phones: big pictures on top, then posters. Just for this profile.":
+      "Kategorie: grupy od dostawcy. Pełny obraz i Paski: strona jak Media Hub, z rzędami takimi jak Najnowsze, Teraz na topie, Popularne, Nowe premiery, po jednym na gatunek i Wszystko, tylko z tytułami, które są na twoich playlistach. Kategorie są nadal o jedno naciśnięcie. Telefony: duże obrazy u góry, potem plakaty. Tylko dla tego profilu.",
+  "Categories":
+      "Kategorie",
+  "Trending now":
+      "Teraz na topie",
+  "New releases":
+      "Nowe premiery",
+  "All categories":
+      "Wszystkie kategorie",
+  "Looking for titles in your playlists…":
+      "Szukanie tytułów na twoich playlistach…",
+  "No titles here yet.":
+      "Nie ma tu jeszcze tytułów.",
+  "This title is no longer in your playlists.":
+      "Tego tytułu nie ma już na twoich playlistach.",
+  "Hold OK: Expand catalog":
+      "Przytrzymaj OK: rozwiń katalog",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -8187,4 +8210,5 @@ const Map<String, String> kPlStreams = {
       "V-Musik to karta z muzyką. Połącz swoje konto YouTube Music, by przenieść szybkie wybory, playlisty, polubione utwory i bibliotekę, albo zaimportuj swoje playlisty ze Spotify. Obie rzeczy są opcjonalne i zostają w ustawieniach V-Musik.",
   "Connect YouTube Music":
       "Połącz YouTube Music",
+
 };

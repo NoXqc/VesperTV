@@ -2,6 +2,7 @@ import 'guide_font_screen.dart';
 import 'poster_look_screen.dart';
 import 'theme_light_screen.dart';
 import '../../utils/hub_look.dart';
+import '../../utils/on_demand_look.dart';
 import '../../utils/page_opening.dart';
 import '../../utils/phone_layout.dart';
 import 'dart:async';
@@ -1550,6 +1551,14 @@ class SettingsCatalog {
                   'The TV tab\'s groups from every playlist in one list you can order freely (Move Up / Down, Sort groups), instead of one block per playlist. Each profile has its own.'),
               value: prefs.mixGroupPlaylists,
               onChanged: prefs.setMixGroupPlaylists),
+          SettingsToggle(
+              id: 'playlists_menu_alone',
+              icon: Icons.playlist_play,
+              title: tr('Playlists menu with one playlist'),
+              help: tr(
+                  'The TV tab\'s Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.'),
+              value: prefs.playlistsMenuAlone,
+              onChanged: prefs.setPlaylistsMenuAlone),
         ]),
         SettingsSection(title: tr('Movies & TV Shows'), [
           if (archive != null)
@@ -1579,12 +1588,34 @@ class SettingsCatalog {
               ],
               selected: prefs.hubLook.name,
               onPick: (v) => prefs.setHubLook(HubLook.decode(v))),
+          SettingsChoice(
+              id: 'on_demand_look',
+              icon: Icons.movie_filter_outlined,
+              title: tr('Movies & TV Shows look'),
+              help: tr(
+                  'Categories: the groups your provider made. Full picture and Slices: a page like the Media Hub, with rows such as Newest, Trending now, Popular, New releases, one per genre and All, holding only titles your playlists have. Your categories stay one press away. Phones: big pictures on top, then posters. Just for this profile.'),
+              options: [
+                SettingsOption('categories', tr('Categories')),
+                SettingsOption('full', tr('Full picture')),
+                SettingsOption('slices', tr('Slices')),
+              ],
+              selected: prefs.onDemandLook.name,
+              onPick: (v) {
+                final look = OnDemandLook.decode(v);
+                prefs.setOnDemandLook(look);
+                // The page's rows start now: the first read takes 10-15 s
+                // (owner, 2026-12-27) and is over by the time it's opened.
+                if (look != OnDemandLook.categories) {
+                  unawaited(
+                      context.read<PlaylistManager>().refreshOnDemandLists());
+                }
+              }),
           SettingsToggle(
               id: 'hub_whats_new',
               icon: Icons.new_releases_outlined,
               title: tr("What's New slideshow"),
               help: tr(
-                  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows."),
+                  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs."),
               value: prefs.hubWhatsNew,
               onChanged: prefs.setHubWhatsNew),
           SettingsToggle(

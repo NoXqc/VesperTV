@@ -159,7 +159,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
       HubDigitalReleases? digital,
       HubDirectCatalogs? directCatalogs})
       : _api = api ?? ArchiveApiService(diagnostics: debugPrint),
-        _digital = digital ?? HubDigitalReleases(),
+        _digital = digital ?? HubDigitalReleases.shared,
         _directCatalogs = directCatalogs ?? HubDirectCatalogs(),
         _cache = cache ?? ArchiveCache(),
         _servers = servers ?? MediaServerApi(),

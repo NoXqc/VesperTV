@@ -806,6 +806,8 @@ const Map<String, String> kEl = {
   "Hide": "Απόκρυψη",
   "Hidden here · {n} groups": "Κρυμμένες εδώ · {n} ομάδες",
   "At least one playlist stays shown.": "Τουλάχιστον μία λίστα μένει ορατή.",
+  "Playlists menu with one playlist": "Μενού Λίστες με μία μόνο λίστα",
+  "The TV tab's Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.": "Το μενού Λίστες της καρτέλας TV, και με μία μόνο λίστα. Εκεί, το Δεξιά πάνω στη λίστα κρύβει όλες τις ομάδες της· τα κανάλια της μένουν στα Αγαπημένα και στην Αναζήτηση. Κάθε προφίλ έχει τη δική του ρύθμιση.",
   "{name} hidden in {tab}": "Η {name} κρύφτηκε στο {tab}",
   "{name} shown in {tab}": "Η {name} εμφανίζεται στο {tab}",
   "Playlists": "Λίστες",
@@ -4746,8 +4748,8 @@ const Map<String, String> kEl = {
       "Πώς δείχνει και παίζει το Media Hub.",
   "What's New slideshow":
       "Παρουσίαση «Τι νέο υπάρχει»",
-  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
-      "Η παρουσίαση με νέες ταινίες και σειρές στην κορυφή των Ταινιών και Σειρών στο Media Hub. Ανενεργή: ανοίγουν στις γραμμές τους.",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
+      "Η παρουσίαση με νέες ταινίες και σειρές στην κορυφή των Ταινιών και Σειρών στο Media Hub. Ανενεργή: ανοίγουν στις γραμμές τους. Στα τηλέφωνα, και αυτή στην κορυφή των καρτελών Ταινίες και Σειρές.",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Δεν ήταν δυνατή η σύνδεση με τον διακομιστή Tuliprox σας ({host}). Ελέγξτε τη σύνδεση στο διαδίκτυο αυτής της συσκευής και δοκιμάστε ξανά.",
@@ -8108,6 +8110,27 @@ const Map<String, String> kEl = {
       "{count} στο {channel}. Επιλέξτε την κύρια στις Πηγές ενώ το παρακολουθείτε.",
   "Which one stays in the list?":
       "Ποιο μένει στη λίστα;",
+  // Movies / TV Shows like the Media Hub (2026-12-27).
+  "Movies & TV Shows look":
+      "Εμφάνιση Ταινιών και Σειρών",
+  "Categories: the groups your provider made. Full picture and Slices: a page like the Media Hub, with rows such as Newest, Trending now, Popular, New releases, one per genre and All, holding only titles your playlists have. Your categories stay one press away. Phones: big pictures on top, then posters. Just for this profile.":
+      "Κατηγορίες: οι ομάδες του παρόχου σας. Πλήρης εικόνα και Λωρίδες: μια σελίδα όπως το Media Hub, με σειρές όπως Νέες κυκλοφορίες, Τάσεις τώρα, Δημοφιλή, Πρόσφατες κυκλοφορίες, μία ανά είδος και Όλα, μόνο με τίτλους που έχουν οι λίστες σας. Οι κατηγορίες σας μένουν ένα πάτημα μακριά. Τηλέφωνα: μεγάλες εικόνες επάνω, μετά αφίσες. Μόνο για αυτό το προφίλ.",
+  "Categories":
+      "Κατηγορίες",
+  "Trending now":
+      "Τάσεις τώρα",
+  "New releases":
+      "Πρόσφατες κυκλοφορίες",
+  "All categories":
+      "Όλες οι κατηγορίες",
+  "Looking for titles in your playlists…":
+      "Αναζήτηση τίτλων στις λίστες σας…",
+  "No titles here yet.":
+      "Δεν υπάρχουν ακόμη τίτλοι εδώ.",
+  "This title is no longer in your playlists.":
+      "Αυτός ο τίτλος δεν υπάρχει πια στις λίστες σας.",
+  "Hold OK: Expand catalog":
+      "Κράτημα OK: επέκταση καταλόγου",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -8299,4 +8322,5 @@ const Map<String, String> kElStreams = {
       "Το V-Musik είναι η καρτέλα μουσικής. Συνδέστε τον λογαριασμό σας στο YouTube Music για να φέρετε τις γρήγορες επιλογές, τις λίστες, τα αγαπημένα και τη βιβλιοθήκη σας, ή εισαγάγετε τις λίστες σας από το Spotify. Και τα δύο είναι προαιρετικά και μένουν στις ρυθμίσεις του V-Musik.",
   "Connect YouTube Music":
       "Σύνδεση YouTube Music",
+
 };

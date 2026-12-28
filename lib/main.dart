@@ -58,6 +58,8 @@ import 'screens/settings/add_playlist_screen.dart';
 import 'screens/tv_home_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/archive_screen.dart';
+import 'models/archive_models.dart' show ArchiveType;
+import 'screens/on_demand_screen.dart';
 import 'screens/sports_screen.dart';
 import 'screens/welcome_add_playlist_screen.dart';
 import 'screens/walkthrough/first_time_screen.dart';
@@ -155,6 +157,7 @@ import 'services/viewer_profile_service.dart';
 import 'models/cyberpunk_palette.dart';
 import 'utils/app_store.dart';
 import 'utils/constants.dart';
+import 'utils/on_demand_look.dart';
 import 'utils/page_opening.dart';
 import 'utils/startup_routes.dart';
 import 'utils/route_observer.dart';
@@ -2794,6 +2797,12 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         await StartupQuiet.after(const Duration(seconds: 14));
         await StartupJobs.run(
             'liveRefresh', _playlistManager.startEventChannelRefresh);
+        // Movies / TV Shows drawn like the Media Hub: their rows from the
+        // public lists, ready before the page is opened.
+        if (_preferences.onDemandLook != OnDemandLook.categories) {
+          await StartupJobs.run(
+              'onDemandLists', _playlistManager.refreshOnDemandLists);
+        }
       }());
     } catch (e) {
       // Surfaces any unexpected startup failure as a retryable screen
@@ -3451,6 +3460,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               'home': (_) => const HomeScreen(),
               'hub': (_) => const ArchiveScreen(),
               'sports': (_) => const SportsScreen(),
+              // Open on Movies / TV Shows drawn like the Media Hub.
+              if (_onDemandPageAtStart(context, prefs)) ...{
+                'movies': (_) => const OnDemandScreen(
+                    type: ArchiveType.movie,
+                    onCategories: TvHomeScreen.openCategories),
+                'series': (_) => const OnDemandScreen(
+                    type: ArchiveType.series,
+                    onCategories: TvHomeScreen.openCategories),
+              },
               // Startup > Open on: V-Musik (owner, 2026-12-05).
               // Apple: from Media Hub's V-Musik server.
               if ((!kAppStoreBinary && MusicPlayer.supported) ||
@@ -3553,6 +3571,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   static final _appThemes = <(CyberpunkPalette, bool, PageOpening), ThemeData>{};
 
   /// Same rule as TvHomeScreen's one-column phone layout (`_compact`).
+  bool _onDemandPageAtStart(BuildContext context, AppPreferences prefs) =>
+      OnDemandScreen.wantedIn(MediaQueryData.fromView(View.of(context)).size,
+          prefs, _playlistManager);
+
   static bool _isPortraitPhone(BuildContext context) {
     final size = MediaQueryData.fromView(View.of(context)).size;
     return PhoneLayout.portrait(size);
@@ -3590,9 +3612,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         if (prefs.sportsMode) {
           return SportsScreen(key: key, home: true);
         }
+        // The page over the home, like Media Hub at the start.
+        final onDemandPage = (section == 'movies' || section == 'series') &&
+            _onDemandPageAtStart(context, prefs);
         return TvHomeScreen(
           key: key,
           initialTab: switch (section) {
+            _ when onDemandPage => 'TV',
             'home' when prefs.hideLiveTv || _startupRoutes.homeInRoot => 'Home',
             'movies' => 'Movies',
             'series' => 'TV Shows',
@@ -3602,7 +3628,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           startupBrowseCovered: (section == 'home' &&
                   !prefs.hideLiveTv &&
                   !_startupRoutes.homeInRoot) ||
-              section == 'hub',
+              section == 'hub' ||
+              onDemandPage,
         );
       },
     );

@@ -655,6 +655,11 @@ class AppConstants {
   /// freely ([keyMixedGroupOrder]) instead of one run per playlist.
   static const String keyMixGroupPlaylists = 'vesper_mix_group_playlists';
 
+  /// Settings > Appearance > Live TV > Playlists menu with one playlist (per
+  /// viewer, off): the groups column's Playlists row, there with 2+ playlists
+  /// anyway, to hide the only one's groups ([keyHiddenPlaylistGroups]).
+  static const String keyPlaylistsMenuAlone = 'vesper_playlists_menu_alone';
+
   /// That mixed order (per viewer, synced): `<playlistId>::<group title>`
   /// entries; groups not in it follow in their playlist's place.
   static const String keyMixedGroupOrder = 'vesper_mixed_group_order';
@@ -1087,6 +1092,10 @@ class AppConstants {
   /// Settings > Appearance > Movies & TV Shows > Media Hub look (per viewer,
   /// a `HubLook` name; TVs, computers and tablets).
   static const String keyHubLook = 'vesper_hub_look';
+
+  /// Settings > Appearance > Movies & TV Shows > Movies & TV Shows look (per
+  /// viewer, an `OnDemandLook` name; TVs, computers and tablets).
+  static const String keyOnDemandLook = 'vesper_on_demand_look';
 
   /// Per viewer, null = off: Who's watching shows this viewer's Home
   /// wallpaper while their card is highlighted. Not transferred (the

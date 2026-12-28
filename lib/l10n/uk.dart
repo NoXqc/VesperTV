@@ -783,6 +783,8 @@ const Map<String, String> kUk = {
   "Hidden here · {n} groups": "Приховано тут · груп: {n}",
   "At least one playlist stays shown.":
       "Принаймні один плейлист залишається показаним.",
+  "Playlists menu with one playlist": "Меню «Плейлисти» з одним плейлистом",
+  "The TV tab's Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.": "Меню «Плейлисти» на вкладці TV навіть з одним плейлистом. У ньому «Вправо» на плейлисті приховує всі його групи; його канали лишаються в Улюбленому та Пошуку. Кожен профіль має своє налаштування.",
   "{name} hidden in {tab}": "{name} приховано в {tab}",
   "{name} shown in {tab}": "{name} показано в {tab}",
   "Playlists": "Плейлисти",
@@ -4602,8 +4604,8 @@ const Map<String, String> kUk = {
       "Який вигляд має Media Hub і як він відтворює.",
   "What's New slideshow":
       "Слайд-шоу «Що нового»",
-  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
-      "Слайд-шоу нових фільмів і серіалів угорі «Фільмів» і «Серіалів» у Media Hub. Вимкнено: вони відкриваються на своїх рядах.",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
+      "Слайд-шоу нових фільмів і серіалів угорі «Фільмів» і «Серіалів» у Media Hub. Вимкнено: вони відкриваються на своїх рядах. На телефонах також те, що вгорі вкладок «Фільми» і «Серіали».",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Не вдалося зв'язатися з вашим сервером Tuliprox ({host}). Перевірте підключення цього пристрою до інтернету й спробуйте ще раз.",
@@ -7993,6 +7995,27 @@ const Map<String, String> kUk = {
       "{count} у каналі {channel}. Під час перегляду виберіть основне в «Джерелах».",
   "Which one stays in the list?":
       "Який залишиться у списку?",
+  // Movies / TV Shows like the Media Hub (2026-12-27).
+  "Movies & TV Shows look":
+      "Вигляд Фільмів і Серіалів",
+  "Categories: the groups your provider made. Full picture and Slices: a page like the Media Hub, with rows such as Newest, Trending now, Popular, New releases, one per genre and All, holding only titles your playlists have. Your categories stay one press away. Phones: big pictures on top, then posters. Just for this profile.":
+      "Категорії: групи вашого провайдера. Повна картинка і Смуги: сторінка як Media Hub, з рядами на кшталт Найновіші, Зараз у тренді, Популярне, Нові релізи, по одному на жанр і Усе, лише з назвами, які є у ваших плейлистах. Ваші категорії лишаються за одне натискання. Телефони: великі картинки вгорі, далі постери. Лише для цього профілю.",
+  "Categories":
+      "Категорії",
+  "Trending now":
+      "Зараз у тренді",
+  "New releases":
+      "Нові релізи",
+  "All categories":
+      "Усі категорії",
+  "Looking for titles in your playlists…":
+      "Пошук назв у ваших плейлистах…",
+  "No titles here yet.":
+      "Тут ще немає назв.",
+  "This title is no longer in your playlists.":
+      "Цієї назви більше немає у ваших плейлистах.",
+  "Hold OK: Expand catalog":
+      "Утримувати OK: розгорнути каталог",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -8184,4 +8207,5 @@ const Map<String, String> kUkStreams = {
       "V-Musik — вкладка з музикою. Під'єднайте свій обліковий запис YouTube Music, щоб перенести швидкі добірки, плейлисти, вподобане та бібліотеку, або імпортуйте свої плейлисти зі Spotify. Обидва кроки необов'язкові й залишаються в налаштуваннях V-Musik.",
   "Connect YouTube Music":
       "Під'єднати YouTube Music",
+
 };

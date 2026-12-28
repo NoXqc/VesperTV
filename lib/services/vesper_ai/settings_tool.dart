@@ -1081,6 +1081,29 @@ final List<_AiSetting> _aiSettings = [
             'favourites' => AppPreferences.favouritesTab,
             _ => 'Movies',
           })),
+  _AiSetting(
+      'on_demand_look',
+      'tabs',
+      'Movies & TV Shows look',
+      'How Movies and TV Shows open (this profile): categories = the '
+          'provider\'s groups; full or slices = a page like the Media Hub with '
+          'Newest, Trending now, Popular, New releases, one row per genre and '
+          'All, only titles the playlists have (phones: posters under big '
+          'pictures, the same for both).',
+      choices: const [
+        ('categories', 'Categories'),
+        ('full', 'Full picture'),
+        ('slices', 'Slices'),
+      ],
+      read: (b) => b.prefs.onDemandLook.name,
+      write: (b, v) async {
+        final look = OnDemandLook.decode('$v');
+        b.prefs.setOnDemandLook(look);
+        // As the Settings row: the page's rows start now.
+        if (look != OnDemandLook.categories) {
+          unawaited(b.playlist.refreshOnDemandLists());
+        }
+      }),
   _switch(
       'hide_whats_new',
       'tabs',
@@ -1193,6 +1216,13 @@ final List<_AiSetting> _aiSettings = [
       'The TV tab\'s live groups from every playlist in one list ordered freely, instead of one block per playlist (this profile).',
       (b) => b.prefs.mixGroupPlaylists,
       (b, on) => b.prefs.setMixGroupPlaylists(on)),
+  _switch(
+      'playlists_menu_alone',
+      'tabs',
+      'Playlists menu with one playlist',
+      'The TV tab\'s Playlists menu with a single playlist too; there, Right on the playlist hides all its groups while its channels stay in Favourites and Search (this profile).',
+      (b) => b.prefs.playlistsMenuAlone,
+      (b, on) => b.prefs.setPlaylistsMenuAlone(on)),
   _switch(
       'open_groups_expanded',
       'tabs',

@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:crypto/crypto.dart' show sha1;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import '../l10n/l10n.dart' show L10n;
 import '../models/channel.dart';
 import '../models/m3u_group.dart';
 import '../models/playlist_profile.dart';
@@ -26,6 +27,7 @@ import '../utils/group_colors.dart';
 import '../utils/group_hides.dart';
 import '../utils/group_icon.dart';
 import 'catalog_database.dart';
+import '../models/archive_models.dart' show ArchiveType;
 import 'gone_series.dart';
 import 'home_categories.dart';
 import 'xtream_api_service.dart' show XtreamHttpError;
@@ -52,6 +54,8 @@ import 'channel_numbers.dart';
 import 'connection_check.dart';
 import 'playlist_edits.dart';
 import 'playlist_like.dart';
+import 'on_demand_lists.dart';
+import 'on_demand_match.dart' show newestOncePerTitle;
 import 'perf_diagnostics.dart';
 import 'trending_match.dart';
 import '../utils/like_key.dart';
@@ -59,6 +63,7 @@ import '../utils/like_slot.dart';
 import '../utils/title_search.dart';
 
 part 'playlist_like_apply.dart';
+part 'playlist_on_demand.dart';
 
 /// Holds every playlist's parsed catalog, group visibility, and the
 /// (per-viewer — see [applyActiveViewer]) favorites — a thin merge/dispatch
@@ -5844,6 +5849,9 @@ class PlaylistManager extends ChangeNotifier {
                   (_sessionFor(g.playlistId)?.catalogInDb ?? false)) &&
               catalogCategoryVisible(kind, g.playlistId, g.title))
           .toList();
+
+  /// Movies / TV Shows' rows from public lists (Slices / Full picture).
+  late final OnDemandLists onDemandLists = OnDemandLists(_catalogDb);
 
   /// Every own group's first titles, by `kind` NUL `title`: what the rows
   /// show ([vodGroupItems]), read on demand ([ensureVodGroupRows]).

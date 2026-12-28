@@ -165,6 +165,7 @@ import 'desktop_multiview_screen.dart';
 import 'desktop_player_screen.dart';
 import 'multiview_screen.dart';
 import 'movie_detail_screen.dart';
+import 'on_demand_screen.dart';
 import 'player_screen.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
@@ -183,6 +184,7 @@ import '../widgets/connection_badge.dart';
 import '../utils/alpha_build.dart';
 import 'vesper_remote/vesper_remote_screen.dart';
 import 'vesper_remote/web_remote_qr_screen.dart';
+import '../models/archive_models.dart' show ArchiveType;
 import '../services/news/news_service.dart';
 import 'news/news_screen.dart';
 
@@ -272,6 +274,11 @@ class TvHomeScreen extends StatefulWidget {
   static void resumeWhenBack(Channel channel, String viewerId) =>
       _TvHomeScreenState._launchParked =
           (channel: channel, viewer: viewerId, at: DateTime.now());
+
+  /// Movies / TV Shows' own tab under the page like the Media Hub
+  /// ([OnDemandScreen]'s All categories; it closes itself).
+  static void openCategories(ArchiveType type) =>
+      _TvHomeScreenState._current?._openCategories(type);
 
   /// The channel [resumeWhenBack] left for [viewerId], taken once; null for
   /// another viewer (a profile switch: never their channel, which could be
@@ -737,7 +744,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // A Home visit starts TV browsing over, including the groups scope's
     // remembered selector. Hidden TV falls back to a visible tab instead.
     if (_tab != tab || resetFavorites) {
-      _onTabChanged(tab, restoreLiveFocus: false);
+      _onTabChanged(tab, restoreLiveFocus: false, categories: true);
     }
     // Back from Media Hub: its preview channel again.
     if (_tab == 'TV') {
@@ -4336,6 +4343,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final prefs = context.read<AppPreferences>();
     final tab = _onDemandTarget(prefs);
     if (tab == null) return;
+    if (_onDemandPageTakes(tab)) {
+      _openOnDemandPage(tab);
+      return;
+    }
     if (_tab != tab) _onTabChanged(tab);
     if (prefs.onDemandTabs.length < 2) {
       final node = _onDemandNode(prefs.onDemandTabs);
@@ -4356,6 +4367,60 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       // The tabs column lists Movies / TV Shows as their own rows.
       _focusWhenBuilt(_tabFocusNode(tab), 3);
     }
+  }
+
+  // ---- Movies / TV Shows like the Media Hub (owner, 2026-12-27) -----------
+  // Settings > Appearance > Movies & TV Shows > Movies & TV Shows look:
+  // Slices / Full picture open a page of their own over this one, like the
+  // Media Hub ([OnDemandScreen]). The tabs here stay as they are under it:
+  // the page's All categories opens them.
+
+  /// A phone held upright: the page is the tab's own ([OnDemandPhonePage]),
+  /// until its All categories; back with the tab's title or Back.
+  bool _phoneCategories = false;
+  bool _onDemandOnPhone(String tab) =>
+      _compact &&
+      _hasWhatsNew(tab) &&
+      !_phoneCategories &&
+      OnDemandScreen.on(
+          context.read<AppPreferences>(), context.read<PlaylistManager>());
+
+  /// The categories are open over it.
+  bool get _phoneOverOnDemand =>
+      _phoneCategories &&
+      _compact &&
+      _hasWhatsNew(_tab) &&
+      OnDemandScreen.on(
+          context.read<AppPreferences>(), context.read<PlaylistManager>());
+
+  /// Whether [tab] opens as that page.
+  bool _onDemandPageTakes(String tab) =>
+      !_compact &&
+      _hasWhatsNew(tab) &&
+      OnDemandScreen.wanted(context) &&
+      !context.read<AppPreferences>().isTabHidden(tab);
+
+  void _openOnDemandPage(String tab) {
+    _returnToTv = true;
+    _remoteDest = 'ondemand';
+    unawaited(_parkLiveChannel(resumeOnReturn: true));
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => OnDemandScreen(
+            type: tab == 'Movies' ? ArchiveType.movie : ArchiveType.series,
+            onCategories: TvHomeScreen.openCategories)));
+  }
+
+  /// The page's All categories: this tab, as it always was, once the page is
+  /// gone; the remote on its first group.
+  void _openCategories(ArchiveType type) {
+    if (!mounted) return;
+    _returnToTv = false;
+    _onTabChanged(type == ArchiveType.movie ? 'Movies' : 'TV Shows',
+        categories: true);
+    _phoneCategories = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusFirstGroupRow();
+    });
   }
 
   /// The tab OK on On Demand lands on: the one on screen when it is an On
@@ -4440,7 +4505,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           selected: _tab == tab,
           focusNode: _tabFocusNode(tab),
           onTap: (_) {
-            if (_tab != tab) _onTabChanged(tab);
+            // In the categories already: the other tab's.
+            if (_tab != tab) {
+              _onTabChanged(tab, categories: _hasWhatsNew(_tab));
+            }
             final node = _tabFocusNode(tab);
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted && _focusNodeBuilt(node) && !node.hasFocus) {
@@ -4483,7 +4551,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   bool get _touchPreview =>
       Platform.isAndroid && !context.read<AppPreferences>().isTelevision;
 
-  void _onTabChanged(String tab, {bool restoreLiveFocus = true}) {
+  /// [categories]: Movies / TV Shows' own tab even when they open as a page
+  /// ([_onDemandPageTakes]).
+  void _onTabChanged(String tab,
+      {bool restoreLiveFocus = true, bool categories = false}) {
+    if (!categories && _onDemandPageTakes(tab)) {
+      _openOnDemandPage(tab);
+      return;
+    }
+    _phoneCategories = false;
     final prefs = context.read<AppPreferences>();
     _endTabSearch();
     _phoneSubOpen = false;
@@ -5756,6 +5832,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         setState(() => _phonePage = 1);
       } else if (_phonePage == 0) {
         setState(() => _phonePage = 1);
+      } else if (_phoneOverOnDemand) {
+        setState(() => _phoneCategories = false);
       } else {
         _backToSportsOrExit();
       }
@@ -6305,7 +6383,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // tab switch's focus restore doesn't run under the Settings screen.
     final prefs = context.read<AppPreferences>();
     if (prefs.isTabHidden(_tab)) {
-      _onTabChanged(prefs.fallbackTab);
+      _onTabChanged(prefs.fallbackTab, categories: true);
       return;
     }
     if (!isBrowseTab) {
@@ -6590,7 +6668,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     final groups = _withoutHiddenPlaylists(
         playlist.tvGroups.where((g) => !g.isHidden), 'tv');
-    if (groups.isEmpty) return null;
+    if (groups.isEmpty) {
+      // Every playlist hidden in the Playlists menu: Favourites is what's
+      // left. (Null = every channel: a list without groups.)
+      return playlist.tvGroups.any((g) => !g.isHidden)
+          ? _favoritesGroupSentinel
+          : null;
+    }
     final playback = context.read<PlaybackService>();
     // pendingResumeChannel too, not just currentChannel — on a true cold
     // launch nothing has actually started playing yet (the "Nothing
@@ -11107,7 +11191,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final prefs = context.read<AppPreferences>();
     if (!prefs.isTabHidden(_tab) || !_homeOnTop) return;
     _endTabMove(refocus: false);
-    _onTabChanged(prefs.fallbackTab);
+    _onTabChanged(prefs.fallbackTab, categories: true);
     _scheduleFocusRecovery();
   }
 
@@ -11162,13 +11246,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           InkWell(
             canRequestFocus: false,
             // Groups is the top level now (the bottom bar switches tabs).
-            onTap:
-                _phonePage == 2 ? () => setState(() => _phonePage = 1) : null,
+            onTap: _phonePage == 2
+                ? () => setState(() => _phonePage = 1)
+                : _phoneOverOnDemand
+                    ? () => setState(() => _phoneCategories = false)
+                    : null,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
-                  if (_phonePage == 2)
+                  if (_phonePage == 2 || _phoneOverOnDemand)
                     const Icon(Icons.arrow_back, color: Colors.white)
                   else
                     const SizedBox(width: 4),
@@ -11231,10 +11318,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   _tabsScope(collapsed: false),
                   if (_tab == 'Home')
                     _homeScope()
+                  else if (_onDemandOnPhone(_tab))
+                    OnDemandPhonePage(
+                        key: ValueKey('on-demand-$_tab'),
+                        type: _tab == 'Movies'
+                            ? ArchiveType.movie
+                            : ArchiveType.series,
+                        onCategories: () =>
+                            setState(() => _phoneCategories = true))
                   else
                     _phoneFrostPage(
                         _groupsScope(playlist, isBrowseTab, collapsed: false)),
-                  if (_tab == 'Home')
+                  if (_tab == 'Home' || _onDemandOnPhone(_tab))
                     const SizedBox.shrink()
                   else
                     _contentScope(playlist, epg, isBrowseTab),
@@ -11450,7 +11545,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   void _phoneShowTab(String tab) {
     if (_tab == tab) {
-      setState(() => _phonePage = 1);
+      setState(() {
+        _phonePage = 1;
+        _phoneCategories = false;
+      });
     } else {
       _onTabChanged(tab);
     }
@@ -11958,7 +12056,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   /// "Playlists" under the column's fixed rows (Favourites / History, or
-  /// What's New / Favourites / All), only with 2+ playlists in this tab:
+  /// What's New / Favourites / All), only with 2+ playlists in this tab, or
+  /// on Live TV with one when the viewer wants it there (Settings > Playlists
+  /// menu with one playlist; owner, 2026-12-27: hide every group and keep
+  /// Favourites, "useful for older fellas"), and always while one is hidden:
   /// OK rolls down a menu of them and jumps the column to the picked one's
   /// first group — instead of scrolling through every group of the
   /// playlists above it (user request, 2026-10-20). Right on a playlist =
@@ -11976,7 +12077,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       bool hidden = false}) {
     _jumpColumn = groups;
     _jumpRowsAbove = rowsAbove;
-    if (hidden || allGroups.map((g) => g.playlistId).toSet().length < 2) {
+    final ids = allGroups.map((g) => g.playlistId).toSet();
+    final wanted = !hidden &&
+        (ids.length > 1 ||
+            ids.length == 1 &&
+                _tab == 'TV' &&
+                context.read<AppPreferences>().playlistsMenuAlone);
+    // Never without it while a playlist is hidden: nothing else shows it.
+    if (!wanted &&
+        !context
+            .read<StorageService>()
+            .getHiddenPlaylistGroups(_tabCategory)
+            .any(ids.contains)) {
       return null;
     }
     return _SelectableRow(
@@ -12056,7 +12168,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
 
     if (verb == 'hide') {
-      if (ids.where((i) => !hidden.contains(i)).length <= 1) {
+      // Live TV can do without: Favourites and Search keep every channel.
+      if (category != 'tv' &&
+          ids.where((i) => !hidden.contains(i)).length <= 1) {
         toast(tr('At least one playlist stays shown.'));
         _playlistsRowFocusNode.requestFocus();
         return;

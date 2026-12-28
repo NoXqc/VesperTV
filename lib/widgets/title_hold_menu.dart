@@ -39,7 +39,8 @@ enum TitleHoldAction {
   removeFromHistory,
   searchLayout,
   removeFromGroup,
-  addToGroup
+  addToGroup,
+  expandCatalog
 }
 
 /// [watched] is the movie's state; null for a show, which offers both
@@ -54,6 +55,8 @@ enum TitleHoldAction {
 /// [searchGrid]: a result of Movies' / TV Shows' own search, shown in a grid
 /// (true) or in rows (false): offers the other one
 /// ([TitleHoldAction.searchLayout]).
+/// [expandCatalog]: a title of a row that opens as a grid (Movies / TV Shows
+/// like the Media Hub: All, an own group), first.
 Future<TitleHoldAction?> showTitleHoldMenu(
   BuildContext context, {
   required String title,
@@ -66,6 +69,7 @@ Future<TitleHoldAction?> showTitleHoldMenu(
   bool? searchGrid,
   String? removeFromGroup,
   bool addToGroup = false,
+  bool expandCatalog = false,
 }) async {
   final show = watched == null;
   final action = await showGlassMenu<TitleHoldAction>(
@@ -74,12 +78,19 @@ Future<TitleHoldAction?> showTitleHoldMenu(
       child: GlassMenuDialog(
         title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
         children: [
+          if (expandCatalog)
+            TvDialogOption(
+              autofocus: true,
+              onPressed: () =>
+                  Navigator.pop(ctx, TitleHoldAction.expandCatalog),
+              child: Text(tr('Expand catalog')),
+            ),
           // A title in one of the viewer's own Movies / TV Shows groups
           // (`UserVodGroups`): out of that group, first. It stays in its
           // category.
           if (removeFromGroup != null)
             TvDialogOption(
-              autofocus: true,
+              autofocus: !expandCatalog,
               onPressed: () =>
                   Navigator.pop(ctx, TitleHoldAction.removeFromGroup),
               child:
@@ -89,14 +100,16 @@ Future<TitleHoldAction?> showTitleHoldMenu(
           // Watching): first, as on Home's cards (owner, 2026-12-11).
           if (removeFromHistory)
             TvDialogOption(
-              autofocus: removeFromGroup == null,
+              autofocus: removeFromGroup == null && !expandCatalog,
               onPressed: () =>
                   Navigator.pop(ctx, TitleHoldAction.removeFromHistory),
               child: Text(tr('Remove from watch history')),
             ),
           if (details)
             TvDialogOption(
-              autofocus: !removeFromHistory && removeFromGroup == null,
+              autofocus: !removeFromHistory &&
+                  removeFromGroup == null &&
+                  !expandCatalog,
               onPressed: () => Navigator.pop(ctx, TitleHoldAction.details),
               child: Text(tr('Details')),
             ),
@@ -104,8 +117,10 @@ Future<TitleHoldAction?> showTitleHoldMenu(
               case final option?)
             option,
           TvDialogOption(
-            autofocus:
-                !details && !removeFromHistory && removeFromGroup == null,
+            autofocus: !details &&
+                !removeFromHistory &&
+                removeFromGroup == null &&
+                !expandCatalog,
             onPressed: () => Navigator.pop(ctx, TitleHoldAction.favorite),
             child: Text(isFavorite
                 ? tr('Remove from Favourites')

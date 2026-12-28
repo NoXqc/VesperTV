@@ -1535,6 +1535,12 @@ class StorageService {
   Future<void> setMixGroupPlaylists(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyMixGroupPlaylists), value);
 
+  /// See [AppConstants.keyPlaylistsMenuAlone] (per viewer).
+  bool getPlaylistsMenuAlone() =>
+      _prefs.getBool(_vk(AppConstants.keyPlaylistsMenuAlone)) ?? false;
+  Future<void> setPlaylistsMenuAlone(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyPlaylistsMenuAlone), value);
+
   /// See [AppConstants.keyMixedGroupOrder] (per viewer).
   List<String> getMixedGroupOrder({String? viewerId}) =>
       _prefs.getStringList(
@@ -1938,6 +1944,12 @@ class StorageService {
   String? getHubLook() => _prefs.getString(_vk(AppConstants.keyHubLook));
   Future<void> setHubLook(String id) =>
       _prefs.setString(_vk(AppConstants.keyHubLook), id);
+
+  /// Movies & TV Shows look (`OnDemandLook`), per viewer; null = categories.
+  String? getOnDemandLook() =>
+      _prefs.getString(_vk(AppConstants.keyOnDemandLook));
+  Future<void> setOnDemandLook(String id) =>
+      _prefs.setString(_vk(AppConstants.keyOnDemandLook), id);
 
   /// Home page rows for the active viewer (see `HomeRows`).
   List<String>? getHomeRows() =>
@@ -4483,6 +4495,7 @@ class StorageService {
     AppConstants.keyHomeContinueApart,
     AppConstants.keyHomeRows,
     AppConstants.keyMixGroupPlaylists,
+    AppConstants.keyPlaylistsMenuAlone,
     AppConstants.keyAskBeforeExit,
     AppConstants.keyParentalPin,
     AppConstants.keyProfilePin,
@@ -4490,6 +4503,7 @@ class StorageService {
     // Media Hub and online extras.
     AppConstants.keyHubWhatsNew,
     AppConstants.keyHubLook,
+    AppConstants.keyOnDemandLook,
     AppConstants.keyHubHiddenRows,
     'vesper_hub_iptv_sources',
     AppConstants.keyAddons,

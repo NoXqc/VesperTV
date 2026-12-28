@@ -787,6 +787,8 @@ const Map<String, String> kDe = {
   "Hidden here · {n} groups": "Hier ausgeblendet · {n} Gruppen",
   "At least one playlist stays shown.":
       "Mindestens eine Playlist bleibt sichtbar.",
+  "Playlists menu with one playlist": "Playlists-Menü bei nur einer Playlist",
+  "The TV tab's Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.": "Das Playlists-Menü im TV-Tab, auch bei nur einer Playlist. Dort blendet Rechts auf der Playlist alle ihre Gruppen aus; ihre Sender bleiben in den Favoriten und in der Suche. Jedes Profil hat seine eigene Einstellung.",
   "{name} hidden in {tab}": "{name} in {tab} ausgeblendet",
   "{name} shown in {tab}": "{name} in {tab} eingeblendet",
   "Playlists": "Playlists",
@@ -4677,8 +4679,8 @@ const Map<String, String> kDe = {
       "Wie der Media Hub aussieht und abspielt.",
   "What's New slideshow":
       "Neuheiten-Diashow",
-  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
-      "Die Diashow mit neuen Filmen und Serien oben in Filme und Serien im Media Hub. Aus: Sie öffnen sich bei ihren Reihen.",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
+      "Die Diashow mit neuen Filmen und Serien oben in Filme und Serien im Media Hub. Aus: Sie öffnen sich bei ihren Reihen. Auf Handys auch die oben in den Tabs Filme und Serien.",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Dein Tuliprox-Server ({host}) war nicht erreichbar. Prüfe die Internetverbindung dieses Geräts und versuche es erneut.",
@@ -8039,6 +8041,27 @@ const Map<String, String> kDe = {
       "{count} in {channel}. Wähle beim Ansehen unter Quellen die Hauptquelle.",
   "Which one stays in the list?":
       "Welcher bleibt in der Liste?",
+  // Movies / TV Shows like the Media Hub (2026-12-27).
+  "Movies & TV Shows look":
+      "Aussehen von Filmen und Serien",
+  "Categories: the groups your provider made. Full picture and Slices: a page like the Media Hub, with rows such as Newest, Trending now, Popular, New releases, one per genre and All, holding only titles your playlists have. Your categories stay one press away. Phones: big pictures on top, then posters. Just for this profile.":
+      "Kategorien: die Gruppen deines Anbieters. Ganzes Bild und Streifen: eine Seite wie der Media Hub, mit Reihen wie Neueste, Im Trend, Beliebt, Neu erschienen, einer je Genre und Alle, nur mit Titeln, die deine Playlists haben. Deine Kategorien bleiben einen Druck entfernt. Handys: große Bilder oben, darunter Poster. Nur für dieses Profil.",
+  "Categories":
+      "Kategorien",
+  "Trending now":
+      "Im Trend",
+  "New releases":
+      "Neu erschienen",
+  "All categories":
+      "Alle Kategorien",
+  "Looking for titles in your playlists…":
+      "Titel in deinen Playlists werden gesucht…",
+  "No titles here yet.":
+      "Noch keine Titel hier.",
+  "This title is no longer in your playlists.":
+      "Dieser Titel ist nicht mehr in deinen Playlists.",
+  "Hold OK: Expand catalog":
+      "OK halten: Katalog erweitern",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -8230,4 +8253,5 @@ const Map<String, String> kDeStreams = {
       "V-Musik ist der Musik-Tab. Verbinde dein YouTube Music-Konto, um deine Schnellauswahlen, Playlists, Likes und Bibliothek mitzunehmen, oder importiere deine Spotify-Playlists. Beides ist optional und bleibt in den V-Musik-Einstellungen.",
   "Connect YouTube Music":
       "YouTube Music verbinden",
+
 };
