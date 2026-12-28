@@ -1449,7 +1449,8 @@ class Tuliprox {
     final url = channel.url;
     final at = DateTime.now();
     _playStart[url] = at;
-    _playing[url] = channel;
+    // Its own copy: another main one may be picked while it plays.
+    _playing[url] = channel.copyWith();
     _eventsIdle?.cancel();
     _ownUid.remove(url);
     _fallbackOf.remove(url);

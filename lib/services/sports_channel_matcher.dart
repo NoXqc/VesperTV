@@ -154,7 +154,7 @@ List<ChannelMatch> distinctCopiesFirst(List<ChannelMatch> sorted, int limit) {
 
 class ChannelMatch {
   const ChannelMatch(this.channel, this.reason, this.score,
-      {this.detail, this.gameEvidence = false});
+      {this.detail, this.gameEvidence = false, this.broadcaster});
   final Channel channel;
   final MatchReason reason;
   final int score;
@@ -165,6 +165,13 @@ class ChannelMatch {
 
   /// Guide programme title / network name that produced the match.
   final String? detail;
+
+  /// The network the schedule lists for the game ("ABC"), when this channel
+  /// is it: the guide says so too, or nothing speaks against it
+  /// ([SportsChannelMatcher._listedAlone]). Only
+  /// [SportsChannelPicks.orderMatches] reads it, for a viewer who prefers US
+  /// channels.
+  final String? broadcaster;
 }
 
 /// The user's own game -> channel choices, per viewer. A pick for one game
@@ -306,12 +313,18 @@ class SportsChannelPicks {
         !ordered.any((match) => match.channel.playlistId == playlist)) {
       return ordered;
     }
+    bool official(ChannelMatch match) =>
+        match.broadcaster != null &&
+        match.reason != MatchReason.pick &&
+        preferences.selected.contains('US') &&
+        preferences.isIn(match.channel, 'US');
+    final officials = {for (final match in ordered) if (official(match)) match};
     int tier(ChannelMatch match) => match.reason == MatchReason.pick
         ? (match.score >= 1000 ? 0 : 1)
-        : match.gameEvidence
+        : match.gameEvidence || officials.contains(match)
             ? 2
             : 3;
-    return [...ordered]..sort((a, b) {
+    final sorted = [...ordered]..sort((a, b) {
         final evidence = tier(a).compareTo(tier(b));
         if (evidence != 0) return evidence;
         if (tier(a) != 0 && playlist != null) {
@@ -325,6 +338,37 @@ class SportsChannelPicks {
         // Retain quality/copy ordering within each playlist/country group.
         return indices[a]!.compareTo(indices[b]!);
       });
+    if (officials.isEmpty) return sorted;
+    // ABC before the feeds that only have the game in their name ("(UK)
+    // (Dazn 036) | ... Illinois vs. North Carolina" led on LOG-DLKKV5, whose
+    // viewer had chosen the countries) and before that network's local
+    // stations. Nothing else moves: a better picture the viewer asked for
+    // (4K), another preferred channel the guide confirms (TSN) and the
+    // preferred playlist keep their places.
+    bool yields(ChannelMatch match, RegExp network) {
+      if (preferred[match] != true) return true;
+      if (preferQuality && _sportsQuality(match.channel) >= 4) return false;
+      return match.reason == MatchReason.name ||
+          (preferences.isIn(match.channel, 'US') &&
+              network.hasMatch(match.channel.sourceName.toUpperCase()));
+    }
+
+    for (final match in sorted.where(officials.contains).toList()) {
+      final network = RegExp('(?<![A-Z])'
+          '${RegExp.escape(match.broadcaster!.toUpperCase())}(?![A-Z])');
+      final from = sorted.indexOf(match);
+      final to = sorted.indexWhere((other) =>
+          tier(other) == 2 &&
+          !officials.contains(other) &&
+          (other.channel.playlistId == playlist) ==
+              (match.channel.playlistId == playlist) &&
+          yields(other, network));
+      if (to < 0 || to >= from) continue;
+      sorted
+        ..removeAt(from)
+        ..insert(to, match);
+    }
+    return sorted;
   }
 
   void _reload() {
@@ -506,6 +550,53 @@ const Map<String, List<String>> _usNetworkNames = {
   'NHL NET': ['nhl network'],
   'NBC SPORTS PHIL': ['nbc sports philadelphia'],
   'USA NET': ['usa network', 'usa network east'],
+};
+
+/// National networks as the schedule writes them: the listed one is taken at
+/// its word even when the guide only says "College Football"
+/// ([SportsChannelMatcher._listedAlone]). Regional ones (NESN, MSG, Scripps
+/// Sports) have several feeds under one name: only with the guide's word.
+const Set<String> _usNational = {
+  'ABC',
+  'CBS',
+  'NBC',
+  'FOX',
+  'CW',
+  'THE CW',
+  'ION',
+  'ESPN',
+  'ESPN2',
+  'ESPNU',
+  'ESPNEWS',
+  'FS1',
+  'FS2',
+  'TNT',
+  'TBS',
+  'TRUTV',
+  'USA NET',
+  'USA NETWORK',
+  'NBCSN',
+  'CBSSN',
+  'BTN',
+  'BIG TEN NETWORK',
+  'ACC NETWORK',
+  'SEC NETWORK',
+  'NFL NET',
+  'NBA TV',
+  'NHL NET',
+  'MLB NET',
+};
+
+/// Networks that show a different game of these leagues in each part of the
+/// country at the same time (NFL Sundays, FOX's baseball Saturdays, college
+/// basketball on CBS): which one the viewer's channel has, only its guide
+/// can say.
+const Set<String> _regionalWindows = {'CBS', 'FOX', 'NBC', 'ABC'};
+const Set<String> _regionalWindowLeagues = {
+  'nfl',
+  'mlb',
+  'basketball.mens-college-basketball',
+  'mens-college-basketball',
 };
 
 /// A US/Canadian TV station's call sign ("KJZZ-TV", "KUNP 16", "WGN"):
@@ -1441,7 +1532,14 @@ class SportsChannelMatcher {
                   int.tryParse(tokens[n + 1]) != null))) {
         continue;
       }
-      if (_foreignTags.contains(t)) return -30;
+      if (_foreignTags.contains(t)) {
+        // "AL | Birmingham | ABC 33" is Alabama's.
+        if (n == 0 &&
+            SportsChannelCountries.isUsLocalStation(_channels[index])) {
+          continue;
+        }
+        return -30;
+      }
     }
     return bias;
   }
@@ -1749,6 +1847,20 @@ class SportsChannelMatcher {
       // A guide programme naming the game on a channel the viewer hid.
       String? hiddenInGuide;
       final found = <String, ChannelMatch>{};
+      /// The schedule's network on a channel already found ([hits] of the
+      /// network pass), see [ChannelMatch.broadcaster].
+      void listed(int index, String network, bool alone) {
+        final c = _channels[index];
+        final m = found[c.id];
+        if (m == null || m.broadcaster != null) return;
+        final sure = m.reason == MatchReason.guide && m.gameEvidence;
+        if (!sure && !(alone && m.reason == MatchReason.network)) return;
+        found[c.id] = ChannelMatch(m.channel, m.reason, m.score,
+            detail: m.detail,
+            gameEvidence: m.gameEvidence,
+            broadcaster: network);
+      }
+
       void add(int index, MatchReason reason, int score,
           [String? detail, bool gameEvidence = false]) {
         final c = _channels[index];
@@ -2105,6 +2217,12 @@ class SportsChannelMatcher {
           add(i, MatchReason.network, 50 + bias, network);
           taken++;
         }
+        if (hits.isNotEmpty && countries.selected.contains('US')) {
+          final alone = _listedAlone(g, upper, games);
+          for (final i in hits) {
+            listed(i, network, alone);
+          }
+        }
       }
 
       final list = found.values.toList()
@@ -2168,7 +2286,7 @@ class SportsChannelMatcher {
     _dropStationsShowingOtherGames(games, out);
     if (logKey != null) {
       _logSummary(logKey, games, out, described, noneDetails, terms.length,
-          programmes.length);
+          programmes.length, countries.selected);
     }
     breather.report(games.length);
     return out;
@@ -2210,7 +2328,8 @@ class SportsChannelMatcher {
       Set<SportsGame> described,
       Map<String, String> noneDetails,
       int terms,
-      int rows) {
+      int rows,
+      Set<String> countries) {
     final by = <MatchReason, int>{};
     final causes = <NoMatchCause, int>{};
     var found = 0;
@@ -2234,7 +2353,8 @@ class SportsChannelMatcher {
         '${games.length - found} none [${[
       for (final c in NoMatchCause.values) '${c.name} ${causes[c] ?? 0}'
     ].join(', ')}]; guide $rows rows over $terms terms, '
-        '${_channels.length} channels');
+        '${_channels.length} channels'
+        '${countries.isEmpty ? '' : '; prefers ${countries.join(', ')}'}');
     for (final g in games) {
       final detail = noneDetails[SportsChannelPicks.eventKey(g)];
       if (detail == null) continue;
@@ -2278,6 +2398,21 @@ class SportsChannelMatcher {
         '${guideExample == null ? '' : ' ($guideExample)'}, '
         'broadcasts ${g.broadcasts.isEmpty ? 'none' : g.broadcasts.join(', ')}';
   }
+
+  /// Whether [network] (upper case) can only be showing [g]: a national
+  /// network without regional windows for this league, and no other of the
+  /// [games] on it starts within two hours.
+  static bool _listedAlone(
+          SportsGame g, String network, List<SportsGame> games) =>
+      _usNational.contains(network) &&
+      !(_regionalWindows.contains(network) &&
+          _regionalWindowLeagues.contains(g.league.id)) &&
+      !games.any((other) =>
+          !identical(other, g) &&
+          other.id != g.id &&
+          other.start.difference(g.start).abs() < const Duration(hours: 2) &&
+          other.broadcasts
+              .any((name) => name.toUpperCase().trim() == network));
 
   /// Games at the same time must not all point to one station: a channel
   /// the guide confirms is showing game A is dropped from an overlapping

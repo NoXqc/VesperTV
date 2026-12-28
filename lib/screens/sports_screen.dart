@@ -89,7 +89,10 @@ import '../l10n/l10n.dart';
 import '../utils/desktop_platform.dart';
 import '../widgets/desktop_video_status.dart';
 import '../widgets/plane_video.dart';
+import '../services/addon_games.dart';
+import '../services/archive_service.dart';
 import '../services/game_highlights.dart';
+import '../widgets/addon_game_tiles.dart';
 import '../utils/app_store.dart';
 import '../widgets/game_highlights_sheet.dart';
 
@@ -360,6 +363,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   bool get _modeActive => context.read<AppPreferences>().sportsMode;
 
   late final StorageService _storage;
+  late final PlaybackService _playback;
   late final SportsChannelMatcher _matcher;
   late SportsChannelPicks _picks;
   late SportsFollows _follows;
@@ -623,6 +627,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       unawaited(_load(silent: true));
     });
     _storage = context.read<StorageService>();
+    _playback = context.read<PlaybackService>();
     _matcher = SportsChannelMatcher.shared(context.read<EpgService>());
     _picks = SportsChannelPicks.load(_storage);
     _follows = SportsFollows.load(_storage);
@@ -703,6 +708,9 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
   @override
   void dispose() {
     PictureRest.instance.uncover(this);
+    // Once the page is gone: stopping tells the screens under it.
+    final playback = _playback;
+    scheduleMicrotask(() => _stopAddonStream(playback));
     _vpnLife?.dispose();
     GuideKey.unregisterOpener(this);
     _previewSeq++;
@@ -731,6 +739,19 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     _guideScroll.dispose();
     _heroTick.dispose();
     super.dispose();
+  }
+
+  /// A TV add-on's stream of a game ends with Sports Trak, as Media Hub's
+  /// Live TV ends with its page: it is in no list of the TV screen, which
+  /// could neither name it nor go back to it.
+  static void _stopAddonStream(PlaybackService playback) {
+    bool addon(Channel? c) => c != null && Channel.isHubLiveId(c.rawId);
+    if (_desktopSports) {
+      final mini = DesktopMiniPlayer.instance;
+      if (addon(mini.channel.value)) mini.clear();
+    } else if (addon(playback.currentChannel)) {
+      unawaited(playback.stop());
+    }
   }
 
   DateTime get _day {
@@ -2437,6 +2458,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     ];
     matches.sort((a, b) => b.score.compareTo(a.score));
     matches = _picks.orderMatches(matches);
+    final hub = context.read<ArchiveService?>();
+    final epg = context.read<EpgService>();
     final result = await showGlassMenu<_GameAction>(
       context: context,
       // Opened by a hold too: drop the held OK's repeats (see the widget).
@@ -2453,6 +2476,12 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
             matches.isNotEmpty &&
             !context.read<AppPreferences>().hideMultiview,
         playFullScreen: watch != null,
+        addons: !kAppStoreBinary &&
+                hub != null &&
+                AddonGames.offered(hub, _storage, game)
+            ? ({bool again = false}) => AddonGames.instance.lookup(game,
+                hub: hub, epg: epg, storage: _storage, again: again)
+            : null,
         recording: RecordingService.supported
             ? RecordingService.instance.entryFor(game)
             : null,
@@ -2481,6 +2510,8 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
     switch (result) {
       case _WatchAction(:final channel):
         await watchChannel(channel);
+      case _AddonAction(:final stream):
+        if (hub != null) await _watchAddon(stream, game, hub, play);
       case _StatsAction():
         // Watch on a channel there = that channel from the menu.
         final channel = await showDialog<Channel>(
@@ -2556,6 +2587,24 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
       case _HighlightsAction():
         await showGameHighlights(context, game);
     }
+  }
+
+  /// Plays a TV add-on's [stream] of [game]. Never the game's pick: its
+  /// link is good for this evening at most.
+  Future<void> _watchAddon(AddonGameStream stream, SportsGame game,
+      ArchiveService hub, Future<void> Function(Channel, SportsGame) play) async {
+    final seq = _previewSeq;
+    final slow = Timer(const Duration(milliseconds: 800),
+        () => _toast(tr('Starting {name}…', {'name': stream.title})));
+    final channel = await AddonGames.instance.open(stream, game, hub);
+    slow.cancel();
+    // Something else was started while the link was looked up.
+    if (!mounted || seq != _previewSeq) return;
+    if (channel == null) {
+      _toast(tr('No playable stream for this title.'));
+      return;
+    }
+    await play(channel, game);
   }
 
   Future<void> _addSources(SportsGame game) async {
@@ -4072,7 +4121,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         if (!prefs.hideShows)
           app('series', tr('TV Shows'), Icons.video_library_outlined,
               const TvHomeScreen(initialTab: 'TV Shows')),
-        // Settings > Appearance > Tabs > Favourites (off by default).
+        // Settings > Appearance > Menu & tabs > Which tabs show > Favourites (off by default).
         if (!prefs.isTabHidden(AppPreferences.favouritesTab))
           app('favourites_tab', tr('Favourites'), Icons.star_outline,
               const TvHomeScreen(initialTab: AppPreferences.favouritesTab)),
@@ -5481,7 +5530,7 @@ class _EventHero extends StatelessWidget {
 
 /// Soft glow of the focused game's two team colours behind everything —
 /// the screen takes on the matchup's identity instead of a flat panel.
-/// Settings > Appearance > Show clock in Sports Trak's top row: the TV
+/// Settings > Appearance > Size, language & clock > Show clock in Sports Trak's top row: the TV
 /// home's time, same size and colour. Its own widget: the row is built
 /// inside LayoutBuilders, where `context.select` asserts (CLAUDE.md §10).
 class _SportsClock extends StatefulWidget {
@@ -7151,6 +7200,12 @@ class _WatchAction extends _GameAction {
 
 class _PickAction extends _GameAction {}
 
+/// A stream one of the viewer's TV add-ons has for the game ([AddonGames]).
+class _AddonAction extends _GameAction {
+  _AddonAction(this.stream);
+  final AddonGameStream stream;
+}
+
 /// Game stats: the stats window ([SportsGameDetailsDialog]).
 class _StatsAction extends _GameAction {}
 
@@ -7197,7 +7252,11 @@ class _GameDialog extends StatelessWidget {
     required this.offerPlayHere,
     this.offerMultiview = false,
     this.playFullScreen = false,
+    this.addons,
   });
+
+  /// The game's streams in the viewer's TV add-ons; null = not offered.
+  final AddonGameLookup Function({bool again})? addons;
 
   final SportsGame game;
   final List<ChannelMatch> matches;
@@ -7442,8 +7501,15 @@ class _GameDialog extends StatelessWidget {
                         onTap: () => Navigator.of(context)
                             .pop(_WatchAction(matches[i].channel)),
                       ),
+                    if (!kAppStoreBinary && addons != null)
+                      AddonGameTiles(
+                        look: addons!,
+                        autofocus: matches.isEmpty,
+                        onPlay: (stream) =>
+                            Navigator.of(context).pop(_AddonAction(stream)),
+                      ),
                     TvMenuTile(
-                      autofocus: matches.isEmpty,
+                      autofocus: matches.isEmpty && addons == null,
                       icon: Icons.search,
                       title: matches.isEmpty
                           ? tr('Pick the channel')

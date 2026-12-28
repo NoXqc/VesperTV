@@ -788,6 +788,8 @@ const Map<String, String> kDe = {
   "Hidden here · {n} groups": "Hier ausgeblendet · {n} Gruppen",
   "At least one playlist stays shown.":
       "Mindestens eine Playlist bleibt sichtbar.",
+  "Playlists menu with one playlist": "Playlists-Menü bei nur einer Playlist",
+  "The TV tab's Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.": "Das Playlists-Menü im TV-Tab, auch bei nur einer Playlist. Dort blendet Rechts auf der Playlist alle ihre Gruppen aus; ihre Sender bleiben in den Favoriten und in der Suche. Jedes Profil hat seine eigene Einstellung.",
   "{name} hidden in {tab}": "{name} in {tab} ausgeblendet",
   "{name} shown in {tab}": "{name} in {tab} eingeblendet",
   "Playlists": "Playlists",
@@ -1104,7 +1106,6 @@ const Map<String, String> kDe = {
       "Spielt den letzten Live-Sender in der kleinen Vorschau ab, mit der Senderliste.",
   "Both off: nothing plays at startup (a \"Hold > to resume\" reminder instead).":
       "Beides aus: Beim Start läuft nichts (stattdessen eine Erinnerung „> halten zum Fortsetzen“).",
-  "Tabs": "Tabs",
   "Hide Movies and TV Shows": "Filme und Serien ausblenden",
   "Removes both tabs and their search results, e.g. if you watch movies and shows elsewhere.":
       "Entfernt beide Tabs und ihre Suchergebnisse, z. B. wenn du Filme und Serien anderswo ansiehst.",
@@ -2461,8 +2462,8 @@ const Map<String, String> kDe = {
   "Preferred channel countries": "Bevorzugte Senderländer",
   "Prefer local channels while keeping other matches available":
       "Lokale Sender bevorzugen, andere Treffer bleiben verfügbar",
-  "Prefer these countries among channels that match the game. Other countries remain available. Your game and team channel choices still come first.":
-      "Bevorzuge diese Länder unter den Sendern, die zum Spiel passen. Andere Länder bleiben verfügbar. Deine Sender-Auswahl für Spiele und Teams hat weiterhin Vorrang.",
+  "Prefer these countries among channels that match the game. With the United States chosen, the network the schedule lists (ABC, ESPN) goes before channels that only have the game in their name. Other countries remain available. Your game and team channel choices still come first.":
+      "Bevorzuge diese Länder unter den Sendern, die zum Spiel passen. Sind die USA ausgewählt, kommt der im Spielplan genannte Sender (ABC, ESPN) vor Sendern, die das Spiel nur im Namen tragen. Andere Länder bleiben verfügbar. Deine Sender-Auswahl für Spiele und Teams hat weiterhin Vorrang.",
   "Selected countries have equal priority. Match evidence comes before country, then video quality within each group. Saved for this viewer.":
       "Ausgewählte Länder haben gleiche Priorität. Treffernachweis kommt vor dem Land, dann die Videoqualität innerhalb jeder Gruppe. Für diesen Zuschauer gespeichert.",
   "No country preference": "Keine Länderpräferenz",
@@ -2912,8 +2913,6 @@ const Map<String, String> kDe = {
       "Gespeichert. Trage deinen Schlüssel ein, um es zu nutzen.",
   "Saved — it answered: {text}": "Gespeichert — Antwort: {text}",
   "Your AI key": "Dein KI-Schlüssel",
-  "Tell VesperTV what you want: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"put on the Habs game\". Everyday commands work without any AI. Add your own AI below for anything else (\"make me a movie night list\", \"hide every Turkish group\"), or link the AI app you already use.":
-      "Sag VesperTV, was du möchtest: „spiel TSN 1“, „was läuft“, „pausieren“, „zurück 30 Sekunden“, „das Spiel von Bayern“. Alltägliche Befehle funktionieren ohne KI. Füge unten deine eigene KI für alles andere hinzu („mach mir eine Filmliste für Freitag“, „blende alle türkischen Gruppen aus“), oder verbinde die KI-App, die du schon nutzt.",
   "Talk to Vesper now": "Jetzt mit Vesper sprechen",
   "Opens the Vesper panel": "Öffnet das Vesper-Fenster",
   "Voice": "Sprache",
@@ -2938,7 +2937,6 @@ const Map<String, String> kDe = {
       "Auf manchen Android-TV-Boxen kann die Assistenten-Taste Vesper auch außerhalb von VesperTV öffnen. Führe auf einem Computer mit ADB-Verbindung zur Box aus:",
   "To undo it, pick your assistant again in the TV's settings (Apps > Default apps > Assistant), or run: adb shell settings delete secure assistant. Google TV and Fire TV may ignore it.":
       "Zum Rückgängigmachen wähle deinen Assistenten in den TV-Einstellungen neu (Apps > Standard-Apps > Assistent) oder führe aus: adb shell settings delete secure assistant. Google TV und Fire TV ignorieren es eventuell.",
-  "Your AI": "Deine KI",
   "Bring your own AI key: VesperTV sends what you say and what it finds in your playlists straight to that AI, never through us. You pay the AI service for what you use.":
       "Bring deinen eigenen KI-Schlüssel mit: VesperTV schickt, was du sagst und was es in deinen Playlists findet, direkt an diese KI, nie über uns. Du bezahlst den KI-Dienst für das, was du nutzt.",
   "OpenAI-compatible": "OpenAI-kompatibel",
@@ -2953,18 +2951,12 @@ const Map<String, String> kDe = {
   "Address": "Adresse",
   "Save and test": "Speichern und testen",
   "Key from phone": "Schlüssel vom Handy",
-  "AI apps": "KI-Apps",
   "Use VesperTV from the AI app you already have (Claude, ChatGPT or any app with MCP connectors), on your phone or computer, by voice or text, with your own subscription. Plays and changes are confirmed on the TV.":
       "Nutze VesperTV aus der KI-App, die du schon hast (Claude, ChatGPT oder jede App mit MCP-Konnektoren), am Handy oder Computer, per Sprache oder Text, mit deinem eigenen Abo. Wiedergaben und Änderungen werden am Fernseher bestätigt.",
   "Let AI apps control VesperTV": "KI-Apps dürfen VesperTV steuern",
   "Requests pass through the VesperTV relay to this TV while the app is open. The relay keeps nothing.":
       "Anfragen gehen über das VesperTV-Relay an diesen Fernseher, solange die App offen ist. Das Relay speichert nichts.",
-  "Scan with your phone to copy this connector address, then add it in your AI app:":
-      "Mit dem Handy scannen, um diese Konnektor-Adresse zu kopieren, und dann in deiner KI-App hinzufügen:",
-  "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (developer mode, no authentication).":
-      "Claude: Einstellungen > Konnektoren > Eigenen Konnektor hinzufügen. ChatGPT: Einstellungen > Konnektoren > Erstellen (Entwicklermodus, ohne Authentifizierung).",
   "Connecting to the relay...": "Verbinde mit dem Relay...",
-  "Connected to the relay": "Mit dem Relay verbunden",
   "Keep this address private: anyone with it can control VesperTV while it is open.":
       "Halte diese Adresse privat: Wer sie hat, kann VesperTV steuern, solange es offen ist.",
   "Ask on the TV first": "Zuerst am Fernseher fragen",
@@ -2976,7 +2968,6 @@ const Map<String, String> kDe = {
   "Recent requests": "Letzte Anfragen",
   "Talk to VesperTV with your remote's microphone, your phone or by typing. Bring your own AI for more, or link the AI app you already use.":
       "Sprich mit VesperTV über das Mikrofon der Fernbedienung, dein Handy oder per Tastatur. Bring deine eigene KI für mehr mit oder verbinde die KI-App, die du schon nutzt.",
-  "Voice, your own AI, AI apps": "Sprache, deine KI, KI-Apps",
   "An AI app wants to play {title}.": "Eine KI-App möchte {title} abspielen.",
   "An AI app wants to open {title}.": "Eine KI-App möchte {title} öffnen.",
   "An AI app wants to hide {count} groups ({words}).":
@@ -3378,7 +3369,6 @@ const Map<String, String> kDe = {
   "Look": "Stil",
   "The colour of the focus outline, the selected tab and badges. Each profile has its own.":
       "Die Farbe des Fokusrahmens, des gewählten Tabs und der Abzeichen. Jedes Profil hat seine eigene.",
-  "Language and clock": "Sprache und Uhr",
   "A picture of your own behind Home and Settings, just for this profile.":
       "Ein eigenes Bild hinter Start und Einstellungen, nur für dieses Profil.",
   "Profiles row on Home": "Profilreihe auf Start",
@@ -4138,6 +4128,14 @@ const Map<String, String> kDe = {
   "Find games in hidden groups": "Spiele in ausgeblendeten Gruppen finden",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Kanäle für Spiele können auch aus den Live-Gruppen kommen, die du ausgeblendet hast: Eine Gruppe, die du für ein aufgeräumtes TV ausgeblendet hast, liefert weiter ihre Spiele. Einzeln ausgeblendete Kanäle bleiben außen vor. Nie in einem Kinderprofil. Für diesen Zuschauer gespeichert.",
+  // Settings > Sports Trak > Games from TV add-ons (2026-12-27).
+  "Games from TV add-ons": "Spiele aus TV-Add-ons",
+  "A game's menu and the player's This game tab also list its streams in your TV add-ons (Media Hub sources), after your playlists' channels. The add-ons are only asked when you open one of them. These streams can't be recorded. Saved for this viewer.":
+      "Das Menü eines Spiels und der Tab Dieses Spiel im Player zeigen auch seine Streams aus deinen TV-Add-ons (Media-Hub-Quellen), nach den Sendern deiner Playlists. Die Add-ons werden nur gefragt, wenn du eines davon öffnest. Diese Streams lassen sich nicht aufnehmen. Für diesen Zuschauer gespeichert.",
+  "From your TV add-ons": "Aus deinen TV-Add-ons",
+  "Looking in your TV add-ons…": "Suche in deinen TV-Add-ons…",
+  "Nothing in your TV add-ons": "Nichts in deinen TV-Add-ons",
+  "OK to look again": "OK, um noch einmal zu suchen",
   // Settings > Appearance > Column lines (2026-11-25).
   "White": "Weiß",
   "Column lines": "Spaltenlinien",
@@ -4510,8 +4508,6 @@ const Map<String, String> kDe = {
       "Neue Staffel {n}",
   "More info":
       "Mehr Infos",
-  "What's New on Home":
-      "Neuheiten auf der Startseite",
   "A slideshow of new movies and shows":
       "Eine Diashow mit neuen Filmen und Serien",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
@@ -4678,10 +4674,8 @@ const Map<String, String> kDe = {
   "Settings & Sources": "Einstellungen & Quellen",
   "How the Media Hub looks and plays.":
       "Wie der Media Hub aussieht und abspielt.",
-  "What's New slideshow":
-      "Neuheiten-Diashow",
-  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
-      "Die Diashow mit neuen Filmen und Serien oben in Filme und Serien im Media Hub. Aus: Sie öffnen sich bei ihren Reihen.",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
+      "Die Diashow mit neuen Filmen und Serien oben in Filme und Serien im Media Hub. Aus: Sie öffnen sich bei ihren Reihen. Auf Handys auch die oben in den Tabs Filme und Serien.",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Dein Tuliprox-Server ({host}) war nicht erreichbar. Prüfe die Internetverbindung dieses Geräts und versuche es erneut.",
@@ -4724,8 +4718,8 @@ const Map<String, String> kDe = {
       "Dieser Computer nimmt nur SMB 3 an, das VesperTV auf diesem Gerät noch nicht nutzen kann",
   "Saved. Its videos show in Recordings.":
       "Gespeichert. Seine Videos erscheinen unter Aufnahmen.",
-  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
-      "Sehen, was ein anderes VesperTV-Gerät (eine Android-Box) in einem freigegebenen Ordner auf einem Computer oder NAS aufnimmt oder herunterlädt. Denselben Ordner, Benutzernamen und dasselbe Passwort wie auf diesem Gerät verwenden.",
+  "Watch what another VesperTV device records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Sehen, was ein anderes VesperTV-Gerät in einem freigegebenen Ordner auf einem Computer oder NAS aufnimmt oder herunterlädt. Denselben Ordner, Benutzernamen und dasselbe Passwort wie auf diesem Gerät verwenden.",
   "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
       "Benutzername und Passwort bleiben auf diesem Gerät. Die Videos erscheinen unter Aufnahmen > Im Netzwerkordner.",
   "Folder inside it":
@@ -5825,8 +5819,6 @@ const Map<String, String> kDe = {
   "{name} is helping you · Stop it in Settings > Help": "{name} hilft dir · Beenden unter Einstellungen > Hilfe",
   // Settings > Appearance > Theme > OLED black (2026-12-09).
   "OLED black": "OLED-Schwarz",
-  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
-      "Ein reiner schwarzer Hintergrund, keine Kästen hinter den Zeilen: nur Symbol und Text, bis die Fernbedienung auf einer Zeile ist. Nur für dieses Profil.",
   // Sports Trak: open on All leagues instead of the favourite league.
   "Open on my favourite league": "Mit meiner Lieblingsliga öffnen",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
@@ -6087,8 +6079,8 @@ const Map<String, String> kDe = {
       "Guide und Playlists werden über Nacht aktualisiert und sind bereit, wenn du die App öffnest.",
   "Your own media server: Jellyfin, Emby, Plex or Silo.":
       "Dein eigener Medienserver: Jellyfin, Emby, Plex oder Silo.",
-  "A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
-      "Ein V-Musik-Server: Eine Android-Box oder ein Computer mit VesperTV teilt sein V-Musik. Füge seine Adresse wie einen Jellyfin-Server hinzu.",
+  "A V-Musik server: a box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
+      "Ein V-Musik-Server: Eine TV-Box oder ein Computer mit VesperTV teilt sein V-Musik. Füge seine Adresse wie einen Jellyfin-Server hinzu.",
   "Trakt or Simkl: your watch list and what you watched, as rows.":
       "Trakt oder Simkl: deine Merkliste und was du gesehen hast, als Reihen.",
   "Media Hub plays films and shows from sources you add yourself. VesperTV comes with no content of its own. You can add them now or later in Settings > Media Hub sources.":
@@ -6312,8 +6304,6 @@ const Map<String, String> kDe = {
       "Buchstaben, Zahlen und Symbole. Fire TV gibt Apps keine Spracheingabe: für das Mikrofon der Fernbedienung bleib bei der Tastatur des Fernsehers",
   // Frost theme (2026-12-14).
   "Frost theme": "Frost-Design",
-  "Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.":
-      "Milchglas-Flächen über einem sanften Schein in deinen Designfarben oder über deinem Start-Hintergrundbild. Nur für dieses Profil.",
   "Remote: {phone}":
       "Fernbedienung: {phone}",
   "Allow {phone} to control VesperTV on this TV?":
@@ -7294,14 +7284,8 @@ const Map<String, String> kDe = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Filament",
-  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Dünne Linien und große Schrift statt Kästen, auf Schwarz, sehr dunklem Rot, Grün oder Blau. Ruht die Fernbedienung, läuft ein Funke die Linien entlang zu dem, was gerade ausgewählt ist. Für Fernseher und Computer. Schaltet die anderen Looks aus. Nur für dieses Profil.",
   "Dunes":
       "Dünen",
-  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Eine Wüste bei Nacht: Was gerade ausgewählt ist, liegt auf einem Streifen gerippten Sands, und ruht die Fernbedienung, weht der Wind sein Ende fort. Die Farbe des Sands ist wählbar. Für Fernseher und Computer. Schaltet die anderen Looks aus. Nur für dieses Profil.",
-  "Dunes off":
-      "Aus",
   "Night, tan sand":
       "Nacht, heller Sand",
   "Night, blue sand":
@@ -7310,8 +7294,6 @@ const Map<String, String> kDe = {
       "Nacht, weißer Sand",
   "Black sun, white sand":
       "Schwarze Sonne, weißer Sand",
-  "Filament off":
-      "Aus",
   "Oxblood (very dark red)":
       "Ochsenblut (sehr dunkles Rot)",
   "Forest (very dark green)":
@@ -7328,14 +7310,10 @@ const Map<String, String> kDe = {
       "Die Nummern neben den Gruppen in Filament. Aus: nur die Namen. Nur für dieses Profil.",
   // Settings > Appearance > Theme > Vesper theme (2026-12-23; its blue was
   // "Deep blue").
-  "Vesper theme off":
-      "Aus",
   "Vesper theme":
       "Vesper-Design",
   "Deep blue":
       "Tiefblau",
-  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.":
-      "Das ursprüngliche Aussehen unter einem Nachthimmel mit goldenen Sternen und ab und zu einer Sternschnuppe: reines Schwarz, sehr dunkles Rot, sehr dunkles Grün oder Tiefblau. Schaltet die anderen Looks aus. Nur für dieses Profil.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "ESPN hat auch den VPN-Helfer abgelehnt: Nimm VesperTV VPN helper in deiner VPN-App vom VPN aus (Split Tunneling).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
@@ -7918,6 +7896,181 @@ const Map<String, String> kDe = {
       "{name} wird verwaltet · Zurück aus den Tabs zum Beenden",
   "Managing {name} · Press here to finish":
       "{name} wird verwaltet · Hier drücken zum Beenden",
+  // Playlist Manager > Organize like another playlist.
+  "Organize like another playlist":
+      "Wie eine andere Playlist ordnen",
+  "{name} takes the group names, channel names, order and hidden items of the playlist you pick. Nothing changes at your provider, and you can undo it.":
+      "{name} übernimmt Gruppennamen, Sendernamen, Reihenfolge und Ausgeblendetes der gewählten Playlist. Beim Anbieter ändert sich nichts, und es lässt sich rückgängig machen.",
+  "Organize it like":
+      "Ordnen wie",
+  "Comparing the two playlists…":
+      "Die beiden Playlists werden verglichen…",
+  "Few of these channels were found, so hiding the rest is off. Turn it on to keep only what was found.":
+      "Nur wenige dieser Sender wurden gefunden, darum wird der Rest nicht ausgeblendet. Schalte es ein, um nur das Gefundene zu behalten.",
+  "{found} of {count} event channels":
+      "{found} von {count} Event-Sendern",
+  "{count} event channels":
+      "{count} Event-Sender",
+  "{count} will be hidden":
+      "{count} werden ausgeblendet",
+  "An AI app connected to VesperTV can recognize more: ask it to organize {name} like {other}.":
+      "Eine mit VesperTV verbundene KI-App kann mehr erkennen: Bitte sie, {name} wie {other} zu ordnen.",
+  "{found} of {count} channels found":
+      "{found} von {count} Sendern gefunden",
+  "{found} of {count} categories found":
+      "{found} von {count} Kategorien gefunden",
+  "Hide what {name} doesn't have":
+      "Ausblenden, was {name} nicht hat",
+  "Connect an AI app (MCP)":
+      "KI-App verbinden (MCP)",
+  "Control VesperTV from Claude, ChatGPT...":
+      "VesperTV mit Claude, ChatGPT... steuern",
+  "Claude, OpenAI or Gemini answers inside Vesper":
+      "Claude, OpenAI oder Gemini antwortet in Vesper",
+  "Talk to Vesper":
+      "Mit Vesper sprechen",
+  "Scan this code with your phone. The page it opens has your private address and a Copy button.":
+      "Scanne diesen Code mit deinem Handy. Die Seite, die sich öffnet, zeigt deine private Adresse und eine Kopieren-Taste.",
+  "Copy your private address.":
+      "Kopiere deine private Adresse.",
+  "Add it to your AI app as a custom connector (MCP server):":
+      "Füge sie in deiner KI-App als eigenen Connector (MCP-Server) hinzu:",
+  "Claude: Customize > Connectors > + > Add custom connector":
+      "Claude: Anpassen > Konnektoren > + > Benutzerdefinierten Connector hinzufügen",
+  "ChatGPT: chatgpt.com/plugins on a computer > + > Add custom MCP server (not in every plan)":
+      "ChatGPT: chatgpt.com/plugins am Computer > + > Benutzerdefinierten MCP-Server hinzufügen (nicht in jedem Tarif)",
+  "Another AI app: a Streamable HTTP server at this address":
+      "Andere KI-App: ein Streamable-HTTP-Server unter dieser Adresse",
+  "Ask it something, like \"what's on TSN 1?\"":
+      "Frag sie etwas, zum Beispiel „Was läuft auf TSN 1?“",
+  "Ready: waiting for your AI app":
+      "Bereit: wartet auf deine KI-App",
+  "Your AI app is connected. Last request: {time}":
+      "Deine KI-App ist verbunden. Letzte Anfrage: {time}",
+  "Step by step: {url}":
+      "Schritt für Schritt: {url}",
+  "{count} channels will be hidden":
+      "{count} Sender werden ausgeblendet",
+  "It stays, after the rest":
+      "Bleibt, nach dem Rest",
+  "Not found in {name}":
+      "Nicht gefunden in {name}",
+  "Names that differ a little":
+      "Etwas abweichende Namen",
+  "Taken for the same channel":
+      "Als derselbe Sender gewertet",
+  "Only in {name}":
+      "Nur in {name}",
+  "{count} channels":
+      "{count} Sender",
+  "Organize {name}":
+      "{name} ordnen",
+  "Organizing…":
+      "Wird geordnet…",
+  "{name} is organized like {other} now.":
+      "{name} ist jetzt wie {other} geordnet.",
+  "Put {name} back as it was":
+      "{name} zurücksetzen wie zuvor",
+  "Organized like {other}, {date}. What you changed on it since goes too.":
+      "Geordnet wie {other}, {date}. Was seitdem daran geändert wurde, geht mit zurück.",
+  "{name} is back as it was.":
+      "{name} ist wieder wie zuvor.",
+  "A Kids profile can't do this.":
+      "Ein Kinderprofil kann das nicht.",
+  "Turn on both playlists for this profile first.":
+      "Zuerst beide Playlists für dieses Profil einschalten.",
+  "There is nothing to compare yet. Update the content of both playlists first.":
+      "Es gibt noch nichts zu vergleichen. Zuerst den Inhalt beider Playlists aktualisieren.",
+  "An AI app wants to organize your playlist {name} like {other}.":
+      "Eine KI-App möchte die Playlist {name} wie {other} ordnen.",
+  "An AI app wants to put your playlist {name} back as it was.":
+      "Eine KI-App möchte die Playlist {name} zurücksetzen wie zuvor.",
+  // Merge copies (2026-12-27).
+  "Make this the main one":
+      "Als Hauptquelle verwenden",
+  "OK: switch · Hold OK: make it the main one · Back: close":
+      "OK: wechseln · OK halten: als Hauptquelle · Zurück: schließen",
+  "{source} is now the main one for {channel}.":
+      "{source} ist jetzt die Hauptquelle für {channel}.",
+  "Merge copies…":
+      "Kopien zusammenführen…",
+  "Merged copies…":
+      "Zusammengeführte Kopien…",
+  "{count} in this channel":
+      "{count} in diesem Sender",
+  "Play this channel's own stream":
+      "Eigenen Stream dieses Senders abspielen",
+  "Separate copies":
+      "Kopien trennen",
+  "The copies of {channel} are back in the list.":
+      "Die Kopien von {channel} sind wieder in der Liste.",
+  "{channel} plays its own stream again.":
+      "{channel} spielt wieder den eigenen Stream.",
+  "Merge into one channel…":
+      "Zu einem Sender zusammenführen…",
+  "Copies of {channel}":
+      "Kopien von {channel}",
+  "OK: tick · Right: merge them · Back: cancel":
+      "OK: anhaken · Rechts: zusammenführen · Zurück: abbrechen",
+  "Merge {count} into this channel":
+      "{count} mit diesem Sender zusammenführen",
+  "Add another channel…":
+      "Weiteren Sender hinzufügen…",
+  "{count} merged into {channel}. Pick the main one in Sources while you watch it.":
+      "{count} in {channel}. Wähle beim Ansehen unter Quellen die Hauptquelle.",
+  "Which one stays in the list?":
+      "Welcher bleibt in der Liste?",
+  // Movies / TV Shows like the Media Hub (2026-12-27).
+  "Movies & TV Shows look":
+      "Aussehen von Filmen und Serien",
+  "Categories: the groups your provider made. Full picture and Slices: a page like the Media Hub, with rows such as Newest, Trending now, Popular, New releases, one per genre and All, holding only titles your playlists have. Your categories stay one press away. Phones: big pictures on top, then posters. Just for this profile.":
+      "Kategorien: die Gruppen deines Anbieters. Ganzes Bild und Streifen: eine Seite wie der Media Hub, mit Reihen wie Neueste, Im Trend, Beliebt, Neu erschienen, einer je Genre und Alle, nur mit Titeln, die deine Playlists haben. Deine Kategorien bleiben einen Druck entfernt. Handys: große Bilder oben, darunter Poster. Nur für dieses Profil.",
+  "Categories":
+      "Kategorien",
+  "Trending now":
+      "Im Trend",
+  "New releases":
+      "Neu erschienen",
+  "All categories":
+      "Alle Kategorien",
+  "Looking for titles in your playlists…":
+      "Titel in deinen Playlists werden gesucht…",
+  "No titles here yet.":
+      "Noch keine Titel hier.",
+  "This title is no longer in your playlists.":
+      "Dieser Titel ist nicht mehr in deinen Playlists.",
+  "Hold OK: Expand catalog":
+      "OK halten: Katalog erweitern",
+  // Settings > Appearance in six places (2026-12-28).
+  'A plain dark colour. Its thin lines and big type are for TVs and computers.': "Eine schlichte dunkle Farbe. Die feinen Linien und die große Schrift gibt es auf Fernsehern und Computern.",
+  "This kind of device can't be controlled from here.": "Diese Art von Gerät lässt sich von hier aus nicht steuern.",
+  "It needs this version of VesperTV there.": "Dort wird diese Version von VesperTV gebraucht.",
+  "{device} can't be controlled from here, or needs this version of VesperTV.": "{device} lässt sich von hier aus nicht steuern oder braucht diese Version von VesperTV.",
+  'What would you like to change?': "Was möchtest du ändern?",
+  'Menu & tabs': "Menü & Tabs",
+  'Size, language & clock': "Größe, Sprache & Uhr",
+  'More options': "Weitere Optionen",
+  'More for the guide': "Mehr zum Guide",
+  'Groups and lists': "Gruppen und Listen",
+  'Which tabs show': "Angezeigte Tabs",
+  'Which tabs show, and where they sit.': "Welche Tabs angezeigt werden und wo sie sitzen.",
+  'Turn each tab on or off.': "Schalte jeden Tab ein oder aus.",
+  'Standard dark': "Standard dunkel",
+  'Shade': "Farbton",
+  'How VesperTV looks. Just for this profile.': "Wie VesperTV aussieht. Nur für dieses Profil.",
+  'Soft dark boxes behind the lists.': "Weiche dunkle Kästen hinter den Listen.",
+  'Pure black: no boxes, just the icon and the text.': "Reines Schwarz: keine Kästen, nur Symbol und Text.",
+  "The theme's own colour. Just for this profile.": "Die eigene Farbe des Designs. Nur für dieses Profil.",
+  'Your wallpaper, and what Home shows.': "Dein Hintergrundbild und was die Startseite zeigt.",
+  'Wallpaper and rows': "Hintergrundbild und Reihen",
+  'The guide, its channels and your groups.': "Der Guide, seine Sender und deine Gruppen.",
+  'How the movie and show pages look.': "Wie die Film- und Serienseiten aussehen.",
+  'Reading size, language, times and the screen saver.': "Lesegröße, Sprache, Uhrzeiten und Bildschirmschoner.",
+  'Every place new movies and shows can appear.': "Alle Stellen, an denen neue Filme und Serien erscheinen können.",
+  'In Movies and TV Shows': "In Filme und Serien",
+  'Row in the Media Hub': "Reihe im Media Hub",
+  'Slideshow in the Media Hub': "Diashow im Media Hub",
+  '{count} of {total}': "{count} von {total}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -8109,4 +8262,5 @@ const Map<String, String> kDeStreams = {
       "V-Musik ist der Musik-Tab. Verbinde dein YouTube Music-Konto, um deine Schnellauswahlen, Playlists, Likes und Bibliothek mitzunehmen, oder importiere deine Spotify-Playlists. Beides ist optional und bleibt in den V-Musik-Einstellungen.",
   "Connect YouTube Music":
       "YouTube Music verbinden",
+
 };

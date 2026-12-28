@@ -784,6 +784,8 @@ const Map<String, String> kUk = {
   "Hidden here · {n} groups": "Приховано тут · груп: {n}",
   "At least one playlist stays shown.":
       "Принаймні один плейлист залишається показаним.",
+  "Playlists menu with one playlist": "Меню «Плейлисти» з одним плейлистом",
+  "The TV tab's Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.": "Меню «Плейлисти» на вкладці TV навіть з одним плейлистом. У ньому «Вправо» на плейлисті приховує всі його групи; його канали лишаються в Улюбленому та Пошуку. Кожен профіль має своє налаштування.",
   "{name} hidden in {tab}": "{name} приховано в {tab}",
   "{name} shown in {tab}": "{name} показано в {tab}",
   "Playlists": "Плейлисти",
@@ -1099,7 +1101,6 @@ const Map<String, String> kUk = {
       "Відтворює останній канал у малому попередньому перегляді разом зі списком каналів.",
   "Both off: nothing plays at startup (a \"Hold > to resume\" reminder instead).":
       "Обидва вимкнено: під час запуску нічого не грає (натомість нагадування «Утримуйте >, щоб продовжити»).",
-  "Tabs": "Вкладки",
   "Hide Movies and TV Shows": "Приховати фільми та серіали",
   "Removes both tabs and their search results, e.g. if you watch movies and shows elsewhere.":
       "Прибирає обидві вкладки та їхні результати пошуку, напр. якщо ви дивитеся фільми й серіали деінде.",
@@ -2438,8 +2439,8 @@ const Map<String, String> kUk = {
   "Preferred channel countries": "Бажані країни каналів",
   "Prefer local channels while keeping other matches available":
       "Віддавати перевагу місцевим каналам, зберігаючи інші збіги",
-  "Prefer these countries among channels that match the game. Other countries remain available. Your game and team channel choices still come first.":
-      "Віддавати перевагу цим країнам серед каналів, що відповідають грі. Інші країни залишаються доступними. Ваш вибір каналів для гри та команди все одно йде першим.",
+  "Prefer these countries among channels that match the game. With the United States chosen, the network the schedule lists (ABC, ESPN) goes before channels that only have the game in their name. Other countries remain available. Your game and team channel choices still come first.":
+      "Віддавати перевагу цим країнам серед каналів, що відповідають грі. Якщо вибрано США, телемережа, вказана в розкладі (ABC, ESPN), іде перед каналами, які лише мають гру в назві. Інші країни залишаються доступними. Ваш вибір каналів для гри та команди все одно йде першим.",
   "Selected countries have equal priority. Match evidence comes before country, then video quality within each group. Saved for this viewer.":
       "Вибрані країни мають однаковий пріоритет. Ознаки збігу йдуть перед країною, потім якість відео в кожній групі. Зберігається для цього глядача.",
   "No country preference": "Без переваги країни",
@@ -2868,8 +2869,6 @@ const Map<String, String> kUk = {
       "Збережено. Додайте ключ, щоб користуватися.",
   "Saved — it answered: {text}": "Збережено — відповідь: {text}",
   "Your AI key": "Ваш ключ ШІ",
-  "Tell VesperTV what you want: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"put on the Habs game\". Everyday commands work without any AI. Add your own AI below for anything else (\"make me a movie night list\", \"hide every Turkish group\"), or link the AI app you already use.":
-      "Скажіть VesperTV, що хочете: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"put on the Habs game\". Повсякденні команди працюють без ШІ. Для всього іншого (\"make me a movie night list\", \"hide every Turkish group\") додайте нижче власний ШІ або пов'яжіть ШІ-застосунок, яким уже користуєтеся.",
   "Talk to Vesper now": "Поговорити з Vesper зараз",
   "Opens the Vesper panel": "Відкриває панель Vesper",
   "Voice": "Голос",
@@ -2892,7 +2891,6 @@ const Map<String, String> kUk = {
       "На деяких Android TV пристроях кнопка помічника на пульті може відкривати Vesper навіть поза VesperTV. З комп'ютера з ADB, підключеним до пристрою, виконайте:",
   "To undo it, pick your assistant again in the TV's settings (Apps > Default apps > Assistant), or run: adb shell settings delete secure assistant. Google TV and Fire TV may ignore it.":
       "Щоб скасувати, знову виберіть свого помічника в налаштуваннях телевізора (Застосунки > Застосунки за замовчуванням > Помічник) або виконайте: adb shell settings delete secure assistant. Google TV і Fire TV можуть це ігнорувати.",
-  "Your AI": "Ваш ШІ",
   "Bring your own AI key: VesperTV sends what you say and what it finds in your playlists straight to that AI, never through us. You pay the AI service for what you use.":
       "Власний ключ ШІ: VesperTV надсилає те, що ви кажете, і те, що знаходить у ваших плейлистах, напряму цьому ШІ, ніколи через нас. Ви платите сервісу ШІ за використане.",
   "OpenAI-compatible": "Сумісний з OpenAI",
@@ -2907,18 +2905,12 @@ const Map<String, String> kUk = {
   "Address": "Адреса",
   "Save and test": "Зберегти й перевірити",
   "Key from phone": "Ключ з телефона",
-  "AI apps": "ШІ-застосунки",
   "Use VesperTV from the AI app you already have (Claude, ChatGPT or any app with MCP connectors), on your phone or computer, by voice or text, with your own subscription. Plays and changes are confirmed on the TV.":
       "Користуйтеся VesperTV з ШІ-застосунку, який у вас уже є (Claude, ChatGPT чи будь-який застосунок з конекторами MCP), на телефоні чи комп'ютері, голосом або текстом, із власною підпискою. Відтворення та зміни підтверджуються на телевізорі.",
   "Let AI apps control VesperTV": "Дозволити ШІ-застосункам керувати VesperTV",
   "Requests pass through the VesperTV relay to this TV while the app is open. The relay keeps nothing.":
       "Запити проходять через ретранслятор VesperTV до цього телевізора, поки застосунок відкрито. Ретранслятор нічого не зберігає.",
-  "Scan with your phone to copy this connector address, then add it in your AI app:":
-      "Скануйте телефоном, щоб скопіювати адресу цього конектора, а потім додайте її у своєму ШІ-застосунку:",
-  "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (developer mode, no authentication).":
-      "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (режим розробника, без автентифікації).",
   "Connecting to the relay...": "Підключення до ретранслятора...",
-  "Connected to the relay": "Підключено до ретранслятора",
   "Keep this address private: anyone with it can control VesperTV while it is open.":
       "Тримайте цю адресу в таємниці: будь-хто з нею може керувати VesperTV, поки він відкритий.",
   "Ask on the TV first": "Спершу питати на телевізорі",
@@ -2930,7 +2922,6 @@ const Map<String, String> kUk = {
   "Recent requests": "Нещодавні запити",
   "Talk to VesperTV with your remote's microphone, your phone or by typing. Bring your own AI for more, or link the AI app you already use.":
       "Говоріть з VesperTV мікрофоном пульта, телефоном або друкуйте. Додайте власний ШІ для більшого чи пов'яжіть ШІ-застосунок, яким уже користуєтеся.",
-  "Voice, your own AI, AI apps": "Голос, власний ШІ, ШІ-застосунки",
   "An AI app wants to play {title}.": "ШІ-застосунок хоче відтворити {title}.",
   "An AI app wants to open {title}.": "ШІ-застосунок хоче відкрити {title}.",
   "An AI app wants to hide {count} groups ({words}).":
@@ -3322,7 +3313,6 @@ const Map<String, String> kUk = {
   "Look": "Оформлення",
   "The colour of the focus outline, the selected tab and badges. Each profile has its own.":
       "Колір рамки фокуса, вибраної вкладки та позначок. У кожного профілю свій.",
-  "Language and clock": "Мова та годинник",
   "A picture of your own behind Home and Settings, just for this profile.":
       "Власне зображення за головною та налаштуваннями, лише для цього профілю.",
   "Profiles row on Home": "Рядок профілів на головній",
@@ -4065,6 +4055,14 @@ const Map<String, String> kUk = {
   "Find games in hidden groups": "Шукати матчі в прихованих групах",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Канали матчів можуть братися й із прихованих груп наживо: група, прихована для порядку в ТБ, і далі дає свої матчі. Канали, приховані поодинці, залишаються поза пошуком. Ніколи в дитячому профілі. Збережено для цього глядача.",
+  // Settings > Sports Trak > Games from TV add-ons (2026-12-27).
+  "Games from TV add-ons": "Матчі з ТВ-додатків",
+  "A game's menu and the player's This game tab also list its streams in your TV add-ons (Media Hub sources), after your playlists' channels. The add-ons are only asked when you open one of them. These streams can't be recorded. Saved for this viewer.":
+      "Меню матчу та вкладка «Ця гра» у плеєрі показують також його потоки з ваших ТВ-додатків (джерела Media Hub), після каналів ваших плейлистів. Додатки опитуються лише тоді, коли ви відкриваєте одне з них. Ці потоки не можна записувати. Зберігається для цього глядача.",
+  "From your TV add-ons": "З ваших ТВ-додатків",
+  "Looking in your TV add-ons…": "Пошук у ваших ТВ-додатках…",
+  "Nothing in your TV add-ons": "Нічого у ваших ТВ-додатках",
+  "OK to look again": "OK, щоб шукати ще раз",
   // Settings > Appearance > Column lines (2026-11-25).
   "White": "Білий",
   "Column lines": "Лінії колонок",
@@ -4435,8 +4433,6 @@ const Map<String, String> kUk = {
       "Новий сезон {n}",
   "More info":
       "Докладніше",
-  "What's New on Home":
-      "«Що нового» на Головній",
   "A slideshow of new movies and shows":
       "Слайд-шоу нових фільмів і серіалів",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
@@ -4603,10 +4599,8 @@ const Map<String, String> kUk = {
   "Settings & Sources": "Налаштування та джерела",
   "How the Media Hub looks and plays.":
       "Який вигляд має Media Hub і як він відтворює.",
-  "What's New slideshow":
-      "Слайд-шоу «Що нового»",
-  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
-      "Слайд-шоу нових фільмів і серіалів угорі «Фільмів» і «Серіалів» у Media Hub. Вимкнено: вони відкриваються на своїх рядах.",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
+      "Слайд-шоу нових фільмів і серіалів угорі «Фільмів» і «Серіалів» у Media Hub. Вимкнено: вони відкриваються на своїх рядах. На телефонах також те, що вгорі вкладок «Фільми» і «Серіали».",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Не вдалося зв'язатися з вашим сервером Tuliprox ({host}). Перевірте підключення цього пристрою до інтернету й спробуйте ще раз.",
@@ -4649,8 +4643,8 @@ const Map<String, String> kUk = {
       "Цей комп'ютер приймає лише SMB 3, який VesperTV поки не може використовувати на цьому пристрої",
   "Saved. Its videos show in Recordings.":
       "Збережено. Його відео показано в Записах.",
-  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
-      "Дивіться те, що інший пристрій VesperTV (приставка Android) записує або завантажує до спільної папки на комп'ютері чи NAS. Використовуйте ту саму папку, ім'я користувача й пароль, що й на тому пристрої.",
+  "Watch what another VesperTV device records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Дивіться те, що інший пристрій VesperTV записує або завантажує до спільної папки на комп'ютері чи NAS. Використовуйте ту саму папку, ім'я користувача й пароль, що й на тому пристрої.",
   "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
       "Ім'я користувача й пароль залишаються на цьому пристрої. Відео показано в Записах > У мережевій папці.",
   "Folder inside it":
@@ -5746,8 +5740,6 @@ const Map<String, String> kUk = {
   "{name} is helping you · Stop it in Settings > Help": "{name} допомагає вам · Зупиніть у Налаштування > Допомога",
   // Settings > Appearance > Theme > OLED black (2026-12-09).
   "OLED black": "Чорний OLED",
-  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
-      "Чисто чорне тло, без рамок за рядками: лише значок і текст, доки пульт не опиниться на рядку. Лише для цього профілю.",
   // Sports Trak: open on All leagues instead of the favourite league.
   "Open on my favourite league": "Відкривати на моїй улюбленій лізі",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
@@ -6009,8 +6001,8 @@ const Map<String, String> kUk = {
       "Телегід і ваші плейлисти оновлюються вночі, готові, коли ви відкриєте застосунок.",
   "Your own media server: Jellyfin, Emby, Plex or Silo.":
       "Ваш власний медіасервер: Jellyfin, Emby, Plex або Silo.",
-  "A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
-      "Сервер V-Musik: приставка Android або комп'ютер із VesperTV ділиться своїм V-Musik. Додайте його адресу як сервер Jellyfin.",
+  "A V-Musik server: a box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
+      "Сервер V-Musik: приставка або комп'ютер із VesperTV ділиться своїм V-Musik. Додайте його адресу як сервер Jellyfin.",
   "Trakt or Simkl: your watch list and what you watched, as rows.":
       "Trakt або Simkl: ваш список для перегляду й те, що ви дивилися, рядками.",
   "Media Hub plays films and shows from sources you add yourself. VesperTV comes with no content of its own. You can add them now or later in Settings > Media Hub sources.":
@@ -6234,8 +6226,6 @@ const Map<String, String> kUk = {
       "Літери, цифри та символи. Fire TV не дає застосункам голосового введення: для мікрофона пульта залиште клавіатуру телевізора",
   // Frost theme (2026-12-14).
   "Frost theme": "Тема «Іній»",
-  "Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.":
-      "Панелі з матового скла на м’якому сяйві в кольорах вашої теми або на шпалерах головної. Лише для цього профілю.",
   "Remote: {phone}":
       "Пульт: {phone}",
   "Allow {phone} to control VesperTV on this TV?":
@@ -7216,14 +7206,8 @@ const Map<String, String> kUk = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Нитка розжарення",
-  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Тонкі лінії та великі літери замість рамок, на чорному або дуже темному червоному, зеленому чи синьому. Коли пульт відпочиває, іскра біжить лініями до вибраного. Для телевізорів і комп’ютерів. Вимикає інші вигляди. Лише для цього профілю.",
   "Dunes":
       "Дюни",
-  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Пустеля вночі: вибраний елемент — смуга хвилястого піску, а коли пульт відпочиває, вітер здуває її край. Виберіть колір піску. Для телевізорів і комп’ютерів. Вимикає інші вигляди. Лише для цього профілю.",
-  "Dunes off":
-      "Вимкнено",
   "Night, tan sand":
       "Ніч, світлий пісок",
   "Night, blue sand":
@@ -7232,8 +7216,6 @@ const Map<String, String> kUk = {
       "Ніч, білий пісок",
   "Black sun, white sand":
       "Чорне сонце, білий пісок",
-  "Filament off":
-      "Вимкнено",
   "Oxblood (very dark red)":
       "Бордо (дуже темний червоний)",
   "Forest (very dark green)":
@@ -7250,14 +7232,10 @@ const Map<String, String> kUk = {
       "Номери поруч із групами в темі «Нитка розжарення». Вимкнено: лише назви. Лише для цього профілю.",
   // Settings > Appearance > Theme > Vesper theme (2026-12-23; its blue was
   // "Deep blue").
-  "Vesper theme off":
-      "Вимкнено",
   "Vesper theme":
       "Тема Vesper",
   "Deep blue":
       "Глибокий синій",
-  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.":
-      "Початковий вигляд під нічним небом із золотими зірками та час від часу падаючою зіркою: чистий чорний, дуже темний червоний, дуже темний зелений або глибокий синій. Вимикає інші вигляди. Лише для цього профілю.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "ESPN відхилив і помічника VPN: у застосунку VPN виключіть VesperTV VPN helper з VPN (розділене тунелювання).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
@@ -7872,6 +7850,181 @@ const Map<String, String> kUk = {
       "Керування: {name} · «Назад» із вкладок, щоб завершити",
   "Managing {name} · Press here to finish":
       "Керування: {name} · Натисніть тут, щоб завершити",
+  // Playlist Manager > Organize like another playlist.
+  "Organize like another playlist":
+      "Упорядкувати як інший плейлист",
+  "{name} takes the group names, channel names, order and hidden items of the playlist you pick. Nothing changes at your provider, and you can undo it.":
+      "{name} отримає назви груп, назви каналів, порядок і приховане з вибраного плейлиста. У провайдера нічого не змінюється, і це можна скасувати.",
+  "Organize it like":
+      "Упорядкувати як",
+  "Comparing the two playlists…":
+      "Порівняння двох плейлистів…",
+  "Few of these channels were found, so hiding the rest is off. Turn it on to keep only what was found.":
+      "Знайдено лише небагато цих каналів, тому решту не буде приховано. Увімкніть цю опцію, щоб залишити тільки знайдене.",
+  "{found} of {count} event channels":
+      "{found} з {count} каналів подій",
+  "{count} event channels":
+      "Канали подій: {count}",
+  "{count} will be hidden":
+      "буде приховано: {count}",
+  "An AI app connected to VesperTV can recognize more: ask it to organize {name} like {other}.":
+      "Програма ШІ, підключена до VesperTV, розпізнає більше: попросіть її впорядкувати {name} так, як {other}.",
+  "{found} of {count} channels found":
+      "Знайдено каналів: {found} з {count}",
+  "{found} of {count} categories found":
+      "Знайдено категорій: {found} з {count}",
+  "Hide what {name} doesn't have":
+      "Приховати те, чого немає в {name}",
+  "Connect an AI app (MCP)":
+      "Під'єднати ШІ-застосунок (MCP)",
+  "Control VesperTV from Claude, ChatGPT...":
+      "Керуйте VesperTV з Claude, ChatGPT...",
+  "Claude, OpenAI or Gemini answers inside Vesper":
+      "Claude, OpenAI або Gemini відповідає у Vesper",
+  "Talk to Vesper":
+      "Поговорити з Vesper",
+  "Scan this code with your phone. The page it opens has your private address and a Copy button.":
+      "Відскануйте цей код телефоном. На сторінці, що відкриється, є ваша приватна адреса й кнопка «Копіювати».",
+  "Copy your private address.":
+      "Скопіюйте свою приватну адресу.",
+  "Add it to your AI app as a custom connector (MCP server):":
+      "Додайте її у свій ШІ-застосунок як власний конектор (сервер MCP):",
+  "Claude: Customize > Connectors > + > Add custom connector":
+      "Claude: Customize > Connectors > + > Add custom connector",
+  "ChatGPT: chatgpt.com/plugins on a computer > + > Add custom MCP server (not in every plan)":
+      "ChatGPT: chatgpt.com/plugins на комп'ютері > + > Add custom MCP server (не в кожному тарифі)",
+  "Another AI app: a Streamable HTTP server at this address":
+      "Інший ШІ-застосунок: сервер Streamable HTTP за цією адресою",
+  "Ask it something, like \"what's on TSN 1?\"":
+      "Запитайте щось, наприклад «що йде на TSN 1?»",
+  "Ready: waiting for your AI app":
+      "Готово: очікування вашого ШІ-застосунку",
+  "Your AI app is connected. Last request: {time}":
+      "Ваш ШІ-застосунок під'єднано. Останній запит: {time}",
+  "Step by step: {url}":
+      "Крок за кроком: {url}",
+  "{count} channels will be hidden":
+      "Буде приховано каналів: {count}",
+  "It stays, after the rest":
+      "Залишається, після решти",
+  "Not found in {name}":
+      "Не знайдено в {name}",
+  "Names that differ a little":
+      "Назви, що трохи відрізняються",
+  "Taken for the same channel":
+      "Вважаються тим самим каналом",
+  "Only in {name}":
+      "Лише в {name}",
+  "{count} channels":
+      "Каналів: {count}",
+  "Organize {name}":
+      "Упорядкувати {name}",
+  "Organizing…":
+      "Упорядкування…",
+  "{name} is organized like {other} now.":
+      "{name} тепер упорядковано як {other}.",
+  "Put {name} back as it was":
+      "Повернути {name} як було",
+  "Organized like {other}, {date}. What you changed on it since goes too.":
+      "Упорядковано як {other}, {date}. Те, що змінено в ньому відтоді, теж скасується.",
+  "{name} is back as it was.":
+      "{name} знову як раніше.",
+  "A Kids profile can't do this.":
+      "Дитячий профіль не може цього зробити.",
+  "Turn on both playlists for this profile first.":
+      "Спершу ввімкніть обидва плейлисти для цього профілю.",
+  "There is nothing to compare yet. Update the content of both playlists first.":
+      "Поки немає що порівнювати. Спершу оновіть вміст обох плейлистів.",
+  "An AI app wants to organize your playlist {name} like {other}.":
+      "ШІ-застосунок хоче упорядкувати плейлист {name} як {other}.",
+  "An AI app wants to put your playlist {name} back as it was.":
+      "ШІ-застосунок хоче повернути плейлист {name} як було.",
+  // Merge copies (2026-12-27).
+  "Make this the main one":
+      "Зробити основним джерелом",
+  "OK: switch · Hold OK: make it the main one · Back: close":
+      "OK: перемкнути · Утримуйте OK: зробити основним · «Назад»: закрити",
+  "{source} is now the main one for {channel}.":
+      "{source} тепер основне джерело каналу {channel}.",
+  "Merge copies…":
+      "Об'єднати копії…",
+  "Merged copies…":
+      "Об'єднані копії…",
+  "{count} in this channel":
+      "{count} у цьому каналі",
+  "Play this channel's own stream":
+      "Відтворювати власний потік цього каналу",
+  "Separate copies":
+      "Роз'єднати копії",
+  "The copies of {channel} are back in the list.":
+      "Копії каналу {channel} знову у списку.",
+  "{channel} plays its own stream again.":
+      "{channel} знову відтворює власний потік.",
+  "Merge into one channel…":
+      "Об'єднати в один канал…",
+  "Copies of {channel}":
+      "Копії каналу {channel}",
+  "OK: tick · Right: merge them · Back: cancel":
+      "OK: позначити · праворуч: об'єднати · «Назад»: скасувати",
+  "Merge {count} into this channel":
+      "Об'єднати {count} із цим каналом",
+  "Add another channel…":
+      "Додати інший канал…",
+  "{count} merged into {channel}. Pick the main one in Sources while you watch it.":
+      "{count} у каналі {channel}. Під час перегляду виберіть основне в «Джерелах».",
+  "Which one stays in the list?":
+      "Який залишиться у списку?",
+  // Movies / TV Shows like the Media Hub (2026-12-27).
+  "Movies & TV Shows look":
+      "Вигляд Фільмів і Серіалів",
+  "Categories: the groups your provider made. Full picture and Slices: a page like the Media Hub, with rows such as Newest, Trending now, Popular, New releases, one per genre and All, holding only titles your playlists have. Your categories stay one press away. Phones: big pictures on top, then posters. Just for this profile.":
+      "Категорії: групи вашого провайдера. Повна картинка і Смуги: сторінка як Media Hub, з рядами на кшталт Найновіші, Зараз у тренді, Популярне, Нові релізи, по одному на жанр і Усе, лише з назвами, які є у ваших плейлистах. Ваші категорії лишаються за одне натискання. Телефони: великі картинки вгорі, далі постери. Лише для цього профілю.",
+  "Categories":
+      "Категорії",
+  "Trending now":
+      "Зараз у тренді",
+  "New releases":
+      "Нові релізи",
+  "All categories":
+      "Усі категорії",
+  "Looking for titles in your playlists…":
+      "Пошук назв у ваших плейлистах…",
+  "No titles here yet.":
+      "Тут ще немає назв.",
+  "This title is no longer in your playlists.":
+      "Цієї назви більше немає у ваших плейлистах.",
+  "Hold OK: Expand catalog":
+      "Утримувати OK: розгорнути каталог",
+  // Settings > Appearance in six places (2026-12-28).
+  'A plain dark colour. Its thin lines and big type are for TVs and computers.': "Простий темний колір. Тонкі лінії та великі літери — для телевізорів і комп'ютерів.",
+  "This kind of device can't be controlled from here.": "Пристроєм цього типу не можна керувати звідси.",
+  "It needs this version of VesperTV there.": "Там потрібна ця версія VesperTV.",
+  "{device} can't be controlled from here, or needs this version of VesperTV.": "Пристроєм {device} не можна керувати звідси, або йому потрібна ця версія VesperTV.",
+  'What would you like to change?': "Що ви хочете змінити?",
+  'Menu & tabs': "Меню та вкладки",
+  'Size, language & clock': "Розмір, мова та годинник",
+  'More options': "Більше параметрів",
+  'More for the guide': "Більше для телегіда",
+  'Groups and lists': "Групи та списки",
+  'Which tabs show': "Які вкладки показувати",
+  'Which tabs show, and where they sit.': "Які вкладки видно та де вони розташовані.",
+  'Turn each tab on or off.': "Увімкніть або вимкніть кожну вкладку.",
+  'Standard dark': "Стандартна темна",
+  'Shade': "Відтінок",
+  'How VesperTV looks. Just for this profile.': "Вигляд VesperTV. Лише для цього профілю.",
+  'Soft dark boxes behind the lists.': "М'які темні рамки за списками.",
+  'Pure black: no boxes, just the icon and the text.': "Чистий чорний: без рамок, лише значок і текст.",
+  "The theme's own colour. Just for this profile.": "Власний колір теми. Лише для цього профілю.",
+  'Your wallpaper, and what Home shows.': "Ваші шпалери та те, що показує Головна.",
+  'Wallpaper and rows': "Шпалери та ряди",
+  'The guide, its channels and your groups.': "Телегід, його канали та ваші групи.",
+  'How the movie and show pages look.': "Вигляд сторінок фільмів і серіалів.",
+  'Reading size, language, times and the screen saver.': "Розмір тексту, мова, час і екранна заставка.",
+  'Every place new movies and shows can appear.': "Усі місця, де можуть з'являтися нові фільми та серіали.",
+  'In Movies and TV Shows': "У Фільмах і Серіалах",
+  'Row in the Media Hub': "Ряд у Media Hub",
+  'Slideshow in the Media Hub': "Слайд-шоу в Media Hub",
+  '{count} of {total}': "{count} із {total}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -8063,4 +8216,5 @@ const Map<String, String> kUkStreams = {
       "V-Musik — вкладка з музикою. Під'єднайте свій обліковий запис YouTube Music, щоб перенести швидкі добірки, плейлисти, вподобане та бібліотеку, або імпортуйте свої плейлисти зі Spotify. Обидва кроки необов'язкові й залишаються в налаштуваннях V-Musik.",
   "Connect YouTube Music":
       "Під'єднати YouTube Music",
+
 };

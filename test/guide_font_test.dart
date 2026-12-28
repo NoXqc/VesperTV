@@ -24,7 +24,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Settings > Appearance > Look > Guide font (Discord, 2026-12-26: "change the
+/// Settings > Appearance > Live TV > Guide text (Discord, 2026-12-26: "change the
 /// guide font size ... like a slider how the poster art is ... still like to
 /// keep the normal view"; owner: "also add font style while at it").
 Channel _ch(int i, String name) => Channel(

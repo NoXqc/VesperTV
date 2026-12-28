@@ -15,6 +15,7 @@ import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/guide_font.dart';
 import '../utils/hub_look.dart';
+import '../utils/on_demand_look.dart';
 import '../utils/looks.dart';
 import '../utils/page_opening.dart';
 import '../utils/poster_look.dart';
@@ -529,7 +530,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   bool get sportsTabHidden => hideSportsTrak || sportsOff;
 
   /// Movies / TV Shows without their What's New carousel and row: they open
-  /// on All (Settings > Appearance > Tabs, owner 2026-11-17).
+  /// on All (Settings > Appearance > Menu & tabs > Which tabs show, owner 2026-11-17).
   late bool hideWhatsNew;
 
   /// The Extras row (the Archive tab; tabs column / phone "More" page)
@@ -570,7 +571,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   late bool hideHome;
   bool get homeHidden => hideHome && fallbackTab != 'Home';
 
-  /// Settings > Appearance > Tabs > Favourites (owner, 2026-12-05: "a
+  /// Settings > Appearance > Menu & tabs > Which tabs show > Favourites (owner, 2026-12-05: "a
   /// toggle to put movies and tv shows favorites to the main tab"): a tab
   /// after TV Shows with a row of favourite movies and one of favourite
   /// shows. Off by default, per viewer like the other Tabs switches.
@@ -657,6 +658,16 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
+  /// How Movies / TV Shows are drawn on a TV, computer or tablet (owner,
+  /// 2026-12-27). Per viewer.
+  OnDemandLook get onDemandLook =>
+      OnDemandLook.decode(_storage.getOnDemandLook());
+
+  void setOnDemandLook(OnDemandLook value) {
+    _storage.setOnDemandLook(value.name);
+    notifyListeners();
+  }
+
   /// How the full-screen player sizes the picture (the options row's
   /// cycling button; device-only).
   late VideoFit videoFit;
@@ -669,10 +680,14 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// instead of one block per playlist (Settings > General > Favourites).
   late bool mixFavoritePlaylists;
 
-  /// Settings > Appearance > Live TV > Mix playlists in groups (per viewer):
+  /// Settings > Appearance > Live TV > Groups and lists > Mix playlists in groups (per viewer):
   /// `PlaylistManager.mixGroupPlaylists`. Read from storage each time: the
   /// playlist editor's All playlists turns it on too.
   bool get mixGroupPlaylists => _storage.getMixGroupPlaylists();
+
+  /// Settings > Appearance > Live TV > Groups and lists > Playlists menu with one playlist (per
+  /// viewer, off).
+  bool get playlistsMenuAlone => _storage.getPlaylistsMenuAlone();
 
   /// Settings > Interface > Tabs > Show group counts: how many channels,
   /// movies or shows each group holds, beside its name (off by default).
@@ -1775,6 +1790,11 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
+  void setPlaylistsMenuAlone(bool value) {
+    _storage.setPlaylistsMenuAlone(value);
+    notifyListeners();
+  }
+
   void setMixFavoritePlaylists(bool value) {
     mixFavoritePlaylists = value;
     _storage.setMixFavoritePlaylists(value);
@@ -2090,7 +2110,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// Reset tab order in the column: 1.0.75's order.
   void resetColumnTabOrder() => setColumnTabOrder(columnTabIds);
 
-  /// The On Demand tab's choices still shown (Settings > Appearance > Tabs):
+  /// The On Demand tab's choices still shown (Settings > Appearance > Menu & tabs > Which tabs show):
   /// Movies, Series (id 'TV Shows'), the opt-in Favourites tab. TV is its
   /// own tab.
   List<String> get onDemandTabs => [
@@ -2106,7 +2126,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     return tabs.contains(onDemandDefault) ? onDemandDefault : tabs.firstOrNull;
   }
 
-  /// Settings > Appearance > Minimalist (owner, 2026-11-14): a plain IPTV
+  /// Settings > Appearance > Menu & tabs > Minimalist (owner, 2026-11-14): a plain IPTV
   /// player like TiviMate in one switch. No Refined finish; the classic
   /// Timeline guide (preview at the top), compact; groups fold away; no
   /// Home, profiles, Sports Trak or Media Hub; the app opens on TV. Each

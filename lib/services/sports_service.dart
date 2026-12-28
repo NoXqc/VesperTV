@@ -60,7 +60,10 @@ class SportsService {
   @visibleForTesting
   SportsService.forTesting(this._client, {EspnBackoff? backoff})
       : _espn = backoff ?? EspnBackoff();
-  static final SportsService instance = SportsService._();
+  static SportsService get instance => debugInstance ?? _shared;
+  static final SportsService _shared = SportsService._();
+  @visibleForTesting
+  static SportsService? debugInstance;
 
   static const _base = 'https://site.api.espn.com/apis/site/v2/sports';
 

@@ -283,4 +283,230 @@ void main() {
     await storage.importForTransfer(payload);
     expect(storage.getSportsPreferredCountries(), ['CA', 'FR']);
   });
+
+  // LOG-DLKKV5 (dajokahn, SHIELD): "I just really wish that ABC would show up
+  // as the top choice for a game that's on ABC and not some uk dazn channel".
+  group('the listed US network', () {
+    Channel at(String id, String name, String group, [String playlist = 'p']) =>
+        Channel(
+            id: '$playlist::$id',
+            rawId: id,
+            playlistId: playlist,
+            name: name,
+            group: group,
+            url: '');
+    final start = DateTime.utc(2026, 12, 26, 20, 30);
+    SportsGame bowl(
+            {String id = 'bowl',
+            String league = 'college-football',
+            List<String> broadcasts = const ['ABC'],
+            DateTime? when}) =>
+        SportsGame(
+            id: id,
+            league: sportsLeagueById(league)!,
+            start: when ?? start,
+            state: GameState.live,
+            statusText: '',
+            home: const SportsTeam(
+                id: '153',
+                name: 'North Carolina Tar Heels',
+                shortName: 'North Carolina',
+                abbreviation: 'UNC'),
+            away: const SportsTeam(
+                id: '356',
+                name: 'Illinois Fighting Illini',
+                shortName: 'Illinois',
+                abbreviation: 'ILL'),
+            broadcasts: broadcasts);
+    final dazn = at(
+        'dazn',
+        '(UK) (Dazn 036) | NCAA Football | Mayo Bowl: Illinois vs. North Carolina (2026-12-26 20:30:00)',
+        'Sports | DAZN UK');
+    final event = at(
+        'event',
+        'NCAAF 05: Illinois vs. North Carolina @ 26 Dec 03:30 PM ET',
+        'US | NCAAF');
+    final abc = at('abc', 'ABC', 'US | Entertainment');
+    final memphis = at('watn', 'TN | Memphis | ABC 24 WATN', 'US | Local ABC');
+    final houston =
+        at('ktrk', 'TX | Houston | ABC 13 KTRK FHD', 'US | Local ABC');
+    final viewer = [dazn, event, abc, memphis, houston];
+
+    Future<List<ChannelMatch>> found(
+        List<Channel> live, List<String> countries,
+        {String title = 'College Football: Illinois vs North Carolina',
+        Set<String>? listed,
+        SportsGame? g,
+        List<SportsGame> others = const [],
+        String? playlist,
+        bool guide = true}) async {
+      final it = g ?? bowl();
+      final epg = _Guide(storage, [
+        for (final c in live)
+          if (listed?.contains(c.rawId) ??
+              (c.rawId != 'dazn' && c.rawId != 'event'))
+            programme(c, it, title)
+      ]);
+      final matcher = SportsChannelMatcher(epg);
+      await matcher.prepare(live);
+      await storage.setSportsPreferredCountries(countries);
+      await storage.setSportsPreferredPlaylist(playlist);
+      final out = await matcher.matchDay(
+          [it, ...others], SportsChannelPicks.load(storage),
+          limit: 100, guide: guide);
+      epg.dispose();
+      return out[SportsChannelPicks.eventKey(it)]!;
+    }
+
+    List<String> ids(List<ChannelMatch> list) =>
+        [for (final m in list) m.channel.rawId];
+
+    test('goes first once the United States is chosen, alone or not', () async {
+      for (final countries in [
+        ['US'],
+        ['US', 'UK'],
+        ['US', 'CA', 'UK'],
+      ]) {
+        expect(ids(await found(viewer, countries)).first, 'abc',
+            reason: '$countries');
+        // The guide only says what sport it is: the schedule's word counts.
+        final guess =
+            await found(viewer, countries, title: 'College Football');
+        expect(ids(guess).first, 'abc', reason: '$countries, no teams');
+        expect(guess.first.reason, MatchReason.network);
+        // V-Pulse's first answer, before the guide is read.
+        expect(ids(await found(viewer, countries, guide: false)).first, 'abc',
+            reason: '$countries, names only');
+      }
+    });
+
+    test('changes nothing else: same channels, scores, and order without it',
+        () async {
+      final before = await found(viewer, []);
+      final after = await found(viewer, ['US', 'UK']);
+      // Houston's FHD first (the better picture), then the name feeds.
+      expect(ids(before), ['ktrk', 'dazn', 'event', 'abc', 'watn']);
+      expect({
+        for (final m in after) m.channel.rawId: (m.reason, m.score, m.detail)
+      }, {
+        for (final m in before) m.channel.rawId: (m.reason, m.score, m.detail)
+      });
+      for (final countries in [
+        ['UK'],
+        ['UK', 'CA'],
+      ]) {
+        expect(ids(await found(viewer, countries)),
+            ['dazn', 'ktrk', 'event', 'abc', 'watn'],
+            reason: '$countries');
+      }
+    });
+
+    test('the viewer\'s own pick stays first', () async {
+      final g = bowl();
+      await SportsChannelPicks.load(storage).pickForGame(g, dazn.id);
+      expect(ids(await found(viewer, ['US'], g: g)).take(2), ['dazn', 'abc']);
+    });
+
+    test('4K, another confirmed channel and the playlist keep their places',
+        () async {
+      final event4k = at('event4k',
+          'US | 4K EVENT 1: Illinois vs. North Carolina', 'US | Events');
+      expect(
+          ids(await found([...viewer, event4k], ['US'],
+                  listed: {'abc', 'watn', 'ktrk'}))
+              .take(2),
+          ['event4k', 'abc']);
+      await storage.setSportsPreferQuality(false);
+      expect(
+          ids(await found([...viewer, event4k], ['US'],
+                  listed: {'abc', 'watn', 'ktrk'}))
+              .first,
+          'abc');
+      await storage.setSportsPreferQuality(true);
+      // Canada and the US chosen: TSN in FHD led over ABC, and still does.
+      final tsn = at('tsn', 'TSN 1 FHD', 'Canada');
+      expect(ids(await found([tsn, abc, dazn], ['US', 'CA'])).take(2),
+          ['tsn', 'abc']);
+      // Another regional broadcast the guide confirms isn't ABC's to pass.
+      final msg = at('msg', 'US | MSG FHD', 'US | Sports');
+      expect(ids(await found([msg, abc, event], ['US'])),
+          ['msg', 'abc', 'event']);
+      final mine = at('mine', 'NCAAF 01: Illinois vs. North Carolina',
+          'US | NCAAF', 'q');
+      expect(
+          ids(await found([...viewer, mine], ['US'],
+                  playlist: 'q', listed: {'abc'}))
+              .take(2),
+          ['mine', 'abc']);
+    });
+
+    test('a guess only when that network can\'t be on another game', () async {
+      const plain = 'Football';
+      final cbs = at('cbs', 'CBS', 'US | Entertainment');
+      final nfl = bowl(league: 'nfl', broadcasts: ['CBS']);
+      // NFL Sundays: CBS has a game per region.
+      expect(ids(await found([dazn, cbs], ['US'], g: nfl, title: plain)),
+          ['dazn', 'cbs']);
+      // Its own guide names this one: sure.
+      expect(ids(await found([dazn, cbs], ['US'], g: nfl)), ['cbs', 'dazn']);
+      final same = bowl(id: 'two', when: start.add(const Duration(hours: 1)));
+      final later = bowl(id: 'two', when: start.add(const Duration(hours: 4)));
+      expect(
+          ids(await found([dazn, abc], ['US'], title: plain, others: [same])),
+          ['dazn', 'abc']);
+      expect(
+          ids(await found([dazn, abc], ['US'], title: plain, others: [later])),
+          ['abc', 'dazn']);
+      // A regional network has several feeds: only with the guide's word.
+      final nesn = at('nesn', 'US | NESN', 'US | Sports');
+      final regional = bowl(broadcasts: ['NESN']);
+      expect(ids(await found([dazn, nesn], ['US'], g: regional, title: plain)),
+          ['dazn', 'nesn']);
+      expect(
+          ids(await found([dazn, nesn], ['US', 'UK'], g: regional)).first,
+          'nesn');
+    });
+
+    test('another country\'s ABC is not it', () async {
+      final au = at('au', 'ABC', 'Australia | Entertainment');
+      final unknown = at('unknown', 'ABC', 'Entertainment');
+      for (final c in [au, unknown]) {
+        expect(ids(await found([dazn, c], ['US'], title: 'College Football')),
+            ['dazn', c.rawId]);
+      }
+    });
+
+    test('a US state is not a country', () async {
+      final states = {
+        'CA | Los Angeles | ABC 7 KABC': 'US',
+        'DE | Wilmington | ABC 6 WPVI': 'US',
+        'AL | Birmingham | ABC 33/40': 'US',
+        'AR | Little Rock | KATV': 'US',
+        'MT | Billings | CBS 2 KTVQ': 'US',
+        // Kept in a US group, still Canadian.
+        'CA | TSN 1': 'CA',
+        'CA | CBC Toronto': 'CA',
+        'CA: Sportsnet ONE': 'CA',
+        'CA | ABC HD': 'CA',
+        'CA | Sportsnet | West': 'CA',
+      };
+      for (final MapEntry(key: name, value: country) in states.entries) {
+        expect(SportsChannelCountries.infer(at('x', name, 'US | Local')),
+            country,
+            reason: name);
+      }
+      expect(
+          SportsChannelCountries.infer(
+              at('x', 'DE | ABC Sport', 'Germany | Sports')),
+          'DE');
+      expect(
+          SportsChannelCountries.infer(
+              at('x', 'CA | ABC Spark', 'Canada | Entertainment')),
+          'CA');
+      final wbma = at('wbma', 'AL | Birmingham | ABC 33 WBMA', 'US | Local ABC');
+      final list = await found([dazn, event, wbma, abc], ['US']);
+      expect(ids(list), ['abc', 'event', 'wbma', 'dazn']);
+      expect(list.firstWhere((m) => m.channel.rawId == 'wbma').score, 80);
+    });
+  });
 }

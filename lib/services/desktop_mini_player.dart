@@ -59,6 +59,13 @@ class DesktopMiniPlayer {
   /// gets the player claims it ([claimCatchup]).
   DesktopCatchup? _handover;
 
+  /// [PlaylistManager.streamChanging]: another copy becomes the main one
+  /// while this channel plays here. It keeps what it opened, so leaving it
+  /// ends that stream.
+  void keepStream(Channel changing) {
+    if (identical(channel.value, changing)) channel.value = changing.copyWith();
+  }
+
   /// Bumped by every [play], [playCatchup] and [clear]: a play's open goes
   /// on only while no newer one came. Not by [take]: full screen took the
   /// player and relies on that open (`DesktopPlayerScreen.existingPlayer`

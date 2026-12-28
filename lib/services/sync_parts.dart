@@ -97,6 +97,7 @@ const Map<String, SyncPart> _partPrefixes = {
   AppConstants.keyFavoriteLiveSort: SyncPart.favourites,
   AppConstants.keyMixFavoritePlaylists: SyncPart.favourites,
   AppConstants.keyMixGroupPlaylists: SyncPart.favourites,
+  AppConstants.keyPlaylistsMenuAlone: SyncPart.favourites,
   AppConstants.keyMixedGroupOrder: SyncPart.favourites,
   AppConstants.keyHiddenGroups: SyncPart.favourites,
   AppConstants.keyShownGroups: SyncPart.favourites,

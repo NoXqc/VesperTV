@@ -83,7 +83,7 @@ PLAYLIST EDITOR (tool playlist_editor)
 What it edits: the TV's editor layer over each playlist (the same one as
 Settings > Playlists & sources > Playlist editor on the TV and its phone/PC
 page). The provider's playlist is never changed. Live TV channels only (not
-movies / shows). Edits are per viewer profile. Not here: a playlist's TV
+movies / shows, but organize_like does those too). Edits are per viewer profile. Not here: a playlist's TV
 guides (EPG links, More guides and their order, channel guide links) are
 tool epg_matching; moving or copying channels into another group (own or
 any playlist's) is tool my_groups.
@@ -157,6 +157,47 @@ Actions
 - set_option option value: hide_lower_copies (keep only the best quality
   copy of a channel visible; the others stay as automatic fallbacks) or
   hide_separators (hide "##### SPORTS #####"-style divider rows).
+- like_groups playlist like_playlist [parts]: the names you decide about
+  before organize_like. Changes nothing.
+- organize_like playlist like_playlist [hide_rest] [parts] [groups]
+  [movie_categories] [show_categories] [pairs] [page] [forget]: makes
+  "playlist" look like "like_playlist": its group names, channel names, order inside groups,
+  order of groups, hidden groups and channels, and the Movies / TV Shows
+  categories (names, order, hidden). You decide what is the same thing, the
+  TV does the tens of thousands of channels: never do this with hundreds of
+  rename / my_groups calls. like_playlist is not changed.
+    1. like_groups: every group and category name of both, and per group of
+       like_playlist how much the TV found by itself, in which groups, and
+       a few names it did not find. here names come without decoration: one
+       name can be several groups (HD, RAW, VIP copies), and giving it
+       means all of them. Too long an answer? parts: ["live"], then
+       ["movies"], then ["shows"].
+    2. Decide, by reading them: which here_groups ARE each like group? One
+       group can be several here ("SPORTS" = "US| SPORT HD" + "CA| SPORTS
+       EN"), names can be in another language or an abbreviation (EXYU =
+       Balkans, FLSP = Flo Sports, "8K EXCLUSIVE | US: MAX PPV 3" = an HBO
+       Max event slot). Only what you are sure of; a group found well
+       already needs nothing. The same for movies and shows, where
+       not_found is what still needs you.
+    3. organize_like preview: true with groups, movie_categories and
+       show_categories. What you say is KEPT for these two playlists (also
+       when the viewer organizes them again on the TV): give each thing
+       once. forget: true starts over.
+    4. not_found lists what is still missing, each with maybe = {id: name}
+       of what it could be. Give pairs [{"like": id, "here": id}] for the
+       ones you recognize, many at once, and read the next page. Pairs also
+       correct a wrong "check" (names that differ a little and were taken
+       for the same channel). What the other playlist really doesn't have
+       stays not found: that is fine, stop when a page gives you nothing.
+    5. Tell the viewer the counts (found / of, slots = numbered event
+       channels, hides), then organize_like without preview.
+  hide_rest hides what like_playlist doesn't have (default true; false when
+  live.poor says few were found: do more groups first); false keeps it after
+  the rest. parts: ["live"], ["movies", "shows"]... Running it
+  again starts from the playlist as it was before the first run, unless
+  something was changed on it by hand in between.
+- undo_organize playlist: puts it back as it was before organize_like (what
+  was changed on it since goes too). Action undo doesn't do this.
 - undo [change_id]: takes back one AI change (default: the latest). Parts
   the viewer or a later change touched since are left as they are now
   (reported as kept). preview: true works here too.
@@ -183,7 +224,11 @@ Examples
   preview:true first (two groups that end up with the same name merge).
 - "Hide the French groups": add_rule rule_type "hide" field "group" find
   "FR|" (or the groups tool to hide whole groups once).
-- "Undo that": undo.
+- "Organize playlist B like playlist A": like_groups playlist "B"
+  like_playlist "A", decide the groups and categories, organize_like with
+  them and preview:true, pair what you recognize in not_found, then
+  organize_like without preview.
+- "Undo that": undo (undo_organize after organize_like).
 - "Move all the US groups to the top": the groups tool, action move, tab
   tv, prefix "US" ("US| ESPN", "|US| News", not "USA"); to bottom, or
   before / after a target group; contains for words, group for one name.

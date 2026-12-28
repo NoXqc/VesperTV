@@ -18,7 +18,7 @@ import '../walkthrough_step.dart';
 /// and sell it as Your typical basic IPTV player and the Advance option
 /// which is the full potential of the app as the Universal Media player").
 ///
-/// Basic = Settings > Appearance > Look > Minimalist on (`setMinimalist`,
+/// Basic = Settings > Appearance > Menu & tabs > Minimalist on (`setMinimalist`,
 /// the same setter): the later pages about what it hides (profiles, Home,
 /// Sports Trak, Media Hub, V-Musik) leave themselves out. Advanced = off
 /// (nothing to do when it already is). OK on a card picks it and goes on.
@@ -43,7 +43,7 @@ class ModeStep extends WalkthroughStep {
   static bool get music =>
       !kAppStoreBinary && (debugMusic ?? MusicPlayer.supported);
 
-  /// What Basic is (Minimalist's own help, Settings > Appearance > Look).
+  /// What Basic is (Minimalist's own help, Settings > Appearance > Menu & tabs).
   static List<String> basicLines() => [
         tr('Live TV with the classic compact guide'),
         tr('Groups that fold away'),
@@ -71,7 +71,7 @@ class ModeStep extends WalkthroughStep {
         'place': [
           tr('Settings'),
           tr('Appearance'),
-          tr('Look'),
+          tr('Menu & tabs'),
           tr('Minimalist')
         ].join(' > '),
       });

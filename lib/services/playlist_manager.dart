@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Directory, File;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'package:crypto/crypto.dart' show sha1;
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import '../l10n/l10n.dart' show L10n;
 import '../models/channel.dart';
 import '../models/m3u_group.dart';
 import '../models/playlist_profile.dart';
@@ -20,8 +24,10 @@ import '../utils/bulk_move.dart';
 import '../utils/constants.dart';
 import '../utils/favorite_live_sort.dart';
 import '../utils/group_colors.dart';
+import '../utils/group_hides.dart';
 import '../utils/group_icon.dart';
 import 'catalog_database.dart';
+import '../models/archive_models.dart' show ArchiveType;
 import 'gone_series.dart';
 import 'home_categories.dart';
 import 'xtream_api_service.dart' show XtreamHttpError;
@@ -47,9 +53,17 @@ import 'channel_copy_fallback.dart';
 import 'channel_numbers.dart';
 import 'connection_check.dart';
 import 'playlist_edits.dart';
+import 'playlist_like.dart';
+import 'on_demand_lists.dart';
+import 'on_demand_match.dart' show newestOncePerTitle;
 import 'perf_diagnostics.dart';
 import 'trending_match.dart';
+import '../utils/like_key.dart';
+import '../utils/like_slot.dart';
 import '../utils/title_search.dart';
+
+part 'playlist_like_apply.dart';
+part 'playlist_on_demand.dart';
 
 /// Holds every playlist's parsed catalog, group visibility, and the
 /// (per-viewer — see [applyActiveViewer]) favorites — a thin merge/dispatch
@@ -111,7 +125,6 @@ class PlaylistManager extends ChangeNotifier {
     _notifyCount++;
     // Anything changed (channels loaded, hidden, moved): count again.
     _liveCounts = null;
-    _placedCache = null;
     _visibleCache.clear();
     _shownLiveIds = null;
     if (SchedulerBinding.instance.schedulerPhase ==
@@ -488,6 +501,9 @@ class PlaylistManager extends ChangeNotifier {
     debugPrint('PlaylistManager: playlist ..${_tail(playlistId)} shown to '
         '${viewerIds.where(viewers.contains).length} of ${viewers.length} '
         'profile(s)');
+    // Combined / merged channels: a copy whose main channel's playlist is
+    // off is listed again, and the other way round.
+    recomputeMerge();
     // Starred movies / shows of a playlist just hidden or shown.
     _invalidateFavoriteCatalog(clear: true);
     if (session.profile.enabled != anyone) {
@@ -814,6 +830,7 @@ class PlaylistManager extends ChangeNotifier {
       ..isOwnGroup = ((title) => _myGroups.contains(title))
       ..isShown = (() => _shown(session))
       ..movedGroupsOf = (() => _movedGroupsOf(profile.id))
+      ..placedTitles = (() => _placedTitles(profile.id))
       ..liveGroupsToken = _liveCountsSignature
       ..onEditsApplied = () {
         // The editor's channel numbers are stamped in place.
@@ -1037,7 +1054,9 @@ class PlaylistManager extends ChangeNotifier {
     await _catalogDb.clearForPlaylist(playlistId);
     // Its live list and category lists stayed in the cache folder for ever.
     await _storage.deletePlaylistCacheFiles({playlistId});
+    await dropLikeUndo(playlistId, everyProfile: true);
     if (_foregroundSession?.profile.id == playlistId) _foregroundSession = null;
+    recomputeMerge();
     notifyListeners();
   }
 
@@ -1107,6 +1126,7 @@ class PlaylistManager extends ChangeNotifier {
     if (enabled && session.channels.isEmpty && session.liveChannels.isEmpty) {
       await session.restoreOrLoad();
     }
+    recomputeMerge();
     notifyListeners();
   }
 
@@ -2090,7 +2110,9 @@ class PlaylistManager extends ChangeNotifier {
     final session = _sessionFor(channel.playlistId);
     if (session == null) return const [];
     final out = <Channel>[];
-    void add(Channel? c) {
+    void add(Channel? found) {
+      // Another channel's own stream, never the main one picked for it.
+      final c = found?.ownStream;
       if (c == null || c.url.isEmpty || c.url == channel.url) return;
       if (out.any((o) => o.url == c.url)) return;
       out.add(c);
@@ -2101,6 +2123,10 @@ class PlaylistManager extends ChangeNotifier {
       if (i <= 0) continue;
       add(resolveChannelLink(
           (playlistId: id.substring(0, i), rawId: id.substring(i + 2))));
+    }
+    // Merged by the viewer: its own stream and its copies, best first.
+    for (final c in _mergedStreamsOf(channel)) {
+      add(c);
     }
     final link = channelLinkFor(channel);
     if (link != null) add(resolveChannelLink(link));
@@ -2133,6 +2159,15 @@ class PlaylistManager extends ChangeNotifier {
     final own = _sessionFor(channel.playlistId);
     final out = <(Channel, ProbeResult?)>[];
     final seen = <String>{channel.url};
+    void add(Channel c) {
+      if (!seen.add(c.url)) return;
+      final p = _editsFor(c)?.probes[c.rawId];
+      out.add((c, p != null && !p.isStale ? p : null));
+    }
+
+    // Merged by the viewer: its own stream (another copy plays for it) and
+    // its copies, whatever they are called.
+    _mergedStreamsOf(channel).forEach(add);
     for (final s in [
       if (own != null) own,
       for (final o in _enabledSessionsSortedFor('tv'))
@@ -2140,9 +2175,7 @@ class PlaylistManager extends ChangeNotifier {
     ]) {
       for (final c
           in ChannelCopyFallback.copiesOf(channel, s.allLiveChannels)) {
-        if (!seen.add(c.url)) continue;
-        final p = s.edits.probes[c.rawId];
-        out.add((c, p != null && !p.isStale ? p : null));
+        add(c.ownStream);
       }
     }
     return out;
@@ -2151,7 +2184,12 @@ class PlaylistManager extends ChangeNotifier {
   /// Saves what [channel] really played at (a Multiview screen, a copy
   /// test), beside the playlist editor's own stream tests. Written straight
   /// to storage: re-applying the edits would redo every channel's name.
-  Future<void> recordMeasured(Channel channel, ProbeResult r) async {
+  Future<void> recordMeasured(Channel played, ProbeResult r) async {
+    // The copy it really played (its main one, a source picked in Sources,
+    // a failover), not the channel it played for: every source tried by
+    // hand gave its size to the channel itself, so the list named the wrong
+    // quality just when copies are compared (2026-12-27).
+    final channel = _sourcePlayed(played);
     final s = _sessionFor(channel.playlistId);
     if (s == null) return;
     // The full-screen player records every live channel it plays: an
@@ -2175,7 +2213,8 @@ class PlaylistManager extends ChangeNotifier {
   /// full-screen player, the editor's stream test) in the last 30 days;
   /// null = not measured. Multiview's channel picker shows it as a tag
   /// (owner, 2026-11-17: "I can't find 720p channels").
-  ProbeResult? measuredOf(Channel channel) {
+  ProbeResult? measuredOf(Channel shown) {
+    final channel = shown.mainStream ?? shown;
     final p = _sessionFor(channel.playlistId)?.edits.probes[channel.rawId];
     return p != null && p.ok && p.height != null && !p.isStale ? p : null;
   }
@@ -2221,8 +2260,365 @@ class PlaylistManager extends ChangeNotifier {
     return true;
   }
 
+  /// The playlist channel whose stream [played] is: itself, its main copy,
+  /// or the source it was switched to ([liveSourcesFor]); a stream no
+  /// playlist lists (a server's own source) stays [played]'s.
+  Channel _sourcePlayed(Channel played) {
+    if (played.mainStream case final main?) return main;
+    final own = resolveChannelLink(
+        (playlistId: played.playlistId, rawId: played.rawId));
+    if (own == null || own.sourceUrl == played.url) return played;
+    for (final c in failoverCandidatesFor(own, crossPlaylist: true)) {
+      if (c.url == played.url) return c;
+    }
+    if (own.mainStream case final main?
+        when main.sourceUrl == played.url ||
+            // On one of its backup servers: the same path elsewhere.
+            _pathOf(main.sourceUrl) == _pathOf(played.url)) {
+      return main;
+    }
+    return played;
+  }
+
+  static String _pathOf(String url) {
+    final host = url.indexOf('://');
+    final path = host < 0 ? -1 : url.indexOf('/', host + 3);
+    return path < 0 ? url : url.substring(path);
+  }
+
+  // --- Merge copies (owner, 2026-12-27) ---------------------------------
+  // "all copies end up in one channel with the copies available in the
+  // right source drawer and where they could assign the main one after
+  // testing the streams quality." Saved in the channel's playlist's editor
+  // layer ([PlaylistEdits.merged] / [PlaylistEdits.mains]); what it hides
+  // and which stream plays is worked out in [recomputeMerge].
+
+  /// Channel.id -> the copy that plays for it, of the channels loaded now.
+  Map<String, Channel> _mains = const {};
+
+  /// Called before a channel's stream changes under whoever holds it (a new
+  /// main one, copies separated): a player keeps what it opened, so it
+  /// still ends and names the right stream.
+  final List<void Function(Channel channel)> streamChanging = [];
+
+  PlaylistEdits? _editsFor(Channel channel) =>
+      _sessionFor(channel.playlistId)?.edits;
+
+  /// Whether the viewer can merge copies into live [channel]: one of a
+  /// playlist's own channels, not on a kids profile.
+  bool canMergeCopies(Channel channel) =>
+      channel.isLive &&
+      !activeViewerRestricted &&
+      _sessionFor(channel.playlistId) != null;
+
+  /// The composite ids merged into live [channel]; empty = not merged.
+  List<String> mergedIdsOf(Channel channel) =>
+      _editsFor(channel)?.merged[channel.rawId] ?? const [];
+
+  /// The composite id of the copy picked to play for [channel], or null
+  /// (its own stream).
+  String? mainIdOf(Channel channel) =>
+      _editsFor(channel)?.mains[channel.rawId];
+
+  /// Each channel merged away now -> the name of the one it shows as (the
+  /// playlist editor's list).
+  Map<String, String> mergedInto() => {
+        for (final s in _enabledSessionsSortedFor('tv'))
+          if (s.edits.merged.isNotEmpty)
+            for (final c in s.allLiveChannels)
+              if (s.edits.merged[c.rawId] case final ids?)
+                for (final id in ids)
+                  if (id != c.id) id: c.name,
+      };
+
+  /// [channel] as History keeps it, on its main stream.
+  Channel withMainStream(Channel channel) {
+    final main = _mains[channel.id];
+    if (main == null || identical(channel.mainStream, main)) return channel;
+    return channel.copyWith()..mainStream = main;
+  }
+
+  /// Another object each time the main copies are worked out again: the
+  /// saved history follows them ([PlaybackService]).
+  Object get mainsState => _mains;
+
+  /// The copy that plays for [channel], a live entry of the saved history
+  /// that may carry the one it was saved with ([Channel.mainStream]). A
+  /// launch opens the last channel before the lists load: that saved copy
+  /// counts until its playlist is in, as long as it is still the main one.
+  Channel? mainStreamFor(Channel channel) {
+    final main = _mains[channel.id];
+    final saved = channel.mainStream;
+    if (main != null || saved == null || mainIdOf(channel) != saved.id) {
+      return main;
+    }
+    final s = _sessionFor(saved.playlistId);
+    return s != null && _shown(s) && s.allLiveChannels.isEmpty ? saved : null;
+  }
+
+  Channel? _channelOf(String id) {
+    final i = id.indexOf('::');
+    if (i <= 0) return null;
+    return resolveChannelLink(
+        (playlistId: id.substring(0, i), rawId: id.substring(i + 2)));
+  }
+
+  /// [_channelOf] for several ids: each playlist is walked once (30 copies
+  /// in 50,000-channel playlists), in the order asked.
+  List<Channel> _channelsOf(Iterable<String> ids) {
+    final wanted = <String, Set<String>>{};
+    for (final id in ids) {
+      final i = id.indexOf('::');
+      if (i > 0) (wanted[id.substring(0, i)] ??= {}).add(id);
+    }
+    final found = <String, Channel>{};
+    for (final MapEntry(key: playlistId, value: mine) in wanted.entries) {
+      var left = mine.length;
+      for (final c in _sessionFor(playlistId)?.allLiveChannels ??
+          const <Channel>[]) {
+        if (!mine.contains(c.id)) continue;
+        found[c.id] = c;
+        if (--left == 0) break;
+      }
+    }
+    return [
+      for (final id in ids)
+        if (found[id] case final c?) c
+    ];
+  }
+
+  /// The streams of a merged [channel]: its own and its copies', the best
+  /// measured (else named) first, one that keeps failing after its equals.
+  List<Channel> _mergedStreamsOf(Channel channel) {
+    final merged = mergedIdsOf(channel);
+    final main = mainIdOf(channel);
+    if (merged.isEmpty && main == null) return const [];
+    final shown = {
+      for (final s in _enabledSessionsSortedFor('tv')) s.profile.id
+    };
+    final out = <Channel>[
+      for (final c in _channelsOf({
+        '${channel.playlistId}::${channel.rawId}',
+        ...merged,
+        if (main != null) main,
+      }))
+        if (shown.contains(c.playlistId)) c.ownStream,
+    ];
+    int value(Channel c) =>
+        (_editsFor(c)?.copyRank(c) ?? 0) * 10 -
+        ChannelCopyFallback.failuresOf(c.url).clamp(0, 9);
+    final order = {for (final (i, c) in out.indexed) c: i};
+    return out
+      ..sort((a, b) {
+        final by = value(b).compareTo(value(a));
+        return by != 0 ? by : order[a]!.compareTo(order[b]!);
+      });
+  }
+
+  /// What "Merge copies…" lists for [channel]: what is merged into it
+  /// already, then what the app takes for its copies (the same name in
+  /// 4K / FHD / HD, the editor's backups, the other playlists'). `ticked`:
+  /// merged now, or, before a first merge, a copy by its name (a backup
+  /// picked by hand can be another channel). Never a channel in a group
+  /// locked with the PIN.
+  List<({Channel channel, bool ticked})> mergeCandidatesFor(Channel channel) {
+    final own = resolveChannelLink(
+            (playlistId: channel.playlistId, rawId: channel.rawId)) ??
+        channel;
+    final merged = mergedIdsOf(own);
+    final main = mainIdOf(own);
+    final key = channelCopyKey(own.name);
+    final seen = <String>{own.id};
+    return [
+      for (final c in [
+        ..._channelsOf({...merged, if (main != null) main}),
+        ...failoverCandidatesFor(own, crossPlaylist: true),
+      ])
+        if (seen.add(c.id) && !isChannelLocked(c))
+          (
+            channel: c,
+            ticked: merged.isNotEmpty
+                ? merged.contains(c.id)
+                : c.id == main ||
+                    (key.isNotEmpty && channelCopyKey(c.name) == key),
+          ),
+    ];
+  }
+
+  /// Merges [copies] (any playlist's) into live [into]: only [into] stays
+  /// listed, the others are its sources. The list given is the whole list
+  /// (unticked = back in the list); empty = [separateCopies]. Returns how
+  /// many are merged now.
+  Future<int> mergeCopies(Channel into, Iterable<Channel> copies) async {
+    if (!canMergeCopies(into)) return 0;
+    final picked = {
+      for (final c in copies)
+        if (c.isLive && c.id != into.id && _sessionFor(c.playlistId) != null)
+          c.id
+    };
+    if (picked.isEmpty) {
+      await separateCopies(into);
+      return 0;
+    }
+    // A copy that has copies of its own brings them along.
+    for (final c in _channelsOf(picked.toList())) {
+      picked.addAll(mergedIdsOf(c));
+    }
+    picked.remove(into.id);
+    final list = picked.take(PlaylistEdits.maxMerged).toList();
+    final taken = {...list, into.id};
+    for (final s in _sessions.toList()) {
+      final prefix = '${s.profile.id}::';
+      final own = s.profile.id == into.playlistId;
+      final old = s.edits;
+      if (!own && old.merged.isEmpty && old.mains.isEmpty) continue;
+      final next = PlaylistEdits.fromJson(old.toJson());
+      var changed = false;
+      for (final e in old.merged.entries) {
+        if (own && e.key == into.rawId) continue;
+        // In another merge until now, or merged as a whole.
+        final left = taken.contains('$prefix${e.key}')
+            ? const <String>[]
+            : [
+                for (final id in e.value)
+                  if (!taken.contains(id)) id
+              ];
+        if (left.length == e.value.length) continue;
+        left.isEmpty ? next.merged.remove(e.key) : next.merged[e.key] = left;
+        changed = true;
+      }
+      for (final e in old.mains.entries) {
+        final lead = '$prefix${e.key}';
+        // The main one was unticked, or its channel is a copy now.
+        final gone = lead == into.id
+            ? !list.contains(e.value)
+            : taken.contains(lead);
+        if (gone) {
+          next.mains.remove(e.key);
+          changed = true;
+        }
+      }
+      if (own) {
+        next.merged[into.rawId] = list;
+        changed = true;
+      }
+      if (changed) await s.saveEdits(next);
+    }
+    debugPrint('MergeCopies: "${into.name}" = ${list.length} copies');
+    // A favourite merged away would leave Favourites: the channel that
+    // stays takes the star.
+    if (!isChannelFavorited(into.id) && list.any(_favoriteIds.contains)) {
+      final own = _channelOf(into.id);
+      await setLiveFavorites([own ?? into], true);
+    }
+    return list.length;
+  }
+
+  /// "Separate copies": every copy is back in the list and [channel] plays
+  /// its own stream again.
+  Future<void> separateCopies(Channel channel) async {
+    final s = _sessionFor(channel.playlistId);
+    if (s == null || activeViewerRestricted) return;
+    final next = PlaylistEdits.fromJson(s.edits.toJson());
+    final merged = next.merged.remove(channel.rawId);
+    final main = next.mains.remove(channel.rawId);
+    if (merged == null && main == null) return;
+    await s.saveEdits(next);
+    debugPrint('MergeCopies: "${channel.name}" separated '
+        '(${merged?.length ?? 0} copies)');
+  }
+
+  /// Sources > hold OK > "Make this the main one": [sourceId] (composite, a
+  /// channel of a playlist this profile shows) plays for live [channel]
+  /// from now on; its own id = its own stream again. False = it can't.
+  Future<bool> setMainSource(Channel channel, String sourceId) async {
+    final s = _sessionFor(channel.playlistId);
+    if (s == null || activeViewerRestricted) return false;
+    final own = '${channel.playlistId}::${channel.rawId}';
+    if (sourceId != own && _channelOf(sourceId) == null) return false;
+    if ((s.edits.mains[channel.rawId] ?? own) == sourceId) return true;
+    final next = PlaylistEdits.fromJson(s.edits.toJson());
+    sourceId == own
+        ? next.mains.remove(channel.rawId)
+        : next.mains[channel.rawId] = sourceId;
+    await s.saveEdits(next);
+    final plays = sourceId == own
+        ? 'its own stream'
+        : '"${_channelOf(sourceId)?.sourceName}"';
+    debugPrint('MergeCopies: "${channel.name}" plays $plays');
+    return true;
+  }
+
+  /// Stamps every channel's main copy ([Channel.mainStream]). A main one
+  /// whose playlist isn't shown (or loaded yet), or that its provider
+  /// dropped, is left out: the channel plays its own stream meanwhile.
+  void _stampMains(List<PlaylistSession> shown) {
+    final wanted = <String, Set<String>>{};
+    for (final s in shown) {
+      for (final id in s.edits.mains.values) {
+        final i = id.indexOf('::');
+        if (i > 0) (wanted[id.substring(0, i)] ??= {}).add(id);
+      }
+    }
+    if (wanted.isEmpty && _mains.isEmpty) return;
+    final found = <String, Channel>{
+      for (final s in shown)
+        if (wanted[s.profile.id] case final ids?)
+          for (final c in s.allLiveChannels)
+            if (ids.contains(c.id)) c.id: c,
+    };
+    final mains = <String, Channel>{};
+    for (final s in _sessions) {
+      final own = shown.contains(s) ? s.edits.mains : const <String, String>{};
+      final prefix = '${s.profile.id}::';
+      if (own.isEmpty && !_mains.keys.any((id) => id.startsWith(prefix))) {
+        continue;
+      }
+      for (final c in s.allLiveChannels) {
+        final main = found[own[c.rawId]];
+        if (main != null) mains[c.id] = main;
+        if (identical(c.mainStream, main)) continue;
+        if (c.mainStream?.sourceUrl != main?.sourceUrl) {
+          for (final tell in streamChanging) {
+            tell(c);
+          }
+        }
+        c.mainStream = main;
+      }
+    }
+    _mains = mains;
+  }
+
+  /// The channels merged away: playlist id -> composite ids, of the merges
+  /// whose own channel is there. Its provider dropped it (or its playlist
+  /// is off): the copies are listed again.
+  ({Map<String, Set<String>> copies, Set<String> leads}) _mergedAway(
+      List<PlaylistSession> shown) {
+    final copies = <String, Set<String>>{};
+    final leads = <String>{};
+    for (final s in shown) {
+      if (s.edits.merged.isEmpty) continue;
+      for (final c in s.allLiveChannels) {
+        final ids = s.edits.merged[c.rawId];
+        if (ids == null) continue;
+        leads.add(c.id);
+        for (final id in ids) {
+          final i = id.indexOf('::');
+          if (i > 0 && id != c.id) (copies[id.substring(0, i)] ??= {}).add(id);
+        }
+      }
+    }
+    // Two merges naming each other (made on two devices, then synced):
+    // never hide the channel a merge keeps.
+    for (final ids in copies.values) {
+      ids.removeAll(leads);
+    }
+    return (copies: copies, leads: leads);
+  }
+
   bool _merging = false;
 
+  /// What [_mergedAway] hides, the main copies ([_stampMains]), and
   /// "Combine playlists" (playlist editor, [StorageService.getMergePlaylists]):
   /// walking the playlists in their order, a live channel whose copy
   /// ([channelCopyKey]) a higher playlist already shows is hidden in the
@@ -2233,24 +2629,37 @@ class PlaylistManager extends ChangeNotifier {
     _merging = true;
     try {
       final on = _storage.getMergePlaylists();
+      final sessions = _enabledSessionsSortedFor('tv');
+      _stampMains(sessions);
+      final (:copies, :leads) = _mergedAway(sessions);
       final seen = <String>{};
       for (final s in _sessions) {
         s.mergeHidden = {};
+        s.mergedAway = {};
         s.mergeHiddenGroups = {};
       }
-      if (!on) return;
-      for (final s in _enabledSessionsSortedFor('tv')) {
+      if (!on && copies.isEmpty) return;
+      for (final s in sessions) {
+        final away = copies[s.profile.id] ?? const <String>{};
+        if (!on && away.isEmpty) continue;
         final hidden = <String>{};
+        final merged = <String>{};
         final own = <String>{};
         final groups = <String>{};
         final shown = <String>{};
         for (final c in s.allLiveChannels) {
+          if (away.contains(c.id)) merged.add(c.rawId);
           if (s.isOwnHidden(c.rawId)) continue;
           final g = s.liveGroupOf(c);
           if (s.hiddenGroups.contains(g)) continue;
           groups.add(g);
-          final k = channelCopyKey(c.name);
-          if (k.isNotEmpty && seen.contains(k)) {
+          final k = on ? channelCopyKey(c.name) : '';
+          if (away.contains(c.id)) {
+            // Still taken: a lower playlist's copy of it doesn't come back.
+            if (k.isNotEmpty) own.add(k);
+            continue;
+          }
+          if (k.isNotEmpty && seen.contains(k) && !leads.contains(c.id)) {
             hidden.add(c.rawId);
             continue;
           }
@@ -2258,7 +2667,8 @@ class PlaylistManager extends ChangeNotifier {
           shown.add(g);
         }
         seen.addAll(own);
-        s.mergeHidden = hidden;
+        s.mergeHidden = hidden..addAll(merged);
+        s.mergedAway = merged;
         s.mergeHiddenGroups = groups.difference(shown);
       }
     } finally {
@@ -3323,6 +3733,7 @@ class PlaylistManager extends ChangeNotifier {
     final starred = [
       for (final c in live)
         if (c.isFavorite &&
+            !s.mergedAway.contains(c.rawId) &&
             !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)))
           c,
     ];
@@ -3337,14 +3748,19 @@ class PlaylistManager extends ChangeNotifier {
     return [
       ...starred,
       for (final c in live)
-        if (inGroups.contains(c) && !starredIds.contains(c.id)) c,
+        if (inGroups.contains(c) &&
+            !starredIds.contains(c.id) &&
+            !s.mergedAway.contains(c.rawId))
+          c,
     ];
   }
 
   List<Channel> _favoritesScanned(PlaylistSession s) {
     final live = s.allLiveChannels;
     final visible = live
-        .where((c) => !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)))
+        .where((c) =>
+            !s.mergedAway.contains(c.rawId) &&
+            !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)))
         .toList();
     final starred = visible.where((c) => c.isFavorite).toList();
     final starredIds = {for (final c in starred) c.id};
@@ -3492,6 +3908,7 @@ class PlaylistManager extends ChangeNotifier {
       List.of(_visibleCache['favorites'] ??= _enabledSessionsSortedFor('tv')
           .expand((s) => s.allLiveChannels.where((c) =>
               c.isFavorite &&
+              !s.mergedAway.contains(c.rawId) &&
               !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c))))
           .toList());
 
@@ -3927,7 +4344,7 @@ class PlaylistManager extends ChangeNotifier {
 
   // --- Mix playlists in groups ---------------------------------------------
 
-  /// Settings > Appearance > Live TV > Mix playlists in groups (per viewer,
+  /// Settings > Appearance > Live TV > Groups and lists > Mix playlists in groups (per viewer,
   /// Discord, Ruben2020): the TV tab's live groups are one list across
   /// playlists, in [mixedTvGroups]' order, instead of a run per playlist.
   bool get mixGroupPlaylists => _storage.getMixGroupPlaylists();
@@ -4497,14 +4914,12 @@ class PlaylistManager extends ChangeNotifier {
     return {
       for (final raw in s.lineIdsInUse()) '$prefix$raw',
       for (final other in _sessions)
-        for (final list in (other.viewerStateLoaded
+        for (final id in (other.viewerStateLoaded
                 ? other.edits
                 : PlaylistEdits.decode(
                     _storage.getPlaylistEditsJson(other.profile.id)))
-            .fallbacks
-            .values)
-          for (final id in list)
-            if (mine(id)) id,
+            .namedChannels)
+          if (mine(id)) id,
       for (final list in [
         ..._myGroups.order.values,
         ..._myGroups.porder.values
@@ -4653,10 +5068,52 @@ class PlaylistManager extends ChangeNotifier {
   // --- Move / Copy into a group (playlist editor) -----------------------
 
   Map<String, Channel>? _placedCache;
+  int? _placedToken;
+
+  /// The live groups [placedTitles] asks for, by playlist id; kept with
+  /// [_placedCache].
+  final Map<String, List<String>> _placedTitlesCache = {};
+  int? _placedTitlesToken;
+
+  /// [PlaylistSession.placedTitles]: where [playlistId]'s placed channels
+  /// (and other playlists' put into it) went, by the title there.
+  List<String> _placedTitles(String playlistId) {
+    if (_myGroups.pmoves.isEmpty) return const [];
+    final placed = _placedChannels();
+    final token = Object.hash(
+        _placedToken,
+        Object.hashAll([
+          for (final s in _sessions) Object.hashAllUnordered(s.lockedNow),
+        ]));
+    if (token != _placedTitlesToken) {
+      _placedTitlesToken = token;
+      _placedTitlesCache.clear();
+      final seen = <String>{};
+      for (final e in _myGroups.pmoves.entries) {
+        if (seen.contains(e.value)) continue;
+        final c = placed[e.key];
+        if (c == null || _myGroupOf(c) == null) continue;
+        seen.add(e.value);
+        final to = GroupRef.decode(e.value)!;
+        (_placedTitlesCache[to.playlistId!] ??= []).add(to.title);
+      }
+    }
+    return _placedTitlesCache[playlistId] ?? const [];
+  }
 
   /// The live channels with a provider move or a copy, by [Channel.id]:
-  /// one pass over their playlists, cleared on every [notifyListeners].
-  Map<String, Channel> _placedChannels() => _placedCache ??= () {
+  /// one pass over their playlists, done again when a live list, an edit or
+  /// a placement changed ([_liveCountsSignature]).
+  Map<String, Channel> _placedChannels() {
+    final token = _liveCountsSignature();
+    if (_placedCache == null || token != _placedToken) {
+      _placedToken = token;
+      _placedCache = _readPlacedChannels();
+    }
+    return _placedCache!;
+  }
+
+  Map<String, Channel> _readPlacedChannels() => () {
         final want = <String, Set<String>>{};
         for (final id in _myGroups.placedIds) {
           final at = id.indexOf('::');
@@ -4682,6 +5139,11 @@ class PlaylistManager extends ChangeNotifier {
 
   List<Channel> _withPlacedNow(List<Channel> base, GroupRef ref) {
     if (!_myGroups.hasPlacements && _myGroups.porder.isEmpty) return base;
+    // Locked with the PIN: nothing in it, what was moved there neither.
+    if (!ref.isOwn &&
+        (_sessionFor(ref.playlistId!)?.isGroupLockedNow(ref.title) ?? false)) {
+      return base;
+    }
     final ids = _myGroups.idsInto(ref);
     var all = base;
     if (ids.isNotEmpty) {
@@ -4954,7 +5416,7 @@ class PlaylistManager extends ChangeNotifier {
     _viewSignatureAt = _notifyCount;
     final parts = <String, int>{
       'viewer': _storage.getActiveViewerId().hashCode,
-      'myGroups': _myGroups.toJson().hashCode,
+      'myGroups': _myGroups.signature,
       'liveLists': Object.hashAll([
         for (final s in _enabledSessionsSortedFor('tv')) ...[
           s.profile.id,
@@ -5060,12 +5522,13 @@ class PlaylistManager extends ChangeNotifier {
 
   int _computeLiveCountsSignature() => Object.hashAll([
         _storage.getActiveViewerId(),
-        _myGroups.toJson(),
+        _myGroups.signature,
         for (final s in _enabledSessionsSortedFor('tv')) ...[
           s.profile.id,
           s.lastLoaded,
           identityHashCode(s.liveChannels),
           s.liveChannels.length,
+          if (!s.isXtream) identityHashCode(s.channels),
           Object.hashAllUnordered(s.hiddenGroups),
           Object.hashAllUnordered(s.hiddenChannels),
           identityHashCode(s.edits),
@@ -5387,6 +5850,9 @@ class PlaylistManager extends ChangeNotifier {
               catalogCategoryVisible(kind, g.playlistId, g.title))
           .toList();
 
+  /// Movies / TV Shows' rows from public lists (Slices / Full picture).
+  late final OnDemandLists onDemandLists = OnDemandLists(_catalogDb);
+
   /// Every own group's first titles, by `kind` NUL `title`: what the rows
   /// show ([vodGroupItems]), read on demand ([ensureVodGroupRows]).
   final Map<String, List<Object>> _vodRows = {};
@@ -5597,7 +6063,17 @@ class PlaylistManager extends ChangeNotifier {
       String playlistId, String shown, String name) async {
     final s = _sessionFor(playlistId);
     if (s == null || _myGroups.contains(name.trim())) return null;
-    final to = await s.renameLiveGroup(shown, name);
+    var to = await s.renameLiveGroup(shown, name);
+    if (to == null && _placedTitles(playlistId).contains(shown)) {
+      // A group of moved channels only: no provider group to rename.
+      to = name.trim();
+      if (to.length > 120) to = to.substring(0, 120);
+      if (to.isEmpty) return null;
+      final into = to;
+      await s.carryLiveGroupState(shown, to,
+          staysShown: !s.hiddenGroups.contains(into) &&
+              s.tvGroups.any((g) => g.title == into));
+    }
     if (to == null || to == shown) return to;
     _myGroups.renameRef(GroupRef.provider(playlistId, shown),
         GroupRef.provider(playlistId, to));

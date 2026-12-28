@@ -89,7 +89,7 @@ class TvTextFieldGate extends StatefulWidget {
   final VoidCallback? onTypingEnded;
 
   /// When true on TV, always open [VesperKeyboard] rather than the system IME
-  /// (used by Live TV Search so preview and channel details stay visible).
+  /// (Live TV's search and the Media Hub's: the page above it stays visible).
   final bool preferOwnKeyboard;
 
   static final _editors = <FocusNode, _TvTextFieldGateState>{};
@@ -847,7 +847,14 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
                       : TraversalDirection.left),
                 ),
               },
-        child: widget.builder(context, !_typing || _ownDirect),
+        // No finger here: the drop under the cursor of an empty field
+        // (Android's touch handle) only hung over the page while VesperTV's
+        // keyboard was up.
+        child: TextSelectionTheme(
+          data: TextSelectionTheme.of(context)
+              .copyWith(selectionHandleColor: Colors.transparent),
+          child: widget.builder(context, !_typing || _ownDirect),
+        ),
       ),
     );
   }

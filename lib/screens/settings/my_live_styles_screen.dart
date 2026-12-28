@@ -19,7 +19,7 @@ import 'phone_link_screen.dart';
 /// owner, 2026-11-27): a link to a style file or the style text, typed,
 /// pasted (computers) or sent from the phone; their styles listed below,
 /// OK = remove. Opened from the gallery (Colour… > Live styles… > Your own
-/// styles…) and Settings > Appearance > Look > Your live styles.
+/// styles…) and Settings > Appearance > Live TV > More for the guide > Your live styles.
 class MyLiveStylesScreen extends StatefulWidget {
   const MyLiveStylesScreen({super.key});
 

@@ -96,6 +96,20 @@ class UserGroups {
         if (porder.isNotEmpty) 'porder': porder,
       });
 
+  /// Changes with anything [toJson] holds. The TV tab's signatures ask for
+  /// it after every change of the catalog: writing thousands of placements
+  /// out as JSON each time held a weak box; strings keep their hash.
+  int get signature {
+    int lists(Map<String, List<String>> m) => Object.hashAll([
+          for (final e in m.entries) ...[e.key, ...e.value, e.value.length]
+        ]);
+    int pairs(Map<String, String> m) => Object.hashAll([
+          for (final e in m.entries) ...[e.key, e.value]
+        ]);
+    return Object.hash(Object.hashAll(groups), pairs(moves), lists(order),
+        pairs(pmoves), lists(copies), lists(porder));
+  }
+
   bool contains(String title) => groups.contains(title);
 
   /// The group channel [channelId] was moved into, if any.

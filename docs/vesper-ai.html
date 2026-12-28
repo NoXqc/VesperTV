@@ -146,9 +146,10 @@ footer{border-top:1px solid var(--hair);margin-top:52px;padding:20px 0 32px;colo
   <h2 id="tv">1. On the TV: get your address</h2>
   <div class="card">
     <ol class="steps">
-      <li>Open <span class="path">Settings → Vesper AI → AI apps</span>.</li>
+      <li>Open <span class="path">Settings → Vesper AI → Connect an AI app (MCP)</span>
+        (up to 1.0.78: Settings → Vesper AI → Vesper AI → AI apps).</li>
       <li>Turn on <b>Let AI apps control VesperTV</b>. A QR code and an address starting with
-        <code>https://pair.vespertv.app/mcp/</code> appear, with <b>Connected to the relay</b> in green.</li>
+        <code>https://pair.vespertv.app/mcp/</code> appear.</li>
       <li><b>Scan the QR code with your phone.</b> It opens your <b>Vesper AI link</b> page: press
         <b>Copy</b>. (On a computer, you can also type the address shown on the TV.)</li>
     </ol>
@@ -163,14 +164,15 @@ footer{border-top:1px solid var(--hair);margin-top:52px;padding:20px 0 32px;colo
       <h3 id="claude-h">Claude</h3>
       <p class="sub">claude.ai on the web, or the Claude app on your phone or computer.</p>
       <ol class="steps">
-        <li>Open <span class="path">Settings → Connectors</span> and choose
-          <b>Add custom connector</b>.</li>
+        <li>Open <span class="path">Customize → Connectors</span>, press <b>+</b> and choose
+          <b>Add custom connector</b>. The free plan allows one custom connector.</li>
         <li>Fill it in:
           <dl class="field">
             <dt>Name</dt><dd>VesperTV</dd>
             <dt>URL</dt><dd>paste your address</dd>
           </dl>
-          then press <b>Add</b>.</li>
+          then press <b>Continue</b> and <b>Add</b>. If it asks for a sign-in method, choose
+          <b>No sign-in</b>.</li>
         <li>If Claude asks you to <b>Connect</b> or sign in, go ahead: VesperTV approves it at once,
           there is no account or password.</li>
         <li>In a chat, open the tools menu under the message box and make sure <b>VesperTV</b> is
@@ -220,7 +222,7 @@ footer{border-top:1px solid var(--hair);margin-top:52px;padding:20px 0 32px;colo
   <h2>What the TV asks before it acts</h2>
   <div class="card">
     <ol class="steps">
-      <li><b>Ask on the TV first</b> (Settings → Vesper AI → AI apps, on by default): playing,
+      <li><b>Ask on the TV first</b> (Settings → Vesper AI → Connect an AI app, on by default): playing,
         hiding, changing settings or clearing history from an AI app waits for <b>OK on the TV</b>.
         Turn it off and your AI app acts right away. It only concerns AI apps: the built-in
         commands and your own AI key never ask.</li>

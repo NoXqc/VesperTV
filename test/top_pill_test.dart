@@ -21,7 +21,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Settings > Appearance > Look > Main tabs = Top pill (owner, 2026-11-29:
+/// Settings > Appearance > Menu & tabs > Main tabs = Top pill (owner, 2026-11-29:
 /// "our left tab becomes a top pill style (similar to our bottom one on
 /// phone) with all our left tab options sitting at the top"): no tabs
 /// column, the pill on top; Down / Up / Back between the pill and the

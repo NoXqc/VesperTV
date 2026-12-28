@@ -125,7 +125,7 @@ def _rpc(id_, result=None, error=None):
 
 def _offline_text():
     return ("VesperTV is not open on the TV right now. Ask the viewer to open "
-            "VesperTV (Settings > Vesper AI > AI apps must stay on).")
+            "VesperTV (AI apps must stay on in Settings > Vesper AI).")
 
 
 # ------------------------------------------------------------------- MCP
@@ -239,11 +239,11 @@ font-weight:700;font-size:15px}ol{padding-left:20px}li{margin:6px 0}
 <h1>&#10022; Vesper AI link</h1>
 <p>This is your TV's private connector address. Add it to your AI app:</p>
 <code id="u"></code><button id="c" type="button">Copy</button>
-<ol><li><b>Claude</b>: Settings &gt; Connectors &gt; Add custom connector, paste the address.</li>
-<li><b>ChatGPT</b>: Settings &gt; Connectors (developer mode) &gt; Create, paste the address, no authentication.</li>
+<ol><li><b>Claude</b>: Customize &gt; Connectors &gt; + &gt; Add custom connector, paste the address.</li>
+<li><b>ChatGPT</b>: chatgpt.com/plugins on a computer &gt; + &gt; Add custom MCP server, paste the address (not in every plan).</li>
 <li>Any other MCP client: a Streamable HTTP server at this address.</li></ol>
 <p class="dim">Keep it private: anyone with it can control VesperTV while it is open.
-Reset it on the TV in Settings &gt; Vesper AI &gt; AI apps.</p>
+Reset it on the TV in Settings &gt; Vesper AI.</p>
 <script>var u=location.origin+location.pathname;document.getElementById('u').textContent=u;
 document.getElementById('c').onclick=function(){navigator.clipboard.writeText(u).then(function(){
 document.getElementById('c').textContent='Copied';});};</script></main></body></html>"""

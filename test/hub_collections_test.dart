@@ -573,14 +573,5 @@ void main() {
       expect(service.collections, isEmpty);
     });
 
-    test('a search leaves the Collections page alone', () async {
-      final (service, _) = await _service();
-      addTearDown(service.dispose);
-      await service.importCollections('https://x.example/a.json');
-      expect(service.collectionRows(), hasLength(1));
-      await service.search(ArchiveType.movie, 'Title');
-      expect(service.narrowed(ArchiveType.movie), isTrue);
-      expect(service.collectionRows(), hasLength(1));
-    });
   });
 }

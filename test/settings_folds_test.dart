@@ -63,98 +63,56 @@ void main() {
 
   Finder header(String title) => find.widgetWithText(SettingsFoldHeader, title);
 
-  testWidgets('TV: Appearance shows its sections folded, one opens at a time',
+  testWidgets('TV: Playback shows its sections folded, one opens at a time',
       (tester) async {
     await pump(tester, const SettingsMenuScreen());
     await key(tester, LogicalKeyboardKey.arrowDown); // Appearance
-    for (final title in ['Theme', 'Look', 'Home', 'Tabs', 'Live TV']) {
+    await key(tester, LogicalKeyboardKey.arrowDown); // Playback
+    for (final title in ['Player', 'Live TV', 'Audio & subtitles']) {
       expect(header(title), findsOneWidget, reason: title);
     }
     // Folded: the rows aren't there, their names are, under the title.
-    expect(find.widgetWithText(SettingRowFinder.type, 'Theme color'),
+    expect(
+        find.widgetWithText(
+            SettingRowFinder.type, 'Surround passthrough (Dolby Atmos)'),
         findsNothing);
-    expect(find.textContaining('Theme color'), findsWidgets);
 
     // Right lands on the first header; OK opens it, Down goes into it.
     await key(tester, LogicalKeyboardKey.arrowRight);
-    expect(focusedTitle(), 'Theme');
+    expect(focusedTitle(), 'Player');
+    expect(find.text('Player bar transparency'), findsNothing);
     await key(tester, LogicalKeyboardKey.select);
-    expect(find.text('Theme color'), findsOneWidget);
-    expect(focusedTitle(), 'Theme');
+    expect(find.text('Player bar transparency'), findsOneWidget);
+    expect(focusedTitle(), 'Player');
     await key(tester, LogicalKeyboardKey.arrowDown);
-    expect(focusedTitle(), 'Theme color');
+    expect(focusedTitle(), 'Player bar transparency');
 
-    // Another section folds the first (scrolled to: Theme is a long section).
-    await tester.ensureVisible(header('Live TV'));
+    // Another section folds the first.
+    await tester.ensureVisible(header('Audio & subtitles'));
     await tester.pumpAndSettle();
-    await tester.tap(header('Live TV'));
+    await tester.tap(header('Audio & subtitles'));
     await tester.pumpAndSettle();
-    expect(find.text('Theme color'), findsNothing);
-    expect(find.text('Mix playlists in Favourites'), findsOneWidget);
+    expect(find.text('Player bar transparency'), findsNothing);
+    expect(find.text('Subtitle background'), findsOneWidget);
     // OK again folds it.
-    await tester.tap(header('Live TV'));
+    await tester.tap(header('Audio & subtitles'));
     await tester.pumpAndSettle();
-    expect(find.text('Mix playlists in Favourites'), findsNothing);
+    expect(find.text('Subtitle background'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  // Owner, 2026-12-22: "OLED black sits far down we should bring it back
-  // with the others and perhaps create a standalone : theme / UI tab".
-  testWidgets('Theme holds the looks together, Look the rest', (tester) async {
-    await pump(tester, const SettingsCategoryScreen(categoryId: 'appearance'),
-        size: const Size(400, 3000));
-    List<String> ids() => [
-          for (final t in tester
-              .widgetList<SettingsItemTile>(find.byType(SettingsItemTile)))
-            t.item.id
-        ];
-    await tester.tap(header('Theme'));
-    await tester.pumpAndSettle();
-    expect(ids(), [
-      'palette',
-      'oled_black',
-      'vesper_theme',
-      'frost_theme',
-      'filament',
-      'dunes',
-      'refined_finish',
-      'focus_style',
-    ]);
-    // Filament on: its own two switches right under it.
-    tester
-        .element(header('Theme'))
-        .read<AppPreferences>()
-        .setFilament('oxblood');
-    await tester.pumpAndSettle();
-    expect(ids().skip(4).take(3),
-        ['filament', 'filament_borderless', 'filament_numbers']);
-    await tester.tap(header('Look'));
-    await tester.pumpAndSettle();
-    expect(ids().first, 'minimalist');
-    expect(ids(), isNot(contains('oled_black')));
-    expect(ids(), containsAll(['ui_size', 'main_tabs', 'layout']));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('phone: a category page folds its sections too', (tester) async {
-    await pump(tester, const SettingsCategoryScreen(categoryId: 'appearance'),
+  testWidgets(
+      'phone: a category page folds its sections too, and keeps the '
+      'open one', (tester) async {
+    await pump(tester, const SettingsCategoryScreen(categoryId: 'playback'),
         size: const Size(400, 860));
-    expect(header('Tabs'), findsOneWidget);
-    await tester.tap(header('Tabs'));
+    await tester.tap(header('Player'));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsItemTile), findsWidgets);
+    await pump(tester, const SettingsCategoryScreen(categoryId: 'playback'),
+        size: const Size(400, 860));
+    expect(find.text('Player bar transparency'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the open section is kept when Settings opens again',
-      (tester) async {
-    await pump(tester, const SettingsCategoryScreen(categoryId: 'appearance'),
-        size: const Size(400, 860));
-    await tester.tap(header('Live TV'));
-    await tester.pumpAndSettle();
-    await pump(tester, const SettingsCategoryScreen(categoryId: 'appearance'),
-        size: const Size(400, 860));
-    expect(find.text('Mix playlists in Favourites'), findsOneWidget);
   });
 }
 

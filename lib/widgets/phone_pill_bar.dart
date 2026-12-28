@@ -13,7 +13,7 @@ import '../utils/vesper_sky.dart';
 import 'frost_glass.dart';
 import 'filament_light.dart';
 
-/// Settings > Appearance > Look > Frosted tab bar (owner, 2026-12-03, a
+/// Settings > Appearance > Menu & tabs > More options > Frosted tab bar (owner, 2026-12-03, a
 /// photo of a music app on an iPhone: "I like how this app's home bar is
 /// frosted but see through ... both our phone platforms as an option"). The
 /// tab pills at the bottom of a phone ([PhonePillBar]: the TV home's tabs,

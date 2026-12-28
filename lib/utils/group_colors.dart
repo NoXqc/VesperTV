@@ -58,7 +58,7 @@ class GroupColor {
   static Color? of(String? id) => byId(id)?.color;
 }
 
-/// Settings > Appearance > Column lines (owner, 2026-11-25): the colour of
+/// Settings > Appearance > Theme > More options > Column lines (owner, 2026-11-25): the colour of
 /// the lines between the TV home's columns and the guide's own. '' (or an
 /// unknown id) = the theme's; 'accent' = the palette's colour; 'white';
 /// 'none' = transparent (uzumaki, 2026-11-29: no lines at all; the space
@@ -71,7 +71,7 @@ Color? columnLineColorOf(String id, ColorScheme scheme) => switch (id) {
       _ => GroupColor.of(id),
     };
 
-/// Settings > Appearance > Guide text (owner, 2026-12-11: "Color options
+/// Settings > Appearance > Live TV > Guide text (owner, 2026-12-11: "Color options
 /// for the writing inside the guide. Same colour as the groups and a theme
 /// match option"): the programme titles and channel names of the Timeline
 /// guide. '' (or an unknown id) = white as before; 'accent' = the
@@ -83,7 +83,7 @@ Color? guideTextColorOf(String id, ColorScheme scheme) => switch (id) {
       _ => GroupColor.of(id),
     };
 
-/// Settings > Appearance > Now playing tag (owner, 2026-12-11: "a separate
+/// Settings > Appearance > Live TV > More for the guide > Now playing tag (owner, 2026-12-11: "a separate
 /// option for the now playing tag"): the Timeline guide's NOW PLAYING tag
 /// (outline + text). '' (or an unknown id) = the theme's colour as before;
 /// 'white'; else one of [GroupColor.presets].

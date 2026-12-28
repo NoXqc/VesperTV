@@ -153,7 +153,59 @@ const _streamsAllowed = {
   'Connect YouTube Music',
 };
 
+/// Another platform's name in what an iPhone or an Apple TV shows is a
+/// rejection (App Review 2.3.10). These name one and were looked at: none
+/// shows on Apple (an Android row, or it has its own words there). A new one
+/// that can show there gets neutral words behind `appStoreBuild`
+/// (`ManageDeviceScreen`); one that can't is added here.
+final _platforms = RegExp(r'Android|Fire TV|Google TV|Google Play|Projectivy|'
+    r'\bAPK\b|Downloader|NVIDIA|Homatics|Formuler');
+const _notOnApple = {
+  'A Fire TV can stop answering while it sleeps, so phones and Apple TVs may lose the V-Musik server until it wakes up.',
+  'A live channel keeps playing behind {tab}, Settings and Search. Some Fire TV sticks keep showing its picture on top of those pages. Turn this on if that happens: the sound keeps going, only the picture is hidden until you go back. Updating the device\'s software (Fire TV: Settings > My Fire TV > About > Check for Updates) may fix it too.',
+  'Android doesn\'t tell a sleeping app that the box woke up. The free "{name}" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android\'s Accessibility settings.',
+  'Android needs one-time permission for VesperTV to install an update it downloaded. The next screen is Android\'s own settings — turn the toggle on, then come back here and press Install again.',
+  'Android will ask you to confirm the install — that\'s normal, not every app can skip it.',
+  'Android\'s picture in picture',
+  'Continue watching and your Watch list in the launcher\'s Watch Next row, plus a row of your favourite channels. For Android TV launchers such as Projectivy.',
+  'Fixes for the picture on some Fire TV sticks',
+  'For Android TV boxes and Fire TV only.',
+  'For green flashes on the picture while the guide or a menu is over it (NVIDIA Shield). Unlike Compatibility video it keeps HDR. Applies from the next channel. If the guide or menus disappear behind the video, turn it off.',
+  'How the player\'s PiP plays over other apps. Automatic: VesperTV\'s own window when the box allows Display over other apps, else Android\'s picture in picture. Google TV\'s home screen hides VesperTV\'s window: pick Android\'s picture in picture there.',
+  'If Android says it is a restricted setting',
+  'If nothing happens, your TV keeps that button for its own assistant (Fire TV always does). Use Talk to Vesper, the mic in Search, or your phone.',
+  'It needs this version of VesperTV there, on an Android TV box or Fire TV.',
+  'Letters, numbers and symbols. Fire TV gives apps no voice typing: for the remote\'s microphone, keep the TV keyboard',
+  'On some Android TV boxes the remote\'s assistant button can open Vesper even outside VesperTV. From a computer with ADB connected to the box, run:',
+  'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.',
+  'PiP keeps the picture in a corner over your other apps, which Android only allows once VesperTV has "Display over other apps": turn it on for VesperTV on the next page, then press PiP again.',
+  'Plays the picture the way native TV apps do, for HDR that looks washed out or green flashes under the guide (Fire TV Cube, NVIDIA Shield). Restart the app after changing it. If the picture is missing, in the wrong place or menus look wrong, turn it off and send us a log.',
+  'Recording scheduled. Android may delay the start without exact alarm access.',
+  'Scan this with an Android phone that has VesperTV, on the same Wi-Fi as this TV. Sign in to Google there: the sign-in comes straight here.',
+  'The TV\'s own search finds your channels, movies and shows and opens them in VesperTV. Hidden channels and groups, groups locked with the PIN and adult groups never show there. Android TV home screens only: Google TV and Fire TV search only their partners\' apps.',
+  'The app that opens streams with Open in external player (hold OK on a channel, movie or episode): one on this device that opens video links (install VLC, MX Player... to see it here), or Ask each time for Android\'s list. Once one is chosen, the player\'s options row has an External player button.',
+  'The update to {version} didn\'t install: this device still has the version above. Try again; if it fails again, free some storage or install it with the Downloader app.',
+  'This box hides Android\'s Display over other apps page. The free "{name}" add-on opens {app} instead: Settings > Backup & devices > Remote buttons.',
+  'To open by itself after a restart, Android needs {app} allowed to display over other apps: turn it on for {app} on the next screen. The free remote buttons add-on can open it instead.',
+  'To undo it, pick your assistant again in the TV\'s settings (Apps > Default apps > Assistant), or run: adb shell settings delete secure assistant. Google TV and Fire TV may ignore it.',
+  'Turn on "{name}" in Android\'s Accessibility settings. If Android says it is a restricted setting, allow restricted settings in its App info first. Remote buttons has both.',
+  'Turn this on if the picture shows twice, in the wrong size or as coloured stripes (older Fire TV sticks). Applies from the next channel. On by default on Android 7 and older.',
+  'VLC: to keep your place, VLC needs storage access (Android Settings > Apps > VLC > Permissions). No sound? Turn on Digital audio output (passthrough) in VLC\'s Settings > Audio.',
+  'VesperTV couldn\'t see where VLC stopped. To keep your place, allow VLC\'s storage access (Android Settings > Apps > VLC > Permissions).',
+  'VesperTV may not use the microphone. Allow it in Android Settings > Apps > VesperTV, or type instead.',
+  'Wake the rear screen to change the song without unlocking the phone. Android must allow "Display over other apps" for VesperTV.',
+  'YouTube playback needs Android System WebView or Microsoft Edge WebView2.',
+  '{device} needs this version of VesperTV, on an Android TV box or Fire TV.',
+};
+
 void main() {
+  test('a text naming another platform was looked at for Apple', () {
+    expect({
+      for (final k in kFr.keys)
+        if (_platforms.hasMatch(k)) k
+    }, _notOnApple);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('tests run as a build that keeps the add-on code', () {

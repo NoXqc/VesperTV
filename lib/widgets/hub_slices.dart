@@ -35,12 +35,14 @@ import 'trimmed_logo.dart';
 import 'wide_card_art.dart';
 
 /// The Media Hub look on this screen: a phone or a small window has Classic.
-HubLook hubLookOn(BuildContext context) {
-  final size = MediaQuery.sizeOf(context);
-  return size.width >= 700 && size.height >= 520
-      ? context.read<AppPreferences?>()?.hubLook ?? HubLook.classic
-      : HubLook.classic;
-}
+HubLook hubLookOn(BuildContext context) => hubLooksFit(context)
+    ? context.read<AppPreferences?>()?.hubLook ?? HubLook.classic
+    : HubLook.classic;
+
+/// Slices and Full picture have the room they need.
+bool hubLooksFit(BuildContext context) =>
+    hubLooksFitIn(MediaQuery.sizeOf(context));
+bool hubLooksFitIn(Size size) => size.width >= 700 && size.height >= 520;
 
 /// The sizes of a row on one screen, and where it scrolls to. Two shapes: the
 /// row the remote is on is tall slices; every other row is small 16:9 cards
@@ -196,16 +198,58 @@ class HubSliceRow extends StatefulWidget {
   final int at;
   final IndexedWidgetBuilder itemBuilder;
 
-  /// How long the remote rests on a slice before it opens. Not at once: cards
-  /// that opened on every press of a normal pace (~0.5 s) were too restless
-  /// (owner, 2026-12-17).
-  static const rest = Duration(milliseconds: 700);
-
   /// How long a slice takes to open.
   static const openFor = Duration(milliseconds: 220);
 
   @override
   State<HubSliceRow> createState() => _HubSliceRowState();
+}
+
+/// How long the remote rests on a slice before it opens: soon after one
+/// press, later than the viewer's own pace while they move along a row.
+///
+/// Cards that opened on every press of a normal pace (~0.5 s) were too
+/// restless, and the 700 ms that stopped it felt slow for one press (owner,
+/// 2026-12-17 and 2026-12-27).
+class SliceRest {
+  static const quick = Duration(milliseconds: 400);
+  static const most = Duration(milliseconds: 650);
+
+  /// A press this long after the one before isn't part of a run.
+  static const _pause = Duration(seconds: 1);
+
+  @visibleForTesting
+  static DateTime Function() now = DateTime.now;
+
+  DateTime? _last;
+
+  /// The run's last gaps: nobody presses evenly, so the longest counts.
+  final List<Duration> _gaps = [];
+
+  /// When its pictures are asked for: sooner after one press, or a slice
+  /// that opens sooner would open without them; as every wide card's while
+  /// the remote moves along ([WideCardArt.warmAfter]).
+  Duration get warm =>
+      _gaps.isEmpty ? const Duration(milliseconds: 150) : WideCardArt.warmAfter;
+
+  /// The rest for a press made now.
+  Duration step() {
+    final at = now();
+    final gap = at.difference(_last ?? at.subtract(_pause));
+    _last = at;
+    if (gap >= _pause || gap.isNegative) {
+      _gaps.clear();
+      return quick;
+    }
+    if (_gaps.length == 3) _gaps.removeAt(0);
+    _gaps.add(gap);
+    final rest = _gaps.reduce((a, b) => a > b ? a : b) * 1.25;
+    return rest < quick
+        ? quick
+        : rest > most
+            ? most
+            : rest;
+  }
 }
 
 class _HubSliceRowState extends State<HubSliceRow>
@@ -724,9 +768,14 @@ class _Closed extends StatelessWidget {
   /// A long word that would break in the middle of a slice gets smaller
   /// letters, down to the smallest that reads from a couch.
   static double nameSize(String name, double width) {
-    final longest =
-        name.split(RegExp(r'\s+')).fold(0, (n, w) => math.max(n, w.length));
-    return (width / math.max(1, longest) / 0.56).clamp(12.0, 14.0);
+    // Capitals are a fifth wider (TIMBERLAKE).
+    final longest = name.split(RegExp(r'\s+')).fold(
+        1.0,
+        (n, w) => math.max(
+            n,
+            w.length +
+                0.2 * RegExp(r'\p{Lu}', unicode: true).allMatches(w).length));
+    return (width / longest / 0.56).clamp(11.0, 14.0);
   }
 
   @override
@@ -1186,6 +1235,38 @@ class HubNoPicture extends StatelessWidget {
         child: Center(
             child: Icon(Icons.movie_creation_outlined,
                 color: Colors.white24, size: 34)),
+      );
+}
+
+/// The top bar's frame: its two ends on one line whatever the language, all
+/// of it a little smaller when it would run past the edge (Greek).
+class HubBarFrame extends StatelessWidget {
+  const HubBarFrame({super.key, required this.left, required this.right});
+  final List<Widget> left, right;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            HubSliceMetrics.side - 12, 22, HubSliceMetrics.side - 12, 10),
+        child: SizedBox(
+          height: 34,
+          width: double.infinity,
+          child: LayoutBuilder(
+            builder: (_, box) => FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: box.maxWidth),
+                child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(mainAxisSize: MainAxisSize.min, children: left),
+                      Row(mainAxisSize: MainAxisSize.min, children: right),
+                    ]),
+              ),
+            ),
+          ),
+        ),
       );
 }
 

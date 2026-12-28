@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/channel.dart';
 import '../models/sports.dart';
+import 'addon_games.dart';
 import 'epg_service.dart';
 import 'multiview_sports.dart';
 import 'playlist_manager.dart';
@@ -108,18 +109,24 @@ class PlayingGame {
   }
 
   /// Games a channel may be showing now: live, or starting within 30 min
-  /// (the pre-game show).
-  static List<SportsGame> nearby(Iterable<SportsGame> games, DateTime now) => [
+  /// (the pre-game show), or the one [channel], a TV add-on's stream, was
+  /// opened for (offered up to an hour ahead).
+  static List<SportsGame> nearby(Iterable<SportsGame> games, DateTime now,
+          {Channel? channel}) =>
+      [
         for (final g in games)
           if (g.state == GameState.live ||
               (g.state == GameState.pre &&
-                  g.start.difference(now) < const Duration(minutes: 30)))
+                  (g.start.difference(now) < const Duration(minutes: 30) ||
+                      (channel != null &&
+                          AddonGames.instance.isFor(channel, g)))))
             g,
       ];
 
   /// The side panel's lookup for one channel: the [nearby] games of the
   /// viewer's leagues (none with Sports Trak off), matched like Sports
-  /// Trak's cards (added sources merged), then [gameOnChannel]. The
+  /// Trak's cards (added sources merged), then [gameOnChannel] (a TV
+  /// add-on's stream: the game it was opened for, [AddonGames.gameOn]). The
   /// matcher is skipped when no game is near.
   static Future<({SportsGame game, List<ChannelMatch> sources})?> find(
     Channel channel, {
@@ -131,7 +138,7 @@ class PlayingGame {
     if (leagues.isEmpty) return null;
     final now = DateTime.now();
     final games = await SportsService.instance.gamesForDay(leagues, now);
-    final near = nearby(games, now);
+    final near = nearby(games, now, channel: channel);
     if (near.isEmpty) return null;
     final matcher = SportsChannelMatcher.shared(epg);
     await playlist.ensureLiveChannelsLoaded();
@@ -141,7 +148,7 @@ class PlayingGame {
     final matches = await matcher.matchDay(near, picks);
     SportsChannelLists(storage)
         .mergeAddedSources(near, matches, channels, picks);
-    return gameOnChannel(channel, near, matches);
+    return AddonGames.instance.gameOn(channel, near, matches);
   }
 
   @visibleForTesting

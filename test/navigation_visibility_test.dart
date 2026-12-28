@@ -108,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // Settings > Appearance > Tabs > What's New off (owner, 2026-11-17):
+  // Settings > Appearance > Movies & TV Shows > What's New (owner, 2026-11-17):
   // Movies opens on its posters, with no What's New row to land on.
   testWidgets("What's New off: Movies opens without it", (tester) async {
     for (final hide in [false, true]) {

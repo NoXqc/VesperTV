@@ -123,7 +123,7 @@ class HomeScreen extends StatefulWidget {
   /// 2026-11-13: no strip of their own), these buttons on the right.
   final Widget? phoneHeader;
 
-  /// Settings > Appearance > Look > Main tabs = Top pill: the TV home's pill
+  /// Settings > Appearance > Menu & tabs > Main tabs = Top pill: the TV home's pill
   /// along Home's top too (Home is a page over it). Up from the profiles
   /// (or the first row without them) reaches it, Down comes back.
   final TopPillSpec? topPill;
@@ -269,7 +269,7 @@ class _HomeRow {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Poster look (Settings > Appearance > Look > Posters > Make it your
+  // Poster look (Settings > Appearance > Movies & TV Shows > Posters > Make it your
   // own): size and spacing; 100 x 150 / 176 x 99 and 14 apart at 100 %.
   // Each row keeps its own shape (posters or wide).
   static double get _posterW =>
@@ -307,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Media Hub's +762).
   final _focusTick = ValueNotifier<int>(0);
 
-  /// Settings > Appearance > Home > What's New on Home: Media Hub's spotlight
+  /// Settings > Appearance > Home > What's New > On Home: Media Hub's spotlight
   /// (HubSpotlight) in the hero's place while the remote is above the rows
   /// (profiles, the spotlight itself); a card brings the hero back.
   final _spotScope = FocusScopeNode(debugLabel: 'home-spotlight');
@@ -1902,20 +1902,28 @@ class _HomeScreenState extends State<HomeScreen> {
   /// [usual] less what Home's tallest row needs to show whole in
   /// [available] (the hero + rows area); 0 = no room for a hero at all.
   double _heroHeightIn(double usual, double available) {
+    // Larger text on the device: the lines under the cards take more.
+    final text = _underCards(PosterLook.standard) - 48;
     // Row title (10 + 8 + text) + the poster zoomed 1.08 + its title (and
     // a wide row's subtitle) + a little air.
     double need(PosterLook look) =>
         38 +
         150.0 * look.scale * look.heightFactor * 1.04 +
-        (look.showTitles ? 48 : 20) +
+        _underCards(look) +
         8;
     return PosterLook.fitBanner(
         usual: usual,
         available: available,
         need: need(PosterLook.current),
-        standardNeed: need(PosterLook.standard),
+        standardNeed: need(PosterLook.standard) - text,
         hideBelow: 72);
   }
+
+  /// Under a row's cards: room for the focused card's zoom, its title and a
+  /// wide card's second line, more of it with larger text on the device
+  /// ([PosterLook.textGrowth]).
+  static double _underCards(PosterLook look) =>
+      look.showTitles ? 48 + 28 * (PosterLook.textGrowth - 1) : 20;
 
   double _extent(_CardShape s) =>
       (s == _CardShape.poster ? _posterW : _wideW) + _gap;
@@ -2605,6 +2613,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: PerfDiagnostics.timedPart('homeTabMake', () => _build(context)));
 
   Widget _build(BuildContext context) {
+    PosterLook.followText(context);
     final prefs = context.watch<AppPreferences>();
     final hideProfiles = prefs.hideProfiles;
     final scheme = Theme.of(context).colorScheme;
@@ -3021,7 +3030,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         SizedBox(
           // Room for the focused card's zoom and its title underneath.
-          height: h + (look.showTitles ? 48 : 20),
+          height: h + _underCards(look),
           child: ListView.builder(
             controller: _rowScroll(row.id),
             scrollDirection: Axis.horizontal,

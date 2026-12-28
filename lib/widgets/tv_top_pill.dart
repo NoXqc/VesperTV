@@ -77,7 +77,7 @@ class TopPillSpec {
   final Widget? trailing;
 }
 
-/// Settings > Appearance > Look > Main tabs > Top pill (owner, 2026-11-29:
+/// Settings > Appearance > Menu & tabs > Main tabs > Top pill (owner, 2026-11-29:
 /// "our left tab becomes a top pill style (similar to our bottom one on
 /// phone) with all our left tab options sitting at the top scrollable if
 /// too long"): the tabs column's entries in one pill along the top, the

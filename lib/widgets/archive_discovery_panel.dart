@@ -452,6 +452,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
 
   @override
   Widget build(BuildContext context) {
+    PosterLook.followText(context);
     final related = _shownRelated = _related;
     _rows = [
       for (final id in _order)
@@ -659,6 +660,7 @@ class _ArchiveCreditsScreenState extends State<_ArchiveCreditsScreen> {
                       ? tr('Could not load credits.')
                       : tr('No credits found.')));
             }
+            PosterLook.followText(ctx);
             return GridView.builder(
                 padding: const EdgeInsets.all(24),
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(

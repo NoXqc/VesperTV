@@ -196,11 +196,10 @@ void main() {
         'Vesper theme',
         'Deep blue',
         'OLED black',
-        'Vesper theme off'
       ]) {
         expect(words[s], isNotNull, reason: s);
       }
-      expect(words.keys.where((k) => k.startsWith('The original look under a')),
+      expect(words.keys.where((k) => k.startsWith('A night sky with golden')),
           hasLength(1));
     }
   });

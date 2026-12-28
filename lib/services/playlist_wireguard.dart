@@ -762,7 +762,7 @@ class PlaylistWireGuard extends ChangeNotifier {
       debugPrint('WireGuard: on demand, played around its tunnel');
       return true;
     }
-    return prepareToPlay(channel.playlistId, Uri.tryParse(channel.url),
+    return prepareToPlay(channel.streamPlaylistId, Uri.tryParse(channel.url),
         ask: ask, wanted: wanted);
   }
 

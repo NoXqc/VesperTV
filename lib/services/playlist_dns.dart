@@ -190,7 +190,7 @@ class PlaylistDns {
         header: choice == PlaylistDnsChoice.system ? 'auto' : choice.name,
       };
     }
-    final tunnel = wg.streamHeaderFor(channel.playlistId);
+    final tunnel = wg.streamHeaderFor(channel.streamPlaylistId);
     if (tunnel != null) {
       _noteStreamHost(channel);
       return {...own, PlaylistWireGuard.header: tunnel};
@@ -205,7 +205,7 @@ class PlaylistDns {
   /// before). Its host becomes the playlist's ([connect]).
   String? streamChoiceFor(Channel channel) {
     final host = _noteStreamHost(channel);
-    return switch (choiceFor(channel.playlistId)) {
+    return switch (choiceFor(channel.streamPlaylistId)) {
       PlaylistDnsChoice.cloudflare => 'cloudflare',
       PlaylistDnsChoice.google => 'google',
       PlaylistDnsChoice.system => host != null && _missed(host) ? 'auto' : null,
@@ -215,7 +215,7 @@ class PlaylistDns {
   String? _noteStreamHost(Channel channel) {
     final host = _hostOf(channel.url);
     if (host != null && channel.playlistId.isNotEmpty) {
-      (_hosts[host] ??= {}).add(channel.playlistId);
+      (_hosts[host] ??= {}).add(channel.streamPlaylistId);
     }
     return host;
   }

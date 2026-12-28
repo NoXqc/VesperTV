@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import 'epg_channel_info.dart';
 import 'playlist_editor_epg.dart';
 import '../utils/group_regions.dart';
+import '../utils/like_problem_text.dart';
 import '../utils/name_cleanup_presets.dart';
 import 'phone_pairing_service.dart' show privateLanIpv4;
 import 'playback_service.dart';
@@ -60,6 +61,10 @@ class PlaylistEditorServer extends ChangeNotifier {
   String code = '';
   int _badCodes = 0;
   String? _html;
+
+  /// The page's last Organize like another playlist preview: what its
+  /// Organize button saves.
+  LikePreview? _like;
 
   /// `http://10.0.0.46:8790` (null until started / without a LAN address).
   String? get address => _address;
@@ -322,6 +327,14 @@ class PlaylistEditorServer extends ChangeNotifier {
         next.probes
           ..clear()
           ..addAll(s.edits.probes);
+        // Nor the merges made on the TV (hold OK > Merge copies…), which
+        // may be newer than the page.
+        next.merged
+          ..clear()
+          ..addAll(s.edits.merged);
+        next.mains
+          ..clear()
+          ..addAll(s.edits.mains);
         final before = s.edits;
         await s.saveEdits(next);
         await _playlists.carryRuleGroupRenames(s.profile.id, before);
@@ -659,6 +672,31 @@ class PlaylistEditorServer extends ChangeNotifier {
           notifyListeners();
         }
         return {'changed': n, 'placements': _placementsJson(s)};
+      case ('GET', '/api/like'):
+        final s = _session(q['pl']);
+        if (s == null) return null;
+        final undo = await _playlists.likeUndoOf(s.profile.id);
+        return {
+          'models': [
+            for (final p in _playlists.likeModels(s.profile.id))
+              {'id': p.id, 'name': p.name},
+          ],
+          if (undo != null)
+            'undo': {
+              'model': undo.model,
+              'at': undo.at.millisecondsSinceEpoch,
+            },
+        };
+      case ('POST', '/api/like/preview'):
+      case ('POST', '/api/like'):
+        return _organizeLike(_session(q['pl']), body,
+            save: path == '/api/like');
+      case ('POST', '/api/like/undo'):
+        final s = _session(q['pl']);
+        if (s == null) return null;
+        final back = await _playlists.undoLike(s.profile.id);
+        if (back) _likeSaved(s);
+        return {'ok': back};
       case ('POST', '/api/groups/undo'):
         // Puts the groups back as they were before the last Save groups.
         final s = _session(q['pl']);
@@ -670,7 +708,13 @@ class PlaylistEditorServer extends ChangeNotifier {
         if (list == null || list.isEmpty) {
           return {'ok': false, 'undo': 0};
         }
-        await list.removeLast().restore(s);
+        final last = list.removeLast();
+        final titles = kind == 'tv' ? _shownTitles(s) : null;
+        for (final e in last.moved.entries) {
+          await _playlists.renameLiveGroup(s.profile.id, e.value, e.key);
+        }
+        await last.restore(s,
+            named: titles == null ? null : () => _carryTitles(s, titles));
         lastChange = s.profile.name;
         notifyListeners();
         return {'ok': true, 'undo': list.length};
@@ -691,10 +735,23 @@ class PlaylistEditorServer extends ChangeNotifier {
             }
           }
         }
+        final titles = _shownTitles(s);
         s.edits.groupNames
           ..clear()
           ..addAll(names);
         await s.saveEdits(s.edits);
+        await _carryTitles(s, titles);
+        // Groups that hold only moved channels: no provider group's name.
+        final moved = <String, String>{};
+        if (body['moved'] is Map) {
+          for (final e in (body['moved'] as Map).entries) {
+            if (e.key is! String || e.value is! String) continue;
+            final to = await _playlists.renameLiveGroup(
+                s.profile.id, e.key as String, e.value as String);
+            if (to != null && to != e.key) moved[e.key as String] = to;
+          }
+        }
+        _groupUndo['${s.profile.id}|tv']?.last.moved.addAll(moved);
         await s.setTvGroupLayout(
           order: body['order'] is List
               ? [
@@ -836,6 +893,88 @@ class PlaylistEditorServer extends ChangeNotifier {
         };
     }
     return null;
+  }
+
+  // --- Organize like another playlist --------------------------------------
+
+  /// `POST /api/like/preview` {model, pairs}: both plans (the rest hidden,
+  /// the rest kept) and nothing saved. `POST /api/like` {model, pairs,
+  /// hideRest, live, movies, shows}: saves it.
+  Future<Object?> _organizeLike(PlaylistSession? s, Object? body,
+      {required bool save}) async {
+    if (s == null || body is! Map || body['model'] is! String) return null;
+    final model = body['model'] as String;
+    final id = s.profile.id;
+    final pairs = <String, String>{
+      if (body['pairs'] is Map)
+        for (final e in (body['pairs'] as Map).entries)
+          if (e.key is String && e.value is String)
+            e.key as String: e.value as String,
+    };
+    try {
+      var like = _like;
+      if (!save ||
+          like == null ||
+          like.model != model ||
+          like.target != id ||
+          !mapEquals(like.pairs, pairs)) {
+        like = await _playlists.previewLike(model, id, pairs: pairs);
+        _like = like;
+      }
+      if (!save) {
+        return {
+          'clean': like.toJson(hideRest: true),
+          'keep': like.toJson(hideRest: false),
+        };
+      }
+      final hideRest = body['hideRest'] == true;
+      final picked = like.only(
+        live: body['live'] != false,
+        movies: body['movies'] != false,
+        shows: body['shows'] != false,
+      );
+      if (picked.isEmpty) return {'ok': false};
+      await _playlists.applyLike(picked, hideRest: hideRest);
+      // Picked by hand once is enough: it counts the next time too.
+      if (pairs.isNotEmpty) {
+        await _playlists.rememberLike(model, id,
+            _playlists.readLikeHints(model, id, pairs: pairs).hints);
+      }
+      _likeSaved(s);
+      return {'ok': true};
+    } on LikeException catch (e) {
+      return {'error': likeProblemText(e.problem)};
+    }
+  }
+
+  /// The groups' own Undo steps are from before it: gone.
+  void _likeSaved(PlaylistSession s) {
+    _like = null;
+    _groupUndo.removeWhere((k, _) => k.startsWith('${s.profile.id}|'));
+    lastChange = s.profile.name;
+    notifyListeners();
+  }
+
+  static Map<String, String> _shownTitles(PlaylistSession s) => {
+        for (final t in s.sourceTvGroupTitles.toSet()) t: s.edits.groupTitle(t),
+      };
+
+  /// After a save changed group names: what is kept under a group's title
+  /// (moved channels, channel order, star, colour) follows it.
+  Future<void> _carryTitles(
+      PlaylistSession s, Map<String, String> before) async {
+    final into = <String, Set<String>>{};
+    for (final e in _shownTitles(s).entries) {
+      if (before[e.key] case final was?) (into[was] ??= {}).add(e.value);
+    }
+    for (final e in into.entries) {
+      final to = e.value.first;
+      // Split in two, or two names swapped: nothing to follow.
+      if (e.value.length > 1 || to == e.key) continue;
+      if (into[to] case final next? when !next.contains(to)) continue;
+      await _playlists.carryLiveGroupRename(s.profile.id, e.key, to,
+          staysShown: !s.savedHiddenGroups.contains(e.key));
+    }
   }
 
   PlaylistSession? _session(String? id) =>
@@ -1097,6 +1236,8 @@ class PlaylistEditorServer extends ChangeNotifier {
 
   Map<String, Object?> _channelsJson(PlaylistSession s) {
     final e = s.edits;
+    // Merged on the TV: the channel each copy shows as.
+    final into = _playlists.mergedInto();
     return {
       'edits': e.toJson(),
       'gt': _groupTitlesJson(s, e),
@@ -1118,6 +1259,7 @@ class PlaylistEditorServer extends ChangeNotifier {
             if (c.sourceNumber != null) 'no': c.sourceNumber,
             if (s.hiddenChannels.contains(c.rawId)) 'th': 1,
             if (s.editHidden.contains(c.rawId)) 'eh': 1,
+            if (into[c.id] case final lead?) 'mg': lead,
             if (s.savedHiddenGroups.contains(s.liveGroupOf(c))) 'gh': 1,
             if (_playlists.placementOf(c) case final p?) ...{
               if (p.moved != null) 'mv': p.moved,
@@ -1205,7 +1347,8 @@ class PlaylistEditorServer extends ChangeNotifier {
         }
         probeCurrent = c.sourceName;
         notifyListeners();
-        final r = await probe.probe(c);
+        // Its own stream, not the copy that plays for it.
+        final r = await probe.probe(c.ownStream);
         s.edits.probes[c.rawId] = r;
         // A measured picture size counts like playing it: the gold 4K tag
         // on the TV appears (or goes) without playing each channel.
@@ -1264,7 +1407,12 @@ class _GroupsSnapshot {
   final List<String> order;
   final Set<String> hidden;
 
-  Future<void> restore(PlaylistSession s) async {
+  /// Groups of moved channels only that this save renamed, old -> new.
+  final Map<String, String> moved = {};
+
+  /// [named]: the names are back, before the order and the hides.
+  Future<void> restore(PlaylistSession s,
+      {Future<void> Function()? named}) async {
     if (kind == 'tv') {
       // A new object: the TV tab's signature reads the edits' identity.
       final next = PlaylistEdits.fromJson(s.edits.toJson());
@@ -1272,6 +1420,7 @@ class _GroupsSnapshot {
         ..clear()
         ..addAll(names);
       await s.saveEdits(next);
+      await named?.call();
     } else if (!s.isRestrictedViewer()) {
       await s.setCategoryNames(kind, names);
     }

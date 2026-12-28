@@ -1257,9 +1257,11 @@ class _PlayerScreenState extends State<PlayerScreen>
         final sources = [for (final r in rows) r.$1];
         final entries = [for (final r in rows) r.$2];
         Channel? other;
+        int? makeMain;
         final picked = await showLiveSourceDrawer(context,
             canAdd: canAdd,
             entries: entries,
+            onMakeMain: (i) => makeMain = i,
             sameShow: () => SameShow.find(playing,
                 playlist: manager,
                 epg: context.read<EpgService>(),
@@ -1268,6 +1270,12 @@ class _PlayerScreenState extends State<PlayerScreen>
         // Also on: a normal zap to that channel (history, its own sources).
         if (other case final c? when mounted) {
           await _playback.play(c);
+          return;
+        }
+        if (makeMain case final i? when mounted) {
+          final note = await makeLiveSourceMain(
+              manager, playing, rows[i], _playback.playLiveSource);
+          if (note != null && mounted) TopNotice.show(note);
           return;
         }
         if (!mounted ||

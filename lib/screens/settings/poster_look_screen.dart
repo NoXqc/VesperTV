@@ -16,7 +16,7 @@ import '../../widgets/settings_scaffold.dart';
 import '../../widgets/settings_step_row.dart';
 import '../../widgets/tv_dialog_option.dart';
 
-/// Settings > Appearance > Look > Posters > Make it your own (owner,
+/// Settings > Appearance > Movies & TV Shows > Posters > Make it your own (owner,
 /// 2026-12-12: "customize their poster sizes and shape ... they have a card
 /// display to the left where users can see the actual changes before
 /// applying it").

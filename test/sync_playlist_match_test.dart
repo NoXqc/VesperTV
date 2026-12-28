@@ -197,6 +197,10 @@ void main() {
         'fallbacks': {
           'raw1': ['local::live_1']
         },
+        'merged': {
+          'raw1': ['local::live_2', 'other::live_9']
+        },
+        'mains': {'raw1': 'local::live_2'},
         'logos': {'raw1': 'https://local.invalid/local::logo'}
       }),
       'vesper_series_subs': json({
@@ -263,6 +267,11 @@ void main() {
     expect(read('nox_playlist_edits_remote')['fallbacks'], {
       'raw1': ['remote::live_1']
     });
+    expect(read('nox_playlist_edits_remote')['merged'], {
+      'raw1': ['remote::live_2', 'other::live_9']
+    });
+    expect(
+        read('nox_playlist_edits_remote')['mains'], {'raw1': 'remote::live_2'});
     expect(read('nox_playlist_edits_remote')['names'], {'raw1': 'local::name'});
     expect(read('vesper_series_subs')['remote::series_2'],
         {'label': 'local::track'});

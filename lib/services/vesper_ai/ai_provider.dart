@@ -19,7 +19,7 @@ class AiProviderError implements Exception {
   String toString() => message;
 }
 
-/// The viewer's own AI (Settings > Vesper AI > Your AI). Each provider keeps
+/// The viewer's own AI (Settings > Vesper AI > Your AI key). Each provider keeps
 /// its conversation in its own wire format, append-only, and runs the tool
 /// loop itself: [send] returns the final words to show / say.
 abstract class AiProvider {

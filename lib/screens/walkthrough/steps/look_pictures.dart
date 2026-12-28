@@ -36,7 +36,11 @@ class LookPicture extends StatelessWidget {
     required this.palette,
     this.compact = false,
     this.fullVideo = false,
+    this.oled = true,
   });
+
+  /// The standard look on pure black; false = its soft dark boxes.
+  final bool oled;
 
   final AppLook look;
   final String version;
@@ -59,23 +63,7 @@ class LookPicture extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Stack(fit: StackFit.expand, children: [
         if (!fullVideo)
-          switch (look) {
-            AppLook.standard => const SizedBox.expand(),
-            AppLook.vesper =>
-              VesperBackdrop(VesperGround.of(id)!, shootingStars: false),
-            AppLook.frost => BakedBackdrop(
-                layers: FrostBackdrop.glowLayers(
-                    palette.primary, palette.secondary)),
-            AppLook.filament => FilamentBackdrop(FilamentGround.of(id)!),
-            // Decoded at a tile's size: the page's own is a full screen.
-            AppLook.dunes => Image.asset(dunes!.ground,
-                cacheWidth: 480,
-                fit: BoxFit.cover,
-                color: ThemeLight.filter(dunes.lightKey)?.color,
-                colorBlendMode: ThemeLight.filter(dunes.lightKey)?.mode,
-                gaplessPlayback: true,
-                excludeFromSemantics: true),
-          },
+          LookGround(look: look, version: version, palette: palette),
         CustomPaint(
           painter: _ScreenPainter(
             look: look,
@@ -84,10 +72,52 @@ class LookPicture extends StatelessWidget {
             light: palette.primary,
             compact: compact,
             fullVideo: fullVideo,
+            oled: oled,
           ),
         ),
       ]),
     );
+  }
+}
+
+/// What a look puts behind everything, at a picture's size. Nothing for the
+/// standard one.
+class LookGround extends StatelessWidget {
+  const LookGround(
+      {super.key,
+      required this.look,
+      this.version = '',
+      required this.palette});
+
+  final AppLook look;
+  final String version;
+  final CyberpunkPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = look.known(version);
+    switch (look) {
+      case AppLook.standard:
+        return const SizedBox.expand();
+      case AppLook.vesper:
+        return VesperBackdrop(VesperGround.of(id)!, shootingStars: false);
+      case AppLook.frost:
+        return BakedBackdrop(
+            layers:
+                FrostBackdrop.glowLayers(palette.primary, palette.secondary));
+      case AppLook.filament:
+        return FilamentBackdrop(FilamentGround.of(id)!);
+      case AppLook.dunes:
+        final dunes = DunesLook.of(id)!;
+        // Decoded at a tile's size: the page's own is a full screen.
+        return Image.asset(dunes.ground,
+            cacheWidth: 480,
+            fit: BoxFit.cover,
+            color: ThemeLight.filter(dunes.lightKey)?.color,
+            colorBlendMode: ThemeLight.filter(dunes.lightKey)?.mode,
+            gaplessPlayback: true,
+            excludeFromSemantics: true);
+    }
   }
 }
 
@@ -100,7 +130,10 @@ class _ScreenPainter extends CustomPainter {
     required this.light,
     required this.compact,
     required this.fullVideo,
+    required this.oled,
   });
+
+  final bool oled;
 
   final AppLook look;
   final DunesLook? dunes;
@@ -141,6 +174,14 @@ class _ScreenPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 160, size.height / 90);
+    if (look == AppLook.standard && !oled && !fullVideo) {
+      // The standard look's boxes, which OLED black leaves out.
+      final box = Paint()..color = const Color(0xFF1C1F27);
+      for (final r in [_groups.inflate(1.5), _guide.inflate(1.5)]) {
+        canvas.drawRRect(
+            RRect.fromRectAndRadius(r, const Radius.circular(3)), box);
+      }
+    }
     if (fullVideo) {
       _scene(canvas, const Rect.fromLTWH(0, 0, 160, 90));
       // The app's see-through guide over the picture.
@@ -479,5 +520,6 @@ class _ScreenPainter extends CustomPainter {
       old.accent != accent ||
       old.light != light ||
       old.compact != compact ||
-      old.fullVideo != fullVideo;
+      old.fullVideo != fullVideo ||
+      old.oled != oled;
 }

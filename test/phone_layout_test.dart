@@ -6,7 +6,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/utils/phone_layout.dart';
 
-/// Settings > Appearance > Look > Layout > Phone: a tall screen of any width
+/// Settings > Appearance > Size, language & clock > Layout > Phone: a tall screen of any width
 /// (a car's, a tablet upright) gets the phone layout; a wide one never does.
 void main() {
   tearDown(() => PhoneLayout.forced = false);

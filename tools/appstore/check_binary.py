@@ -176,6 +176,30 @@ def files_of(path):
         raise FileNotFoundError('no App.framework/App or executable in ' + app)
 
 
+def missing_manifests(path):
+    """Bundles of the app [path] without a privacy manifest that says why it
+    uses its system functions (UserDefaults, file dates): Apple asks one of
+    the app and of each extension."""
+    if not path.rstrip('/').endswith('.app'):
+        return []
+    app = path.rstrip('/')
+    bundles = [app]
+    plugins = os.path.join(app, 'PlugIns')
+    if os.path.isdir(plugins):
+        bundles += [os.path.join(plugins, n) for n in sorted(os.listdir(plugins))
+                    if n.endswith('.appex')]
+    out = []
+    for bundle in bundles:
+        try:
+            with open(os.path.join(bundle, 'PrivacyInfo.xcprivacy'), 'rb') as f:
+                told = plistlib.load(f)
+            if not told.get('NSPrivacyAccessedAPITypes'):
+                out.append(bundle)
+        except Exception:  # noqa: BLE001 - missing or unreadable, the same
+            out.append(bundle)
+    return out
+
+
 def main(paths):
     if not paths:
         print(__doc__)
@@ -206,6 +230,11 @@ def main(paths):
     if not read:
         print('check_binary: nothing to read')
         return 2
+    bare = [b for path in paths for b in missing_manifests(path)]
+    if bare:
+        print('check_binary: no privacy manifest (PrivacyInfo.xcprivacy) in: '
+              + ', '.join(os.path.basename(b) for b in bare))
+        return 1
     if not hits:
         print('check_binary: %d file(s), none names a torrent / debrid / '
               'usenet / add-on service, YouTube or Spotify' % read)

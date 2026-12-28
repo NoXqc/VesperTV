@@ -1303,6 +1303,17 @@ class StorageService {
   Future<void> setAiLinkEnabled(bool value) =>
       _prefs.setBool(AppConstants.keyAiLinkEnabled, value);
 
+  /// See [AppConstants.keyAiLinkLastApp].
+  DateTime? getAiLinkLastApp() {
+    final ms = _prefs.getInt(AppConstants.keyAiLinkLastApp);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> setAiLinkLastApp(DateTime? at) => at == null
+      ? _prefs.remove(AppConstants.keyAiLinkLastApp)
+      : _prefs.setInt(
+          AppConstants.keyAiLinkLastApp, at.millisecondsSinceEpoch);
+
   /// Play on TV's receiver switch; null = never set (the device's default).
   bool? getPlayOnTvOn() => _prefs.getBool(AppConstants.keyPlayOnTvOn);
   Future<void> setPlayOnTvOn(bool value) =>
@@ -1523,6 +1534,12 @@ class StorageService {
       _prefs.getBool(_vk(AppConstants.keyMixGroupPlaylists)) ?? false;
   Future<void> setMixGroupPlaylists(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyMixGroupPlaylists), value);
+
+  /// See [AppConstants.keyPlaylistsMenuAlone] (per viewer).
+  bool getPlaylistsMenuAlone() =>
+      _prefs.getBool(_vk(AppConstants.keyPlaylistsMenuAlone)) ?? false;
+  Future<void> setPlaylistsMenuAlone(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyPlaylistsMenuAlone), value);
 
   /// See [AppConstants.keyMixedGroupOrder] (per viewer).
   List<String> getMixedGroupOrder({String? viewerId}) =>
@@ -1928,6 +1945,12 @@ class StorageService {
   Future<void> setHubLook(String id) =>
       _prefs.setString(_vk(AppConstants.keyHubLook), id);
 
+  /// Movies & TV Shows look (`OnDemandLook`), per viewer; null = categories.
+  String? getOnDemandLook() =>
+      _prefs.getString(_vk(AppConstants.keyOnDemandLook));
+  Future<void> setOnDemandLook(String id) =>
+      _prefs.setString(_vk(AppConstants.keyOnDemandLook), id);
+
   /// Home page rows for the active viewer (see `HomeRows`).
   List<String>? getHomeRows() =>
       _prefs.getStringList(_vk(AppConstants.keyHomeRows));
@@ -2007,7 +2030,15 @@ class StorageService {
   Future<void> setSportsSearchHiddenGroups(bool value) =>
       _prefs.setBool(_vk('vesper_sports_hidden_groups'), value);
 
-  /// Settings > Appearance > Live TV > Search in hidden groups (owner,
+  /// Settings > Sports Trak > Games from TV add-ons (owner, 2026-12-27): a
+  /// game's menu also lists its streams in the viewer's TV add-ons
+  /// (`AddonGames`). Per viewer, off.
+  bool getSportsAddonGames() =>
+      _prefs.getBool(_vk('vesper_sports_addon_games')) ?? false;
+  Future<void> setSportsAddonGames(bool value) =>
+      _prefs.setBool(_vk('vesper_sports_addon_games'), value);
+
+  /// Settings > Appearance > Live TV > Groups and lists > Search in hidden groups (owner,
   /// 2026-12-17): Search also finds the channels, movies and shows of the
   /// groups the viewer hid (`PlaylistManager.searchesHiddenGroups`; never on
   /// a kids profile, never a PIN-locked group). Per viewer, off.
@@ -2106,7 +2137,7 @@ class StorageService {
   Future<void> setHubIptvSources(bool value) =>
       _prefs.setBool(_vk('vesper_hub_iptv_sources'), value);
 
-  /// Settings > Appearance > Movies & TV Shows > What's New: the Media Hub's
+  /// Settings > Appearance > Movies & TV Shows > What's New > Row in the Media Hub: the Media Hub's
   /// What's New row + slideshow (per viewer, on). Its own switch since
   /// 2026-12-02: it was tied to Show Cinemeta catalog, so viewers who hid
   /// Cinemeta's rows (AIOMetadata / AIOStreams catalogs) lost it too.
@@ -3568,8 +3599,13 @@ class StorageService {
 
   String? getLastChannelId() =>
       _prefs.getString(_vk(AppConstants.keyLastChannelId));
+
+  /// What a launch resumes and the TV screen opens on. A TV add-on's stream
+  /// is in no list, so it never takes a playlist channel's place there.
   Future<void> setLastChannelId(String id) =>
-      _prefs.setString(_vk(AppConstants.keyLastChannelId), id);
+      Channel.isHubLiveId(id.split('::').last)
+          ? Future<void>.value()
+          : _prefs.setString(_vk(AppConstants.keyLastChannelId), id);
 
   /// The viewer suffix goes at the *end*, after [channelId] — not
   /// immediately after the prefix — so every viewer's position/duration key
@@ -4459,6 +4495,7 @@ class StorageService {
     AppConstants.keyHomeContinueApart,
     AppConstants.keyHomeRows,
     AppConstants.keyMixGroupPlaylists,
+    AppConstants.keyPlaylistsMenuAlone,
     AppConstants.keyAskBeforeExit,
     AppConstants.keyParentalPin,
     AppConstants.keyProfilePin,
@@ -4466,6 +4503,7 @@ class StorageService {
     // Media Hub and online extras.
     AppConstants.keyHubWhatsNew,
     AppConstants.keyHubLook,
+    AppConstants.keyOnDemandLook,
     AppConstants.keyHubHiddenRows,
     'vesper_hub_iptv_sources',
     AppConstants.keyAddons,
@@ -4555,6 +4593,7 @@ class StorageService {
     AppConstants.keySportsPreferredPlaylist,
     'vesper_sports_prefer_quality',
     'vesper_sports_hidden_groups',
+    'vesper_sports_addon_games',
     'vesper_v_pulse_always_show',
     'vesper_v_pulse_switch_on_click',
     'vesper_v_pulse_favorite_league',

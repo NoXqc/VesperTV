@@ -14,6 +14,7 @@ import '../utils/title_search.dart';
 import 'app_database_open.dart';
 import 'db_busy.dart';
 import 'db_maintenance.dart';
+import 'on_demand_match.dart' show CatalogTitle;
 import 'perf_diagnostics.dart';
 
 /// A catalog title as What's New's matching needs it.
@@ -1474,6 +1475,91 @@ class CatalogDatabase {
     }).toList();
   }
 
+  /// The next [limit] titles after row [after], one line each: row id, TMDB
+  /// id (may be empty) and folded name, a space between them. On Demand's
+  /// rows look for whole lists of films in the whole catalog
+  /// (`OnDemandLists`): one text comes over the platform channel instead of
+  /// thousands of small maps, and the lists are read off the UI isolate.
+  /// Pages go by row id over the table itself, so no index is needed.
+  /// Null after the last title.
+  Future<({String lines, int last, int rows})?> titleLines(
+      List<String> playlistIds,
+      {bool series = false,
+      int after = 0,
+      int limit = 4000}) async {
+    if (playlistIds.isEmpty) return null;
+    final db = await _database;
+    final found = await db.rawQuery(
+        "SELECT group_concat(r || ' ' || t || ' ' || n, char(10)) AS lines, "
+        'MAX(r) AS last, COUNT(*) AS rows FROM (SELECT rowid AS r, '
+        "replace(IFNULL(tmdb_id, ''), ' ', '') AS t, search_name AS n "
+        'FROM ${series ? 'series_items' : 'vod_channels'} WHERE rowid > ? '
+        'AND +playlist_id IN '
+        '(${List.filled(playlistIds.length, '?').join(', ')}) '
+        'ORDER BY rowid LIMIT ?)',
+        [after, ...playlistIds, limit]);
+    final row = found.firstOrNull;
+    final last = row?['last'] as int?;
+    if (row == null || last == null) return null;
+    return (
+      lines: (row['lines'] as String?) ?? '',
+      last: last,
+      rows: row['rows'] as int,
+    );
+  }
+
+  /// The titles on rows [rowIds] ([titleLines]).
+  Future<List<CatalogTitle>> titlesAt(List<int> rowIds,
+      {bool series = false}) async {
+    if (rowIds.isEmpty) return const [];
+    final db = await _database;
+    final out = <CatalogTitle>[];
+    for (var at = 0; at < rowIds.length; at += 400) {
+      final part = rowIds.sublist(at, math.min(at + 400, rowIds.length));
+      final rows = await db.query(series ? 'series_items' : 'vod_channels',
+          columns: const [
+            'id',
+            'playlist_id',
+            'category_name',
+            'name',
+            'tmdb_id',
+            'release_date',
+            'provider_year',
+          ],
+          where: 'rowid IN (${List.filled(part.length, '?').join(', ')})',
+          whereArgs: part);
+      for (final r in rows) {
+        final date = r['release_date'] as int?;
+        out.add((
+          id: r['id'] as String,
+          playlistId: r['playlist_id'] as String,
+          group: r['category_name'] as String,
+          name: r['name'] as String,
+          tmdb: r['tmdb_id'] as String?,
+          year: r['provider_year'] as int? ??
+              (date == null
+                  ? null
+                  : DateTime.fromMillisecondsSinceEpoch(date).year),
+        ));
+      }
+    }
+    return out;
+  }
+
+  /// Changes when titles of [playlistIds] were added, removed or written
+  /// again (a content update).
+  Future<String> titlesMark(List<String> playlistIds,
+      {bool series = false}) async {
+    if (playlistIds.isEmpty) return '';
+    final db = await _database;
+    final rows = await db.rawQuery(
+        'SELECT COUNT(*) AS n, MAX(rowid) AS last FROM '
+        '${series ? 'series_items' : 'vod_channels'} WHERE playlist_id IN '
+        '(${List.filled(playlistIds.length, '?').join(', ')})',
+        playlistIds);
+    return '${rows.firstOrNull?['n']}:${rows.firstOrNull?['last']}';
+  }
+
   /// The rows of [table] whose name holds every word of [search], in
   /// playlist and category order, at most [limit]. Two steps in one
   /// statement: the matching rowids come off the search index alone, then
@@ -1805,6 +1891,35 @@ class CatalogDatabase {
       unawaited(_buildTmdbIndexes());
     }
     return [for (final r in rows) r['id'] as String];
+  }
+
+  /// [limit] titles of one category (id, name): Organize like another
+  /// playlist compares what two categories hold.
+  Future<List<(String, String)>> titleSample(
+      String playlistId, String categoryName, int limit,
+      {bool series = false}) async {
+    final db = await _database;
+    final rows = await db.query(series ? 'series_items' : 'vod_channels',
+        columns: ['id', 'name'],
+        where: 'playlist_id = ? AND category_name = ?',
+        whereArgs: [playlistId, categoryName],
+        limit: limit);
+    return [for (final r in rows) (r['id'] as String, r['name'] as String)];
+  }
+
+  /// Those of [ids] the catalog has: id, name, category.
+  Future<List<(String, String, String)>> categoriesOf(List<String> ids,
+      {bool series = false}) async {
+    if (ids.isEmpty) return const [];
+    final db = await _database;
+    final rows = await db.query(series ? 'series_items' : 'vod_channels',
+        columns: ['id', 'name', 'category_name'],
+        where: 'id IN (${List.filled(ids.length, '?').join(', ')})',
+        whereArgs: ids);
+    return [
+      for (final r in rows)
+        (r['id'] as String, r['name'] as String, r['category_name'] as String)
+    ];
   }
 
   Future<List<XtreamSeries>> getSeriesByIds(List<String> ids) async {

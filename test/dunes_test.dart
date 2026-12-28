@@ -97,8 +97,8 @@ class _Channels extends PlaylistManager {
 class _Guide extends EpgService {
   _Guide(super.storage);
 
-  static final _hour = DateTime.now().copyWith(
-      minute: 0, second: 0, millisecond: 0, microsecond: 0);
+  static final _hour = DateTime.now()
+      .copyWith(minute: 0, second: 0, millisecond: 0, microsecond: 0);
 
   static List<EpgProgram> _day(String id) => [
         for (var h = -2; h < 8; h++)
@@ -191,7 +191,6 @@ void main() {
       ]) {
         for (final s in [
           'Dunes',
-          'Dunes off',
           'Night, tan sand',
           'Night, blue sand',
           'Night, white sand',
@@ -199,9 +198,10 @@ void main() {
         ]) {
           expect(words[s], isNotNull, reason: '$code: $s');
         }
-        // The setting's text and first setup's two (a phone has its own).
-        final about = words.keys.where((k) => k.startsWith('A desert at night'));
-        expect(about, hasLength(3), reason: code);
+        // Setup's two lines, Settings' too (a phone has its own).
+        final about =
+            words.keys.where((k) => k.startsWith('A desert at night'));
+        expect(about, hasLength(2), reason: code);
         for (final t in [...about, ...about.map((k) => words[k]!)]) {
           expect(
               t.toLowerCase(),
@@ -235,8 +235,7 @@ void main() {
       expect(contrast(look.on, look.grain), greaterThan(4.5),
           reason: '${look.id}: on the sand');
       expect(contrast(look.ink, look.dark), greaterThan(7), reason: look.id);
-      expect(contrast(look.mark, look.dark), greaterThan(4.5),
-          reason: look.id);
+      expect(contrast(look.mark, look.dark), greaterThan(4.5), reason: look.id);
       const base = ColorScheme.dark();
       expect(identical(Dunes.scheme(look, base), Dunes.scheme(look, base)),
           isTrue);
@@ -453,8 +452,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMessageHandler(
               'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
-              (_) async =>
-                  const StandardMessageCodec().encodeMessage([null]));
+              (_) async => const StandardMessageCodec().encodeMessage([null]));
     });
 
     Future<AppPreferences> pumpHome(
@@ -552,10 +550,7 @@ void main() {
         for (final look in DunesLook.values) {
           prefs.setDunes(look.id);
           await tester.pumpAndSettle();
-          expect(
-              tester
-                  .widget<DunesBackdrop>(find.byType(DunesBackdrop))
-                  .look,
+          expect(tester.widget<DunesBackdrop>(find.byType(DunesBackdrop)).look,
               look);
         }
         expect(tester.takeException(), isNull);

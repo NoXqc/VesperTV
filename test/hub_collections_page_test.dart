@@ -5,8 +5,10 @@ import 'package:nox_iptv/l10n/l10n.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/models/hub_collection.dart';
 import 'package:nox_iptv/screens/archive_screen.dart';
+import 'package:nox_iptv/screens/hub_search_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
+import 'package:nox_iptv/services/archive_stream_session.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/hub_look.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
@@ -94,7 +96,15 @@ class _Hub extends ArchiveService {
   @override
   bool isFavorite(ArchiveSource source, ArchiveMeta meta) => false;
   @override
-  Future<void> search(ArchiveType type, String query) async => asked = query;
+  Future<List<ArchiveRow>> searchRows(ArchiveType type, String q,
+      {bool? underOther,
+      void Function(List<ArchiveRow>)? onRows,
+      void Function(String, String, ArchiveSourceStatus)? onStatus,
+      bool Function()? isCurrent}) async {
+    asked = q;
+    return const [];
+  }
+
   @override
   Future<void> setCollectionEnabled(String id, bool on) async =>
       change(() => tiles = [
@@ -409,7 +419,7 @@ void main() {
     await _end(t);
   });
 
-  testWidgets('a phone: in the pill; a search goes back to the films',
+  testWidgets('a phone: in the pill; its search is a page of its own',
       (t) async {
     final hub = await _start(t, HubLook.slices,
         size: const Size(390, 844), television: false);
@@ -435,7 +445,10 @@ void main() {
     await t.testTextInput.receiveAction(TextInputAction.search);
     await t.pumpAndSettle();
     expect(hub.asked, 'heat');
-    expect(slot('Movies').selected, isTrue);
+    // Back = where it was.
+    Navigator.of(t.element(find.byType(HubSearchScreen))).pop();
+    await _rest(t);
+    expect(slot('Collections').selected, isTrue);
     await _end(t);
   });
 }

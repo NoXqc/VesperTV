@@ -19,6 +19,7 @@ import 'package:nox_iptv/widgets/hub_slices.dart';
 import 'package:nox_iptv/widgets/hub_spotlight.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:nox_iptv/widgets/trimmed_logo.dart';
+import 'package:nox_iptv/widgets/wide_card_art.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -162,6 +163,8 @@ Future<_Rows> _start(WidgetTester t,
     bool enter = true,
     Map<String, Object> prefs = const {},
     void Function(_Rows)? setUp}) async {
+  SliceRest.now = t.binding.clock.now;
+  addTearDown(() => SliceRest.now = DateTime.now);
   t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -298,15 +301,56 @@ void main() {
       (t) async {
     await _start(t);
     await _rest(t);
-    for (final id in ['c1', 'c2', 'c3']) {
+    await t.pump(const Duration(seconds: 2));
+    for (final (ms, id) in [(390, 'c1'), (450, 'c2'), (380, 'c3')]) {
       await _press(t, _right);
       expect(_on(t), id);
-      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(Duration(milliseconds: ms));
       expect(_open(t), ['c0'], reason: 'still the first one at $id');
     }
     await _rest(t);
     expect(_open(t), ['c3']);
     await _end(t);
+  });
+
+  testWidgets('one press opens the slice soon', (t) async {
+    await _start(t);
+    await _rest(t);
+    await t.pump(const Duration(seconds: 2));
+    await _press(t, _right);
+    await t.pump(SliceRest.quick);
+    await t.pump();
+    expect(_open(t), ['c1']);
+    await _end(t);
+  });
+
+  test('the rest follows the viewer\'s own pace', () {
+    addTearDown(() => SliceRest.now = DateTime.now);
+    var at = DateTime(2026);
+    SliceRest.now = () => at;
+    final rest = SliceRest();
+    int after(int ms) {
+      at = at.add(Duration(milliseconds: ms));
+      return rest.step().inMilliseconds;
+    }
+
+    expect(after(0), 400);
+    expect(rest.warm.inMilliseconds, 150);
+    // Moving along a row, unevenly: always later than the next press.
+    var next = after(420);
+    for (final gap in [480, 390, 460, 510, 430, 440]) {
+      expect(next, greaterThan(gap));
+      next = after(gap);
+    }
+    expect(after(900), 650);
+    expect(rest.warm, WideCardArt.warmAfter, reason: 'passed by: not asked');
+    // A held arrow soon counts as fast again.
+    after(80);
+    after(80);
+    expect(after(80), 400);
+    // Stood still, then one press; a clock set back counts as that too.
+    expect(after(1000), 400);
+    expect(after(-60000), 400);
   });
 
   testWidgets('a long row: the frame stays on screen both ways', (t) async {

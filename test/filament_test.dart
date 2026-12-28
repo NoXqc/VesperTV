@@ -133,16 +133,15 @@ void main() {
           'Borderless',
           'Group numbers',
           'Theme',
-          'Filament off',
           'Oxblood (very dark red)',
           'Forest (very dark green)',
           'Midnight (very dark blue)',
         ]) {
           expect(words[s], isNotNull, reason: '$code: $s');
         }
-        // The setting's text and first setup's.
+        // Setup's line, Settings' too.
         expect(words.keys.where((k) => k.startsWith('Thin lines and big type')),
-            hasLength(2),
+            hasLength(1),
             reason: code);
         expect(words.keys.where((k) => k.startsWith('Filament without its')),
             hasLength(1),
@@ -151,7 +150,8 @@ void main() {
     });
   });
 
-  test('its colours are darker than the Vesper theme\'s Deep blue all over', () {
+  test('its colours are darker than the Vesper theme\'s Deep blue all over',
+      () {
     for (final g in [
       FilamentGround.oxblood,
       FilamentGround.forest,

@@ -67,6 +67,8 @@ class GroupCatalogScreen extends StatefulWidget {
   /// tab's row lists them, instead of one category from the catalog database.
   /// Each title opens through its own playlist ([MovieDetailScreen] /
   /// [SeriesDetailScreen] read it off the item), so no playlist id is needed.
+  /// Also any other row whose titles are at hand (Movies / TV Shows like the
+  /// Media Hub: Newest, Trending now, a genre).
   const GroupCatalogScreen.favourites({
     super.key,
     required this.title,
@@ -471,6 +473,7 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
             ? shownVod.length
             : shownSeries.length;
     final narrow = MediaQuery.sizeOf(context).width < 600;
+    PosterLook.followText(context);
     return withTvThemeIfNeeded(
         context,
         (context) => Stack(
@@ -865,7 +868,7 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     );
   }
 
-  /// Settings > Appearance > Look > Posters: Wide, as on the TV home rows.
+  /// Settings > Appearance > Movies & TV Shows > Posters: Wide, as on the TV home rows.
   /// A portrait phone too since 2026-12-18 (it kept posters, while the
   /// setting's preview showed wide cards): two a line, see [_posterGrid].
   bool _wide(BuildContext context) => context.watch<AppPreferences>().wideCards;

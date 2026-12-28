@@ -30,8 +30,7 @@ enum AppLook {
   frost('frost', [Color(0xFF6B7C93), Color(0xFF3A2F4A)]),
   filament('filament', [Color(0xFF0B0B0A), Color(0xFFF2EEE3)],
       first: 'black', upright: false),
-  dunes('dunes', [Color(0xFF120B05), Color(0xFFDCBD8E)],
-      first: 'night_tan');
+  dunes('dunes', [Color(0xFF120B05), Color(0xFFDCBD8E)], first: 'night_tan');
 
   const AppLook(this.id, this.swatch, {this.first = '', this.upright = true});
 
@@ -71,6 +70,8 @@ enum AppLook {
         vesper => tr(
             'A night sky with golden stars, and now and then a shooting star.'),
         frost => tr('Frosted glass over a soft glow in your colours.'),
+        filament when upright => tr(
+            'A plain dark colour. Its thin lines and big type are for TVs and computers.'),
         filament => tr(
             'Thin lines and big type, with a light that runs to what you are on.'),
         dunes when upright => tr('A desert at night, behind every page.'),

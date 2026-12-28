@@ -283,8 +283,13 @@ class PlaylistSession {
   Set<String> editHidden = {};
 
   /// Hidden by "Combine playlists" (a higher playlist shows the same
-  /// channel), set by `PlaylistManager.recomputeMerge`.
+  /// channel) or merged into another channel ([mergedAway]), set by
+  /// `PlaylistManager.recomputeMerge`.
   Set<String> mergeHidden = {};
+
+  /// Those of [mergeHidden] the viewer merged into another channel (Merge
+  /// copies…): gone from Favourites too, which keeps other hidden stars.
+  Set<String> mergedAway = {};
 
   /// Groups left with nothing to show after [mergeHidden].
   Set<String> mergeHiddenGroups = {};
@@ -672,6 +677,8 @@ class PlaylistSession {
       e.hidden,
       e.shown,
       e.fallbacks.keys,
+      e.merged.keys,
+      e.mains.keys,
     ]) {
       for (final id in ids) {
         if (SavedLiveKey.isFollowedId(id)) yield id;
@@ -695,11 +702,19 @@ class PlaylistSession {
       final stored =
           PlaylistEdits.decode(storage.getPlaylistEditsJson(profile.id));
       var changed = 0;
-      for (final f in stored.fallbacks.entries.toList()) {
-        final list = SavedLiveChannels.followList(f.value, ids);
-        if (identical(list, f.value)) continue;
-        stored.fallbacks[f.key] = list;
-        changed++;
+      for (final map in [stored.fallbacks, stored.merged]) {
+        for (final f in map.entries.toList()) {
+          final list = SavedLiveChannels.followList(f.value, ids);
+          if (identical(list, f.value)) continue;
+          map[f.key] = list;
+          changed++;
+        }
+      }
+      for (final m in stored.mains.entries.toList()) {
+        if (ids[m.value] case final to?) {
+          stored.mains[m.key] = to;
+          changed++;
+        }
       }
       if (changed > 0) {
         unawaited(storage.setPlaylistEditsJson(profile.id, stored.encode()));
@@ -732,12 +747,26 @@ class PlaylistSession {
         moved(e.hidden) +
         moved(e.shown) +
         moved(e.probes.keys) +
-        moved(e.fallbacks.keys);
-    final fallbacks = <String, List<String>>{};
-    for (final f in SavedLiveChannels.followKeys(e.fallbacks, raw).entries) {
-      final list = SavedLiveChannels.followList(f.value, ids);
-      if (!identical(list, f.value)) edited++;
-      fallbacks[f.key] = list;
+        moved(e.fallbacks.keys) +
+        moved(e.merged.keys) +
+        moved(e.mains.keys);
+    Map<String, List<String>> follow(Map<String, List<String>> from) {
+      final out = <String, List<String>>{};
+      for (final f in SavedLiveChannels.followKeys(from, raw).entries) {
+        final list = SavedLiveChannels.followList(f.value, ids);
+        if (!identical(list, f.value)) edited++;
+        out[f.key] = list;
+      }
+      return out;
+    }
+
+    final fallbacks = follow(e.fallbacks);
+    final merged = follow(e.merged);
+    final mains = <String, String>{};
+    for (final m in SavedLiveChannels.followKeys(e.mains, raw).entries) {
+      final to = ids[m.value];
+      if (to != null) edited++;
+      mains[m.key] = to ?? m.value;
     }
     if (edited > 0) {
       edits = PlaylistEdits(
@@ -747,6 +776,8 @@ class PlaylistSession {
         hidden: SavedLiveChannels.followSet(e.hidden, raw),
         shown: SavedLiveChannels.followSet(e.shown, raw),
         fallbacks: fallbacks,
+        merged: merged,
+        mains: mains,
         rules: e.rules,
         probes: SavedLiveChannels.followKeys(e.probes, raw),
         groupNames: e.groupNames,
@@ -3309,7 +3340,7 @@ class PlaylistSession {
   /// first one's place.
   List<M3uGroup> get _providerTvGroups {
     final groups = _sourceTvGroups;
-    if (!edits.renamesGroups) return groups;
+    if (!edits.renamesGroups) return _withPlacedTitles(groups);
     final byTitle = <String, M3uGroup>{};
     for (final g in groups) {
       final title = edits.groupTitle(g.title);
@@ -3321,7 +3352,31 @@ class PlaylistSession {
         isHidden: hiddenGroups.contains(title),
       );
     }
-    return byTitle.values.toList();
+    return _withPlacedTitles(byTitle.values.toList());
+  }
+
+  /// Set by the manager: live groups of this playlist that channels were
+  /// moved to and the provider doesn't have (or not any more): Organize
+  /// like another playlist makes them, and a group the provider drops
+  /// keeps what the viewer moved into it.
+  List<String> Function()? placedTitles;
+
+  /// [groups] with [placedTitles] after them.
+  List<M3uGroup> _withPlacedTitles(List<M3uGroup> groups) {
+    final placed = placedTitles?.call() ?? const <String>[];
+    if (placed.isEmpty) return groups;
+    final known = {for (final g in groups) g.title};
+    return [
+      ...groups,
+      for (final t in placed)
+        if (known.add(t))
+          M3uGroup(
+            title: t,
+            playlistId: profile.id,
+            channels: const [],
+            isHidden: hiddenGroups.contains(t),
+          )
+    ];
   }
 
   /// The provider's live group titles, before editor renames.
@@ -3856,14 +3911,27 @@ class _EditsIds {
         numbers = Map.of(e.numbers),
         hidden = Set.of(e.hidden),
         shown = Set.of(e.shown),
-        fallbacks = {
-          for (final f in e.fallbacks.entries) f.key: List.of(f.value)
-        };
+        backups = _backups(e);
 
   final Map<String, String> names, logos;
   final Map<String, int> numbers;
   final Set<String> hidden, shown;
-  final Map<String, List<String>> fallbacks;
+
+  /// rawId -> the channels it names: backups, merged copies, main one.
+  final Map<String, List<String>> backups;
+
+  static Map<String, List<String>> _backups(PlaylistEdits e) => {
+        for (final k in {
+          ...e.fallbacks.keys,
+          ...e.merged.keys,
+          ...e.mains.keys
+        })
+          k: [
+            ...?e.fallbacks[k],
+            ...?e.merged[k],
+            if (e.mains[k] case final main?) main,
+          ],
+      };
 
   /// What [next] changes from these, as composite ids: rawIds (with
   /// [prefix]) whose name, logo, hide, always-shown or backups changed, and
@@ -3884,9 +3952,10 @@ class _EditsIds {
         ..addAll(pair.$2.difference(pair.$1));
     }
     final ids = <String>{};
-    for (final k in {...fallbacks.keys, ...next.fallbacks.keys}) {
-      final a = fallbacks[k] ?? const <String>[];
-      final b = next.fallbacks[k] ?? const <String>[];
+    final after = _backups(next);
+    for (final k in {...backups.keys, ...after.keys}) {
+      final a = backups[k] ?? const <String>[];
+      final b = after[k] ?? const <String>[];
       if (a.length != b.length ||
           [for (var i = 0; i < a.length; i++) a[i] != b[i]].any((x) => x)) {
         raw.add(k);

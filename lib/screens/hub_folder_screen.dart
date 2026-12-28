@@ -413,6 +413,7 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
     // Poster look (size, corners, spacing, titles): PosterCard's sizes
     // follow it; rebuild when it changes.
     context.select<AppPreferences?, PosterLook?>((p) => p?.posterLook);
+    PosterLook.followText(context);
     final rows = service.folderRows(folder);
     final loading = service.folderLoading(folder);
     final installed = service.folderCatalogs(folder).isNotEmpty;
@@ -524,7 +525,8 @@ class _HubFolderScreenState extends State<HubFolderScreen> {
                     usual: usual,
                     available: box.maxHeight,
                     need: need(PosterLook.current),
-                    standardNeed: need(PosterLook.standard),
+                    standardNeed:
+                        need(PosterLook.standard) - PosterLook.textExtra,
                     min: math.min(88.0, usual));
                 return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

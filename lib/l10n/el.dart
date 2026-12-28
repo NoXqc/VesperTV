@@ -807,6 +807,8 @@ const Map<String, String> kEl = {
   "Hide": "Απόκρυψη",
   "Hidden here · {n} groups": "Κρυμμένες εδώ · {n} ομάδες",
   "At least one playlist stays shown.": "Τουλάχιστον μία λίστα μένει ορατή.",
+  "Playlists menu with one playlist": "Μενού Λίστες με μία μόνο λίστα",
+  "The TV tab's Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.": "Το μενού Λίστες της καρτέλας TV, και με μία μόνο λίστα. Εκεί, το Δεξιά πάνω στη λίστα κρύβει όλες τις ομάδες της· τα κανάλια της μένουν στα Αγαπημένα και στην Αναζήτηση. Κάθε προφίλ έχει τη δική του ρύθμιση.",
   "{name} hidden in {tab}": "Η {name} κρύφτηκε στο {tab}",
   "{name} shown in {tab}": "Η {name} εμφανίζεται στο {tab}",
   "Playlists": "Λίστες",
@@ -1127,7 +1129,6 @@ const Map<String, String> kEl = {
       "Παίζει το τελευταίο ζωντανό κανάλι στη μικρή προεπισκόπηση, με τη λίστα καναλιών.",
   "Both off: nothing plays at startup (a \"Hold > to resume\" reminder instead).":
       "Και τα δύο ανενεργά: τίποτα δεν παίζει στην εκκίνηση (αντί γι' αυτό, υπενθύμιση «Κρατήστε > για συνέχεια»).",
-  "Tabs": "Καρτέλες",
   "Hide Movies and TV Shows": "Απόκρυψη Ταινιών και Σειρών",
   "Removes both tabs and their search results, e.g. if you watch movies and shows elsewhere.":
       "Αφαιρεί και τις δύο καρτέλες και τα αποτελέσματα αναζήτησής τους, π.χ. αν βλέπετε ταινίες και σειρές αλλού.",
@@ -2519,8 +2520,8 @@ const Map<String, String> kEl = {
   "Preferred channel countries": "Προτιμώμενες χώρες καναλιών",
   "Prefer local channels while keeping other matches available":
       "Προτεραιότητα στα τοπικά κανάλια με διαθέσιμες και τις άλλες αντιστοιχίσεις",
-  "Prefer these countries among channels that match the game. Other countries remain available. Your game and team channel choices still come first.":
-      "Δώστε προτεραιότητα σε αυτές τις χώρες μεταξύ των καναλιών που αντιστοιχούν στον αγώνα. Οι άλλες χώρες παραμένουν διαθέσιμες. Οι επιλογές καναλιών για αγώνες και ομάδες έχουν πάντα προτεραιότητα.",
+  "Prefer these countries among channels that match the game. With the United States chosen, the network the schedule lists (ABC, ESPN) goes before channels that only have the game in their name. Other countries remain available. Your game and team channel choices still come first.":
+      "Δώστε προτεραιότητα σε αυτές τις χώρες μεταξύ των καναλιών που αντιστοιχούν στον αγώνα. Αν έχετε επιλέξει τις Ηνωμένες Πολιτείες, το δίκτυο που αναφέρει το πρόγραμμα (ABC, ESPN) μπαίνει πριν από τα κανάλια που έχουν απλώς τον αγώνα στο όνομά τους. Οι άλλες χώρες παραμένουν διαθέσιμες. Οι επιλογές καναλιών για αγώνες και ομάδες έχουν πάντα προτεραιότητα.",
   "Selected countries have equal priority. Match evidence comes before country, then video quality within each group. Saved for this viewer.":
       "Οι επιλεγμένες χώρες έχουν ίση προτεραιότητα. Τα στοιχεία αντιστοίχισης προηγούνται της χώρας και ακολουθεί η ποιότητα βίντεο σε κάθε ομάδα. Αποθηκεύεται για αυτό το προφίλ.",
   "No country preference": "Χωρίς προτίμηση χώρας",
@@ -2971,8 +2972,6 @@ const Map<String, String> kEl = {
       "Αποθηκεύτηκε. Πρόσθεσε το κλειδί σου για να το χρησιμοποιήσεις.",
   "Saved — it answered: {text}": "Αποθηκεύτηκε — απάντησε: {text}",
   "Your AI key": "Το κλειδί της AI σου",
-  "Tell VesperTV what you want: \"play TSN 1\", \"what's on\", \"pause\", \"go back 30 seconds\", \"put on the Habs game\". Everyday commands work without any AI. Add your own AI below for anything else (\"make me a movie night list\", \"hide every Turkish group\"), or link the AI app you already use.":
-      "Πες στο VesperTV τι θέλεις: «play TSN 1», «what's on», «pause», «go back 30 seconds», «put on the Olympiacos game». Οι καθημερινές εντολές λειτουργούν χωρίς AI. Πρόσθεσε παρακάτω τη δική σου AI για οτιδήποτε άλλο («κάνε μου λίστα ταινιών για την Παρασκευή», «κρύψε όλες τις τουρκικές ομάδες»), ή σύνδεσε την εφαρμογή AI που ήδη χρησιμοποιείς.",
   "Talk to Vesper now": "Μίλα στο Vesper τώρα",
   "Opens the Vesper panel": "Ανοίγει τον πίνακα του Vesper",
   "Voice": "Φωνή",
@@ -2997,7 +2996,6 @@ const Map<String, String> kEl = {
       "Σε ορισμένα box Android TV το κουμπί βοηθού του τηλεχειριστηρίου μπορεί να ανοίγει το Vesper και εκτός VesperTV. Από υπολογιστή με ADB συνδεδεμένο στο box, εκτέλεσε:",
   "To undo it, pick your assistant again in the TV's settings (Apps > Default apps > Assistant), or run: adb shell settings delete secure assistant. Google TV and Fire TV may ignore it.":
       "Για αναίρεση, διάλεξε ξανά τον βοηθό στις ρυθμίσεις της τηλεόρασης (Εφαρμογές > Προεπιλεγμένες εφαρμογές > Βοηθός) ή εκτέλεσε: adb shell settings delete secure assistant. Το Google TV και το Fire TV μπορεί να το αγνοήσουν.",
-  "Your AI": "Η AI σου",
   "Bring your own AI key: VesperTV sends what you say and what it finds in your playlists straight to that AI, never through us. You pay the AI service for what you use.":
       "Φέρε το δικό σου κλειδί AI: το VesperTV στέλνει ό,τι λες και ό,τι βρίσκει στις λίστες σου απευθείας σε εκείνη την AI, ποτέ μέσω εμάς. Πληρώνεις την υπηρεσία AI για ό,τι χρησιμοποιείς.",
   "OpenAI-compatible": "Συμβατό με OpenAI",
@@ -3012,18 +3010,12 @@ const Map<String, String> kEl = {
   "Address": "Διεύθυνση",
   "Save and test": "Αποθήκευση και δοκιμή",
   "Key from phone": "Κλειδί από το κινητό",
-  "AI apps": "Εφαρμογές AI",
   "Use VesperTV from the AI app you already have (Claude, ChatGPT or any app with MCP connectors), on your phone or computer, by voice or text, with your own subscription. Plays and changes are confirmed on the TV.":
       "Χρησιμοποίησε το VesperTV από την εφαρμογή AI που ήδη έχεις (Claude, ChatGPT ή όποια εφαρμογή έχει συνδέσμους MCP), στο κινητό ή στον υπολογιστή, με φωνή ή κείμενο, με τη δική σου συνδρομή. Οι αναπαραγωγές και οι αλλαγές επιβεβαιώνονται στην τηλεόραση.",
   "Let AI apps control VesperTV": "Οι εφαρμογές AI ελέγχουν το VesperTV",
   "Requests pass through the VesperTV relay to this TV while the app is open. The relay keeps nothing.":
       "Τα αιτήματα περνούν από τον αναμεταδότη του VesperTV σε αυτή την τηλεόραση όσο είναι ανοιχτή η εφαρμογή. Ο αναμεταδότης δεν κρατά τίποτα.",
-  "Scan with your phone to copy this connector address, then add it in your AI app:":
-      "Σάρωσε με το κινητό για να αντιγράψεις αυτή τη διεύθυνση συνδέσμου και πρόσθεσέ την στην εφαρμογή AI:",
-  "Claude: Settings > Connectors > Add custom connector. ChatGPT: Settings > Connectors > Create (developer mode, no authentication).":
-      "Claude: Ρυθμίσεις > Σύνδεσμοι > Προσθήκη προσαρμοσμένου συνδέσμου. ChatGPT: Ρυθμίσεις > Σύνδεσμοι > Δημιουργία (λειτουργία προγραμματιστή, χωρίς έλεγχο ταυτότητας).",
   "Connecting to the relay...": "Σύνδεση με τον αναμεταδότη...",
-  "Connected to the relay": "Συνδέθηκε με τον αναμεταδότη",
   "Keep this address private: anyone with it can control VesperTV while it is open.":
       "Κράτα αυτή τη διεύθυνση ιδιωτική: όποιος την έχει μπορεί να ελέγχει το VesperTV όσο είναι ανοιχτό.",
   "Ask on the TV first": "Ερώτηση πρώτα στην τηλεόραση",
@@ -3035,7 +3027,6 @@ const Map<String, String> kEl = {
   "Recent requests": "Πρόσφατα αιτήματα",
   "Talk to VesperTV with your remote's microphone, your phone or by typing. Bring your own AI for more, or link the AI app you already use.":
       "Μίλα στο VesperTV με το μικρόφωνο του τηλεχειριστηρίου, το κινητό ή γράφοντας. Φέρε τη δική σου AI για περισσότερα ή σύνδεσε την εφαρμογή AI που ήδη χρησιμοποιείς.",
-  "Voice, your own AI, AI apps": "Φωνή, η AI σου, εφαρμογές AI",
   "An AI app wants to play {title}.":
       "Μια εφαρμογή AI θέλει να παίξει το {title}.",
   "An AI app wants to open {title}.":
@@ -3439,7 +3430,6 @@ const Map<String, String> kEl = {
   "Look": "Στυλ",
   "The colour of the focus outline, the selected tab and badges. Each profile has its own.":
       "Το χρώμα του περιγράμματος επιλογής, της επιλεγμένης καρτέλας και των σημάτων. Κάθε προφίλ έχει το δικό του.",
-  "Language and clock": "Γλώσσα και ώρα",
   "A picture of your own behind Home and Settings, just for this profile.":
       "Μια δική σας εικόνα πίσω από την Αρχική και τις Ρυθμίσεις, μόνο για αυτό το προφίλ.",
   "Profiles row on Home": "Σειρά προφίλ στην Αρχική",
@@ -4207,6 +4197,14 @@ const Map<String, String> kEl = {
   "Find games in hidden groups": "Εύρεση αγώνων σε κρυφές ομάδες",
   "Game channels can also come from the live groups you hid, so a group hidden to keep the TV tidy still carries its games. Channels you hid one by one stay out. Never on a Kids profile. Saved for this viewer.":
       "Τα κανάλια των αγώνων μπορούν να έρθουν και από τις ζωντανές ομάδες που κρύψατε: μια ομάδα κρυμμένη για να μένει τακτοποιημένη η τηλεόραση εξακολουθεί να δίνει τους αγώνες της. Τα κανάλια που κρύψατε ένα-ένα μένουν έξω. Ποτέ σε προφίλ Παιδιών. Αποθηκεύεται για αυτόν τον θεατή.",
+  // Settings > Sports Trak > Games from TV add-ons (2026-12-27).
+  "Games from TV add-ons": "Αγώνες από πρόσθετα TV",
+  "A game's menu and the player's This game tab also list its streams in your TV add-ons (Media Hub sources), after your playlists' channels. The add-ons are only asked when you open one of them. These streams can't be recorded. Saved for this viewer.":
+      "Το μενού ενός αγώνα και η καρτέλα Αυτός ο αγώνας του player δείχνουν και τις ροές του στα πρόσθετα TV σας (πηγές Media Hub), μετά τα κανάλια των λιστών σας. Τα πρόσθετα ερωτώνται μόνο όταν ανοίγετε ένα από τα δύο. Αυτές οι ροές δεν μπορούν να εγγραφούν. Αποθηκεύεται για αυτόν τον θεατή.",
+  "From your TV add-ons": "Από τα πρόσθετα TV σας",
+  "Looking in your TV add-ons…": "Αναζήτηση στα πρόσθετα TV σας…",
+  "Nothing in your TV add-ons": "Τίποτα στα πρόσθετα TV σας",
+  "OK to look again": "OK για νέα αναζήτηση",
   // Settings > Appearance > Column lines (2026-11-25).
   "White": "Λευκό",
   "Column lines": "Γραμμές στηλών",
@@ -4579,8 +4577,6 @@ const Map<String, String> kEl = {
       "Νέα σεζόν {n}",
   "More info":
       "Περισσότερα",
-  "What's New on Home":
-      "Τι νέο υπάρχει στην Αρχική",
   "A slideshow of new movies and shows":
       "Παρουσίαση με νέες ταινίες και σειρές",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
@@ -4747,10 +4743,8 @@ const Map<String, String> kEl = {
   "Settings & Sources": "Ρυθμίσεις & Πηγές",
   "How the Media Hub looks and plays.":
       "Πώς δείχνει και παίζει το Media Hub.",
-  "What's New slideshow":
-      "Παρουσίαση «Τι νέο υπάρχει»",
-  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
-      "Η παρουσίαση με νέες ταινίες και σειρές στην κορυφή των Ταινιών και Σειρών στο Media Hub. Ανενεργή: ανοίγουν στις γραμμές τους.",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
+      "Η παρουσίαση με νέες ταινίες και σειρές στην κορυφή των Ταινιών και Σειρών στο Media Hub. Ανενεργή: ανοίγουν στις γραμμές τους. Στα τηλέφωνα, και αυτή στην κορυφή των καρτελών Ταινίες και Σειρές.",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Δεν ήταν δυνατή η σύνδεση με τον διακομιστή Tuliprox σας ({host}). Ελέγξτε τη σύνδεση στο διαδίκτυο αυτής της συσκευής και δοκιμάστε ξανά.",
@@ -4793,8 +4787,8 @@ const Map<String, String> kEl = {
       "Αυτός ο υπολογιστής δέχεται μόνο SMB 3, που το VesperTV δεν μπορεί ακόμη να χρησιμοποιήσει σε αυτή τη συσκευή",
   "Saved. Its videos show in Recordings.":
       "Αποθηκεύτηκε. Τα βίντεό του εμφανίζονται στις Εγγραφές.",
-  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
-      "Δείτε ό,τι εγγράφει ή κατεβάζει άλλη συσκευή VesperTV (ένα κουτί Android) σε κοινόχρηστο φάκελο σε υπολογιστή ή NAS. Χρησιμοποιήστε τον ίδιο φάκελο, όνομα χρήστη και κωδικό με εκείνη τη συσκευή.",
+  "Watch what another VesperTV device records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Δείτε ό,τι εγγράφει ή κατεβάζει άλλη συσκευή VesperTV σε κοινόχρηστο φάκελο σε υπολογιστή ή NAS. Χρησιμοποιήστε τον ίδιο φάκελο, όνομα χρήστη και κωδικό με εκείνη τη συσκευή.",
   "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
       "Το όνομα χρήστη και ο κωδικός μένουν σε αυτή τη συσκευή. Τα βίντεο εμφανίζονται στις Εγγραφές > Στον φάκελο δικτύου.",
   "Folder inside it":
@@ -5893,8 +5887,6 @@ const Map<String, String> kEl = {
   "{name} is helping you · Stop it in Settings > Help": "Σε βοηθά: {name} · Διακοπή από Ρυθμίσεις > Βοήθεια",
   // Settings > Appearance > Theme > OLED black (2026-12-09).
   "OLED black": "Μαύρο OLED",
-  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
-      "Καθαρό μαύρο φόντο, χωρίς πλαίσια πίσω από τις γραμμές: μόνο το εικονίδιο και το κείμενο, μέχρι το τηλεχειριστήριο να βρεθεί σε μια γραμμή. Μόνο για αυτό το προφίλ.",
   // Sports Trak: open on All leagues instead of the favourite league.
   "Open on my favourite league": "Άνοιγμα στο αγαπημένο μου πρωτάθλημα",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
@@ -6156,8 +6148,8 @@ const Map<String, String> kEl = {
       "Ο οδηγός και οι λίστες σας ανανεώνονται τη νύχτα, έτοιμα όταν ανοίξετε την εφαρμογή.",
   "Your own media server: Jellyfin, Emby, Plex or Silo.":
       "Ο δικός σας διακομιστής πολυμέσων: Jellyfin, Emby, Plex ή Silo.",
-  "A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
-      "Ένας διακομιστής V-Musik: ένα box Android ή υπολογιστής με VesperTV μοιράζεται το V-Musik του. Προσθέστε τη διεύθυνσή του όπως έναν διακομιστή Jellyfin.",
+  "A V-Musik server: a box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
+      "Ένας διακομιστής V-Musik: ένα box ή υπολογιστής με VesperTV μοιράζεται το V-Musik του. Προσθέστε τη διεύθυνσή του όπως έναν διακομιστή Jellyfin.",
   "Trakt or Simkl: your watch list and what you watched, as rows.":
       "Trakt ή Simkl: η λίστα παρακολούθησης και ό,τι έχετε δει, σε σειρές.",
   "Media Hub plays films and shows from sources you add yourself. VesperTV comes with no content of its own. You can add them now or later in Settings > Media Hub sources.":
@@ -6381,8 +6373,6 @@ const Map<String, String> kEl = {
       "Γράμματα, αριθμοί και σύμβολα. Το Fire TV δεν δίνει φωνητική πληκτρολόγηση στις εφαρμογές: για το μικρόφωνο του τηλεχειριστηρίου, κρατήστε το πληκτρολόγιο της τηλεόρασης",
   // Frost theme (2026-12-14).
   "Frost theme": "Θέμα παγωμένου γυαλιού",
-  "Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.":
-      "Πάνελ από θαμπό γυαλί πάνω σε μια απαλή λάμψη στα χρώματα του θέματός σας ή πάνω στην ταπετσαρία της αρχικής. Μόνο για αυτό το προφίλ.",
   "Remote: {phone}":
       "Τηλεχειριστήριο: {phone}",
   "Allow {phone} to control VesperTV on this TV?":
@@ -7363,14 +7353,8 @@ const Map<String, String> kEl = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Νήμα φωτός",
-  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Λεπτές γραμμές και μεγάλα γράμματα αντί για πλαίσια, σε μαύρο, πολύ σκούρο κόκκινο, πράσινο ή μπλε. Όταν το τηλεχειριστήριο μένει ακίνητο, μια σπίθα τρέχει στις γραμμές ως εκεί που βρίσκεστε. Για τηλεοράσεις και υπολογιστές. Απενεργοποιεί τις άλλες εμφανίσεις. Μόνο για αυτό το προφίλ.",
   "Dunes":
       "Αμμόλοφοι",
-  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Μια έρημος τη νύχτα: το επιλεγμένο στοιχείο είναι μια λωρίδα κυματιστής άμμου και, όταν το τηλεχειριστήριο μένει ακίνητο, ο άνεμος παίρνει την άκρη της. Διαλέξτε το χρώμα της άμμου. Για τηλεοράσεις και υπολογιστές. Απενεργοποιεί τις άλλες εμφανίσεις. Μόνο για αυτό το προφίλ.",
-  "Dunes off":
-      "Ανενεργό",
   "Night, tan sand":
       "Νύχτα, ξανθή άμμος",
   "Night, blue sand":
@@ -7379,8 +7363,6 @@ const Map<String, String> kEl = {
       "Νύχτα, λευκή άμμος",
   "Black sun, white sand":
       "Μαύρος ήλιος, λευκή άμμος",
-  "Filament off":
-      "Ανενεργό",
   "Oxblood (very dark red)":
       "Μπορντό (πολύ σκούρο κόκκινο)",
   "Forest (very dark green)":
@@ -7397,14 +7379,10 @@ const Map<String, String> kEl = {
       "Οι αριθμοί δίπλα στις ομάδες στο Νήμα φωτός. Ανενεργό: μόνο τα ονόματα. Μόνο για αυτό το προφίλ.",
   // Settings > Appearance > Theme > Vesper theme (2026-12-23; its blue was
   // "Deep blue").
-  "Vesper theme off":
-      "Ανενεργό",
   "Vesper theme":
       "Θέμα Vesper",
   "Deep blue":
       "Βαθύ μπλε",
-  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.":
-      "Η αρχική εμφάνιση κάτω από έναν νυχτερινό ουρανό με χρυσά αστέρια και, πού και πού, ένα πεφταστέρι: απόλυτο μαύρο, πολύ σκούρο κόκκινο, πολύ σκούρο πράσινο ή βαθύ μπλε. Απενεργοποιεί τις άλλες εμφανίσεις. Μόνο για αυτό το προφίλ.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "Το ESPN απέρριψε και τον βοηθό VPN: στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN (split tunneling).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
@@ -7987,6 +7965,181 @@ const Map<String, String> kEl = {
       "Διαχείριση προφίλ: {name} · Πίσω από τις καρτέλες για να τελειώσει",
   "Managing {name} · Press here to finish":
       "Διαχείριση προφίλ: {name} · Πάτα εδώ για να τελειώσει",
+  // Playlist Manager > Organize like another playlist.
+  "Organize like another playlist":
+      "Οργάνωση όπως άλλη λίστα",
+  "{name} takes the group names, channel names, order and hidden items of the playlist you pick. Nothing changes at your provider, and you can undo it.":
+      "Η λίστα {name} παίρνει τα ονόματα ομάδων, τα ονόματα καναλιών, τη σειρά και τα κρυφά στοιχεία της λίστας που επιλέγετε. Τίποτα δεν αλλάζει στον πάροχό σας και μπορείτε να το αναιρέσετε.",
+  "Organize it like":
+      "Οργάνωση όπως",
+  "Comparing the two playlists…":
+      "Σύγκριση των δύο λιστών…",
+  "Few of these channels were found, so hiding the rest is off. Turn it on to keep only what was found.":
+      "Βρέθηκαν λίγα από αυτά τα κανάλια, οπότε τα υπόλοιπα δεν κρύβονται. Ενεργοποιήστε την επιλογή για να μείνουν μόνο όσα βρέθηκαν.",
+  "{found} of {count} event channels":
+      "{found} από {count} κανάλια εκδηλώσεων",
+  "{count} event channels":
+      "{count} κανάλια εκδηλώσεων",
+  "{count} will be hidden":
+      "{count} θα κρυφτούν",
+  "An AI app connected to VesperTV can recognize more: ask it to organize {name} like {other}.":
+      "Μια εφαρμογή AI συνδεδεμένη στο VesperTV μπορεί να αναγνωρίσει περισσότερα: ζητήστε της να οργανώσει το {name} όπως το {other}.",
+  "{found} of {count} channels found":
+      "Βρέθηκαν {found} από {count} κανάλια",
+  "{found} of {count} categories found":
+      "Βρέθηκαν {found} από {count} κατηγορίες",
+  "Hide what {name} doesn't have":
+      "Απόκρυψη όσων δεν έχει η λίστα {name}",
+  "Connect an AI app (MCP)":
+      "Σύνδεση εφαρμογής AI (MCP)",
+  "Control VesperTV from Claude, ChatGPT...":
+      "Έλεγχος του VesperTV από το Claude, το ChatGPT...",
+  "Claude, OpenAI or Gemini answers inside Vesper":
+      "Το Claude, το OpenAI ή το Gemini απαντά μέσα στο Vesper",
+  "Talk to Vesper":
+      "Μίλα στο Vesper",
+  "Scan this code with your phone. The page it opens has your private address and a Copy button.":
+      "Σάρωσε αυτόν τον κωδικό με το κινητό σου. Η σελίδα που ανοίγει έχει την ιδιωτική σου διεύθυνση και ένα κουμπί Αντιγραφή.",
+  "Copy your private address.":
+      "Αντίγραψε την ιδιωτική σου διεύθυνση.",
+  "Add it to your AI app as a custom connector (MCP server):":
+      "Πρόσθεσέ την στην εφαρμογή AI σου ως προσαρμοσμένη σύνδεση (διακομιστής MCP):",
+  "Claude: Customize > Connectors > + > Add custom connector":
+      "Claude: Customize > Connectors > + > Add custom connector",
+  "ChatGPT: chatgpt.com/plugins on a computer > + > Add custom MCP server (not in every plan)":
+      "ChatGPT: chatgpt.com/plugins σε υπολογιστή > + > Add custom MCP server (όχι σε όλα τα προγράμματα)",
+  "Another AI app: a Streamable HTTP server at this address":
+      "Άλλη εφαρμογή AI: διακομιστής Streamable HTTP σε αυτή τη διεύθυνση",
+  "Ask it something, like \"what's on TSN 1?\"":
+      "Ρώτησέ την κάτι, όπως «τι παίζει στο TSN 1;»",
+  "Ready: waiting for your AI app":
+      "Έτοιμο: αναμονή για την εφαρμογή AI σου",
+  "Your AI app is connected. Last request: {time}":
+      "Η εφαρμογή AI σου είναι συνδεδεμένη. Τελευταίο αίτημα: {time}",
+  "Step by step: {url}":
+      "Βήμα βήμα: {url}",
+  "{count} channels will be hidden":
+      "Θα κρυφτούν {count} κανάλια",
+  "It stays, after the rest":
+      "Μένουν, μετά τα υπόλοιπα",
+  "Not found in {name}":
+      "Δεν βρέθηκαν στη λίστα {name}",
+  "Names that differ a little":
+      "Ονόματα που διαφέρουν λίγο",
+  "Taken for the same channel":
+      "Θεωρήθηκαν το ίδιο κανάλι",
+  "Only in {name}":
+      "Μόνο στη λίστα {name}",
+  "{count} channels":
+      "{count} κανάλια",
+  "Organize {name}":
+      "Οργάνωση: {name}",
+  "Organizing…":
+      "Γίνεται οργάνωση…",
+  "{name} is organized like {other} now.":
+      "Η λίστα {name} είναι πλέον οργανωμένη όπως η {other}.",
+  "Put {name} back as it was":
+      "Επαναφορά της {name} όπως ήταν",
+  "Organized like {other}, {date}. What you changed on it since goes too.":
+      "Οργανώθηκε όπως η {other}, {date}. Αναιρούνται και όσα αλλάξατε σε αυτήν από τότε.",
+  "{name} is back as it was.":
+      "Η λίστα {name} είναι ξανά όπως ήταν.",
+  "A Kids profile can't do this.":
+      "Ένα παιδικό προφίλ δεν μπορεί να το κάνει αυτό.",
+  "Turn on both playlists for this profile first.":
+      "Ενεργοποιήστε πρώτα και τις δύο λίστες για αυτό το προφίλ.",
+  "There is nothing to compare yet. Update the content of both playlists first.":
+      "Δεν υπάρχει ακόμη κάτι για σύγκριση. Ενημερώστε πρώτα το περιεχόμενο και των δύο λιστών.",
+  "An AI app wants to organize your playlist {name} like {other}.":
+      "Μια εφαρμογή AI θέλει να οργανώσει τη λίστα σας {name} όπως η {other}.",
+  "An AI app wants to put your playlist {name} back as it was.":
+      "Μια εφαρμογή AI θέλει να επαναφέρει τη λίστα σας {name} όπως ήταν.",
+  // Merge copies (2026-12-27).
+  "Make this the main one":
+      "Ορισμός ως κύρια πηγή",
+  "OK: switch · Hold OK: make it the main one · Back: close":
+      "OK: αλλαγή · Κρατήστε OK: ορισμός ως κύρια · Πίσω: κλείσιμο",
+  "{source} is now the main one for {channel}.":
+      "Η πηγή {source} είναι πλέον η κύρια για το {channel}.",
+  "Merge copies…":
+      "Συγχώνευση αντιγράφων…",
+  "Merged copies…":
+      "Συγχωνευμένα αντίγραφα…",
+  "{count} in this channel":
+      "{count} σε αυτό το κανάλι",
+  "Play this channel's own stream":
+      "Αναπαραγωγή της δικής του ροής",
+  "Separate copies":
+      "Διαχωρισμός αντιγράφων",
+  "The copies of {channel} are back in the list.":
+      "Τα αντίγραφα του {channel} επέστρεψαν στη λίστα.",
+  "{channel} plays its own stream again.":
+      "Το {channel} παίζει ξανά τη δική του ροή.",
+  "Merge into one channel…":
+      "Συγχώνευση σε ένα κανάλι…",
+  "Copies of {channel}":
+      "Αντίγραφα του {channel}",
+  "OK: tick · Right: merge them · Back: cancel":
+      "OK: επιλογή · Δεξιά: συγχώνευση · Πίσω: ακύρωση",
+  "Merge {count} into this channel":
+      "Συγχώνευση {count} σε αυτό το κανάλι",
+  "Add another channel…":
+      "Προσθήκη άλλου καναλιού…",
+  "{count} merged into {channel}. Pick the main one in Sources while you watch it.":
+      "{count} στο {channel}. Επιλέξτε την κύρια στις Πηγές ενώ το παρακολουθείτε.",
+  "Which one stays in the list?":
+      "Ποιο μένει στη λίστα;",
+  // Movies / TV Shows like the Media Hub (2026-12-27).
+  "Movies & TV Shows look":
+      "Εμφάνιση Ταινιών και Σειρών",
+  "Categories: the groups your provider made. Full picture and Slices: a page like the Media Hub, with rows such as Newest, Trending now, Popular, New releases, one per genre and All, holding only titles your playlists have. Your categories stay one press away. Phones: big pictures on top, then posters. Just for this profile.":
+      "Κατηγορίες: οι ομάδες του παρόχου σας. Πλήρης εικόνα και Λωρίδες: μια σελίδα όπως το Media Hub, με σειρές όπως Νέες κυκλοφορίες, Τάσεις τώρα, Δημοφιλή, Πρόσφατες κυκλοφορίες, μία ανά είδος και Όλα, μόνο με τίτλους που έχουν οι λίστες σας. Οι κατηγορίες σας μένουν ένα πάτημα μακριά. Τηλέφωνα: μεγάλες εικόνες επάνω, μετά αφίσες. Μόνο για αυτό το προφίλ.",
+  "Categories":
+      "Κατηγορίες",
+  "Trending now":
+      "Τάσεις τώρα",
+  "New releases":
+      "Πρόσφατες κυκλοφορίες",
+  "All categories":
+      "Όλες οι κατηγορίες",
+  "Looking for titles in your playlists…":
+      "Αναζήτηση τίτλων στις λίστες σας…",
+  "No titles here yet.":
+      "Δεν υπάρχουν ακόμη τίτλοι εδώ.",
+  "This title is no longer in your playlists.":
+      "Αυτός ο τίτλος δεν υπάρχει πια στις λίστες σας.",
+  "Hold OK: Expand catalog":
+      "Κράτημα OK: επέκταση καταλόγου",
+  // Settings > Appearance in six places (2026-12-28).
+  'A plain dark colour. Its thin lines and big type are for TVs and computers.': "Ένα απλό σκούρο χρώμα. Οι λεπτές γραμμές και τα μεγάλα γράμματα είναι για τηλεοράσεις και υπολογιστές.",
+  "This kind of device can't be controlled from here.": "Αυτός ο τύπος συσκευής δεν ελέγχεται από εδώ.",
+  "It needs this version of VesperTV there.": "Χρειάζεται αυτή την έκδοση του VesperTV εκεί.",
+  "{device} can't be controlled from here, or needs this version of VesperTV.": "Η συσκευή {device} δεν ελέγχεται από εδώ ή χρειάζεται αυτή την έκδοση του VesperTV.",
+  'What would you like to change?': "Τι θέλετε να αλλάξετε;",
+  'Menu & tabs': "Μενού και καρτέλες",
+  'Size, language & clock': "Μέγεθος, γλώσσα και ρολόι",
+  'More options': "Περισσότερες επιλογές",
+  'More for the guide': "Περισσότερα για τον οδηγό",
+  'Groups and lists': "Ομάδες και λίστες",
+  'Which tabs show': "Ποιες καρτέλες φαίνονται",
+  'Which tabs show, and where they sit.': "Ποιες καρτέλες φαίνονται και πού βρίσκονται.",
+  'Turn each tab on or off.': "Ενεργοποιήστε ή απενεργοποιήστε κάθε καρτέλα.",
+  'Standard dark': "Τυπικό σκούρο",
+  'Shade': "Απόχρωση",
+  'How VesperTV looks. Just for this profile.': "Η εμφάνιση του VesperTV. Μόνο για αυτό το προφίλ.",
+  'Soft dark boxes behind the lists.': "Απαλά σκούρα πλαίσια πίσω από τις λίστες.",
+  'Pure black: no boxes, just the icon and the text.': "Απόλυτο μαύρο: χωρίς πλαίσια, μόνο το εικονίδιο και το κείμενο.",
+  "The theme's own colour. Just for this profile.": "Το χρώμα του ίδιου του θέματος. Μόνο για αυτό το προφίλ.",
+  'Your wallpaper, and what Home shows.': "Η ταπετσαρία σας και τι δείχνει η Αρχική.",
+  'Wallpaper and rows': "Ταπετσαρία και σειρές",
+  'The guide, its channels and your groups.': "Ο οδηγός, τα κανάλια του και οι ομάδες σας.",
+  'How the movie and show pages look.': "Η εμφάνιση των σελίδων ταινιών και σειρών.",
+  'Reading size, language, times and the screen saver.': "Μέγεθος ανάγνωσης, γλώσσα, ώρες και προφύλαξη οθόνης.",
+  'Every place new movies and shows can appear.': "Κάθε σημείο όπου μπορούν να εμφανίζονται νέες ταινίες και σειρές.",
+  'In Movies and TV Shows': "Στις Ταινίες και τις Σειρές",
+  'Row in the Media Hub': "Σειρά στο Media Hub",
+  'Slideshow in the Media Hub': "Παρουσίαση στο Media Hub",
+  '{count} of {total}': "{count} από {total}",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -8178,4 +8331,5 @@ const Map<String, String> kElStreams = {
       "Το V-Musik είναι η καρτέλα μουσικής. Συνδέστε τον λογαριασμό σας στο YouTube Music για να φέρετε τις γρήγορες επιλογές, τις λίστες, τα αγαπημένα και τη βιβλιοθήκη σας, ή εισαγάγετε τις λίστες σας από το Spotify. Και τα δύο είναι προαιρετικά και μένουν στις ρυθμίσεις του V-Musik.",
   "Connect YouTube Music":
       "Σύνδεση YouTube Music",
+
 };

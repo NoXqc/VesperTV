@@ -194,6 +194,8 @@ class PlaylistEdits {
     Set<String>? hidden,
     Set<String>? shown,
     Map<String, List<String>>? fallbacks,
+    Map<String, List<String>>? merged,
+    Map<String, String>? mains,
     List<EditRule>? rules,
     Map<String, ProbeResult>? probes,
     Map<String, String>? groupNames,
@@ -207,6 +209,8 @@ class PlaylistEdits {
         hidden = hidden ?? {},
         shown = shown ?? {},
         fallbacks = fallbacks ?? {},
+        merged = merged ?? {},
+        mains = mains ?? {},
         rules = rules ?? [],
         probes = probes ?? {},
         groupNames = groupNames ?? {},
@@ -323,6 +327,31 @@ class PlaylistEdits {
   /// channel fails, before its automatic copies.
   final Map<String, List<String>> fallbacks;
 
+  /// Merge copies (owner, 2026-12-27): rawId of the channel that stays
+  /// listed -> the composite ids (any playlist's) merged into it. Those are
+  /// hidden everywhere (`PlaylistManager.recomputeMerge`) while it exists,
+  /// are its first backups and lead its Sources.
+  final Map<String, List<String>> merged;
+
+  /// At most this many copies in one merge.
+  static const maxMerged = 30;
+
+  /// rawId -> the composite id of the copy that plays for it ("Make this
+  /// the main one" in Sources). Missing = its own stream.
+  final Map<String, String> mains;
+
+  /// Every channel (composite id, any playlist's) this layer names as a
+  /// backup, a merged copy or a main one.
+  Iterable<String> get namedChannels sync* {
+    for (final list in fallbacks.values) {
+      yield* list;
+    }
+    for (final list in merged.values) {
+      yield* list;
+    }
+    yield* mains.values;
+  }
+
   final List<EditRule> rules;
   final Map<String, ProbeResult> probes;
 
@@ -343,6 +372,8 @@ class PlaylistEdits {
       hidden.isEmpty &&
       rules.isEmpty &&
       fallbacks.isEmpty &&
+      merged.isEmpty &&
+      mains.isEmpty &&
       !hideLowerCopies &&
       !hideSeparators;
 
@@ -425,6 +456,7 @@ class PlaylistEdits {
     final hasRename =
         rules.any((r) => r.enabled && r.type == 'replace' && r.field == 'name');
     final byCopy = <String, List<Channel>>{};
+    final inMerge = {for (final list in merged.values) ...list};
     for (final c in live) {
       final manual = names[c.rawId];
       final display = manual ?? (hasRename ? ruleName(c) : c.sourceName);
@@ -438,6 +470,10 @@ class PlaylistEdits {
         out.add(c.rawId);
         continue;
       }
+      // Merged by hand: the channel that stays is always listed, and its
+      // copies take no part in the ranking (they are hidden by the merge; a
+      // better copy merged into it must not hide it as a lower one).
+      if (merged.containsKey(c.rawId) || inMerge.contains(c.id)) continue;
       if (hideLowerCopies) {
         // The name the viewer sees: renaming `UK| NOW: Sky Sports PL` and
         // `VIP: Sky Sports PL HD` alike makes them copies of one channel
@@ -479,6 +515,8 @@ class PlaylistEdits {
         if (hidden.isNotEmpty) 'hidden': hidden.toList(),
         if (shown.isNotEmpty) 'shown': shown.toList(),
         if (fallbacks.isNotEmpty) 'fallbacks': fallbacks,
+        if (merged.isNotEmpty) 'merged': merged,
+        if (mains.isNotEmpty) 'mains': mains,
         if (rules.isNotEmpty) 'rules': [for (final r in rules) r.toJson()],
         if (probes.isNotEmpty)
           'probes': {for (final e in probes.entries) e.key: e.value.toJson()},
@@ -505,20 +543,20 @@ class PlaylistEdits {
             for (final x in v)
               if (x is String) x
         };
-    final fallbacks = <String, List<String>>{};
-    final f = json['fallbacks'];
-    if (f is Map) {
-      for (final e in f.entries) {
+    Map<String, List<String>> idLists(Object? v, int max) {
+      final out = <String, List<String>>{};
+      if (v is! Map) return out;
+      for (final e in v.entries) {
         if (e.key is! String || e.value is! List) continue;
         final list = [
           for (final x in e.value as List)
             if (x is String && x.contains('::')) x
         ];
-        if (list.isNotEmpty) {
-          fallbacks[e.key as String] = list.take(10).toList();
-        }
+        if (list.isNotEmpty) out[e.key as String] = list.take(max).toList();
       }
+      return out;
     }
+
     final probes = <String, ProbeResult>{};
     final p = json['probes'];
     if (p is Map) {
@@ -543,7 +581,16 @@ class PlaylistEdits {
       },
       hidden: strSet(json['hidden']),
       shown: strSet(json['shown']),
-      fallbacks: fallbacks,
+      fallbacks: idLists(json['fallbacks'], 10),
+      merged: idLists(json['merged'], maxMerged),
+      mains: {
+        if (json['mains'] case final Map m)
+          for (final e in m.entries)
+            if (e.key is String &&
+                e.value is String &&
+                (e.value as String).contains('::'))
+              e.key as String: e.value as String,
+      },
       rules: [
         if (json['rules'] is List)
           for (final r in json['rules'] as List)

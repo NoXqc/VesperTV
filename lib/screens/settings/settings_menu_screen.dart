@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_menu_tile.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'settings_catalog.dart';
+import 'settings_places.dart';
 import '../../widgets/tv_canvas.dart';
 
 /// Settings (rebuilt 2026-11-10, owner: "if I'm brand new to this app and I
@@ -52,6 +54,9 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
   final List<FocusNode> _railNodes = [];
   final _firstEntryNode = FocusNode(debugLabel: 'settings-first-entry');
   final _help = ValueNotifier<String?>(null);
+
+  /// Appearance's pictures and the page opened from them.
+  final _places = SettingsPlacesNav();
   final _searchNode = FocusNode(debugLabel: 'settings-search');
   final _query = TextEditingController();
   late final _shown = TypingPause(_query, _refresh);
@@ -65,6 +70,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
   void initState() {
     super.initState();
     _paneScope.addListener(_onPaneFocus);
+    _places.addListener(_refresh);
     _shown.listen();
     if (Platform.isAndroid) {
       NativeVideoSurface.statusLine().then((s) {
@@ -99,6 +105,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
     final i = _pending;
     _pending = null;
     if (i == null || !mounted || i == _selected) return false;
+    _places.reset();
     setState(() => _selected = i);
     return true;
   }
@@ -118,6 +125,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
     _railScope.dispose();
     _paneScope.dispose();
     _firstEntryNode.dispose();
+    _places.dispose();
     _help.dispose();
     _searchNode.dispose();
     _shown.dispose();
@@ -147,12 +155,20 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
       });
       return;
     }
-    _selected == 0
-        ? _searchNode.requestFocus()
-        : _firstEntryNode.requestFocus();
+    if (_selected == 0) {
+      _searchNode.requestFocus();
+    } else if (!_places.enter()) {
+      _firstEntryNode.requestFocus();
+    }
   }
 
   void _backToRail() => _railNode(_selected).requestFocus();
+
+  /// Back or Left: out of a page opened from a picture first, then to the
+  /// categories.
+  void _paneBack() {
+    if (!_places.back()) _backToRail();
+  }
 
   /// Left goes back to the categories, except inside the search text (a
   /// keyboard's Left moves the cursor there until its start).
@@ -164,7 +180,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
     if (_searchNode.hasPrimaryFocus && _query.selection.baseOffset > 0) {
       return KeyEventResult.ignored;
     }
-    _backToRail();
+    _paneBack();
     return KeyEventResult.handled;
   }
 
@@ -182,9 +198,11 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
       }
       final narrow = MediaQuery.sizeOf(context).width < 700;
       return PopScope(
-        canPop: narrow || !_inPane,
+        // A tap or a click never takes focus: a page it opened still closes
+        // before Settings does.
+        canPop: narrow || (!_inPane && _places.path.isEmpty),
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _backToRail();
+          if (!didPop) _paneBack();
         },
         child: SettingsScaffold(
           title: tr('Settings'),
@@ -287,7 +305,9 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
                     size: 20, color: Theme.of(context).colorScheme.primary)
                 : null,
             onTap: () {
+              swallowHeldOk();
               _pending = i;
+              _places.reset();
               _enterPane();
             },
           ),
@@ -352,6 +372,23 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
         ),
       );
     }
+    if (settingsShowPlaces(c)) {
+      return FocusScope(
+        node: _paneScope,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _paneKey,
+          child: SettingsPlacesPane(
+            category: c,
+            nav: _places,
+            refresh: _refresh,
+            help: _help,
+            hasRemote: () => _paneScope.hasFocus,
+          ),
+        ),
+      );
+    }
     final first = c.items.where((i) => i is! SettingsCustom).firstOrNull;
     return FocusScope(
       node: _paneScope,
@@ -409,7 +446,10 @@ final _openSections = <String, String>{};
 
 /// Tests: every category back to its folded sections.
 @visibleForTesting
-void resetSettingsFolds() => _openSections.clear();
+void resetSettingsFolds() {
+  _openSections.clear();
+  resetSettingsPlaces();
+}
 
 /// Tests written before the folds look for a row as soon as its page opens:
 /// test/flutter_test_config.dart turns folding off for them, and
@@ -538,10 +578,32 @@ class SettingsFoldHeader extends StatelessWidget {
             onFocusChange: (f) {
               if (f) help?.value = _names;
             },
-            onTap: onTap,
+            onTap: () {
+              onTap();
+              if (!open) _showRows(context);
+            },
           ),
         ),
       );
+
+  /// Brings the rows it opened into view, with a jump, as many as fit under
+  /// it: a section opened at the bottom of the page only turned its arrow
+  /// (2026-12-28).
+  void _showRows(BuildContext context) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        final view = Scrollable.maybeOf(context)?.position;
+        final box = context.findRenderObject();
+        if (view == null || box is! RenderBox || !box.hasSize) return;
+        box.showOnScreen(
+            rect: Offset.zero &
+                Size(
+                    box.size.width,
+                    math.max(
+                        box.size.height,
+                        math.min(view.viewportDimension,
+                            box.size.height + items.length * 44))));
+      });
 }
 
 /// The Settings search category's header.
@@ -665,7 +727,7 @@ List<Widget> settingsSearchResults(
           c.title,
           section.title ?? '',
           if (item is SettingsChoice) ...item.options.map((o) => o.label),
-          if (item is SettingsLink) item.keywords ?? '',
+          item.keywords ?? '',
         ].join(' '));
         if (!words.every(text.contains)) continue;
         if (rows.length >= settingsSearchMax) {
@@ -921,7 +983,11 @@ class SettingsItemTile extends StatelessWidget {
       required this.refresh,
       this.help,
       this.focusNode,
-      this.where});
+      this.where,
+      this.onOpen});
+
+  /// A [SettingsGoto] row was pressed: the place it opens.
+  final ValueChanged<String>? onOpen;
 
   final SettingsItem item;
   final VoidCallback refresh;
@@ -948,7 +1014,18 @@ class SettingsItemTile extends StatelessWidget {
     final item = this.item;
     return switch (item) {
       SettingsCustom() => item.builder(context),
+      SettingsGoto() => SettingRow(
+          focusNode: focusNode,
+          icon: item.icon,
+          title: item.title,
+          subtitle: _subtitle,
+          subtitleMaxLines: _subtitleLines,
+          trailing: SettingValue(text: item.value),
+          onFocusChange: _focus,
+          onTap: () => onOpen?.call(item.place),
+        ),
       SettingsToggle() => SettingRow(
+          indent: item.indent,
           focusNode: focusNode,
           icon: item.icon,
           title: item.title,
@@ -964,6 +1041,7 @@ class SettingsItemTile extends StatelessWidget {
         ),
       SettingsChoice() => Builder(
           builder: (rowContext) => SettingRow(
+            indent: item.indent,
             focusNode: focusNode,
             icon: item.icon,
             title: item.title,
@@ -981,6 +1059,7 @@ class SettingsItemTile extends StatelessWidget {
           ),
         ),
       SettingsLink() => SettingRow(
+          indent: item.indent,
           focusNode: focusNode,
           icon: item.icon,
           title: item.title,
@@ -995,6 +1074,7 @@ class SettingsItemTile extends StatelessWidget {
           },
         ),
       SettingsAction() => SettingRow(
+          indent: item.indent,
           focusNode: focusNode,
           icon: item.icon,
           title: item.title,
@@ -1070,9 +1150,13 @@ class SettingsSectionTitle extends StatelessWidget {
 
 /// The pane's top: the category's icon, name and what's inside it.
 class SettingsPaneHeader extends StatelessWidget {
-  const SettingsPaneHeader({super.key, required this.category});
+  const SettingsPaneHeader(
+      {super.key, required this.category, this.description});
 
   final SettingsCategory category;
+
+  /// In place of the category's own.
+  final String? description;
 
   @override
   Widget build(BuildContext context) {
@@ -1094,7 +1178,7 @@ class SettingsPaneHeader extends StatelessWidget {
                         fontSize: compact ? 18 : 22,
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text(category.description,
+                Text(description ?? category.description,
                     style: TextStyle(
                         color: Colors.white70,
                         fontSize: compact ? 12.5 : null)),
@@ -1154,9 +1238,13 @@ class SettingsHelpStrip extends StatelessWidget {
 
 /// Portrait phone: one category's rows on their own page.
 class SettingsCategoryScreen extends StatefulWidget {
-  const SettingsCategoryScreen({super.key, required this.categoryId});
+  const SettingsCategoryScreen(
+      {super.key, required this.categoryId, this.placeId});
 
   final String categoryId;
+
+  /// One of the category's places ([SettingsPlace]) on a page of its own.
+  final String? placeId;
 
   @override
   State<SettingsCategoryScreen> createState() => _SettingsCategoryScreenState();
@@ -1180,6 +1268,15 @@ class _SettingsCategoryScreenState extends State<SettingsCategoryScreen>
         return SettingsScaffold(title: tr('Settings'), body: const SizedBox());
       }
       if (category.page case final page?) return page(context);
+      if (settingsShowPlaces(category)) {
+        final place =
+            category.places.where((p) => p.id == widget.placeId).firstOrNull;
+        return SettingsScaffold(
+          title: category.title,
+          body: SettingsPlacesBody(
+              category: category, place: place, refresh: _refresh),
+        );
+      }
       return SettingsScaffold(
         title: category.title,
         // Non-lazy, like the TV pane: every row is reachable (a keyboard,
