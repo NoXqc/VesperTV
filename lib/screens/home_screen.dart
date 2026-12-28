@@ -2,6 +2,8 @@ import '../services/perf_diagnostics.dart';
 import 'music/music_screen.dart' show openMusic;
 import '../widgets/dunes_sand.dart';
 import '../widgets/filament_light.dart';
+import '../utils/dunes.dart';
+import '../utils/filament.dart';
 import '../utils/phone_layout.dart';
 import '../widgets/frost_glass.dart';
 import '../widgets/baked_backdrop.dart';
@@ -13,6 +15,7 @@ import '../utils/frost_look.dart';
 import '../utils/hub_title_order.dart';
 import '../utils/poster_look.dart';
 import '../utils/refined_finish.dart';
+import '../utils/tv_theme.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -111,12 +114,22 @@ import '../utils/focus_look.dart';
 /// page, exact card slots, `jumpTo` only — CLAUDE.md §10).
 class HomeScreen extends StatefulWidget {
   const HomeScreen(
-      {super.key, this.embedded = false, this.phoneHeader, this.topPill});
+      {super.key,
+      this.embedded = false,
+      this.phoneHeader,
+      this.topPill,
+      this.onUpToBar});
 
   /// Shown inside the TV home's columns (the portrait phone's Home tab, or
   /// every content tab hidden), not as a pushed page: no Back arrow, Back
   /// is the TV home's own.
   final bool embedded;
+
+  /// Inside the TV home ([embedded]) with the top pill: Up at Home's top
+  /// goes to the TV home's pill. Home answers the arrows itself, so the TV
+  /// home never sees that Up: without this it did nothing, and only Back led
+  /// to the tabs (a Fire Stick, 2026-12-28).
+  final VoidCallback? onUpToBar;
 
   /// Portrait phone (embedded): the TV home's title-row buttons. Home then
   /// draws that row itself: "Home", the profiles beside it (owner,
@@ -360,10 +373,33 @@ class _HomeScreenState extends State<HomeScreen> {
       (widget.embedded ? null : HomeScreen.rootPill.value?.call());
 
   bool _focusPill() {
+    if (widget.embedded) {
+      widget.onUpToBar?.call();
+      return widget.onUpToBar != null;
+    }
     if (_pill == null) return false;
     _pillScope.requestFocus();
     return true;
   }
+
+  /// The top pill's theme with Filament or Dunes: the TV home's own (their
+  /// colours, type and square outline). Kept while nothing in it changes.
+  ThemeData _barTheme(BuildContext context, AppPreferences prefs,
+      FilamentGround? filament, DunesLook? dunes) {
+    if (filament == null && dunes == null) return Theme.of(context);
+    final key =
+        (prefs.palette, filament, filament?.edge, dunes, prefs.quietFocus);
+    if (_madeBarTheme case (final made, final theme) when made == key) {
+      return theme;
+    }
+    final theme = RefinedFinish.apply(
+        lookTheme(prefs.palette, filament, dunes), false,
+        quiet: prefs.quietFocus, rim: prefs.palette.rimLight, line: true);
+    _madeBarTheme = (key, theme);
+    return theme;
+  }
+
+  (Object, ThemeData)? _madeBarTheme;
 
   /// The PiP slot came or went; the remote on it stays in the pill.
   void _pipChanged() {
@@ -1621,7 +1657,8 @@ class _HomeScreenState extends State<HomeScreen> {
             event.logicalKey == LogicalKeyboardKey.enter) &&
         mounted &&
         ModalRoute.of(context)?.isCurrent == true &&
-        !_focusOnHome()) {
+        !_focusOnHome() &&
+        !_focusOnTvHome()) {
       _restoreFocus();
       return true;
     }
@@ -1656,6 +1693,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return ctx != null &&
         ctx.mounted &&
         ctx.findAncestorStateOfType<_HomeScreenState>() == this;
+  }
+
+  /// Inside the TV home ([HomeScreen.embedded]): the remote is on something
+  /// of the TV home's own (its top pill, its tabs column), not lost. Taken for
+  /// lost, every arrow and OK there was swallowed and pulled the remote back
+  /// into Home: nobody could leave it (a Fire Stick, 2026-12-28).
+  bool _focusOnTvHome() {
+    if (!widget.embedded) return false;
+    final f = FocusManager.instance.primaryFocus;
+    return f != null &&
+        f is! FocusScopeNode &&
+        (f.context?.mounted ?? false) &&
+        f.context!.findAncestorStateOfType<_HomeScreenState>() != this;
   }
 
   /// The card the selector was on (or the profiles strip).
@@ -2667,6 +2717,29 @@ class _HomeScreenState extends State<HomeScreen> {
     final ground = prefs.filamentOn;
     // Dunes (utils/dunes.dart): the same.
     final dunes = prefs.dunesOn;
+    // The top pill wears those two looks here too, as on the TV home: it was
+    // the plain round pill over their ground (owner's photo, 2026-12-28).
+    // Never on an upright phone (TvHomeScreen's `_filament`).
+    final upright = PhoneLayout.portrait(size);
+    final pillFilament = upright ? null : ground;
+    final pillDunes = upright ? null : dunes;
+    final pillLook = pillFilament != null || pillDunes != null;
+    final safe = MediaQuery.paddingOf(context);
+    // One clock (same photo): the bar's. Home keeps its own where no bar
+    // above shows one, or the bar slides away.
+    final barClock = prefs.showClock &&
+        (widget.embedded
+            ? !(prefs.topPill && prefs.topPillSlides)
+            : _pill != null && !_pill!.slides);
+    // While a bar that slides away is down, its clock stands in for Home's,
+    // which keeps its room: nothing below moves.
+    final ownClock = size.width >= 800 && !barClock
+        ? _HomeClock(
+            shown: !(prefs.showClock &&
+                (_pill?.slides ?? false) &&
+                _pillFocused))
+        : null;
+    final ownBack = needsBackArrow && !widget.embedded;
     // Made here, not in the LayoutBuilder below: that one runs again on every
     // frame while the profiles or the top pill change height, and handing it
     // the same widgets leaves the rows and their cards alone.
@@ -2739,21 +2812,46 @@ class _HomeScreenState extends State<HomeScreen> {
                           alignment: Alignment.topCenter,
                           heightFactor: pill.slides && !_pillFocused ? 0 : 1,
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                            child: Center(
-                              child: TvTopPill(
-                                items: pill.items(context),
-                                scope: _pillScope,
-                                trailing: pill.trailing,
-                                slotWidth: prefs.compactUi
-                                    ? 64
-                                    : (prefs.largeUi ? 84 : 72),
-                                onDown: _leavePill,
-                                onFocusChange: (has) {
-                                  if (has != _pillFocused) {
-                                    setState(() => _pillFocused = has);
-                                  }
-                                },
+                            // Those looks' bar: where the TV home has it, so
+                            // it stays put when Home opens over it.
+                            padding: pillLook && !phone
+                                ? EdgeInsets.fromLTRB(
+                                    math.max(0, 16 - safe.left),
+                                    math.max(0, 16 - safe.top),
+                                    math.max(0, 16 - safe.right),
+                                    4)
+                                : const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                            child: Theme(
+                              data: _barTheme(
+                                  context, prefs, pillFilament, pillDunes),
+                              child: Filament(
+                                ground: pillFilament,
+                                borderless: prefs.filamentBorderless,
+                                numbers: prefs.filamentNumbers,
+                                child: Dunes(
+                                  look: pillDunes,
+                                  child: TopPillGround(
+                                    filament: pillFilament != null,
+                                    dunes: pillDunes != null,
+                                    borderless: prefs.filamentBorderless,
+                                    child: Center(
+                                      child: TvTopPill(
+                                        items: pill.items(context),
+                                        scope: _pillScope,
+                                        trailing: pill.trailing,
+                                        slotWidth: prefs.compactUi
+                                            ? 64
+                                            : (prefs.largeUi ? 84 : 72),
+                                        onDown: _leavePill,
+                                        onFocusChange: (has) {
+                                          if (has != _pillFocused) {
+                                            setState(() => _pillFocused = has);
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -2766,7 +2864,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               ? const SizedBox.shrink()
                               : _ProfilesStrip(
                                   compact: true,
-                                  showBack: needsBackArrow && !widget.embedded,
+                                  showBack: ownBack,
+                                  clock: ownClock,
                                   nodes: _profileNode,
                                   addNode: _addProfileNode,
                                   onPick: _switchProfile,
@@ -2781,12 +2880,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ])
                     else ...[
-                      if (hideProfiles && (isDesktop || size.width >= 800))
+                      if (hideProfiles && (ownBack || ownClock != null))
                         Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 20, vertical: 6),
                           child: Row(children: [
-                            if (needsBackArrow && !widget.embedded)
+                            if (ownBack)
                               ExcludeFocus(
                                   child: IconButton(
                                 tooltip: tr('Back'),
@@ -2796,7 +2895,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     Navigator.of(context).maybePop(),
                               )),
                             const Spacer(),
-                            if (size.width >= 800) const _HomeClock(),
+                            if (ownClock != null) ownClock,
                           ]),
                         ),
                       if (widget.phoneHeader case final actions?)
@@ -2828,7 +2927,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       else if (!hideProfiles)
                         _ProfilesStrip(
                           compact: !_inProfiles,
-                          showBack: needsBackArrow && !widget.embedded,
+                          showBack: ownBack,
+                          clock: ownClock,
                           nodes: _profileNode,
                           settingsNode: _settingsNode,
                           onSettings: _openSettings,
@@ -4318,10 +4418,14 @@ class _ProfilesStrip extends StatelessWidget {
       this.musicNode,
       this.onMusic,
       this.showBack = false,
+      this.clock,
       this.inline = false,
       this.compact = false});
   final bool compact;
   final bool showBack;
+
+  /// Home's own clock, where the bar above has none.
+  final Widget? clock;
 
   /// The Settings gear before the first profile (both or neither).
   final FocusNode? settingsNode;
@@ -4416,7 +4520,7 @@ class _ProfilesStrip extends StatelessWidget {
                     onTap: onSettings!,
                     onFocused: () => onFocus(-1)),
               Expanded(child: cards),
-              if (MediaQuery.sizeOf(context).width >= 800) const _HomeClock(),
+              if (clock case final clock?) clock,
             ])));
   }
 }
@@ -4521,11 +4625,19 @@ class _SettingsGearState extends State<_SettingsGear> {
 }
 
 class _HomeClock extends StatelessWidget {
-  const _HomeClock();
+  const _HomeClock({this.shown = true});
+
+  /// Off = its room only.
+  final bool shown;
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<void>(
-      stream: Stream<void>.periodic(const Duration(seconds: 20)),
-      builder: (context, _) => Text(TimeFormat.hm.format(DateTime.now()),
-          style: const TextStyle(fontSize: 20, color: Colors.white70)));
+  Widget build(BuildContext context) => Visibility(
+      visible: shown,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      child: StreamBuilder<void>(
+          stream: Stream<void>.periodic(const Duration(seconds: 20)),
+          builder: (context, _) => Text(TimeFormat.hm.format(DateTime.now()),
+              style: const TextStyle(fontSize: 20, color: Colors.white70))));
 }

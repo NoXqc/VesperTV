@@ -10,6 +10,7 @@ import '../utils/filament.dart';
 import '../utils/focus_look.dart';
 import '../utils/frost_look.dart';
 import 'dunes_sand.dart';
+import 'filament_light.dart';
 import 'frost_glass.dart';
 import 'hold_to_activate.dart';
 import 'phone_pill_bar.dart';
@@ -75,6 +76,42 @@ class TopPillSpec {
 
   /// Inside the pill after its slots (the clock).
   final Widget? trailing;
+}
+
+/// What the top pill stands on: with Filament or Dunes its words are a bar
+/// across the screen, 56 px high, Filament's on a thin line; else nothing.
+/// The TV home and Home, a page over it, draw the same bar at the same place
+/// (owner, 2026-12-28: Home had the round pill with Filament on).
+class TopPillGround extends StatelessWidget {
+  const TopPillGround(
+      {super.key,
+      required this.filament,
+      required this.dunes,
+      required this.borderless,
+      required this.child});
+
+  final bool filament, dunes;
+
+  /// Filament's Borderless: no line.
+  final bool borderless;
+  final Widget child;
+
+  static const height = 56.0;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: !filament
+            ? const BoxDecoration()
+            : FilamentLines(
+                bottom: true, color: borderless ? null : Filament.rule),
+        // As tall as the pill it replaces: the guide below keeps its whole
+        // rows (a shorter bar left the last one half cut).
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(minHeight: filament || dunes ? height : 0),
+          child: child,
+        ),
+      );
 }
 
 /// Settings > Appearance > Menu & tabs > Main tabs > Top pill (owner, 2026-11-29:

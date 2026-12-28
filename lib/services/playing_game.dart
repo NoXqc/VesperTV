@@ -145,7 +145,12 @@ class PlayingGame {
     final channels = playlist.sportsChannels();
     await matcher.prepare(channels, hidden: playlist.sportsHiddenChannels());
     final picks = SportsChannelPicks.load(storage);
-    final matches = await matcher.matchDay(near, picks);
+    final matches = {
+      for (final e in (await matcher.matchDay(near, picks,
+              limit: SportsChannelMatcher.channelLimit))
+          .entries)
+        e.key: cardsAndConfirmed(e.value),
+    };
     SportsChannelLists(storage)
         .mergeAddedSources(near, matches, channels, picks);
     return AddonGames.instance.gameOn(channel, near, matches);

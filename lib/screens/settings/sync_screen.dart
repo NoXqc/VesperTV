@@ -25,6 +25,7 @@ import '../../services/profile_sync.dart' show SyncHouseholdFull;
 import '../../services/viewer_profile_service.dart';
 import '../../services/sync_link.dart';
 import '../../services/sync_map.dart' show SyncMapStart;
+import '../../services/web_manage/web_manage_host.dart';
 import '../../utils/time_format.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/pin_pad.dart';
@@ -49,6 +50,7 @@ import 'profiles_here_screen.dart';
 import 'sync/map/sync_map_preview.dart';
 import 'sync/map/sync_map_screen.dart';
 import 'sync/profile_sync_screens.dart';
+import 'sync/web_manage_tab.dart';
 import 'transfer_screen.dart' show TransferCodeKey;
 
 String _syncDeviceLimitText([int max = kSyncMaxDevices]) => tr(
@@ -286,8 +288,9 @@ enum SyncHousehold { justMe, household }
 enum SyncPage { home, start, thisDevice, advanced }
 
 /// The Sync page's tabs (owner, 2026-12-18): all but Overview only while the
-/// sync is on. The map beside them: owner, 2026-12-24.
-enum SyncTab { overview, map, devices, profiles, advanced }
+/// sync is on. The map beside them: owner, 2026-12-24. [web]: the mother ship
+/// only (owner, 2026-12-28).
+enum SyncTab { overview, map, devices, profiles, web, advanced }
 
 /// Settings > Sync. The app owns lifecycle and live apply; this route only
 /// observes the service and performs explicit user actions.
@@ -624,6 +627,7 @@ class _SyncScreenState extends State<SyncScreen> {
           if (viewers != null && !AppPreferences.musicOnly) SyncTab.map,
           SyncTab.devices,
           if (viewers != null) SyncTab.profiles,
+          if (WebManage.instance.offered) SyncTab.web,
           SyncTab.advanced,
         ]
       : const [SyncTab.overview];
@@ -633,6 +637,7 @@ class _SyncScreenState extends State<SyncScreen> {
         SyncTab.map => tr('Sync map'),
         SyncTab.devices => tr('Devices'),
         SyncTab.profiles => tr('Profiles'),
+        SyncTab.web => tr('On the web'),
         SyncTab.advanced => tr('Advanced'),
       };
 
@@ -641,6 +646,7 @@ class _SyncScreenState extends State<SyncScreen> {
         SyncTab.map => Icons.hub_outlined,
         SyncTab.devices => Icons.devices_other,
         SyncTab.profiles => Icons.people_alt_outlined,
+        SyncTab.web => Icons.language,
         SyncTab.advanced => Icons.settings_outlined,
       };
 
@@ -684,12 +690,21 @@ class _SyncScreenState extends State<SyncScreen> {
             n
       ];
 
-  /// The control highest (then leftmost): where Down from a tab lands.
+  /// The control highest (then leftmost): where Down from a tab lands. On
+  /// the web tab the leftmost comes first: the highest there is the bin of a
+  /// browser that was let in.
   FocusNode? _firstControl() {
+    final byColumn = _tab == SyncTab.web;
     FocusNode? best;
     Rect? bestRect;
     for (final node in _controls()) {
       final rect = node.rect;
+      if (byColumn &&
+          bestRect != null &&
+          (rect.left - bestRect.left).abs() > .5) {
+        if (rect.left > bestRect.left) continue;
+        bestRect = null;
+      }
       if (bestRect == null ||
           rect.top < bestRect.top - .5 ||
           ((rect.top - bestRect.top).abs() <= .5 &&
@@ -1404,6 +1419,28 @@ class _SyncScreenState extends State<SyncScreen> {
     );
   }
 
+  /// On a TV the tabs' icons go when the last tab would be cut at the edge
+  /// (six tabs on a mother ship). A phone slides the row with a finger.
+  bool _tabIconsFit(BuildContext context, List<SyncTab> tabs, double width) {
+    if (width < 600) return true;
+    var all = 32.0;
+    for (final t in tabs) {
+      final label = TextPainter(
+          text: TextSpan(
+              text: _tabLabel(t),
+              style: DefaultTextStyle.of(context)
+                  .style
+                  .copyWith(fontSize: 14, fontWeight: FontWeight.w800)),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context))
+        ..layout();
+      // The chip's room and frame, its icon and the gap after it.
+      all += label.width + 32 + 22 + 8;
+      label.dispose();
+    }
+    return all - 8 <= width;
+  }
+
   // ------------------------------------------------------------- the page
 
   Widget _home(BuildContext context, CloudSyncService sync, bool restart,
@@ -1490,32 +1527,35 @@ class _SyncScreenState extends State<SyncScreen> {
                 lines: 2),
           ),
         if (showTabs)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-            child: Row(children: [
-              for (final t in tabs)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    onFocusChange: (f) {
-                      if (f) _tabHelp(t);
-                    },
-                    child: GlassFilterChip(
-                      key: ValueKey('sync-tab-${t.name}'),
-                      focusNode: _tabNodes[t]!,
-                      label: _tabLabel(t),
-                      icon: _tabIcon(t),
-                      selected: t == tab,
-                      onSelect: () => _pickTab(t),
-                      onKey: (event) => _tabKey(event, t, tabs),
+          LayoutBuilder(builder: (context, size) {
+            final icons = _tabIconsFit(context, tabs, size.maxWidth);
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+              child: Row(children: [
+                for (final t in tabs)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Focus(
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      onFocusChange: (f) {
+                        if (f) _tabHelp(t);
+                      },
+                      child: GlassFilterChip(
+                        key: ValueKey('sync-tab-${t.name}'),
+                        focusNode: _tabNodes[t]!,
+                        label: _tabLabel(t),
+                        icon: icons ? _tabIcon(t) : null,
+                        selected: t == tab,
+                        onSelect: () => _pickTab(t),
+                        onKey: (event) => _tabKey(event, t, tabs),
+                      ),
                     ),
                   ),
-                ),
-            ]),
-          ),
+              ]),
+            );
+          }),
         if (_busy || sync.syncing) const LinearProgressIndicator(),
         if (_error != null)
           Padding(
@@ -1547,6 +1587,7 @@ class _SyncScreenState extends State<SyncScreen> {
                 SyncTab.profiles => viewers == null
                     ? const SizedBox()
                     : _profilesTab(sync, viewers, width),
+                SyncTab.web => WebManageTab(wide: wide, help: _helpOut),
                 SyncTab.advanced => () {
                     final (l, r) = _advancedTab(sync, canMove, dispatcharr);
                     return _columns(wide, l, r);

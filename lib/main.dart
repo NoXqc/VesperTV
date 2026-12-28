@@ -218,6 +218,8 @@ import 'services/app_purchase.dart';
 import 'services/app_reset.dart';
 import 'services/manage/manage_host.dart';
 import 'services/manage/managing.dart';
+import 'services/web_manage/web_manage_api.dart';
+import 'services/web_manage/web_manage_host.dart';
 import 'widgets/managing_banner.dart';
 import 'screens/purchase/paywall_screen.dart';
 
@@ -1182,6 +1184,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _launcherLifecycle?.dispose();
     _comebackLifecycle?.dispose();
     McpBridge.instance.stop();
+    WebManage.instance.pause();
     _gameReminders?.dispose();
     _programmeReminders?.dispose();
     _sportsNotifications?.dispose();
@@ -2141,9 +2144,29 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       McpBridge.instance.attach(_storage);
       // Manage from phone (Media Hub sources) answers through the same link.
       HubRemote.instance.attach(_archiveService, _storage);
+      // Manage on the web: only on a sync's mother ship with a password.
+      WebManage.instance.attach(
+          storage: _storage,
+          sync: _cloudSync,
+          handler: WebManageApi(
+              storage: _storage,
+              sync: _cloudSync,
+              viewers: _viewerProfileService,
+              playlists: _playlistManager,
+              epg: _epgService,
+              nudge: (slots) async {
+                await PlayOnTv.instance.ensureName();
+                await PlayOnTv.instance.sender.nudge(slots);
+              }));
       _vesperLifecycle = AppLifecycleListener(
-        onHide: McpBridge.instance.pause,
-        onShow: McpBridge.instance.resume,
+        onHide: () {
+          McpBridge.instance.pause();
+          WebManage.instance.pause();
+        },
+        onShow: () {
+          McpBridge.instance.resume();
+          WebManage.instance.resume();
+        },
       );
 
       // Family photos (services/family_photos/): its switches; the album is

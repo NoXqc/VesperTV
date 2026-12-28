@@ -254,6 +254,32 @@ class M3uParser {
     }
   }
 
+  /// Whether the link at [url] answers with a playlist, reading no more than
+  /// its first lines (Manage on the web tries a new link before saving it).
+  /// Throws what a real download would when it isn't reached or refused.
+  static Future<bool> answersWithPlaylist(String url,
+      {Duration limit = const Duration(seconds: 25), String? userAgent}) async {
+    final client = http.Client();
+    try {
+      final response =
+          await client.send(_request(url, userAgent)).timeout(limit);
+      if (response.statusCode != 200) {
+        throw M3uHttpError(Uri.parse(url).host, response.statusCode);
+      }
+      var seen = '';
+      await for (final part in response.stream
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .timeout(limit)) {
+        seen += part;
+        if (seen.contains('#EXTM3U') || seen.contains('#EXTINF')) return true;
+        if (seen.length > 64 * 1024) return false;
+      }
+      return false;
+    } finally {
+      client.close();
+    }
+  }
+
   /// Catch-up of one entry from its `#EXTINF` attributes, falling back to
   /// the `#EXTM3U` header's (Kodi IPTV Simple conventions): `catchup` /
   /// `catchup-type`, `catchup-days` / `tvg-rec` / `timeshift`,

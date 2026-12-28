@@ -465,7 +465,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (_tab != 'TV') _onTabChanged('TV', restoreLiveFocus: false);
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    _onGroupSelected(title);
+    // By name alone: the first group of that name the column lists.
+    final playlist = context.read<PlaylistManager>();
+    final row = title == _favoritesGroupSentinel || playlist.isUserGroup(title)
+        ? null
+        : _liveColumnGroups(playlist)
+            .where((g) => g.title == title)
+            .firstOrNull;
+    _onGroupSelected(title, playlistId: row?.playlistId);
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     if (!(_timelineGuideKey.currentState?.focusEntry() ?? false) &&
@@ -542,18 +549,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         made.$3 == _dunes) {
       return made.$4;
     }
-    final scheme = buildPaletteColorScheme(palette, Brightness.dark);
-    final theme = switch ((_filament, _dunes)) {
-      (_, final look?) => ThemeData(
-          colorScheme: Dunes.scheme(look, scheme),
-          useMaterial3: true,
-          fontFamily: 'Jost'),
-      (null, _) => ThemeData(colorScheme: scheme, useMaterial3: true),
-      (final ground?, _) => ThemeData(
-          colorScheme: Filament.scheme(ground, palette, scheme),
-          useMaterial3: true,
-          fontFamily: 'Archivo'),
-    };
+    final theme = lookTheme(palette, _filament, _dunes);
     _madeTheme = (palette, _filament, _dunes, theme);
     return theme;
   }
@@ -592,15 +588,20 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// Refreshed every build; never on TV boxes or computers.
   bool _shortScreen = false;
 
-  /// Group identity is `(playlistId, title)` now that more than one
-  /// playlist can exist (two providers can share a category name), but
-  /// this field itself stays a bare title — every place that reads it
-  /// back either re-resolves its playlistId itself when it actually needs
-  /// one (Favorites-tab selections, via `_favoriteGroupCategory`) or
-  /// merges across playlists by title on purpose (Live TV's
-  /// `visibleChannels`/`_effectiveLiveGroup`, an accepted edge case if two
-  /// playlists ever share an exact live group name).
-  String? _selectedGroup;
+  /// The group picked: its title and the playlist whose row it is. Two
+  /// playlists can have a group of the same name, always when the same
+  /// provider is added twice (owner, 2026-12-28: one without a tunnel for the
+  /// Canadian channels, one through a US WireGuard): picked by its title
+  /// alone, a row opened both playlists' channels, also those of the playlist
+  /// where the group is hidden. Read through [_liveGroupPick]. No playlist:
+  /// Favourites and the other fixed rows, the viewer's own groups.
+  _GroupPick _groupPick = (title: null, playlistId: null);
+
+  /// [_groupPick]'s title; writing it picks a row of no playlist (a provider's
+  /// group is picked through [_groupPick]).
+  String? get _selectedGroup => _groupPick.title;
+  set _selectedGroup(String? title) =>
+      _groupPick = (title: title, playlistId: null);
   String? _focusedTitle;
   String? _focusedImageUrl;
 
@@ -1308,9 +1309,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// The live group picked is locked with the PIN: what the list or the
   /// guide shows in place of its channels.
   Widget? _lockedGroupNotice(PlaylistManager playlist) {
-    final group = _effectiveLiveGroup(playlist);
-    if (group == null || !playlist.isGroupTitleLockedNow(group)) return null;
-    return const _LockedGroupNotice();
+    final (:title, :playlistId) = _liveGroupPick(playlist);
+    if (title == null) return null;
+    final locked = playlistId == null
+        ? playlist.isGroupTitleLockedNow(title)
+        : playlist.isGroupLockedNow(playlistId, title);
+    return locked ? const _LockedGroupNotice() : null;
   }
 
   /// The channel playing is in a group locked now: it stops.
@@ -1584,7 +1588,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final to = await playlist.renameLiveGroup(playlistId, title, name);
     if (to == null || !mounted) return;
     setState(() {
-      if (_selectedGroup == title) _selectedGroup = to;
+      if (_isPick(_groupPick, playlistId, title)) {
+        _groupPick = (title: to, playlistId: playlistId);
+      }
       _focusGroupKeyOnBuild = _groupKey(playlistId, to);
     });
     if (merges) {
@@ -3873,7 +3879,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   List<(EpgProgram, Channel)> _liveSearchProgrammes = const [];
   bool _liveSearchLoadingProgrammes = false;
   bool _liveSearchLanding = false;
-  String? _liveSearchPreviousGroup;
+  _GroupPick? _liveSearchPreviousGroup;
 
   /// A channel was opened from this search's results ([_pickedFrom]).
   bool _liveSearchPlayed = false;
@@ -4032,12 +4038,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// first. Null = none there (a hidden group's channel, search in hidden
   /// groups).
   M3uGroup? _groupRowOf(Channel channel) {
-    final title = context.read<PlaylistManager>().liveGroupOf(channel);
-    final rows = _jumpColumn.where((g) => g.title == title);
-    return rows
-            .where((g) => g.playlistId == channel.playlistId)
-            .firstOrNull ??
-        rows.firstOrNull;
+    final playlist = context.read<PlaylistManager>();
+    return _rowTitled(_jumpColumn, playlist.liveGroupOf(channel),
+        playlist.liveGroupPlaylistOf(channel));
   }
 
   /// Clears Live TV Search and opens the groups column: on the group of the
@@ -4062,12 +4065,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _liveSearchLanding = false;
     TvTextFieldGate.stopEditing(_liveSearchFieldNode);
     _liveSearchController.clear();
-    final restore = playedRow?.title ??
-        (_liveSearchPreviousGroup == _searchGroupSentinel
-            ? _favoritesGroupSentinel
-            : (_liveSearchPreviousGroup ?? _favoritesGroupSentinel));
+    final before = _liveSearchPreviousGroup;
+    final _GroupPick restore = playedRow != null
+        ? (title: playedRow.title, playlistId: playedRow.playlistId)
+        : before?.title == null || before!.title == _searchGroupSentinel
+            ? (title: _favoritesGroupSentinel, playlistId: null)
+            : before;
     setState(() {
-      _selectedGroup = restore;
+      _groupPick = restore;
       _liveSearchQuery = '';
       _liveSearchAppliedQuery = '';
       _liveSearchChannels = const [];
@@ -5078,14 +5083,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Timer? _groupFollowTimer;
   static const _groupFollowDelay = Duration(milliseconds: 700);
 
-  void _onGroupHighlighted(String group) {
+  void _onGroupHighlighted(String group, {String? playlistId}) {
     if (_tab != 'TV' || _anyGroupMoving || group == _searchGroupSentinel) return;
     if (!context.read<AppPreferences>().groupsFollowFocus) return;
     _groupFollowTimer?.cancel();
     _groupFollowTimer = Timer(_groupFollowDelay, () {
-      if (!mounted || !_col1Scope.hasFocus || _selectedGroup == group) return;
+      final pick = (title: group, playlistId: playlistId);
+      if (!mounted || !_col1Scope.hasFocus || _groupPick == pick) return;
       setState(() {
-        _selectedGroup = group;
+        _groupPick = pick;
         _guideFocus.value = (null, null);
       });
       if (group == _catchupGroupSentinel ||
@@ -5100,7 +5106,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
   /// [playlistId] is required for a real group selection (from a
   /// `_GroupRow`, which always has its own `M3uGroup.playlistId` on
-  /// hand), null for the sentinels ("All", "Favourites") — Favorites-tab
+  /// hand: another playlist can have a group of that name, [_groupPick]),
+  /// null for the sentinels ("All", "Favourites") — Favorites-tab
   /// selections re-resolve their own playlistId via
   /// [_favoriteGroupCategory] instead of trusting the caller, since that
   /// column mixes bare titles pulled from every playlist's favorited
@@ -5109,14 +5116,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (group == _searchGroupSentinel &&
         _selectedGroup != _searchGroupSentinel) {
       _liveSearchPreviousGroup =
-          _selectedGroup ?? _effectiveLiveGroup(context.read<PlaylistManager>());
+          _liveGroupPick(context.read<PlaylistManager>());
       _liveSearchPlayed = false;
     }
     if (group != _searchGroupSentinel) {
       TvTextFieldGate.stopEditing(_liveSearchFieldNode);
     }
     setState(() {
-      _selectedGroup = group;
+      _groupPick = (title: group, playlistId: playlistId);
       if (_compact) _phonePage = 2;
       // Otherwise the Timeline Guide's header keeps describing a program
       // from whichever group was focused before this switch, until the
@@ -6515,7 +6522,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// same list instead of risking the two falling out of sync.
   List<Channel> _currentLiveChannels(PlaylistManager playlist) {
     // Asked once: with no group picked it looks through every group.
-    final group = _effectiveLiveGroup(playlist);
+    final (title: group, :playlistId) = _liveGroupPick(playlist);
     if (group == _searchGroupSentinel) {
       return _liveSearchChannels;
     }
@@ -6532,7 +6539,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       return playlist.recentLiveChannels();
     }
     if (group != _favoritesGroupSentinel) {
-      return playlist.visibleChannels(groupTitle: group, category: 'tv');
+      return playlist.visibleChannels(
+          playlistId: playlistId, groupTitle: group, category: 'tv');
     }
     return playlist.orderedFavoriteLiveChannels(mixPlaylists: _mixFavorites);
   }
@@ -6569,7 +6577,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// channel, opened from that very list, then moved the guide to its own
   /// group.
   List<Channel> _pickedFrom(PlaylistManager playlist) {
-    _selectedGroup ??= _effectiveLiveGroup(playlist);
+    if (_selectedGroup == null) _groupPick = _liveGroupPick(playlist);
     if (_inLiveSearch(playlist)) _liveSearchPlayed = true;
     if (_inLiveSearch(playlist) &&
         _liveSearchMode == LiveSearchMode.programmes) {
@@ -6658,22 +6666,51 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// visible group. [_buildGroupsColumn] and [_currentLiveChannels] both
   /// read through this instead of the raw field so the highlighted row
   /// always matches the list actually being shown.
-  String? _effectiveLiveGroup(PlaylistManager playlist) {
+  String? _effectiveLiveGroup(PlaylistManager playlist) =>
+      _liveGroupPick(playlist).title;
+
+  /// Whether [pick] is the row of [playlistId]'s group [title]. A pick
+  /// without a playlist (one that is off by now) is every row of that name.
+  static bool _isPick(_GroupPick pick, String playlistId, String title) =>
+      pick.title == title &&
+      (pick.playlistId ?? playlistId) == playlistId;
+
+  /// [rows]' group [title]: [playlistId]'s own first.
+  static M3uGroup? _rowTitled(
+      Iterable<M3uGroup> rows, String title, String playlistId) {
+    M3uGroup? other;
+    for (final g in rows) {
+      if (g.title != title) continue;
+      if (g.playlistId == playlistId) return g;
+      other ??= g;
+    }
+    return other;
+  }
+
+  /// [_effectiveLiveGroup] with the playlist whose group it is ([_groupPick]).
+  _GroupPick _liveGroupPick(PlaylistManager playlist) {
     // A Catch-up row hidden (Settings) while selected: as if none was.
     if (_selectedGroup != null &&
         (_selectedGroup != _catchupGroupSentinel || _showCatchupGroup) &&
         (_selectedGroup != _recentGroupSentinel || _showRecentGroup) &&
         (_selectedGroup != _historyColorKey || _showHistoryGroup)) {
-      return _selectedGroup;
+      final from = _groupPick.playlistId;
+      // Its playlist was turned off meanwhile: nothing of it is listed.
+      return from == null || playlist.isPlaylistEnabled(from)
+          ? _groupPick
+          : (title: _selectedGroup, playlistId: null);
     }
     final groups = _withoutHiddenPlaylists(
         playlist.tvGroups.where((g) => !g.isHidden), 'tv');
     if (groups.isEmpty) {
       // Every playlist hidden in the Playlists menu: Favourites is what's
       // left. (Null = every channel: a list without groups.)
-      return playlist.tvGroups.any((g) => !g.isHidden)
-          ? _favoritesGroupSentinel
-          : null;
+      return (
+        title: playlist.tvGroups.any((g) => !g.isHidden)
+            ? _favoritesGroupSentinel
+            : null,
+        playlistId: null
+      );
     }
     final playback = context.read<PlaybackService>();
     // pendingResumeChannel too, not just currentChannel — on a true cold
@@ -6704,19 +6741,21 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       // which would otherwise always win — every channel, favorited or
       // not, has a real group to match against.
       if (playlist.favoriteLiveChannels.any((c) => c.id == playing.id)) {
-        return _favoritesGroupSentinel;
+        return (title: _favoritesGroupSentinel, playlistId: null);
       }
       final playingGroup = playlist.liveGroupOf(playing);
-      if (playlist.isUserGroup(playingGroup) ||
-          groups.any((g) => g.title == playingGroup)) {
-        return playingGroup;
+      if (playlist.isUserGroup(playingGroup)) {
+        return (title: playingGroup, playlistId: null);
       }
+      final row = _rowTitled(
+          groups, playingGroup, playlist.liveGroupPlaylistOf(playing));
+      if (row != null) return (title: row.title, playlistId: row.playlistId);
     }
     // Mix playlists in groups: the first group of the mixed list.
-    if (playlist.mixGroupPlaylists) {
-      return playlist.mixedGroupOrder(groups).first.title;
-    }
-    return groups.first.title;
+    final first = playlist.mixGroupPlaylists
+        ? playlist.mixedGroupOrder(groups).first
+        : groups.first;
+    return (title: first.title, playlistId: first.playlistId);
   }
 
   /// Scrolls/focuses the Live TV list back to whatever's actually playing.
@@ -7819,7 +7858,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           id: id,
           icon: spec.icon,
           label: spec.label,
-          selected: !onHome && _destOnScreen(id),
+          selected: onHome ? id == 'Home' : _destOnScreen(id),
           focusNode: onHome ? null : _destNode(id),
           onTap: (_) => _movingTab != null
               ? _endTabMove()
@@ -8326,21 +8365,12 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       : (_previewHeight * 16 / 9).floorToDouble();
 
   /// Filament: the tabs stand on a line across the screen.
-  Widget _filamentBar(Widget tabs) => DecoratedBox(
+  Widget _filamentBar(Widget tabs) => TopPillGround(
         key: _filamentRule,
-        decoration: _filament == null
-            ? const BoxDecoration()
-            : FilamentLines(
-                bottom: true,
-                color: context.read<AppPreferences>().filamentBorderless
-                    ? null
-                    : Filament.rule),
-        // As tall as the pill it replaces: the guide below keeps its whole
-        // rows (a shorter bar left the last one half cut).
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: _ownLook ? 56 : 0),
-          child: tabs,
-        ),
+        filament: _filament != null,
+        dunes: _dunes != null,
+        borderless: context.read<AppPreferences>().filamentBorderless,
+        child: tabs,
       );
 
   /// Computers, full-video guide: Stop. The small preview has it in its
@@ -11027,6 +11057,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         },
         child: HomeScreen(
             embedded: true,
+            onUpToBar: _topPill ? _focusPill : null,
             phoneHeader: _compact ? _phoneHeaderActions() : null),
       );
 
@@ -12332,9 +12363,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// (scrolled out of the lazy list and disposed): the selected group's
   /// row on Live TV, else the first row.
   void _refocusGroupsColumn() {
-    final selected = _selectedGroup;
-    if (_tab == 'TV' && selected != null) {
-      final group = _jumpColumn.where((g) => g.title == selected).firstOrNull;
+    if (_tab == 'TV' && _selectedGroup != null) {
+      final group = _jumpColumn
+          .where((g) => _isPick(_groupPick, g.playlistId, g.title))
+          .firstOrNull;
       if (group != null) {
         _jumpToGroupRow(group);
         return;
@@ -12383,13 +12415,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         allGroups.map((g) => g.playlistId).toSet().length > 1;
     // No "All" row — see _effectiveLiveGroup's doc comment for why an
     // unfiltered dumping-ground was actively confusing to land back in.
-    final effectiveGroup = _effectiveLiveGroup(playlist);
+    final pick = _liveGroupPick(playlist);
+    final effectiveGroup = pick.title;
 
     // Keyed by tab — same fix, and same reason, as
     // _buildBrowseGroupsColumn's own ListView key.
     String? currentPlaylistId;
     for (final g in groups) {
-      if (g.title == effectiveGroup) {
+      if (_isPick(pick, g.playlistId, g.title)) {
         currentPlaylistId = g.playlistId;
         break;
       }
@@ -12550,7 +12583,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         count: showCounts
                             ? playlist.liveGroupCountShown(null, title)
                             : null,
-                        selected: effectiveGroup == title,
+                        selected:
+                            effectiveGroup == title && pick.playlistId == null,
                         collapsed: collapsed,
                         fontSize: _groupFontSize,
                         isFavorited: false,
@@ -12595,7 +12629,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             ? playlist.liveGroupCountShown(
                                 group.playlistId, group.title)
                             : null,
-                        selected: effectiveGroup == group.title,
+                        selected:
+                            _isPick(pick, group.playlistId, group.title),
                         collapsed: collapsed,
                         fontSize: _groupFontSize,
                         isFavorited: playlist.isGroupFavorited(
@@ -12615,7 +12650,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                     group,
                                     () => _onGroupSelected(group.title,
                                         playlistId: group.playlistId)),
-                        onHighlight: () => _onGroupHighlighted(group.title),
+                        onHighlight: () => _onGroupHighlighted(group.title,
+                            playlistId: group.playlistId),
                         onLongPress: () => _movingSelectedGroups
                             ? _endBulkGroupMove()
                             : _groupSelection.value != null
@@ -15025,8 +15061,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         // reported directly as the first favourite channel launching into
         // fullscreen on its own. A key here forces a genuinely fresh
         // Element (and fresh `HoldToActivate` state) every time.
-        key: ValueKey(
-            '$_tab::${_selectedGroup ?? _effectiveLiveGroup(playlist)}'),
+        key: ValueKey((_tab, _liveGroupPick(playlist))),
         controller: _liveListController,
         itemCount: channels.length,
         itemBuilder: (context, i) {
@@ -18228,6 +18263,9 @@ class _BrowseHero extends StatelessWidget {
 /// What's New's full-screen picture: a landscape backdrop, or (when the
 /// title has none) its poster.
 typedef _WhatsNewArt = ({String url, bool poster});
+
+/// A row of the live groups column ([_TvHomeScreenState._groupPick]).
+typedef _GroupPick = ({String? title, String? playlistId});
 
 /// Paints [art] the detail-page way. A poster isn't stretched to the
 /// screen's width (soft, cropped to a slice): it fills the full height on

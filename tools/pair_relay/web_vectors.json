@@ -1,0 +1,30 @@
+{
+  "password": "Étoile du soir 2026",
+  "room": "0123456789abcdef0123456789abcdef",
+  "sid": "00112233445566778899aabbccddeeff",
+  "iterations": 1000,
+  "salt": "yMnKy8zNzs_Q0dLT1NXW1w",
+  "a": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+  "A": "YwrN_10zRGLZKingt_puIAIPMzMpL206ZA8cenatnTF1McV5eZUuVzbIjbEY0GDcBTmoErmwrztAAjgKnyiuSnxFqJZULeBfvPdqTn4HObmlXV1serpPHhtYcpp5vAhNX_UT6uwzzpePW62H5Xm1qV_HcxmOIml7Lq2rnrlPhM3PH-lP8J-I1MpG6Wi7pEP_cRZ1cfGf6wUoab0o19q_ljt_45mh9w5-CNAOGjd47R3dwzJd0J4F0x53TR_SlcSr-8YTRGIyAE1nywPWoDTSzmygpUSg_1tDS0tCZ_psbXKsu9ou_B7x0f4201OCsImr5VaGKuw1sp09DN81mpz-0w",
+  "B": "e2i_csCJfH7LyMVRU5A15buEfSB5n-BCRgp-O-4QPSo4gMUayuNfuw2Ylu-ZCGF1KGEFpeJpfke2Zlt8v7Tyc1YDaG6_srYgnPsKjkiKHquQJXQfeC5ppAM2SCnXcevLzBGTmj6os3AZiCJWD8-YinPSozIonWJG16Xp6GavkXFi_jik0VohT8UqAQ1hm79H4HY75lQR-5w3bJicaonkR_debcR2i7TBMN2k3KNmENs2dn0eWICQIzvbxqW0FRzmZuCL8wsFleYTVszIReNccG3XQkOGgU8JVITIfAkWaZtvAgW88YYSFuUavFxfLU0aezgmiKd3reqOQpUzsm0jzg",
+  "k": "Bbno7wWcazLqWfwdMi038EqjC65aqQA7gyHiHdsE4wA",
+  "u": "UlKq9KT7wdvw701Yjk7bekPTcljNDzf5D4uHnLCHIko",
+  "x": "QP5N5JW_rMIJc5UCLvPBc4RF05zm2nBbVKPGbt4n4M4",
+  "S": "Xl7Z2EoO_ePOKJCkilr-21qORl5cNW4wNVDtpc-wZLm95l_FAJzCLLKTvKY0fAPEDUzJJfdi-CNOpcvaqMlpJ3MndL2F9Jut4G7ZO5SPESeCad4llg5kT4jODJKQ8zto7f-4u0DcRtayL4gzHGsUtB8YLvAjyPNzXeeE9y2rjMq-X18ket1KlNlRq4v_JC9ws7P8Om4fjiUZQuV6ZqObIom3tKUyjPKNNVCDt0fDxqQt3CbIOO2fPe-Ak0sRa7CI94ItrtPeuin36a666MHbZ_bkw1Nv5yMovGC3jhvoss8l0On8FWJshf9Exu8WNGAYvKhj4IQDrEhc3i3qiuaYew",
+  "pageProof": "D-PZMrE0oFGOnOdnUIJ4tqtc3HOkl9W97xiziZK7cOg",
+  "hostProof": "0nUG9rU9xuK6118vEyZKhK5kjdFC7ApUu8UTz8EknDI",
+  "browserSecret": "the browser keeps this one",
+  "browserProof": "HHRpUsceFg08YQVX0UWrxsMM4IYePGPmxizen3z4WDg",
+  "toHost": {
+    "m": "overview",
+    "p": {}
+  },
+  "toHostNumber": 1,
+  "toHostSealed": "g7xXphIDmwfLVMHNEIiGzNwyKRpj_fcTiC6HzvlTbBTed-U70bp9MM-bppu1W8ioodvN",
+  "toPage": {
+    "ship": "Salon de Mamie é",
+    "max": 6
+  },
+  "toPageNumber": 1,
+  "toPageSealed": "dcIvnHTY0Mghg5xF5xBeCixuot8wtrMAaiMjLjHNoeAP-cBYGlFafkndY4hSDfK-m44bGZzfZc53Fs4R38n5pw"
+}

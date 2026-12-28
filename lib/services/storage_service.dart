@@ -1352,6 +1352,12 @@ class StorageService {
       ? _prefs.remove(AppConstants.keyManaging)
       : _prefs.setString(AppConstants.keyManaging, json);
 
+  /// Manage on the web's password check and browsers (WebManage).
+  String? getWebManage() => _prefs.getString(AppConstants.keyWebManage);
+  Future<void> setWebManage(String? json) => json == null
+      ? _prefs.remove(AppConstants.keyWebManage)
+      : _prefs.setString(AppConstants.keyWebManage, json);
+
   /// Family photos' own text settings, by the name after
   /// [AppConstants.keyFamilyPhotosPrefix] (services/family_photos/transport/).
   String? getFamilyPhotos(String name) =>
@@ -3910,6 +3916,8 @@ class StorageService {
   static const _transferSkipPrefixes = [
     // Managing another device's profile: only while it lasts, here.
     AppConstants.keyManaging,
+    // Manage on the web: only this device answers its password.
+    AppConstants.keyWebManage,
     // Profiles on this device: each device picks its own.
     AppConstants.keyProfilesHiddenHere,
     // Profiles shared to this TV from another home: their keys are theirs.

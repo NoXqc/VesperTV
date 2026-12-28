@@ -1182,10 +1182,18 @@ class PlaylistManager extends ChangeNotifier {
   /// by both a brand-new playlist's first add and re-saving an existing
   /// one's edited login details. Sets [_foregroundSession] so
   /// `CatalogSyncBody`'s progress fields reflect this specific playlist.
-  Future<void> loadPlaylist(String playlistId) async {
+  Future<void> loadPlaylist(String playlistId) => _loadPlaylist(playlistId);
+
+  /// [loadPlaylist] for a playlist changed from somewhere else (Manage on
+  /// the web) while somebody may be watching here: this screen shows no
+  /// "Updating Content" and no error of it. Its error stays on its session.
+  Future<void> loadPlaylistQuietly(String playlistId) =>
+      _loadPlaylist(playlistId, quiet: true);
+
+  Future<void> _loadPlaylist(String playlistId, {bool quiet = false}) async {
     final session = _sessionFor(playlistId);
     if (session == null) return;
-    _foregroundSession = session;
+    if (!quiet) _foregroundSession = session;
     if (session.isXtream) {
       await session.loadFromXtream();
     } else {
@@ -1194,7 +1202,7 @@ class PlaylistManager extends ChangeNotifier {
         // Nothing to load.
       } else if (await _switchToXtream(session)) {
         // Read through its Xtream login now: loaded as an Xtream playlist.
-        return loadPlaylist(playlistId);
+        return _loadPlaylist(playlistId, quiet: quiet);
       } else {
         await session.loadFromUrl(url);
       }
@@ -4967,8 +4975,11 @@ class PlaylistManager extends ChangeNotifier {
   /// Records [channels]' identities as they are saved (starred, put in a
   /// group), so a new id at the next list load already finds them. A line
   /// id's goes into its own key too ([_checkSavedLive] decides with it).
-  void _rememberSavedLive(Iterable<Channel> channels) {
-    final viewer = _favoritesViewer;
+  void _rememberSavedLive(Iterable<Channel> channels) =>
+      rememberSavedLiveOf(_favoritesViewer, channels);
+
+  /// The same for profile [viewer], in use here or not (Manage on the web).
+  void rememberSavedLiveOf(String viewer, Iterable<Channel> channels) {
     final keys = SavedLiveChannels.decode(_storage.getSavedLiveKeys(viewer));
     final lineKeys =
         SavedLiveChannels.decode(_storage.getSavedLineKeys(viewer));
@@ -6009,6 +6020,15 @@ class PlaylistManager extends ChangeNotifier {
     // playing channel's group wasn't found (Discord, 2026-11-19).
     return _sessionFor(channel.playlistId)?.edits.groupTitle(channel.group) ??
         channel.group;
+  }
+
+  /// The playlist whose groups list [channel] ([liveGroupOf]): the one the
+  /// editor moved it to, else its own.
+  String liveGroupPlaylistOf(Channel channel) {
+    final to = _myGroups.groupOf(channel.id) == null
+        ? _myGroups.providerMoveOf(channel.id)?.playlistId
+        : null;
+    return to != null && isPlaylistEnabled(to) ? to : channel.playlistId;
   }
 
   /// Into the viewer's own group [title] (created if new), or back to its

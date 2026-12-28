@@ -770,6 +770,11 @@ class AppConstants {
   /// goes back to profile b (Managing). Device-only; a start clears it.
   static const String keyManaging = 'vesper_managing_now';
 
+  /// Manage on the web (services/web_manage/): what checks the password, the
+  /// room's secret and the browsers let in. This device's alone: never
+  /// synced, transferred or backed up.
+  static const String keyWebManage = 'vesper_web_manage';
+
   /// Family photos (services/family_photos/): this device's switches, never
   /// transferred, synced or backed up like every `family_photos_dev_` key.
   static const String keyFamilyPhotosOn = 'family_photos_dev_on';

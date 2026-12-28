@@ -9,6 +9,27 @@ import 'package:provider/provider.dart';
 import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
 import 'constants.dart';
+import 'dunes.dart';
+import 'filament.dart';
+
+/// The TV home's theme, before Refined finish and the focus style: the
+/// viewer's palette, or the look's own colours and type (Filament, Dunes).
+/// Home's top pill wears it too.
+ThemeData lookTheme(
+    CyberpunkPalette palette, FilamentGround? filament, DunesLook? dunes) {
+  final scheme = buildPaletteColorScheme(palette, Brightness.dark);
+  return switch ((filament, dunes)) {
+    (_, final look?) => ThemeData(
+        colorScheme: Dunes.scheme(look, scheme),
+        useMaterial3: true,
+        fontFamily: 'Jost'),
+    (null, _) => ThemeData(colorScheme: scheme, useMaterial3: true),
+    (final ground?, _) => ThemeData(
+        colorScheme: Filament.scheme(ground, palette, scheme),
+        useMaterial3: true,
+        fontFamily: 'Archivo'),
+  };
+}
 
 /// Shared by both `main.dart`'s root `MaterialApp.theme` and
 /// [withTvThemeIfNeeded] below — having two separate copies of the

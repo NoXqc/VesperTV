@@ -127,6 +127,7 @@ import '../walkthrough/walkthrough_screen.dart';
 import '../vesper_remote/vesper_remote_screen.dart';
 import '../vesper_remote/web_remote_qr_screen.dart';
 import '../../services/news/news_service.dart';
+import '../../services/web_manage/web_manage_host.dart';
 import '../news/news_settings_category.dart';
 import '../../services/app_purchase.dart';
 import '../purchase/paywall_screen.dart';
@@ -3630,6 +3631,15 @@ class SettingsCatalog {
                 subtitle: tr(
                     'Every device on this sync. Remove one you no longer use.'),
                 page: (_) => const SyncScreen(tab: SyncTab.devices)),
+            if (WebManage.instance.offered)
+              SettingsLink(
+                  id: 'sync_web',
+                  icon: Icons.language,
+                  title: tr('Manage on the web'),
+                  subtitle: tr(
+                      'Change playlists, channels, profiles and devices from any browser. This device saves every change.'),
+                  keywords: 'browser computer password code',
+                  page: (_) => const SyncScreen(tab: SyncTab.web)),
             SettingsLink(
                 id: 'sync_advanced',
                 icon: Icons.settings_outlined,

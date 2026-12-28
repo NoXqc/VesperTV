@@ -30,6 +30,7 @@ class RedrawCheck {
     // What was already waiting for the next frame isn't a stale picture.
     _flush();
     if (!root.mounted) return;
+    final minute = _minute();
     final kept = picture(root);
     redraw();
     _flush();
@@ -38,6 +39,9 @@ class RedrawCheck {
     compared++;
     final changes = differences(kept, drawn);
     if (changes.isEmpty) return;
+    // The wall clock went to the next minute between the two drawings: a
+    // clock's text is another one, and may be wider.
+    if (_minute() != minute) return;
     FlutterError.reportError(FlutterErrorDetails(
       library: 'redraw check',
       exception: FlutterError(
@@ -45,6 +49,8 @@ class RedrawCheck {
           '(dev-notes/tv-home-redraws.md):\n${changes.join('\n')}'),
     ));
   }
+
+  static int _minute() => DateTime.now().millisecondsSinceEpoch ~/ 60000;
 
   /// The whole app's waiting widgets: Flutter builds them from its root only.
   static void _flush() {
