@@ -2749,6 +2749,9 @@ const Map<String, String> kEs = {
       "Puede que el episodio más reciente aún no esté en el catálogo. Pulsa Reproducir para consultar tus fuentes.",
   "The channel stopped. Still trying to reconnect...":
       "El canal se detuvo. Seguimos intentando reconectar…",
+  "Fast video drawing": "Dibujo de vídeo rápido",
+  "Turn on if the picture stutters or the graphics card is very busy while channels play. Draws the video with simpler scaling: lighter, and slightly less sharp. Applies from the next video. This device only.":
+      "Actívalo si la imagen va a tirones o la tarjeta gráfica está muy ocupada al ver canales. Muestra el vídeo con un escalado más simple: más ligero y algo menos nítido. Se aplica desde el próximo vídeo. Solo en este dispositivo.",
   "Software video": "Vídeo por software",
   "Turn on if channels or movies stay black while the sound or the stream plays. Draws the video without the graphics card path. Uses more CPU on 4K. Applies from the next video.":
       "Actívalo si los canales o las películas se quedan en negro mientras suena el audio o se reproduce la emisión. Muestra el vídeo sin la tarjeta gráfica. Usa más CPU en 4K. Se aplica desde el siguiente vídeo.",

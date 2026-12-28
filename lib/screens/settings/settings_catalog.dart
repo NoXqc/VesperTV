@@ -4304,6 +4304,18 @@ class SettingsCatalog {
                         await _storage.setDesktopSoftwareVideo(v);
                         desktopSoftwareVideo = v;
                       })),
+            if (Platform.isWindows)
+              SettingsToggle(
+                  id: 'fast_video',
+                  icon: Icons.speed,
+                  title: tr('Fast video drawing'),
+                  help: tr(
+                      'Turn on if the picture stutters or the graphics card is very busy while channels play. Draws the video with simpler scaling: lighter, and slightly less sharp. Applies from the next video. This device only.'),
+                  value: _storage.getDesktopFastVideo(),
+                  onChanged: (v) => _save(() async {
+                        await _storage.setDesktopFastVideo(v);
+                        desktopFastVideo = v;
+                      })),
           ]),
           SettingsSection(title: tr('Info and tips'), [
             // Windows: a player bar button / the I key opens it

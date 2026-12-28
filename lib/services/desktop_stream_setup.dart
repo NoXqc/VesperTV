@@ -282,6 +282,8 @@ void configureDesktopStreamPlayer(Player player, String tag) {
   // Apple TV: mpv's `fast` drawing from the start ([appleTvFastDrawing];
   // 4K at 60 fps dropped 85 % of its frames with the default, LOG-B7D5U7).
   if (isAppleTv) unawaited(_appleTvFastDrawing(native));
+  // Windows: the same with Fast video drawing on ([desktopFastVideo]).
+  if (Platform.isWindows) unawaited(_windowsDrawing(native, tag));
   native.setProperty(
       'demuxer-lavf-o', desktopLavfOptions(apple: Platform.isIOS));
   // mpv's network-timeout (media_kit sets 5 s) becomes ffmpeg's tcp
@@ -582,6 +584,39 @@ Future<void> _appleTvFastDrawing(NativePlayer native) async {
   _drawingLogged = true;
   debugPrint("RenderSize: Apple TV players draw with mpv's fast settings "
       '(was ${before.join(' ')})');
+}
+
+bool? _windowsDrawingLogged;
+
+/// Windows: mpv's own drawing, or the cheap one with [desktopFastVideo] on.
+/// Send log says once which one players get and what mpv had before, so a
+/// log shows whether the switch changes anything on this mpv.
+Future<void> _windowsDrawing(NativePlayer native, String tag) async {
+  final fast = desktopFastVideo;
+  final log = _windowsDrawingLogged != fast;
+  _windowsDrawingLogged = fast;
+  final before = <String>[];
+  if (log) {
+    for (final k in ['mpv-version', ...appleTvFastDrawing.keys]) {
+      try {
+        before.add('$k=${(await native.getProperty(k)).trim()}');
+      } catch (_) {}
+    }
+  }
+  final failed = <String>[];
+  if (fast) {
+    for (final e in appleTvFastDrawing.entries) {
+      try {
+        await native.setProperty(e.key, e.value);
+      } catch (_) {
+        failed.add(e.key);
+      }
+    }
+  }
+  if (!log) return;
+  debugPrint('Drawing: "$tag" Fast video drawing ${fast ? 'on' : 'off'} '
+      '(mpv had ${before.join(' ')})'
+      '${failed.isEmpty ? '' : '; refused: ${failed.join(' ')}'}');
 }
 
 /// The viewer picked the closed captions track on this player (set by the
@@ -994,6 +1029,14 @@ Future<void> _openAether(Player player, Channel channel, String openUrl,
 /// the CPU by itself where it can't start. The software path draws on the
 /// CPU (at most 1920x1080, media_kit_video's limit).
 bool desktopSoftwareVideo = false;
+
+/// Settings > Playback > Fast video drawing (Windows; StorageService
+/// getDesktopFastVideo, set at startup and on change): mpv draws with
+/// [appleTvFastDrawing], for weak graphics that decode a channel fine but
+/// can't draw it in time (Discord, 2026-12-28: Intel UHD 630 dropped 357
+/// frames in 28 s of a 1080p50 H.264 channel). Applies to players created
+/// after the change.
+bool desktopFastVideo = false;
 
 /// mpv's `hwdec` with Software video on, null = media_kit's default
 /// (`auto`). Windows decodes on the CPU too (its black-picture cases were

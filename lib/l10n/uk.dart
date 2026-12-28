@@ -2622,6 +2622,9 @@ const Map<String, String> kUk = {
       "Найновішого епізоду може ще не бути в каталозі. Натисніть «Відтворити», щоб запитати ваші джерела.",
   "The channel stopped. Still trying to reconnect...":
       "Канал зупинився. Спроби перепідключитися тривають...",
+  "Fast video drawing": "Швидке малювання відео",
+  "Turn on if the picture stutters or the graphics card is very busy while channels play. Draws the video with simpler scaling: lighter, and slightly less sharp. Applies from the next video. This device only.":
+      "Увімкніть, якщо зображення смикається або відеокарта дуже завантажена під час перегляду каналів. Показує відео з простішим масштабуванням: легше, але трохи менш чітко. Діє з наступного відео. Лише цей пристрій.",
   "Software video": "Програмне відео",
   "Turn on if channels or movies stay black while the sound or the stream plays. Draws the video without the graphics card path. Uses more CPU on 4K. Applies from the next video.":
       "Увімкніть, якщо канали чи фільми залишаються чорними, хоча звук чи потік грає. Малює відео без участі відеокарти. Більше навантажує процесор на 4K. Діє з наступного відео.",

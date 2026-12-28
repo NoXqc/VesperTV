@@ -2710,6 +2710,9 @@ const Map<String, String> kEl = {
       "Το νεότερο επεισόδιο ίσως δεν είναι ακόμη στον κατάλογο. Πατήστε Αναπαραγωγή για να ρωτήσετε τις πηγές σας.",
   "The channel stopped. Still trying to reconnect...":
       "Το κανάλι σταμάτησε. Συνεχίζουμε να προσπαθούμε να επανασυνδεθούμε…",
+  "Fast video drawing": "Γρήγορη σχεδίαση βίντεο",
+  "Turn on if the picture stutters or the graphics card is very busy while channels play. Draws the video with simpler scaling: lighter, and slightly less sharp. Applies from the next video. This device only.":
+      "Ενεργοποιήστε το αν η εικόνα κολλάει ή η κάρτα γραφικών είναι πολύ απασχολημένη όταν παίζουν κανάλια. Δείχνει το βίντεο με απλούστερη κλιμάκωση: πιο ελαφρύ και λίγο λιγότερο ευκρινές. Ισχύει από το επόμενο βίντεο. Μόνο σε αυτή τη συσκευή.",
   "Software video": "Βίντεο λογισμικού",
   "Turn on if channels or movies stay black while the sound or the stream plays. Draws the video without the graphics card path. Uses more CPU on 4K. Applies from the next video.":
       "Ενεργοποιήστε το αν τα κανάλια ή οι ταινίες μένουν μαύρα ενώ παίζει ο ήχος ή η ροή. Εμφανίζει το βίντεο χωρίς την κάρτα γραφικών. Χρησιμοποιεί περισσότερο τον επεξεργαστή στα 4K. Ισχύει από το επόμενο βίντεο.",

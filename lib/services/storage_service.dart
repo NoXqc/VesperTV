@@ -740,6 +740,13 @@ class StorageService {
   Future<void> setDesktopSoftwareVideo(bool value) =>
       _prefs.setBool('vesper_desktop_software_video', value);
 
+  /// Windows: mpv draws with its cheapest settings (Settings > Playback >
+  /// Fast video drawing, `desktopFastVideo`). Never synced, off by default.
+  bool getDesktopFastVideo() =>
+      _prefs.getBool(AppConstants.keyDesktopFastVideo) ?? false;
+  Future<void> setDesktopFastVideo(bool value) =>
+      _prefs.setBool(AppConstants.keyDesktopFastVideo, value);
+
   bool getDesktopMuted() =>
       _prefs.getBool(AppConstants.keyDesktopMuted) ?? false;
   Future<void> setDesktopMuted(bool value) =>
@@ -4312,6 +4319,8 @@ class StorageService {
     AppConstants.keyDataOverlaySize,
     AppConstants.keyDataOverlayShown,
     AppConstants.keyDataOverlayMultiview,
+    // One PC's slow graphics say nothing about another's.
+    AppConstants.keyDesktopFastVideo,
     // Each box decides whether it asks its provider before a channel opens.
     AppConstants.keyConnectionCheck,
     // And whether it lets go of a live connection while it's left.

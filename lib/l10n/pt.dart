@@ -2758,6 +2758,9 @@ const Map<String, String> kPt = {
       "O episódio mais recente pode ainda não estar no catálogo. Prime Reproduzir para perguntar às tuas fontes.",
   "The channel stopped. Still trying to reconnect...":
       "O canal parou. A tentar ligar de novo...",
+  "Fast video drawing": "Desenho de vídeo rápido",
+  "Turn on if the picture stutters or the graphics card is very busy while channels play. Draws the video with simpler scaling: lighter, and slightly less sharp. Applies from the next video. This device only.":
+      "Ative se a imagem engasgar ou a placa gráfica estiver muito ocupada durante os canais. Mostra o vídeo com um redimensionamento mais simples: mais leve e um pouco menos nítido. Aplica-se a partir do próximo vídeo. Só neste dispositivo.",
   "Software video": "Vídeo por software",
   "Turn on if channels or movies stay black while the sound or the stream plays. Draws the video without the graphics card path. Uses more CPU on 4K. Applies from the next video.":
       "Ativa se os canais ou filmes ficarem pretos enquanto o som ou a stream é reproduzido. Desenha o vídeo sem passar pela placa gráfica. Usa mais CPU em 4K. Aplica-se a partir do próximo vídeo.",

@@ -2648,6 +2648,9 @@ const Map<String, String> kDe = {
       "Die neueste Folge ist vielleicht noch nicht im Katalog. Drücke Abspielen, um deine Quellen zu fragen.",
   "The channel stopped. Still trying to reconnect...":
       "Der Sender ist stehen geblieben. Verbindung wird weiter versucht…",
+  "Fast video drawing": "Schnelle Videoausgabe",
+  "Turn on if the picture stutters or the graphics card is very busy while channels play. Draws the video with simpler scaling: lighter, and slightly less sharp. Applies from the next video. This device only.":
+      "Einschalten, wenn das Bild ruckelt oder die Grafikkarte bei Sendern stark ausgelastet ist. Zeigt das Video mit einfacherer Skalierung: weniger Last, etwas weniger scharf. Gilt ab dem nächsten Video. Nur dieses Gerät.",
   "Software video": "Software-Video",
   "Turn on if channels or movies stay black while the sound or the stream plays. Draws the video without the graphics card path. Uses more CPU on 4K. Applies from the next video.":
       "Einschalten, wenn Sender oder Filme schwarz bleiben, während Ton oder Stream laufen. Zeigt das Video ohne die Grafikkarte. Braucht bei 4K mehr CPU. Gilt ab dem nächsten Video.",

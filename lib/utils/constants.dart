@@ -1226,6 +1226,9 @@ class AppConstants {
   static const String keyDesktopVolume = 'vesper_desktop_volume';
   static const String keyDesktopMuted = 'vesper_desktop_muted';
 
+  /// Settings > Playback > Fast video drawing (Windows, this device only).
+  static const String keyDesktopFastVideo = 'vesper_desktop_fast_video';
+
   /// Fullscreen player: zoom the picture to fill the screen (crops the
   /// edges) instead of fitting it with black bars — the player's ⛶ button.
   /// This device only (a phone and a TV want different things).

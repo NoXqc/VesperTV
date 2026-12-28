@@ -2624,6 +2624,9 @@ const Map<String, String> kPl = {
       "Najnowszego odcinka może jeszcze nie być w katalogu. Naciśnij Odtwórz, aby zapytać swoje źródła.",
   "The channel stopped. Still trying to reconnect...":
       "Kanał się zatrzymał. Nadal próbuję połączyć ponownie...",
+  "Fast video drawing": "Szybkie rysowanie wideo",
+  "Turn on if the picture stutters or the graphics card is very busy while channels play. Draws the video with simpler scaling: lighter, and slightly less sharp. Applies from the next video. This device only.":
+      "Włącz, jeśli obraz się zacina lub karta graficzna jest mocno obciążona podczas oglądania kanałów. Wyświetla wideo z prostszym skalowaniem: lżej, ale nieco mniej ostro. Działa od następnego wideo. Tylko to urządzenie.",
   "Software video": "Wideo programowe",
   "Turn on if channels or movies stay black while the sound or the stream plays. Draws the video without the graphics card path. Uses more CPU on 4K. Applies from the next video.":
       "Włącz, jeśli kanały lub filmy pozostają czarne, a dźwięk lub strumień gra. Rysuje wideo bez użycia ścieżki karty graficznej. Zużywa więcej procesora w 4K. Działa od następnego wideo.",

@@ -1652,6 +1652,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // Windows live recovery: a channel's other copies (Settings'
       // automatic failover, same as Android's PlaybackService).
       desktopSoftwareVideo = _storage.getDesktopSoftwareVideo();
+      desktopFastVideo = _storage.getDesktopFastVideo();
       // iPhone / iPad / Apple TV on 18+: AetherEngine for full screen
       // (Settings > Playback > Video player, dev-notes/aether-engine.md).
       if (isAppleTv || isIosTarget) {

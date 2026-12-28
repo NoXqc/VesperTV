@@ -2757,6 +2757,9 @@ const Map<String, String> kIt = {
       "L'episodio più recente potrebbe non essere ancora nel catalogo. Premi Riproduci per chiedere alle tue fonti.",
   "The channel stopped. Still trying to reconnect...":
       "Il canale si è fermato. Riprovo a riconnettermi…",
+  "Fast video drawing": "Disegno video veloce",
+  "Turn on if the picture stutters or the graphics card is very busy while channels play. Draws the video with simpler scaling: lighter, and slightly less sharp. Applies from the next video. This device only.":
+      "Attiva se l'immagine va a scatti o la scheda grafica è molto occupata durante i canali. Mostra il video con un ridimensionamento più semplice: più leggero, un po' meno nitido. Vale dal prossimo video. Solo questo dispositivo.",
   "Software video": "Video software",
   "Turn on if channels or movies stay black while the sound or the stream plays. Draws the video without the graphics card path. Uses more CPU on 4K. Applies from the next video.":
       "Attiva se canali o film restano neri mentre l'audio o lo stream va. Mostra il video senza passare dalla scheda grafica. Usa più CPU in 4K. Vale dal prossimo video.",

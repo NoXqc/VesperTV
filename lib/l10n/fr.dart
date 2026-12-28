@@ -2763,6 +2763,9 @@ const Map<String, String> kFr = {
       "Le dernier épisode n'est peut-être pas encore au catalogue. Appuyez sur Lecture pour interroger vos sources.",
   "The channel stopped. Still trying to reconnect...":
       "La chaîne s'est arrêtée. Nouvelle tentative de connexion…",
+  "Fast video drawing": "Affichage vidéo rapide",
+  "Turn on if the picture stutters or the graphics card is very busy while channels play. Draws the video with simpler scaling: lighter, and slightly less sharp. Applies from the next video. This device only.":
+      "Activez si l'image saccade ou si la carte graphique est très sollicitée pendant la lecture des chaînes. Affiche la vidéo avec une mise à l'échelle plus simple : plus léger, un peu moins net. S'applique dès la prochaine vidéo. Cet appareil seulement.",
   "Software video": "Vidéo logicielle",
   "Turn on if channels or movies stay black while the sound or the stream plays. Draws the video without the graphics card path. Uses more CPU on 4K. Applies from the next video.":
       "Activez si les chaînes ou les films restent noirs alors que le son ou le flux joue. Affiche la vidéo sans passer par la carte graphique. Utilise plus le processeur en 4K. S'applique à la prochaine vidéo.",
