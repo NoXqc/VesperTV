@@ -1049,6 +1049,10 @@ const Map<String, String> kPl = {
   "Check Again": "Sprawdź ponownie",
   "Version {version} is available": "Dostępna jest wersja {version}",
   "Open Download Page": "Otwórz stronę pobierania",
+  "Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.":
+      "Otwiera się w przeglądarce: zamknij VesperTV, potem otwórz pobrany plik w menedżerze oprogramowania i zainstaluj go. Twoja konfiguracja zostaje.",
+  "Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.":
+      "Otwiera się w przeglądarce: rozpakuj pobrany plik i uruchom vespertv w środku, zamiast starego folderu.",
   "Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.":
       "Otwiera się w przeglądarce — rozpakuj pobrany plik i uruchom VesperTV.exe, aby zaktualizować, zastępując stary folder.",
   "Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.":

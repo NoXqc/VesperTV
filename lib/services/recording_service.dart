@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'desktop_recorder.dart';
+import 'disk_space.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -39,7 +40,7 @@ class RecordingService extends ChangeNotifier {
       Future<Directory> Function()? supportDirectory,
       DateTime Function()? now})
       : _platformSupported = platformSupported,
-        _desktop = platformSupported == null && Platform.isWindows,
+        _desktop = platformSupported == null && DesktopRecorder.supported,
         _supportDirectory = supportDirectory ?? getApplicationSupportDirectory,
         _now = now ?? DateTime.now;
   static RecordingService get instance => debugInstance ?? _instance;
@@ -66,7 +67,8 @@ class RecordingService extends ChangeNotifier {
   /// Recording works here (the programme Record button): Android.
   bool get available => _platformSupported ?? supported;
 
-  /// The service runs: downloads too (Windows has those, not recording).
+  /// The service runs: downloads too (Windows and Linux have those, not
+  /// recording).
   bool get _running => _platformSupported ?? downloadsSupported;
 
   /// Apple TV / iPhone: only the network folder, through [NetworkShare].
@@ -82,10 +84,12 @@ class RecordingService extends ChangeNotifier {
   /// Recording (sports games, channels, programmes): Android only.
   static bool get supported => Platform.isAndroid;
 
-  /// Downloads and the network folder: Android, and Windows through
-  /// [DesktopRecorder] (owner, 2026-11-10: Windows up to par).
+  /// Downloads and the network folder: Android, and Windows and Linux
+  /// through [DesktopRecorder] (owner, 2026-11-10: Windows up to par;
+  /// 2026-12-29: Linux too).
   static bool get downloadsSupported =>
-      debugDownloadsSupported ?? (Platform.isAndroid || Platform.isWindows);
+      debugDownloadsSupported ??
+      (Platform.isAndroid || DesktopRecorder.supported);
 
   /// Apple TV, iPhone and iPad (`Platform.isIOS` is true on all three):
   /// the network folder is read from here ([NetworkShare]) to browse and
@@ -100,7 +104,7 @@ class RecordingService extends ChangeNotifier {
   @visibleForTesting
   static bool? debugNetworkBrowseOnly;
 
-  /// Neither recording nor downloads here (Apple TV, iPhone, Mac, Linux):
+  /// Neither recording nor downloads here (Apple TV, iPhone, Mac):
   /// the Recordings page lists only what a Tuliprox server records for the
   /// playlists ("Record on the server" in the hold menu), and is offered
   /// only while a server says its DVR is on (`Tuliprox.serverDvr`).
@@ -112,7 +116,7 @@ class RecordingService extends ChangeNotifier {
   static bool? debugDownloadsSupported;
 
   /// The recorder: Android's native side, or [DesktopRecorder] on
-  /// Windows (same methods and replies, downloads only).
+  /// Windows and Linux (same methods and replies, downloads only).
   Future<T?> _invoke<T>(String method, [Object? args]) async {
     if (_desktop) {
       return await DesktopRecorder.instance.invoke(method, _args(args)) as T?;
@@ -466,8 +470,8 @@ class RecordingService extends ChangeNotifier {
       debugPrint('RecordingService: storage failed: $e');
     }
     if (vols.isNotEmpty) _devicePath = vols.first.path;
-    // Windows: a folder the viewer picked (Choose a folder…) is a place of
-    // its own, as long as it's still there (an unplugged drive = the
+    // A computer: a folder the viewer picked (Choose a folder…) is a place
+    // of its own, as long as it's still there (an unplugged drive = the
     // default folder, as a USB drive does on Android).
     final chosen = settings.folder;
     if (_desktop &&
@@ -476,7 +480,7 @@ class RecordingService extends ChangeNotifier {
         !isNetworkPath(chosen) &&
         !vols.any((v) => samePlace(v.path, chosen)) &&
         Directory(chosen).existsSync()) {
-      final (free, total) = DesktopRecorder.diskSpace(chosen);
+      final (free, total) = diskSpaceOf(chosen);
       vols.add(RecordingVolume(
           path: chosen,
           free: free,
@@ -500,10 +504,12 @@ class RecordingService extends ChangeNotifier {
   static bool isNetworkPath(String path) =>
       path.startsWith('smb://') || path.startsWith(r'\\');
 
-  /// Two spellings of one folder on Windows (case, a trailing slash, / or \).
-  static bool samePlace(String a, String b) {
-    String norm(String p) =>
-        p.replaceAll('/', r'\').replaceAll(RegExp(r'\\+$'), '').toLowerCase();
+  /// Two spellings of one folder: a trailing slash, and on Windows case and
+  /// / or \ (Linux has `Films` and `films` side by side).
+  static bool samePlace(String a, String b, {bool? windows}) {
+    String norm(String p) => windows ?? Platform.isWindows
+        ? p.replaceAll('/', r'\').replaceAll(RegExp(r'\\+$'), '').toLowerCase()
+        : p.replaceAll(RegExp(r'/+$'), '');
     return norm(a) == norm(b);
   }
 
@@ -586,7 +592,7 @@ class RecordingService extends ChangeNotifier {
   /// in app storage for one in the network folder (Dart can't read a
   /// network share).
   String statusPathOf(RecordingEntry r) {
-    // Windows keeps them in app storage too: downloads land in the
+    // A computer keeps them in app storage too: downloads land in the
     // user's own Videos folder.
     if (!r.onNetwork && !_desktop) return '${r.path}.status';
     final dir = _file?.parent.path ?? '';

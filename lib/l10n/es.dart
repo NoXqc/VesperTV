@@ -1088,6 +1088,10 @@ const Map<String, String> kEs = {
   'Check Again': "Volver a comprobar",
   'Version {version} is available': "La versión {version} está disponible",
   'Open Download Page': "Abrir página de descarga",
+  'Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.':
+      'Se abre en tu navegador: cierra VesperTV, abre el archivo descargado con tu centro de software e instálalo. Tu configuración se conserva.',
+  'Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.':
+      'Se abre en tu navegador: descomprime la descarga y ejecuta vespertv dentro de ella, en lugar de la carpeta antigua.',
   'Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.':
       "Se abre en tu navegador: descomprime la descarga y ejecuta VesperTV.exe para actualizar, reemplazando la carpeta anterior.",
   "Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.":

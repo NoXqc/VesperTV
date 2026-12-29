@@ -1070,6 +1070,10 @@ const Map<String, String> kEl = {
   "Check Again": "Έλεγχος ξανά",
   "Version {version} is available": "Η έκδοση {version} είναι διαθέσιμη",
   "Open Download Page": "Άνοιγμα σελίδας λήψης",
+  "Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.":
+      "Ανοίγει στον περιηγητή σας: κλείστε το VesperTV, μετά ανοίξτε το ληφθέν αρχείο με την εφαρμογή λογισμικού σας και εγκαταστήστε το. Οι ρυθμίσεις σας μένουν.",
+  "Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.":
+      "Ανοίγει στον περιηγητή σας: αποσυμπιέστε τη λήψη και εκτελέστε το vespertv μέσα της, στη θέση του παλιού φακέλου.",
   "Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.":
       "Ανοίγει στον browser — αποσυμπιέστε τη λήψη και εκτελέστε το VesperTV.exe για ενημέρωση, αντικαθιστώντας τον παλιό φάκελο.",
   "Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.":

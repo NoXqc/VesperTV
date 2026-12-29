@@ -13,6 +13,10 @@ import 'package:flutter/foundation.dart'
 bool get isDesktop =>
     Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
+/// Linux, installed as a Flatpak: only the folders its manifest names
+/// (linux/flatpak) and the ones the viewer picks are really there.
+final bool inFlatpak = Platform.isLinux && File('/.flatpak-info').existsSync();
+
 /// [isDesktop] for presentation and layout decisions that follow Flutter's
 /// target platform instead of dart:io, so widget tests can exercise either
 /// layout on any host. Same answer as [isDesktop] on a real device.

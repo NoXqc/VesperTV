@@ -4,8 +4,8 @@
 # Built on Ubuntu 24.04, so it needs a distro at least that new (glibc 2.39)
 # plus the system libmpv (Ubuntu/Mint: sudo apt install libmpv2). With
 # "release_tag" it is also attached to that release as VesperTV-linux-x64.tar.gz
-# (release step in dev-notes/release.md; since 1.0.72). AppUpdateService
-# offers nothing on Linux.
+# (release step in dev-notes/release.md; since 1.0.72): AppUpdateService
+# offers it to a tarball install from there (the .flatpak to a Flatpak).
 name: Linux build
 
 on:
@@ -13,6 +13,10 @@ on:
     inputs:
       release_tag:
         description: Attach the .tar.gz to this release (its tag must be the commit built); empty = artifact only
+        type: string
+        default: ''
+      build_name:
+        description: Version name of a test build, e.g. 1.0.81-dev.1540 (the number stays pubspec's); empty = pubspec's
         type: string
         default: ''
   push:
@@ -40,14 +44,21 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
       - name: Build Linux (release)
-        run: flutter build linux --release 2>&1 | tee build-linux.log; exit ${PIPESTATUS[0]}
+        # A test build must say so in its version: plain "1.0.80" would be
+        # offered 1.0.79 and never Sunday's 1.0.80 (AppUpdateService.shouldOffer).
+        env:
+          BUILD_NAME: ${{ inputs.build_name }}
+        run: flutter build linux --release ${BUILD_NAME:+--build-name="$BUILD_NAME"} 2>&1 | tee build-linux.log; exit ${PIPESTATUS[0]}
         shell: bash
       - name: Package
         # The binary needs its lib/ and data/ folders beside it: ship the
         # whole bundle (like the Windows zip).
+        env:
+          BUILD_NAME: ${{ inputs.build_name }}
         run: |
           version="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
-          name="VesperTV-${version/+/-}-linux-x64"
+          name="VesperTV-${BUILD_NAME:-${version/+/-}}-linux-x64"
+          cat build/linux/x64/release/bundle/data/flutter_assets/version.json; echo
           cp -R build/linux/x64/release/bundle "$name"
           tar -czf "$name.tar.gz" "$name"
           ls -l "$name.tar.gz"

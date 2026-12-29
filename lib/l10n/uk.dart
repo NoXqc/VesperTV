@@ -1045,6 +1045,10 @@ const Map<String, String> kUk = {
   "Check Again": "Перевірити ще раз",
   "Version {version} is available": "Доступна версія {version}",
   "Open Download Page": "Відкрити сторінку завантаження",
+  "Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.":
+      "Відкриється у браузері: закрийте VesperTV, потім відкрийте завантажений файл у своєму центрі програм і встановіть його. Ваші налаштування залишаться.",
+  "Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.":
+      "Відкриється у браузері: розпакуйте завантаження і запустіть vespertv усередині замість старої теки.",
   "Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.":
       "Відкривається в браузері — розпакуйте завантаження й запустіть VesperTV.exe, щоб оновити, замінивши стару папку.",
   "Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.":

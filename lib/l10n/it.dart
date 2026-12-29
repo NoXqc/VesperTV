@@ -1089,6 +1089,10 @@ const Map<String, String> kIt = {
   'Check Again': "Ricontrolla",
   'Version {version} is available': "È disponibile la versione {version}",
   'Open Download Page': "Apri pagina di download",
+  'Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.':
+      'Si apre nel browser: chiudi VesperTV, poi apri il file scaricato con il tuo gestore di software e installalo. La tua configurazione resta.',
+  'Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.':
+      'Si apre nel browser: estrai il download e avvia vespertv al suo interno, al posto della vecchia cartella.',
   'Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.':
       "Si apre nel browser: estrai il file scaricato e avvia VesperTV.exe per aggiornare, sostituendo la cartella precedente.",
   "Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.":

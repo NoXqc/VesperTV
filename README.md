@@ -39,7 +39,8 @@ Grab the latest release from the [Releases](../../releases) page or
     (`sudo apt install libmpv2`); extract, then run `./vespertv`. On a Steam Deck it runs inside an
     Ubuntu 24.04 [distrobox](https://distrobox.it/).
 
-  Linux (beta) comes as is: you're welcome to use it, but we can't offer support for it. No automatic updates.
+  Linux (beta) comes as is: you're welcome to use it, but we can't offer support for it. No automatic
+  updates: VesperTV tells you when a new one is out and opens its download.
 - **macOS (beta, unsigned)**: [`VesperTV-macos.dmg`](https://github.com/NoXqc/VesperTV/releases/latest/download/VesperTV-macos.dmg)
   on every weekly release: open it and drag VesperTV into Applications. It is not signed
   or notarized: after the first blocked launch, open System Settings > Privacy &

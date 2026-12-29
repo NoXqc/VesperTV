@@ -1092,6 +1092,10 @@ const Map<String, String> kFr = {
   'Check Again': "Revérifier",
   'Version {version} is available': "La version {version} est disponible",
   'Open Download Page': "Ouvrir la page de téléchargement",
+  'Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.':
+      'Ouvre votre navigateur : fermez VesperTV, puis ouvrez le fichier téléchargé avec votre logithèque et installez-le. Votre configuration reste.',
+  'Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.':
+      'Ouvre votre navigateur : décompressez le téléchargement et lancez vespertv à l\'intérieur, à la place de l\'ancien dossier.',
   'Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.':
       "S'ouvre dans votre navigateur — décompressez le fichier et lancez VesperTV.exe pour mettre à jour, en remplaçant l'ancien dossier.",
   "Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.":

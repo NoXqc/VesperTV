@@ -1,34 +1,46 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 
+import '../utils/desktop_platform.dart' show inFlatpak;
 import 'catchup_copy.dart';
 import 'desktop_stream_setup.dart' show kDesktopStreamUserAgent;
+import 'disk_space.dart';
+import 'network_share.dart';
+import 'save_file.dart';
 import 'tuliprox_session_id.dart';
 
-/// Windows' side of [RecordingService]'s recorder calls: downloads and past
-/// programmes saved from catch-up ([_CatchupJob]); recording what's live
-/// stays Android (owner, 2026-11-10: Windows up to par with Android;
-/// 2026-11-05: recording Android only). Same method names, replies and `.status`
+/// Windows' and Linux' side of [RecordingService]'s recorder calls: downloads
+/// and past programmes saved from catch-up ([_CatchupJob]); recording what's
+/// live stays Android (owner, 2026-11-10: Windows up to par with Android;
+/// 2026-11-05: recording Android only; 2026-12-29: Linux up to par with
+/// Windows). Same method names, replies and `.status`
 /// files as Android's RecorderService / Downloader.kt / NetworkFolder.kt,
 /// so RecordingService, the Recordings tab and the download sheet stay
 /// shared. Runs while VesperTV runs (minimized counts): a download due
 /// while the app is closed starts at the next launch.
 ///
-/// The network folder is the Windows share itself: `smb://host/share/…`
-/// paths become `\\host\share\…`, which Windows opens with the signed-in
-/// account, or with the folder's user / password through `net use`.
+/// The network folder on Windows is the Windows share itself:
+/// `smb://host/share/…` paths become `\\host\share\…`, which Windows opens
+/// with the signed-in account, or with the folder's user / password through
+/// `net use`. Linux opens no such paths: [_share] speaks SMB itself.
 class DesktopRecorder {
-  DesktopRecorder({String? videosDir}) : _videosDirOverride = videosDir;
+  DesktopRecorder({String? videosDir, @visibleForTesting NetworkShare? share})
+      : _videosDirOverride = videosDir,
+        _share = share ?? (Platform.isWindows ? null : NetworkShare.instance);
 
   static final instance = DesktopRecorder();
 
+  /// Computers that download: Windows and Linux.
+  static bool get supported => Platform.isWindows || Platform.isLinux;
+
   final String? _videosDirOverride;
+
+  /// The network folder over SMB (Linux); null = Windows' own share paths.
+  final NetworkShare? _share;
   final Map<String, _Job> _jobs = {};
   Timer? _wake;
   Map<String, dynamic>? _network;
@@ -61,10 +73,12 @@ class DesktopRecorder {
             ? Map<String, dynamic>.from(jsonDecode(config) as Map)
             : null;
         _connected = null;
+        await _share?.invoke(method, args);
         return null;
       case 'testNetworkFolder':
-        return _test(Map<String, dynamic>.from(
-            jsonDecode(args['config'] as String) as Map));
+        final config = Map<String, dynamic>.from(
+            jsonDecode(args['config'] as String) as Map);
+        return _share?.test(config, save: true) ?? _test(config);
       case 'schedule':
         _schedule(args['items'] as String? ?? '[]');
         return true;
@@ -79,9 +93,12 @@ class DesktopRecorder {
       case 'deleteFile':
         return _delete(args['path'] as String? ?? '');
       case 'playUrl':
-        return localPath(args['path'] as String? ?? '');
+        final path = args['path'] as String? ?? '';
+        return isNetwork(path)
+            ? _share?.playUrl(path) ?? localPath(path)
+            : path;
       case 'networkList':
-        return _list();
+        return _share?.list(save: true) ?? _list();
       case 'networkWriteText':
         return _writeText(
             args['path'] as String? ?? '', args['text'] as String? ?? '');
@@ -109,45 +126,56 @@ class DesktopRecorder {
 
   String get videosDir =>
       _videosDirOverride ??
-      '${Platform.environment['USERPROFILE'] ?? Directory.systemTemp.path}'
-          '\\Videos\\VesperTV';
+      (Platform.isWindows
+          ? '${Platform.environment['USERPROFILE'] ?? Directory.systemTemp.path}'
+              '\\Videos\\VesperTV'
+          : _linuxVideosDir());
+
+  static String _linuxVideosDir() {
+    final env = Platform.environment;
+    final home = env['HOME'] ?? Directory.systemTemp.path;
+    final config = env['XDG_CONFIG_HOME'];
+    String? dirs;
+    try {
+      dirs = File('${config == null || config.isEmpty ? '$home/.config' : config}'
+              '/user-dirs.dirs')
+          .readAsStringSync();
+    } catch (_) {}
+    return linuxVideosDir(
+        home: home,
+        userDirs: dirs,
+        flatpakData: inFlatpak ? env['XDG_DATA_HOME'] : null);
+  }
+
+  /// VesperTV's folder in the desktop's Videos folder (`~/Vidéos` on a French
+  /// one): [userDirs] is the text of `user-dirs.dirs`, `~/Videos` without a
+  /// line for it. In a Flatpak that file only names the folders the app may
+  /// use; without Videos in it, `~/Videos` would be a folder in memory, gone
+  /// when the app closes: the app's own data folder ([flatpakData]) then.
+  @visibleForTesting
+  static String linuxVideosDir(
+      {required String home, String? userDirs, String? flatpakData}) {
+    final line = RegExp(r'^\s*XDG_VIDEOS_DIR="((?:[^"\\]|\\.)*)"', multiLine: true)
+        .firstMatch(userDirs ?? '')
+        ?.group(1);
+    final dir = (line ?? '')
+        .replaceAllMapped(RegExp(r'\\(.)'), (m) => m[1]!)
+        .replaceFirst(RegExp(r'^\$HOME(?=/|$)'), home)
+        .replaceFirst(RegExp(r'/+$'), '');
+    // The home folder itself = the desktop has no Videos folder.
+    if (dir.isNotEmpty && dir != home) return '$dir/VesperTV';
+    return flatpakData != null
+        ? '$flatpakData/Videos'
+        : '$home/Videos/VesperTV';
+  }
 
   Future<Map<String, Object?>> _storage() async {
     final dir = Directory(videosDir);
     try {
       await dir.create(recursive: true);
     } catch (_) {}
-    final (free, total) = diskSpace(dir.path);
+    final (free, total) = diskSpaceOf(dir.path);
     return {'path': dir.path, 'free': free, 'total': total, 'removable': false};
-  }
-
-  /// Free and total bytes of the disk holding [path] (a UNC share too);
-  /// (-1, -1) when unknown.
-  static (int, int) diskSpace(String path) {
-    if (!Platform.isWindows) return (-1, -1);
-    try {
-      final fn = DynamicLibrary.open('kernel32.dll').lookupFunction<
-          Int32 Function(
-              Pointer<Utf16>, Pointer<Uint64>, Pointer<Uint64>, Pointer<Uint64>),
-          int Function(Pointer<Utf16>, Pointer<Uint64>, Pointer<Uint64>,
-              Pointer<Uint64>)>('GetDiskFreeSpaceExW');
-      final dir = path.endsWith('\\') ? path : '$path\\';
-      final p = dir.toNativeUtf16(allocator: calloc);
-      final free = calloc<Uint64>(), total = calloc<Uint64>();
-      final all = calloc<Uint64>();
-      try {
-        return fn(p, free, total, all) == 0
-            ? (-1, -1)
-            : (free.value, total.value);
-      } finally {
-        calloc.free(p);
-        calloc.free(free);
-        calloc.free(total);
-        calloc.free(all);
-      }
-    } catch (_) {
-      return (-1, -1);
-    }
   }
 
   // ------------------------------------------------------ network folder
@@ -208,7 +236,7 @@ class DesktopRecorder {
   static String describe(Object e) {
     if (e is TimeoutException) return "The computer didn't answer";
     if (e is FileSystemException) {
-      return describeCode(e.osError?.errorCode) ??
+      return (Platform.isWindows ? describeCode(e.osError?.errorCode) : null) ??
           (e.osError?.message.trim().isNotEmpty == true
               ? e.osError!.message.trim()
               : e.message);
@@ -225,7 +253,7 @@ class DesktopRecorder {
       final probe = File('${dir.path}\\.vespertv-test');
       await probe.writeAsString('ok', flush: true);
       await probe.delete();
-      final (free, total) = diskSpace('\\\\${c['host']}\\${c['share']}');
+      final (free, total) = diskSpaceOf('\\\\${c['host']}\\${c['share']}');
       return {
         'ok': true,
         if (free >= 0) 'free': free,
@@ -239,12 +267,21 @@ class DesktopRecorder {
 
   Future<void> _connectSaved() async {
     final c = _network;
-    if (c != null) await _connect(c);
+    if (c != null && _share == null) await _connect(c);
   }
+
+  /// [path]'s file: on this computer, on a Windows share, or over SMB.
+  SaveFile fileAt(String path) => switch (_share) {
+        final share? when isNetwork(path) => ShareSaveFile(share, path),
+        _ => LocalSaveFile(localPath(path)),
+      };
 
   Future<bool> _delete(String path) async {
     try {
-      if (isNetwork(path)) await _connectSaved();
+      if (isNetwork(path)) {
+        if (_share case final share?) return await share.delete(path);
+        await _connectSaved();
+      }
       final f = File(localPath(path));
       if (await f.exists()) await f.delete();
       return true;
@@ -255,7 +292,13 @@ class DesktopRecorder {
 
   Future<bool> _writeText(String path, String text) async {
     try {
-      if (isNetwork(path)) await _connectSaved();
+      if (isNetwork(path)) {
+        if (_share case final share?) {
+          await share.writeText(path, text);
+          return true;
+        }
+        await _connectSaved();
+      }
       final f = File(localPath(path));
       await f.parent.create(recursive: true);
       await f.writeAsString(text, flush: true);
@@ -359,7 +402,7 @@ class DesktopRecorder {
   }
 
   /// Why [j] must wait, or null: the app plays from its account's last
-  /// connection (DownloadPolicy.blocked; Windows has no recordings). On one
+  /// connection (DownloadPolicy.blocked; computers have no recordings). On one
   /// account a replay goes before a movie: it leaves the archive one day.
   String? _blocked(_Job j) {
     if (j.account.isEmpty) return null;
@@ -591,7 +634,9 @@ class _Job {
           if (_stopReason != null) break;
           // The player took the connection back (yield): a pause.
           if (owner._blocked(this) != null) continue;
-          error = DesktopRecorder.isNetwork(path) || fromNetwork
+          error = DesktopRecorder.isNetwork(path) ||
+                  fromNetwork ||
+                  (e is FileSystemException && !Platform.isWindows)
               ? DesktopRecorder.describe(e)
               : e is HttpException
                   ? e.message
@@ -644,23 +689,40 @@ class _Job {
   /// More for the `.status` file.
   Map<String, Object?> _extra() => const {};
 
-  File get _target => File(DesktopRecorder.localPath(path));
+  late final SaveFile _target = owner.fileAt(path);
+
+  /// Free bytes where it goes, as last asked (-1 = unknown).
+  int _free = -1;
+
+  /// Writes to [out] in [body] and closes it; what went wrong in [body]
+  /// counts, not a close failing after it.
+  static Future<void> _into(SaveSink out, Future<void> Function() body) async {
+    try {
+      await body();
+    } catch (_) {
+      try {
+        await out.close();
+      } catch (_) {}
+      rethrow;
+    }
+    await out.close();
+  }
 
   void _checkSpace(int left) {
     if (maxBytes > 0 && maxBytes < total) {
       throw _Fatal('Bigger than the space left for recordings');
     }
-    final (free, _) = DesktopRecorder.diskSpace(_target.parent.path);
-    if (free >= 0 && free - left < minFreeBytes) {
+    if (_free >= 0 && _free - left < minFreeBytes) {
       throw _Fatal('Not enough storage space');
     }
   }
 
   Future<void> _transfer() async {
     final target = _target;
-    await target.parent.create(recursive: true);
-    bytes = await target.exists() ? await target.length() : 0;
+    await target.prepare();
+    bytes = await target.length() ?? 0;
     if (total > 0 && bytes >= total) return;
+    _free = await target.free();
     if (fromNetwork) return _copyFromNetwork(target);
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 20)
@@ -740,13 +802,9 @@ class _Job {
             'later or pick another stream.');
       }
       if (total > 0) _checkSpace(total - bytes);
-      final out = await target.open(
-          mode: append ? FileMode.writeOnlyAppend : FileMode.writeOnly);
-      try {
-        await _pumpBytes(res, out);
-      } finally {
-        await out.close();
-      }
+      final body = res;
+      final out = await target.write(append: append, buffered: true);
+      await _into(out, () => _pumpBytes(body, out));
       if (total > 0 && bytes < total) {
         throw const HttpException('connection closed early');
       }
@@ -757,27 +815,22 @@ class _Job {
   }
 
   /// A file from the network folder to this computer, from where it stopped.
-  Future<void> _copyFromNetwork(File target) async {
-    final src = File(DesktopRecorder.localPath(url));
-    if (!await src.exists()) {
+  Future<void> _copyFromNetwork(SaveFile target) async {
+    final src = owner.fileAt(url);
+    final size = await src.length();
+    if (size == null) {
       throw _Fatal('The file is no longer in the network folder');
     }
-    final size = await src.length();
     if (bytes > size) bytes = 0; // another file under the same name
     total = size;
     if (bytes >= total) return;
     _checkSpace(total - bytes);
-    final out = await target.open(
-        mode: bytes > 0 ? FileMode.writeOnlyAppend : FileMode.writeOnly);
-    try {
-      await _pumpBytes(src.openRead(bytes), out);
-    } finally {
-      await out.close();
-    }
+    final out = await target.write(append: bytes > 0, buffered: true);
+    await _into(out, () => _pumpBytes(src.read(bytes), out));
     if (bytes < total) throw const FileSystemException('copy cut short');
   }
 
-  Future<void> _pumpBytes(Stream<List<int>> input, RandomAccessFile out) async {
+  Future<void> _pumpBytes(Stream<List<int>> input, SaveSink out) async {
     var windowStart = DateTime.now().millisecondsSinceEpoch;
     var windowBytes = 0;
     var rate = owner._rateOf(this);
@@ -788,7 +841,7 @@ class _Job {
       try {
         if (_stopReason != null) throw StateError('stopped');
         if (owner._blocked(this) != null) throw _Pause();
-        await out.writeFrom(chunk);
+        await out.add(chunk);
         bytes += chunk.length;
         // Speed limit: sleep off whatever ran ahead of the rate.
         final r = owner._rateOf(this);
@@ -816,8 +869,9 @@ class _Job {
           if (maxBytes > 0 && bytes >= maxBytes) {
             throw _Fatal('Bigger than the space left for recordings');
           }
-          final (free, _) = DesktopRecorder.diskSpace(_target.parent.path);
-          if (free >= 0 && free < minFreeBytes) {
+          await out.flush();
+          _free = await _target.free();
+          if (_free >= 0 && _free < minFreeBytes) {
             throw _Fatal('Not enough storage space');
           }
           writeStatus();
@@ -936,8 +990,9 @@ class _CatchupJob extends _Job {
   @override
   Future<void> _transfer() async {
     final target = _target;
-    await target.parent.create(recursive: true);
-    final length = await target.exists() ? await target.length() : 0;
+    await target.prepare();
+    final length = await target.length() ?? 0;
+    _free = await target.free();
     // A file and how far it got belong together: without one of them, from
     // the start.
     if (length == 0) _progress.restart(link: _progress.link);
@@ -946,17 +1001,19 @@ class _CatchupJob extends _Job {
     _client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 20)
       ..idleTimeout = const Duration(seconds: 30);
-    final out = await target.open(
-        mode: carriesOn ? FileMode.writeOnlyAppend : FileMode.writeOnly);
     try {
-      await _copy.go(bytes, (data) async {
-        await out.writeFrom(data);
-        bytes += data.length;
-      });
+      // Nothing waits in memory: how far it got ([_progress]) and the file
+      // stay together.
+      final out = await target.write(append: carriesOn);
+      await _Job._into(
+          out,
+          () => _copy.go(bytes, (data) async {
+                await out.add(data);
+                bytes += data.length;
+              }));
     } on CopyRefused catch (e) {
       throw _Fatal(e.message);
     } finally {
-      await out.close();
       _client?.close(force: true);
       _client = null;
     }
@@ -1035,8 +1092,10 @@ class _CatchupJob extends _Job {
     if (maxBytes > 0 && bytes >= maxBytes) {
       throw _Fatal('Recording size cap reached');
     }
-    final (free, _) = DesktopRecorder.diskSpace(_target.parent.path);
-    if (free >= 0 && free < minFreeBytes) throw _Fatal('Storage almost full');
+    _free = await _target.free();
+    if (_free >= 0 && _free < minFreeBytes) {
+      throw _Fatal('Storage almost full');
+    }
     writeStatus();
   }
 }

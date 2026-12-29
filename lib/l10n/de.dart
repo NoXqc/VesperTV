@@ -1051,6 +1051,10 @@ const Map<String, String> kDe = {
   "Check Again": "Erneut prüfen",
   "Version {version} is available": "Version {version} ist verfügbar",
   "Open Download Page": "Download-Seite öffnen",
+  "Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.":
+      "Öffnet sich im Browser: VesperTV schließen, dann die heruntergeladene Datei mit deiner Software-App öffnen und installieren. Deine Einrichtung bleibt.",
+  "Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.":
+      "Öffnet sich im Browser: Download entpacken und darin vespertv starten, anstelle des alten Ordners.",
   "Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.":
       "Öffnet sich im Browser – entpacke den Download und starte VesperTV.exe, um zu aktualisieren, und ersetze den alten Ordner.",
   "Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.":

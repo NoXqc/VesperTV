@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
 import '../l10n/l10n.dart';
 import 'app_exit.dart';
 import 'desktop_window.dart';
+import 'linux_awake.dart';
 import 'music_server/music_server.dart';
 import 'storage_service.dart';
 
@@ -31,6 +32,10 @@ import 'storage_service.dart';
 /// The icon, the Run key and the sleep request are the Windows runner's
 /// (windows/runner/desktop_tray.cpp, channel `vespertv/desktop_tray`); a
 /// second VesperTV started meanwhile shows this one and ends (main.cpp).
+///
+/// Linux has no icon and no hidden start (GNOME shows no such icons), only
+/// what keeps the computer on ([LinuxAwake]): a connected remote, and the
+/// server while someone plays from it.
 class DesktopTray {
   DesktopTray._();
 
@@ -58,6 +63,7 @@ class DesktopTray {
   /// (its keys don't count as someone at the PC to Windows). Beside the
   /// server's own request; with or without the icon.
   static Future<void> holdScreen(bool on) async {
+    if (LinuxAwake.supported) return LinuxAwake.screen.hold(on);
     if (!supported) return;
     try {
       await _channel.invokeMethod<void>('keepScreenOn', on);
@@ -100,6 +106,14 @@ class DesktopTray {
     required MusicServer server,
     required Future<void> Function() stopVideo,
   }) {
+    if (LinuxAwake.supported) {
+      void heard() =>
+          unawaited(LinuxAwake.sleep.hold(server.on && server.listening));
+      server.addListener(heard);
+      _poll?.cancel();
+      _poll = Timer.periodic(const Duration(seconds: 20), (_) => heard());
+      return;
+    }
     if (!supported) return;
     _storage = storage;
     _server = server;

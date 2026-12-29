@@ -1091,6 +1091,10 @@ const Map<String, String> kPt = {
   'Check Again': "Verificar Novamente",
   'Version {version} is available': "A versão {version} está disponível",
   'Open Download Page': "Abrir Página de Transferência",
+  'Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.':
+      'Abre no navegador: feche o VesperTV, depois abra o ficheiro transferido com a sua aplicação de software e instale-o. A sua configuração mantém-se.',
+  'Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.':
+      'Abre no navegador: descompacte a transferência e execute o vespertv dentro dela, no lugar da pasta antiga.',
   'Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.':
       "Abre no navegador — descompacta a transferência e executa o VesperTV.exe para atualizar, substituindo a pasta antiga.",
   "Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.":

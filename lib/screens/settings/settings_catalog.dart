@@ -33,6 +33,7 @@ import '../../services/audio_delay.dart';
 import '../../services/backup_service.dart';
 import '../../services/content_updates.dart';
 import '../../services/desktop_mini_player.dart';
+import '../../services/desktop_recorder.dart' show DesktopRecorder;
 import '../../services/desktop_stream_setup.dart';
 import '../../services/desktop_timeshift.dart' show copyLimitGb;
 import '../../services/device_defaults.dart';
@@ -3489,9 +3490,9 @@ class SettingsCatalog {
                                     'free': _gb(v.free),
                                     'total': _gb(v.total)
                                   })),
-                  // Windows: any folder, another drive too (only the
+                  // A computer: any folder, another drive too (only the
                   // Videos folder was offered).
-                  if (!recording && Platform.isWindows)
+                  if (!recording && DesktopRecorder.supported)
                     SettingsOption(_chooseFolder, tr('Choose a folder…')),
                 ],
                 selected:
@@ -3543,11 +3544,21 @@ class SettingsCatalog {
           selected: '$current',
           onPick: (v) => _saveRecording(apply(int.parse(v))));
 
-  /// The Save downloads to choice that opens Windows' folder picker.
+  /// The Save downloads to choice that opens the desktop's folder picker.
   static const _chooseFolder = '\u0000choose';
 
-  /// A chosen folder's label: its last two parts (`D:\Movies`, `…\Films\VesperTV`).
+  /// A chosen folder's label: its last two parts (`D:\Movies`,
+  /// `…\Films\VesperTV`, `/mnt/Films`).
   static String _folderName(String path) {
+    if (path.startsWith('/')) {
+      // A folder picked from a Flatpak comes as /run/user/1000/doc/<id>/Films.
+      final shown =
+          path.replaceFirst(RegExp(r'^/run/user/\d+/doc/[^/]+/'), '');
+      final parts = shown.split('/').where((p) => p.isNotEmpty).toList();
+      return parts.length > 2
+          ? '…/${parts.sublist(parts.length - 2).join('/')}'
+          : shown;
+    }
     final parts =
         path.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty).toList();
     if (parts.length <= 2) return parts.join('\\');
@@ -3664,7 +3675,7 @@ class SettingsCatalog {
       );
 
   /// The Recordings tab (Android; Apple TV: the Tuliprox server's), else
-  /// Windows' Downloads.
+  /// a computer's Downloads (Windows, Linux).
   static bool get _recordingsTab =>
       RecordingService.supported || RecordingService.serverRecordingsOnly;
 
