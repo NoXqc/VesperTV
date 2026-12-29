@@ -1928,6 +1928,7 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
     final focused = _focused;
     // Focus style Quiet (FocusLook): tint + off-white outline.
     final quiet = FocusLook.of(context);
+    final ring = focused ? 2.0 : 1.2;
     return Focus(
       focusNode: widget.focusNode,
       onKeyEvent: _onKey,
@@ -1941,9 +1942,10 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
           child: Container(
             width: widget.round ? 38 : null,
             height: widget.round ? 38 : 34,
+            // The thicker ring takes its room from here, not from the bar.
             padding: widget.round
                 ? null
-                : const EdgeInsets.symmetric(horizontal: 14),
+                : EdgeInsets.symmetric(horizontal: 14 + 1.2 - ring),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: widget.round ? BoxShape.circle : BoxShape.rectangle,
@@ -1959,7 +1961,7 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
                       : widget.round
                           ? Colors.transparent
                           : Colors.white38,
-                  width: focused ? 2 : 1.2),
+                  width: ring),
             ),
             child: widget.child,
           ),
@@ -4505,7 +4507,7 @@ class _SkipButtonState extends State<SkipHoldButton> {
         onTapUp: (_) => _endHold(),
         onTapCancel: _endHold,
         child: Container(
-          padding: const EdgeInsets.all(8),
+          padding: _ringPadding(context, _focused),
           decoration: _ringDecoration(context, _focused),
           // `scheme.tertiary` — a dedicated icon/symbol-glyph accent,
           // separate from the border/gradient accent (`scheme.primary`)
@@ -4522,6 +4524,14 @@ class _SkipButtonState extends State<SkipHoldButton> {
     );
   }
 }
+
+/// The ring's room comes out of the button's padding: added to it, the whole
+/// bar grew 4 px with the remote on -10 / +10 (its biggest icons) and fell
+/// back beside them (Etherune's video, 2026-12-28).
+EdgeInsets _ringPadding(BuildContext context, bool focused) =>
+    FocusLook.inside(
+        _ringDecoration(context, focused), const EdgeInsets.all(8),
+        idle: 0);
 
 /// The bar's round-button focus look: accent ring, dark sheen and glow, on
 /// at once (no fade). [SkipHoldButton] and [RingIconButton] share it, so the
@@ -4622,7 +4632,7 @@ class _RingIconButtonState extends State<RingIconButton> {
             behavior: HitTestBehavior.opaque,
             onTap: widget.onPressed,
             child: Container(
-              padding: const EdgeInsets.all(8),
+              padding: _ringPadding(context, _focused),
               decoration: _ringDecoration(context, _focused),
               child: Icon(widget.icon,
                   color: _focused && rest == Colors.white

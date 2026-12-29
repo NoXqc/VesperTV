@@ -2,10 +2,7 @@ package com.nox.nox_iptv
 
 import android.app.Activity
 import android.app.PictureInPictureParams
-import android.app.UiModeManager
-import android.content.Context
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.util.Rational
@@ -19,13 +16,9 @@ class PhonePictureInPicture(private val activity: Activity) {
     private var aspect = Rational(16, 9)
     private val supported: Boolean
         get() {
-            val mode = activity.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-            val pm = activity.packageManager
             return Build.VERSION.SDK_INT >= 26 &&
-                pm.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
-                mode.currentModeType != Configuration.UI_MODE_TYPE_TELEVISION &&
-                !pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) &&
-                !pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+                activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
+                !TvDevice.isTv(activity)
         }
 
     fun connect(messenger: BinaryMessenger) {

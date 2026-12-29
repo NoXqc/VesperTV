@@ -74,6 +74,13 @@ class DesktopLiveRecovery {
 
   static final _byPlayer = Expando<DesktopLiveRecovery>();
 
+  /// Players that are gone ([disposePlayerAndWait]): an open still on its way
+  /// when the player closed calls [watch] afterwards. A second click right
+  /// after the first (guide preview -> full screen on a player of its own)
+  /// left a watchdog on the closed preview for the rest of the run, reading
+  /// a dead player every second (LOG-QYNHZV, 2026-12-28).
+  static final _closed = Expando<bool>();
+
   /// The recovery of [player] (created on first use).
   static DesktopLiveRecovery of(Player player) =>
       _byPlayer[player] ??= DesktopLiveRecovery._(player);
@@ -87,6 +94,7 @@ class DesktopLiveRecovery {
   /// guide preview's mpv before it opens the same channel.
   static Future<void> disposePlayerAndWait(Player? player) async {
     if (player == null) return;
+    _closed[player] = true;
     _byPlayer[player]?.dispose();
     _byPlayer[player] = null;
     DesktopAudio.forget(player);
@@ -247,6 +255,7 @@ class DesktopLiveRecovery {
   /// Call after opening [channel] (live) on [player]; null for a movie,
   /// an episode or nothing.
   void watch(Channel? channel) {
+    if (channel != null && (_closed[player] ?? false)) return;
     _retry?.cancel();
     _bufferingTimer?.cancel();
     _errorCheck?.cancel();

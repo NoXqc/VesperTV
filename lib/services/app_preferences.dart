@@ -31,6 +31,7 @@ import 'aether/player_engine.dart';
 import 'apple_tv_display.dart';
 import 'display_match.dart';
 import 'device_defaults.dart';
+import 'device_memory_service.dart';
 import 'perf_diagnostics.dart';
 import 'playback_service.dart';
 import 'storage_service.dart';
@@ -868,9 +869,10 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// phone or tablet: there the surface moved under each scrolled frame made
   /// the page jump back to the top (Sports Trak with a game in the small
   /// player, 2026-12-05). MainActivity decides the same way at launch; read
-  /// after [isTelevision] is set (main.dart).
-  bool get nativeVideoSurface =>
-      _storage.getNativeVideoSurface(onByDefault: isTelevision);
+  /// after [isTelevision] is set (main.dart). Layout > TV on a device that
+  /// says it's no TV leaves the picture as it was drawn before.
+  bool get nativeVideoSurface => _storage.getNativeVideoSurface(
+      onByDefault: isTelevision && !DeviceTypeService.byChoice);
 
   void setNativeVideoSurface(bool value) {
     _storage.setNativeVideoSurface(value);
@@ -1441,6 +1443,22 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     _storage.setPaletteId(newPalette.id);
     notifyListeners();
   }
+
+  /// Layout > [mode] turns this device into a TV box or back: Android says
+  /// it's no TV, and the viewer picks TV (or leaves it). Asked with a
+  /// restart: what makes a TV a TV is decided at launch.
+  bool layoutNeedsRestart(String mode) =>
+      DeviceTypeService.canChoose && (mode == 'tv') != _storage.getTvBox();
+
+  /// TV picked before it meant a TV box (until 1.0.79: larger text and the
+  /// TV player's look only): it stays that until TV is picked again. A
+  /// tablet's viewer keeps the touch controls through the update.
+  bool get layoutIsOldTv =>
+      layoutMode == 'tv' &&
+      DeviceTypeService.canChoose &&
+      !_storage.getTvBox();
+
+  Future<void> setTvBox(bool value) => _storage.setTvBox(value);
 
   void setLayoutMode(String mode) {
     layoutMode = mode;

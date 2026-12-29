@@ -86,16 +86,33 @@ class DeviceTypeService {
     // Apple TV has no Kotlin channel; it is always a TV.
     if (isAppleTv) return television = true;
     try {
-      return television =
-          await _channel.invokeMethod<bool>('isTelevision') ?? false;
+      television = await _channel.invokeMethod<bool>('isTelevision') ?? false;
     } catch (_) {
       return false;
     }
+    try {
+      final android = await _channel.invokeMethod<bool>('androidSaysTv');
+      if (android != null) {
+        canChoose = !android;
+        byChoice = television && !android;
+      }
+    } catch (_) {
+      // Not asked: as Android says.
+    }
+    return television;
   }
 
   /// The last [isTelevision] answer, for synchronous callers (asked at
   /// startup in main.dart before anything plays).
   static bool television = false;
+
+  /// [television] because the viewer picked Layout > TV: Android itself says
+  /// it's no TV (the A95X MAX, an Amlogic box with a tablet's Android 8.1,
+  /// 2026-12-28).
+  static bool byChoice = false;
+
+  /// Android says it's no TV, so Layout > TV decides (TvDevice.kt).
+  static bool canChoose = false;
 
   /// The name the user gave this device in Android's settings, null when
   /// there is none or it can't be read (before Android 7.1, errors).

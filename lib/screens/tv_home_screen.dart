@@ -38,6 +38,7 @@ import '../widgets/frost_bake.dart';
 import '../widgets/frost_glass.dart';
 import '../utils/oled_black.dart';
 import '../utils/vesper_sky.dart';
+import '../utils/window_focus.dart';
 import '../widgets/vesper_backdrop.dart';
 import '../utils/name_order.dart';
 import '../utils/refined_finish.dart';
@@ -696,6 +697,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   }
 
   bool _focusRecoveryScheduled = false;
+  late final _windowFocus = WindowFocusWatch(onBack: _scheduleFocusRecovery);
   int _browseFocusRequest = 0;
 
   void _scheduleFocusRecovery() {
@@ -712,6 +714,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           _focusNodeBuilt(primary)) {
         return;
       }
+      // The keyboard is in another window (Alt+Tab; a graphics overlay takes it
+      // for 3 ms when a video window starts). Flutter gives the focus back to
+      // where it was; the tabs must not take it in between.
+      if (_windowFocus.away) return;
       // A move asked for this frame ([_focusWhenBuilt]: after Move to More,
       // a tab moved...) is where the remote goes, not the fallback.
       final asked = _focusAsked;
@@ -6054,6 +6060,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // The remote's number keys on the Live TV tab (when the setting is on).
     ChannelNumberKeys.instance.register(this);
     FocusManager.instance.addListener(_scheduleFocusRecovery);
+    _windowFocus.start();
     HardwareKeyboard.instance.addHandler(_noteKey);
     WatchList.instance.changes.addListener(_watchListChanged);
     _family = _familyNow;
@@ -6235,6 +6242,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     appRouteObserver.unsubscribe(this);
     _releasePreviewHint?.call();
     FocusManager.instance.removeListener(_scheduleFocusRecovery);
+    _windowFocus.stop();
     for (final node in _tabFocusNodes.values) {
       node.dispose();
     }

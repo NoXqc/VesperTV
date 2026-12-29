@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/system_bars.dart';
 import '../utils/phone_layout.dart';
 import 'dart:math' as math;
 
@@ -2448,7 +2449,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       // the sensor/app defaults decide instead.
       await SystemChrome.setPreferredOrientations([]);
     }
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    await SystemChrome.setEnabledSystemUIMode(SystemBars.usual);
   }
 
   @override

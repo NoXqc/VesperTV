@@ -2307,6 +2307,12 @@ class StorageService {
   Future<void> setLayoutMode(String mode) =>
       _prefs.setString(AppConstants.keyLayoutMode, mode);
 
+  /// [AppConstants.keyTvBox]; applies at the next launch.
+  bool getTvBox() => _prefs.getBool(AppConstants.keyTvBox) ?? false;
+  Future<void> setTvBox(bool value) => value
+      ? _prefs.setBool(AppConstants.keyTvBox, true)
+      : _prefs.remove(AppConstants.keyTvBox);
+
   /// 'auto' or a language code ('en', 'fr', 'es', 'it', 'el'). main.dart reads the key directly before `runApp`
   /// (the splash text is already translated), this only writes it.
   Future<void> setLanguage(String value) =>
@@ -3864,6 +3870,7 @@ class StorageService {
     AppConstants.keyEpgRunsOut,
     AppConstants.keyGuideTimes,
     AppConstants.keyLayoutMode,
+    AppConstants.keyTvBox,
     AppConstants.keyWindowsWindowed,
     AppConstants.keyWindowsBounds,
     AppConstants.keyMusicServerBackground,
@@ -4064,6 +4071,8 @@ class StorageService {
     AppConstants.keyCloudTransfer,
     AppConstants.keyLastAutoBackup,
     AppConstants.keyContentUpdatesNextDue,
+    // A box's backup put on a phone must not make the phone a TV.
+    AppConstants.keyTvBox,
     // Not the Dispatcharr / Tuliprox sign-ins (owner, 2026-11-20: backups
     // already hold the playlists' passwords).
   };

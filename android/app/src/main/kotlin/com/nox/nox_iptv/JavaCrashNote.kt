@@ -61,6 +61,25 @@ internal object JavaCrashNote {
         emptyList()
     }
 
+    /**
+     * Android 10 and older has no list of exits to put the note under, so a crash there never
+     * reached the Send log (A95X MAX, Android 8.1, LOG-AE4QF6): the note alone, with its time.
+     */
+    fun lastLines(context: Context): List<String> = try {
+        val file = File(context.filesDir, FILE)
+        lastFrom(if (file.isFile) file.readText() else null) {
+            java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date(it))
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** [note] under a line of its own, its time through [stamp]; nothing without one. */
+    fun lastFrom(note: String?, stamp: (Long) -> String): List<String> {
+        val at = note?.lineSequence()?.first()?.trim()?.toLongOrNull() ?: return emptyList()
+        return listOf("${stamp(at)} crash (java), the last one") + linesFrom(note, at)
+    }
+
     /** [note] as written by [format]: its lines, indented, when it belongs to [exitMs]. */
     fun linesFrom(note: String?, exitMs: Long): List<String> {
         if (note.isNullOrBlank()) return listOf("  (no trace kept)")

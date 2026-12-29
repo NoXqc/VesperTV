@@ -541,7 +541,8 @@ class _SearchViewSwitchState extends State<SearchViewSwitch> {
           onTap: () => widget.onChanged(!widget.list),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
-            padding: const EdgeInsets.all(2),
+            // Less by what the ring takes: the switch keeps its size.
+            padding: EdgeInsets.all(_focused ? 1 : 2),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(16 * widget.scale),

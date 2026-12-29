@@ -1,3 +1,4 @@
+import 'utils/system_bars.dart';
 import 'utils/refined_finish.dart';
 import 'utils/phone_layout.dart';
 import 'dart:async';
@@ -1544,6 +1545,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // DeviceTypeService for why screen width couldn't answer this.
       _preferences.isTelevision = await DeviceTypeService.isTelevision();
       if (_preferences.isTelevision) SiloApi.formFactor = 'tv';
+      unawaited(SystemBars.atLaunch());
       // A TV has no touch screen, so the focus highlight always shows.
       // Flutter's automatic mode hides it until it sees a "keyboard" event,
       // and a TV's own remote forwarded over HDMI-CEC (owner's Sony on the

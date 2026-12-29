@@ -91,6 +91,22 @@ void main() {
     expect(recovery.status.value, isNull);
     await finish(recovery, player);
   });
+
+  // LOG-QYNHZV (Windows, native video layer): a double click in the guide.
+  // Full screen has its own player, so the preview's closed while its open
+  // was still on its way; that open then started a watchdog nothing stopped.
+  testWidgets('closed while opening: its open starts no watch any more',
+      (tester) async {
+    final player = _FakePlayer(buffering: true);
+    DesktopLiveRecovery.of(player);
+    await DesktopLiveRecovery.disposePlayerAndWait(player);
+    final late = DesktopLiveRecovery.of(player);
+    late.watch(channel);
+    await tester.pump(const Duration(seconds: 30));
+    expect(late.status.value, isNull);
+    // Nothing left running: the test fails on a pending timer.
+    await player.close();
+  });
 }
 
 /// A player with the streams and state the recovery reads (a real one

@@ -57,6 +57,7 @@ import '../widgets/tv_dialog_option.dart';
 import '../widgets/hub_row_label.dart';
 import '../utils/hub_title_order.dart';
 import '../utils/refined_finish.dart';
+import '../utils/focus_look.dart';
 
 /// The Archive tab: classic, public-domain films and series from the
 /// user's own sources (Settings > Archive sources, any server speaking the
@@ -4184,9 +4185,14 @@ class _BarButtonState extends State<_BarButton> {
       borderRadius: BorderRadius.circular(28),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
+        // The thicker ring takes its room from here: a focused button that
+        // grew moved the ones beside it.
         padding: EdgeInsets.symmetric(
-            horizontal: widget.label == null ? 10 : (widget.dense ? 12 : 18),
-            vertical: widget.dense ? 8 : 9),
+            horizontal: (widget.label == null
+                    ? 10.0
+                    : (widget.dense ? 12.0 : 18.0)) -
+                (_focused ? 1 : 0),
+            vertical: (widget.dense ? 8.0 : 9.0) - (_focused ? 1 : 0)),
         decoration: BoxDecoration(
           color:
               lit ? Colors.white.withValues(alpha: 0.14) : Colors.transparent,
@@ -4393,6 +4399,11 @@ class _RailTileState extends State<_RailTile> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final fg = (_focused || widget.selected) ? scheme.primary : Colors.white;
+    final box = EclipseGlow.over(
+        context,
+        focused: _focused,
+        detailFocusDecoration(scheme,
+            focused: _focused, selected: widget.selected, radius: 10));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: InkWell(
@@ -4401,12 +4412,8 @@ class _RailTileState extends State<_RailTile> {
         onTap: widget.onTap,
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: EclipseGlow.over(
-              context,
-              focused: _focused,
-              detailFocusDecoration(scheme,
-                  focused: _focused, selected: widget.selected, radius: 10)),
+          padding: FocusLook.inside(box, const EdgeInsets.all(10), idle: 1.2),
+          decoration: box,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(widget.icon, size: 20, color: fg),
             const SizedBox(width: 10),

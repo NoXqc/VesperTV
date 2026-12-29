@@ -40,6 +40,7 @@ import '../../services/launcher_search.dart';
 import '../../services/playback_service.dart';
 import '../../services/cloud_sync_service.dart';
 import '../../services/app_restart.dart';
+import '../../services/device_memory_service.dart';
 import '../../services/viewer_profile_service.dart';
 import '../../services/manage/manage_host.dart';
 import '../../services/play_on_tv/play_on_tv.dart';
@@ -1679,12 +1680,17 @@ class SettingsCatalog {
                     'Auto picks phone vs TV layout by screen size — force one if your box isn\'t detected correctly.'),
                 options: [
                   SettingsOption('auto', tr('Auto')),
-                  SettingsOption('tv', tr('TV')),
+                  SettingsOption('tv', tr('TV'),
+                      subtitle: DeviceTypeService.canChoose
+                          ? tr('For a TV box that shows the phone version')
+                          : null),
                   SettingsOption(PhoneLayout.mode, tr('Phone'),
                       subtitle: tr('On a tall screen, like a car\'s')),
                 ],
-                selected: prefs.layoutMode,
-                onPick: prefs.setLayoutMode),
+                // None marked: the old TV can be picked again.
+                selected: prefs.layoutIsOldTv ? '' : prefs.layoutMode,
+                valueText: prefs.layoutIsOldTv ? tr('TV') : null,
+                onPick: _setLayout),
           ]),
         ],
       ),
@@ -3787,6 +3793,45 @@ class SettingsCatalog {
           if (_prefs.isTelevision || isDesktopTarget) _remote(),
         ],
       );
+
+  /// Layout. TV on a device Android calls no TV (a box with a tablet's
+  /// Android) makes it a TV box, and leaving TV undoes it: the app starts
+  /// again for either, asked first ([AppPreferences.layoutNeedsRestart]).
+  Future<void> _setLayout(String mode) async {
+    final prefs = _prefs;
+    if (!prefs.layoutNeedsRestart(mode)) {
+      prefs.setLayoutMode(mode);
+      return;
+    }
+    final tv = mode == 'tv';
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(tr('Layout')),
+        content: Text(tv
+            ? tr('VesperTV restarts as the TV version, made for a remote.')
+            : tr('VesperTV restarts as the phone version.')),
+        actions: [
+          TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.of(dialog).pop(false),
+              child: Text(tr('Cancel'))),
+          TextButton(
+              onPressed: () => Navigator.of(dialog).pop(true),
+              child: Text(tr('Restart now'))),
+        ],
+      ),
+    );
+    if (go != true) return;
+    await prefs.setTvBox(tv);
+    prefs.setLayoutMode(mode);
+    debugPrint('TvDevice: Layout > TV ${tv ? 'picked' : 'left'}, restarting');
+    await (debugRestart ?? restartApp)();
+  }
+
+  /// Tests: in place of the real restart.
+  @visibleForTesting
+  static Future<void> Function()? debugRestart;
 
   /// Play on TV (2026-12-07): phones send what to play to this TV / computer
   /// while VesperTV is open here (services/play_on_tv/).

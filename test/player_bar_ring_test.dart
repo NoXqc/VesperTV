@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_hdr/video_player_hdr.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/utils/focus_look.dart';
 import 'package:nox_iptv/widgets/player_controls.dart';
 
 // The player bar has one focus highlight (owner photos, 2026-11-19: play /
@@ -30,7 +31,7 @@ class _Controller extends VideoPlayerHdrController {
 }
 
 void main() {
-  Future<_Controller> pump(WidgetTester tester) async {
+  Future<_Controller> pump(WidgetTester tester, {ThemeData? theme}) async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
     await storage.init();
@@ -41,6 +42,7 @@ void main() {
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: AppPreferences(storage),
       child: MaterialApp(
+          theme: theme,
           home: Scaffold(
               body: Align(
                   alignment: Alignment.bottomCenter,
@@ -49,6 +51,9 @@ void main() {
                     title: 'A movie',
                     channelId: 'c',
                     isLive: false,
+                    isFavorite: false,
+                    onToggleFavorite: () {},
+                    onNext: () {},
                   )))),
     ));
     await tester.pump();
@@ -77,6 +82,38 @@ void main() {
     expect(play, skip, reason: 'one focus look in the bar');
     expect((play as BoxDecoration).border, isNotNull);
   });
+
+  // Etherune (Discord, 2026-12-28, a video): "it causes the control bar to
+  // pop up and down". The ring's 2 px were added to the focused button, and
+  // the -10 / +10 icons are the bar's biggest: the whole bar grew 4 px on
+  // them and fell back beside them.
+  for (final quiet in [false, true]) {
+    testWidgets(
+        'the bar and its buttons stay still as the remote moves'
+        '${quiet ? ' (Quiet)' : ''}', (tester) async {
+      await pump(tester,
+          theme: ThemeData.dark()
+              .copyWith(extensions: [FocusLook(quiet: quiet)]));
+      const icons = [
+        Icons.star_border,
+        Icons.replay_10,
+        Icons.play_arrow,
+        Icons.forward_10,
+        Icons.skip_next,
+      ];
+      List<Rect> places() => [
+            tester.getRect(find.byType(PlayerControls)),
+            for (final i in icons) tester.getRect(find.byIcon(i)),
+          ];
+      final resting = places();
+      for (final icon in icons) {
+        await focus(tester, icon);
+        expect((ringOf(tester, icon) as BoxDecoration).border, isNotNull,
+            reason: 'the remote is on $icon');
+        expect(places(), resting, reason: 'with the remote on $icon');
+      }
+    });
+  }
 
   testWidgets('one OK = one play, the remote repeat does nothing',
       (tester) async {

@@ -1163,6 +1163,12 @@ class AppConstants {
   /// there's no fully reliable automatic signal for "this is a TV".
   static const String keyLayoutMode = 'nox_layout_mode';
 
+  /// Layout > TV picked on an Android device that says it's no TV (a box with
+  /// a tablet's Android): treated as a TV box from the next launch on. Read
+  /// by TvDevice.kt as "flutter.vesper_tv_box": keep both in step. This
+  /// device only.
+  static const String keyTvBox = 'vesper_tv_box';
+
   /// This device's pending internet transfer (`cloud_transfer.dart`), JSON
   /// `{"code": "...", "expires": <ms>}` — so Send can show it again and
   /// delete it. Device-only: never part of a transfer.
