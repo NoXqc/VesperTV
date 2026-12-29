@@ -60,6 +60,9 @@ const Map<String, String> kEl = {
   "Movies and TV Shows groups open the full poster grid instead of the rows.":
       "Οι ομάδες Ταινιών και Σειρών ανοίγουν το πλήρες πλέγμα αφισών αντί για σειρές.",
   "Compact guide": "Συμπαγής οδηγός",
+  "Larger guide": "Μεγαλύτερος οδηγός",
+  "Bigger text and logos in the Timeline guide, easier to read from the couch. Fewer channels fit. Just for this profile.":
+      "Μεγαλύτερο κείμενο και λογότυπα στο χρονοδιάγραμμα, πιο ευανάγνωστα από τον καναπέ. Χωρούν λιγότερα κανάλια. Μόνο για αυτό το προφίλ.",
   "Shorter Timeline rows so more channels fit in the same space.":
       "Πιο χαμηλές γραμμές στο χρονοδιάγραμμα για περισσότερα κανάλια.",
   // The Live guide over the player (2026-12-24).
@@ -264,9 +267,8 @@ const Map<String, String> kEl = {
   "Home": "Αρχική",
   "Today's games": "Σημερινοί αγώνες",
   "Recent channels": "Πρόσφατα κανάλια",
-  "Recent recordings": "Πρόσφατες εγγραφές",
-  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
-      "Οι πιο πρόσφατες εγγραφές σας σε μια σειρά στην Αρχική. Το OK παίζει μία, κρατήστε πατημένο το OK για αναπαραγωγή ή διαγραφή. Μόνο για αυτό το προφίλ.",
+  "Your latest recordings and finished downloads in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Οι πιο πρόσφατες εγγραφές και οι ολοκληρωμένες λήψεις σας σε μια σειρά στην Αρχική. Το OK παίζει μία, κρατήστε πατημένο το OK για αναπαραγωγή ή διαγραφή. Μόνο για αυτό το προφίλ.",
   "Favourite channels": "Αγαπημένα κανάλια",
   "New movies": "Νέες ταινίες",
   "New TV shows": "Νέες σειρές",
@@ -566,6 +568,8 @@ const Map<String, String> kEl = {
       "Εμφάνιση καναλιών καθώς περνάτε από τις ομάδες",
   "The channels of the group you move onto show right away, without pressing OK.":
       "Τα κανάλια της ομάδας στην οποία φτάνετε εμφανίζονται αμέσως, χωρίς να πατήσετε OK.",
+  'For your TVs and computers: Sync takes it there. It changes nothing on this touch screen.':
+      'Για τις τηλεοράσεις και τους υπολογιστές σας: ο συγχρονισμός το μεταφέρει εκεί. Δεν αλλάζει τίποτα σε αυτή την οθόνη αφής.',
   "Quality on the preview": "Ποιότητα στην προεπισκόπηση",
   "HD, FHD or 4K and the frame rate in a corner of the guide's preview.":
       "HD, FHD ή 4K και ο ρυθμός καρέ σε μια γωνία της προεπισκόπησης του οδηγού.",
@@ -893,6 +897,8 @@ const Map<String, String> kEl = {
   "Move to Top": "Μετακίνηση στην κορυφή",
   "Unhide this channel": "Επανεμφάνιση αυτού του καναλιού",
   "Hide this channel": "Απόκρυψη αυτού του καναλιού",
+  "Show this group": "Εμφάνιση αυτής της ομάδας",
+  "{group} is back in Live TV": "Η ομάδα {group} είναι ξανά στη Ζωντανή TV",
   "Double": "Διπλό",
   "for groups": "για ομάδες",
   "Exit": "Έξοδος",
@@ -1329,12 +1335,12 @@ const Map<String, String> kEl = {
       "Το Χρονολόγιο δείχνει όλα τα κανάλια μαζί, σε ένα πλέγμα προγράμματος με κύλιση, αντί για το τώρα/επόμενο ενός καναλιού κάθε φορά.",
   "Full-screen video behind the guide":
       "Βίντεο πλήρους οθόνης πίσω από τον οδηγό",
-  "The live channel fills the screen behind a see-through guide showing 3 rows":
-      "Το ζωντανό κανάλι γεμίζει την οθόνη πίσω από έναν διάφανο οδηγό με 3 σειρές",
+  "The live channel fills the screen behind a see-through guide at the bottom":
+      "Το ζωντανό κανάλι γεμίζει την οθόνη πίσω από έναν διαφανή οδηγό στο κάτω μέρος",
   "Auto": "Αυτόματα",
   "Phone": "Κινητό",
   "Timeline": "Χρονολόγιο",
-  "Platinum": "Πλατινένιο",
+  "Ivory": "Ιβουάρ",
   "Rosé": "Ροζέ",
   "Neon Purple": "Νέον μωβ",
   "Neon Green": "Νέον πράσινο",
@@ -1918,8 +1924,8 @@ const Map<String, String> kEl = {
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Ανοίγει την εφαρμογή χωρίς να περιμένει να φορτώσουν οι Ταινίες και οι Σειρές· συμπληρώνονται λίγα δευτερόλεπτα αργότερα. Για γρήγορες συσκευές — αφήστε το κλειστό σε παλιότερο αποκωδικοποιητή αν η εφαρμογή κλείνει μόνη της αμέσως μετά την εκκίνηση. Ισχύει από την επόμενη εκκίνηση.",
   // Group hold menu: New group
-  "{group} created. Hold OK on a channel > Move to group… to add channels.":
-      "Η ομάδα {group} δημιουργήθηκε. Κρατήστε OK σε ένα κανάλι > Μετακίνηση σε ομάδα… για να προσθέσετε κανάλια.",
+  "{group} created. Hold OK on a channel > Edit > Move to group… to add channels.":
+      "Η ομάδα {group} δημιουργήθηκε. Κρατήστε OK σε ένα κανάλι > Επεξεργασία > Μετακίνηση σε ομάδα… για να προσθέσετε κανάλια.",
   // Channel menu: Remove from group
   "Remove from {group}": "Αφαίρεση από το {group}",
   // Settings > Device & data > Send log
@@ -4332,8 +4338,8 @@ const Map<String, String> kEl = {
       "Αντιγράφηκε",
   "Copy code":
       "Αντιγραφή κωδικού",
-  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
-      "Τίποτα ακόμα στον διακομιστή Tuliprox. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή στον διακομιστή.",
+  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "Τίποτα ακόμα στον διακομιστή Tuliprox. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή > Εγγραφή στον διακομιστή.",
   // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
   "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
       "Τα ζωντανά κανάλια κρατούν τα τελευταία τους λεπτά σε αυτή τη συσκευή όσο βλέπετε σε πλήρη οθόνη, με την ίδια σύνδεση: η Παύση σταματά την εικόνα, όχι τη ροή, και η Αναπαραγωγή συνεχίζει από εκεί που σταματήσατε. Τα κουμπιά πίσω / μπροστά κινούνται μέσα σε αυτά, το ΖΩΝΤΑΝΑ πηγαίνει στο τώρα· με τηλεχειριστήριο, το Πάνω από τα κουμπιά φτάνει στη γραμμή χρόνου (Αριστερά / Δεξιά, μετά OK). Χρησιμοποιεί αποθηκευτικό χώρο όσο βλέπετε: το αντίγραφο μεγαλώνει όσο παίζει το κανάλι (περίπου 3 GB την ώρα για ένα κανάλι HD) έως {gb} GB σε αυτή τη συσκευή, και μετά το κανάλι ανοίγει ξανά στο ζωντανό για μια στιγμή. Διαγράφεται όταν αλλάζετε κανάλι ή σταματάτε. Ισχύει από το επόμενο κανάλι.",
@@ -5166,8 +5172,8 @@ const Map<String, String> kEl = {
   "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
       "Τι δηλώνουν στον πάροχο η λίστα, ο οδηγός και τα κανάλια αυτής της λίστας. Ορισμένοι πάροχοι παίζουν, ή παίζουν χωρίς διαφημίσεις, μόνο σε εφαρμογές που γνωρίζουν. Ο δικός πράκτορας χρήστη ενός καναλιού στη λίστα εξακολουθεί να υπερισχύει. Ισχύει από το επόμενο κανάλι.",
   "Logos only": "Μόνο λογότυπα",
-  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
-      "Ο οδηγός δείχνει το λογότυπο κάθε καναλιού χωρίς το όνομά του, μεγαλύτερο, σε μια στενότερη στήλη που αφήνει περισσότερο χώρο στα προγράμματα. Ένα κανάλι χωρίς λογότυπο κρατά το όνομά του.",
+  "The guide shows each channel's logo without its name, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
+      "Ο οδηγός δείχνει το λογότυπο κάθε καναλιού χωρίς το όνομά του, σε μια στενότερη στήλη που αφήνει περισσότερο χώρο στα προγράμματα. Ένα κανάλι χωρίς λογότυπο κρατά το όνομά του.",
   // Settings > Appearance > Live TV > Channel name width; Release notes.
   "Channel name width": "Πλάτος ονομάτων καναλιών",
   "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
@@ -5692,8 +5698,8 @@ const Map<String, String> kEl = {
       "Το Dispatcharr δεν έχει οδηγό για αυτό το κανάλι, οπότε δεν μπορεί να βρει τα επεισόδια.",
   "On the Dispatcharr server":
       "Στον διακομιστή Dispatcharr",
-  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
-      "Τίποτα ακόμα στον διακομιστή Dispatcharr. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή στον διακομιστή.",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "Τίποτα ακόμα στον διακομιστή Dispatcharr. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή > Εγγραφή στον διακομιστή.",
   "A recording on the Dispatcharr server is ready.":
       "Μια εγγραφή στον διακομιστή Dispatcharr είναι έτοιμη.",
   "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
@@ -6219,8 +6225,8 @@ const Map<String, String> kEl = {
       "Ενημέρωση όταν το VesperTV δεν χρησιμοποιείται",
   "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
       "Όταν το VesperTV μένει στην οθόνη χωρίς να το χρησιμοποιεί κανείς, ο οδηγός και οι λίστες σας ενημερώνονται με το συνηθισμένο πρόγραμμα, έτοιμα για όταν επιστρέψετε. Ποτέ ενώ κάτι παίζει, εγγράφεται ή παίζει το V-Musik, ούτε για 30 λεπτά μετά το τηλεχειριστήριο.",
-  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
-      "Οι πιο πρόσφατες εγγραφές του φακέλου δικτύου σας, σε μια σειρά στην Αρχική. Το OK παίζει μία. Μόνο για αυτό το προφίλ.",
+  "The latest recordings and downloads in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "Οι πιο πρόσφατες εγγραφές και λήψεις του φακέλου δικτύου σας, σε μια σειρά στην Αρχική. Το OK παίζει μία. Μόνο για αυτό το προφίλ.",
   // Posters > Make it your own (2026-12-12).
   "Posters":
       "Αφίσες",
@@ -7777,12 +7783,12 @@ const Map<String, String> kEl = {
       "Μια έρημος τη νύχτα: το επιλεγμένο στοιχείο είναι μια λωρίδα άμμου και ο άνεμος παίρνει την άκρη της.",
   "How should the guide look?":
       "Πώς θέλετε τον οδηγό;",
-  "Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
-      "Οι συμπαγείς γραμμές χωρούν περισσότερα κανάλια. Αυτό που βλέπετε μπορεί να παίζει σε μικρή εικόνα πάνω από τον οδηγό ή να γεμίζει την οθόνη πίσω του.",
+  "Larger rows have bigger text and fit fewer channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
+      "Οι μεγαλύτερες γραμμές έχουν μεγαλύτερο κείμενο και χωρούν λιγότερα κανάλια. Αυτό που βλέπετε μπορεί να παίζει σε μικρή εικόνα πάνω από τον οδηγό ή να γεμίζει την οθόνη πίσω του.",
   "Normal rows":
       "Κανονικές γραμμές",
-  "Compact rows":
-      "Συμπαγείς γραμμές",
+  "Larger rows":
+      "Μεγαλύτερες γραμμές",
   "A desert at night, behind every page.":
       "Μια έρημος τη νύχτα, πίσω από κάθε σελίδα.",
   "Small picture":
@@ -8129,11 +8135,11 @@ const Map<String, String> kEl = {
   'Standard dark': "Τυπικό σκούρο",
   'Shade': "Απόχρωση",
   'How VesperTV looks. Just for this profile.': "Η εμφάνιση του VesperTV. Μόνο για αυτό το προφίλ.",
+  "How VesperTV looks, just for this profile. Each theme remembers its own colors and focus.":
+      "Η εμφάνιση του VesperTV, μόνο για αυτό το προφίλ. Κάθε θέμα θυμάται τα χρώματα και την εστίασή του.",
   'Soft dark boxes behind the lists.': "Απαλά σκούρα πλαίσια πίσω από τις λίστες.",
   'Pure black: no boxes, just the icon and the text.': "Απόλυτο μαύρο: χωρίς πλαίσια, μόνο το εικονίδιο και το κείμενο.",
   "The theme's own colour. Just for this profile.": "Το χρώμα του ίδιου του θέματος. Μόνο για αυτό το προφίλ.",
-  'Your wallpaper, and what Home shows.': "Η ταπετσαρία σας και τι δείχνει η Αρχική.",
-  'Wallpaper and rows': "Ταπετσαρία και σειρές",
   'The guide, its channels and your groups.': "Ο οδηγός, τα κανάλια του και οι ομάδες σας.",
   'How the movie and show pages look.': "Η εμφάνιση των σελίδων ταινιών και σειρών.",
   'Reading size, language, times and the screen saver.': "Μέγεθος ανάγνωσης, γλώσσα, ώρες και προφύλαξη οθόνης.",
@@ -8173,6 +8179,41 @@ const Map<String, String> kEl = {
   "Used {when}": "Χρήση {when}",
   "It needs a new code to come back in.": "Θα χρειαστεί νέο κωδικό για να ξαναμπεί.",
   "A parental PIN was set since. Enter it to open the web page again.": "Στο μεταξύ ορίστηκε γονικό PIN. Εισαγάγετέ το για να ανοίξει ξανά η σελίδα.",
+  // Home: layout, background, row sizes, several wallpapers (2026-12-29).
+  "Home layout": "Διάταξη αρχικής",
+  "All the rows: every row under the words of the card you are on. Full picture: the picture fills the screen, with one row along the bottom. On TVs, computers and tablets. Just for this profile.":
+      "Όλες οι σειρές: κάθε σειρά κάτω από το κείμενο της κάρτας όπου βρίσκεστε. Πλήρης εικόνα: η εικόνα γεμίζει την οθόνη, με μία σειρά στο κάτω μέρος. Σε τηλεοράσεις, υπολογιστές και tablet. Μόνο για αυτό το προφίλ.",
+  "All the rows": "Όλες οι σειρές",
+  "Down from the first row": "Κάτω από την πρώτη σειρά",
+  "Row by row: the next row takes its place. All the rows: the page with every row opens; Up on the first row brings the picture back. Just for this profile.":
+      "Σειρά σειρά: η επόμενη σειρά παίρνει τη θέση της. Όλες οι σειρές: ανοίγει η σελίδα με όλες τις σειρές· το Πάνω στην πρώτη φέρνει πίσω την εικόνα. Μόνο για αυτό το προφίλ.",
+  "Row by row": "Σειρά σειρά",
+  "Home background": "Φόντο αρχικής",
+  "What is behind Home. What you are on: the picture of the card the remote is on. The others change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Just for this profile.":
+      "Τι υπάρχει πίσω από την Αρχική. Εκεί που βρίσκεστε: η εικόνα της επιλεγμένης κάρτας. Οι άλλες αλλάζουν μόνες τους κάθε 25 δευτερόλεπτα: εικόνες ταινιών και σειρών, οι ταπετσαρίες σας ή οι φωτογραφίες που έστειλε η οικογένεια. Αν δεν υπάρχουν σε αυτή τη συσκευή, η Αρχική δείχνει εκεί που βρίσκεστε. Μόνο για αυτό το προφίλ.",
+  "What you are on": "Εκεί που βρίσκεστε",
+  "Movies and shows": "Ταινίες και σειρές",
+  "My wallpapers": "Οι ταπετσαρίες μου",
+  "Row size": "Μέγεθος σειρών",
+  "How big the cards in Home's rows are. A row can have its own size: hold OK on one of its cards > Row size…. Just for this profile.":
+      "Πόσο μεγάλες είναι οι κάρτες στις σειρές της Αρχικής. Μια σειρά μπορεί να έχει το δικό της μέγεθος: κρατήστε OK σε μια κάρτα της > Μέγεθος σειράς…. Μόνο για αυτό το προφίλ.",
+  "Its layout, its background and its rows.":
+      "Η διάταξη, το φόντο και οι σειρές της.",
+  "Layout, background and rows": "Διάταξη, φόντο και σειρές",
+  "Row size…": "Μέγεθος σειράς…",
+  "Like all the rows ({size})": "Όπως όλες οι σειρές ({size})",
+  "Size of all the rows…": "Μέγεθος όλων των σειρών…",
+  "Use as my wallpaper": "Χρήση ως ταπετσαρία μου",
+  "OK on a picture to use it or remove it. {n} at most.":
+      "OK σε μια εικόνα για να τη χρησιμοποιήσετε ή να την αφαιρέσετε. Έως {n}.",
+  "You have {n} pictures, the most there can be. Remove one first.":
+      "Έχετε {n} εικόνες, το μέγιστο. Αφαιρέστε πρώτα μία.",
+  "Show them one after the other": "Εμφάνιση μία μετά την άλλη",
+  "Behind Home, a new one every 25 seconds. The same as Home background > My wallpapers.":
+      "Πίσω από την Αρχική, μια νέα κάθε 25 δευτερόλεπτα. Το ίδιο με Φόντο αρχικής > Οι ταπετσαρίες μου.",
+  // The channel menu: Edit > Select…, Move, groups, Rename…
+  "Edit": "Επεξεργασία",
+  "Search for this show": "Αναζήτηση αυτού του προγράμματος",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

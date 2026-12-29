@@ -13,8 +13,10 @@ import '../utils/desktop_platform.dart';
 import '../models/channel.dart';
 import '../services/box_in_use.dart';
 import '../services/app_preferences.dart';
+import '../services/archive_service.dart';
 import '../services/apple_tv_comeback.dart';
 import '../services/epg_service.dart';
+import '../services/hub_live_channels.dart';
 import '../services/multiview_presets.dart';
 import '../services/multiview_sports.dart';
 import '../services/live_sources.dart';
@@ -37,6 +39,7 @@ import '../widgets/glass_menu.dart';
 import '../widgets/tv_dialog_option.dart';
 import '../widgets/tv_text_field_gate.dart';
 import '../widgets/hold_to_activate.dart';
+import '../widgets/archive_source_drawer.dart';
 import '../widgets/multiview_presets_menu.dart';
 import '../widgets/roll_down_menu.dart';
 import '../widgets/top_notice_overlay.dart';
@@ -60,6 +63,7 @@ import 'multiview_screen.dart'
         multiviewInfoMenuItem,
         watchMultiviewInfo,
         MultiviewCellTile,
+        MultiviewOpeningBadge,
         MultiviewSwapModeBadge,
         MultiviewSwapModePill;
 
@@ -89,7 +93,14 @@ import 'multiview_screen.dart'
 /// each screen are for a mouse only).
 class DesktopMultiviewScreen extends StatefulWidget {
   const DesktopMultiviewScreen(
-      {super.key, this.initialChannel, this.initialChannels = const []});
+      {super.key,
+      this.initialChannel,
+      this.initialChannels = const [],
+      this.pickFirst = false});
+
+  /// Opens the channel picker for screen 1 at once (Media Hub > Live TV's
+  /// Multiview button).
+  final bool pickFirst;
 
   /// Plays on the first screen when Multiview opens: the player bar's
   /// Multiview button brings the channel it was playing. Back returns the
@@ -110,6 +121,10 @@ class _MultiviewCell {
   Channel? channel;
   Player? player;
   VideoController? controller;
+
+  /// A Media Hub channel whose add-on is being asked for the stream
+  /// ([_DesktopMultiviewScreenState._open]); what plays here plays on.
+  Channel? opening;
 
   /// See `DesktopPlayerScreen`'s identical field's doc comment — mpv's
   /// native reconnect config doesn't reliably catch every way a live
@@ -373,6 +388,10 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
             '${storage.getMultiviewHideTips() ? 'ticked' : 'not ticked'}');
       }
       if (mounted && tv) _cellFocus[0].requestFocus();
+      if (mounted && widget.pickFirst && _cells[0].channel == null) {
+        await (_tv ? _tvOpenPicker(0) : _openPicker(0));
+        return;
+      }
       if (mounted && initial.isEmpty) await _presetsOnOpen();
     });
     if (initial.isNotEmpty) {
@@ -433,7 +452,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       debugPrint('DesktopMultiview: screen $screen ($what, place ${i + 1}) '
           'connecting at +${opening.elapsedMilliseconds} ms: ${channel.name}'
           '${i == _activeCell ? ' (sound)' : ''}');
-      final player = _assign(i, channel);
+      final player = await _open(i, channel);
+      if (player == null) continue;
       final picture = _firstPicture(screen, player, last: k == n - 1);
       if (k < n - 1) {
         await picture;
@@ -511,8 +531,9 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   /// keeps its player (it moves to its place, nothing reconnects); the
   /// others close before the new ones open.
   void _openPreset(MultiviewPreset preset) {
-    final found = MultiviewPresets.resolve(preset,
-        context.read<PlaylistManager>().visibleChannels(category: 'tv'));
+    final found = MultiviewPresets.resolve(
+        preset, context.read<PlaylistManager>().visibleChannels(category: 'tv'),
+        hubChannel: context.read<ArchiveService?>()?.liveChannelFrom);
     tellMissingPresetChannels(context, found.missing, preset.count);
     final main = preset.main;
     final pip = preset.pip;
@@ -564,7 +585,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
       _slots =
           main || pip ? multiviewLayoutScreens : math.max(1, wanted.length);
       for (var i = 0; i < multiviewMaxScreens; i++) {
-        _cells[i] = placed[i] ?? _MultiviewCell();
+        // A pick still being looked up for a screen that stays is dropped.
+        _cells[i] = (placed[i]?..opening = null) ?? _MultiviewCell();
       }
       _activeCell = sound;
     });
@@ -1298,7 +1320,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     if (_panelFor != null) return;
     final chosen = await _pickFromGuide(index);
     if (chosen == null || !mounted) return;
-    _assign(index, chosen);
+    if (await _open(index, chosen) == null || !mounted) return;
     // The sound follows the selected screen.
     if (_cellFocus[index].hasFocus) _setActive(index);
   }
@@ -1725,12 +1747,45 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     super.dispose();
   }
 
+  static bool _isHub(Channel channel) => Channel.isHubLiveId(channel.rawId);
+
+  /// [_assign], a Media Hub channel's stream asked for first (the screen says
+  /// so; what played there plays on). Null = nothing to play, or the screen
+  /// went or got another channel meanwhile.
+  Future<Player?> _open(int index, Channel channel) async {
+    if (!HubLiveChannels.needsLink(channel)) return _assign(index, channel);
+    final cell = _cells[index];
+    final hub = context.read<ArchiveService?>();
+    final asked = channel.copyWith();
+    setState(() => cell.opening = asked);
+    final watch = Stopwatch()..start();
+    // The channel already on this screen = a reload.
+    final opened = hub == null
+        ? null
+        : await HubLiveChannels.instance
+            .open(hub, channel, again: cell.channel?.id == channel.id);
+    if (!mounted || !identical(cell.opening, asked)) return null;
+    // The screens may have moved.
+    final at = _cells.indexOf(cell);
+    setState(() => cell.opening = null);
+    debugPrint('DesktopMultiview: screen ${at + 1} Media Hub channel '
+        '${opened == null ? 'has no stream' : 'answered'} '
+        'in ${watch.elapsedMilliseconds} ms');
+    if (at < 0 || at >= _placesShown) return null;
+    if (opened == null) {
+      TopNotice.show(tr('No playable stream for this title.'));
+      return null;
+    }
+    return _assign(at, opened);
+  }
+
   /// [channel] on screen [index] (its old stream closes); the new player.
   /// 9 screens: a known lighter copy of it ([_nineCopy]) unless [asPicked]
   /// (a Stream sources pick stays as picked).
   Player _assign(int index, Channel channel, {bool asPicked = false}) {
     if (_nine && !asPicked) channel = _nineCopy(channel);
     final cell = _cells[index];
+    cell.opening = null;
     cell.completedSubscription?.cancel();
     DesktopLiveRecovery.disposePlayer(cell.player);
     final player = newDesktopPlayer();
@@ -1765,6 +1820,21 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   Future<void> _openSources(int index) async {
     final playing = _cells[index].channel;
     if (playing == null || !playing.isLive) return;
+    // A Media Hub channel: what its add-on has for it.
+    final hub = context.read<ArchiveService?>();
+    if (hub != null && _isHub(playing) && hub.knowsLive(playing.id)) {
+      final sources = HubLiveChannels.instance.sourcesOf(hub, playing);
+      final picked = await showArchiveSourceDrawer(context,
+          sources: sources, channelId: playing.id);
+      if (!mounted) return;
+      if (picked != null && _cells[index].channel?.id == playing.id) {
+        await sources.remember(playing.id, picked.option);
+        if (!mounted) return;
+        _assign(index, picked.channel, asPicked: true);
+      }
+      _cellFocus[index].requestFocus();
+      return;
+    }
     final manager = context.read<PlaylistManager>();
     final (:rows, canAdd: _) = await liveSourceRows(manager, playing);
     if (!mounted || rows.isEmpty || _cells[index].channel != playing) return;
@@ -1804,7 +1874,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
   /// size), Android's `MultiviewScreen._nineCopy`. No stream test here (a
   /// connection per copy). Its own size known at 720p or less = itself.
   Channel _nineCopy(Channel channel) {
-    if (!channel.isLive) return channel;
+    if (!channel.isLive || _isHub(channel)) return channel;
     final pm = context.read<PlaylistManager>();
     final own = pm.measuredOf(channel)?.height;
     if (own != null && own <= 720) return channel;
@@ -1834,6 +1904,12 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     if (channel == null) return;
     final player = cell.player;
     if (player == null) return;
+    // A Media Hub channel: a new link, the old one may have run out.
+    if (_isHub(channel) &&
+        (context.read<ArchiveService?>()?.knowsLive(channel.id) ?? false)) {
+      unawaited(_open(index, channel.copyWith(url: '')));
+      return;
+    }
     unawaited(openDesktopStream(player, channel)
         .then((_) => DesktopLiveRecovery.of(player).watch(channel)));
   }
@@ -1865,9 +1941,10 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
     final channels = playlist.visibleChannels(category: 'tv');
     final chosen = await showDialog<Channel>(
       context: context,
-      builder: (_) => _ChannelPickerDialog(channels: channels),
+      builder: (_) => _ChannelPickerDialog(
+          channels: channels, hub: context.read<ArchiveService?>()),
     );
-    if (chosen != null) _assign(index, chosen);
+    if (chosen != null && mounted) await _open(index, chosen);
     if (mounted && _tv) _cellFocus[index].requestFocus();
   }
 
@@ -2452,6 +2529,7 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                 onRight: () => _panelKey.currentState?.focusGroups(),
                 liveGames: _panelLiveGames,
                 showConnections: true,
+                hub: context.read<ArchiveService?>(),
               ),
             ),
           ),
@@ -2564,9 +2642,11 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
         fill: true,
         bare: full,
         alignment: Alignment.center,
-        badge: _swapMode && index == 0
-            ? MultiviewSwapModeBadge(swaps: _swapCount)
-            : null,
+        badge: cell.opening != null
+            ? MultiviewOpeningBadge(cell.opening!.name)
+            : _swapMode && index == 0
+                ? MultiviewSwapModeBadge(swaps: _swapCount)
+                : null,
         info: _streamInfo(index, full: full),
       ),
     );
@@ -2750,6 +2830,8 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
                   ),
           ),
           if (_streamInfo(index) case final info?) info,
+          if (cell.opening case final opening?)
+            MultiviewOpeningBadge(opening.name),
         ]),
       ),
     );
@@ -2762,9 +2844,12 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
 /// a lazily-built `ListView` is what keeps this responsive rather than
 /// anything fancier.
 class _ChannelPickerDialog extends StatefulWidget {
-  const _ChannelPickerDialog({required this.channels});
+  const _ChannelPickerDialog({required this.channels, this.hub});
 
   final List<Channel> channels;
+
+  /// The viewer's TV add-ons' channels, listed after the playlists'.
+  final ArchiveService? hub;
 
   @override
   State<_ChannelPickerDialog> createState() => _ChannelPickerDialogState();
@@ -2786,6 +2871,23 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
   bool get _tv => context.read<AppPreferences?>()?.isTelevision ?? false;
   String _query = '';
   _PickerFilter _filter = _PickerFilter.all;
+
+  /// The TV add-ons' channels, once their add-ons have answered.
+  List<Channel> _hub = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadHub());
+  }
+
+  Future<void> _loadHub() async {
+    final hub = widget.hub;
+    if (hub == null || !hub.hasLiveTv) return;
+    final groups = await HubLiveChannels.instance.groups(hub);
+    if (!mounted || groups.isEmpty) return;
+    setState(() => _hub = HubLiveChannels.channelsOf(groups));
+  }
 
   /// Loaded the first time Live now is picked; null until then.
   List<LiveGameChannel>? _live;
@@ -2823,7 +2925,8 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
     // Live now: one row per game; search matches the game or its channels.
     final live = MultiviewSports.search(_live ?? const [], _query);
     final Iterable<Channel> base = switch (_filter) {
-      _PickerFilter.all => widget.channels,
+      _PickerFilter.all =>
+        _hub.isEmpty ? widget.channels : widget.channels.followedBy(_hub),
       _PickerFilter.live => [for (final l in live) l.channel],
       _PickerFilter.sports => widget.channels.where(MultiviewSports.isSports),
     };
@@ -2950,7 +3053,9 @@ class _ChannelPickerDialogState extends State<_ChannelPickerDialog> {
                           // (owner, 2026-12-02).
                           trailing: ConnectionSourceTag(
                               playlistId: c.playlistId,
-                              name: _playlistNames?[c.playlistId]),
+                              name: Channel.isHubLiveId(c.rawId)
+                                  ? tr('Media Hub')
+                                  : _playlistNames?[c.playlistId]),
                           onTap: () => Navigator.of(context).pop(c),
                         ));
                       },

@@ -60,6 +60,9 @@ const Map<String, String> kPt = {
   "Movies and TV Shows groups open the full poster grid instead of the rows.":
       "Os grupos de Filmes e Séries abrem a grelha completa de pósteres em vez das linhas.",
   "Compact guide": "Guia compacto",
+  "Larger guide": "Guia maior",
+  "Bigger text and logos in the Timeline guide, easier to read from the couch. Fewer channels fit. Just for this profile.":
+      "Texto e logótipos maiores na linha cronológica, mais fáceis de ler a partir do sofá. Cabem menos canais. Só para este perfil.",
   "Shorter Timeline rows so more channels fit in the same space.":
       "Linhas mais curtas na linha cronológica para caberem mais canais no mesmo espaço.",
   // The Live guide over the player (2026-12-24).
@@ -263,9 +266,8 @@ const Map<String, String> kPt = {
   "Home": "Início",
   "Today's games": "Jogos de hoje",
   "Recent channels": "Canais recentes",
-  "Recent recordings": "Gravações recentes",
-  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
-      "As suas últimas gravações numa fila no Início. OK reproduz uma, mantenha OK premido para a reproduzir ou eliminar. Só para este perfil.",
+  "Your latest recordings and finished downloads in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "As suas últimas gravações e transferências concluídas numa fila no Início. OK reproduz uma, mantenha OK premido para a reproduzir ou eliminar. Só para este perfil.",
   "Favourite channels": "Canais favoritos",
   "New movies": "Novos filmes",
   "New TV shows": "Novas séries",
@@ -572,6 +574,8 @@ const Map<String, String> kPt = {
       "Mostrar canais ao percorrer os grupos",
   'The channels of the group you move onto show right away, without pressing OK.':
       "Os canais do grupo para onde te moves aparecem logo, sem premir OK.",
+  'For your TVs and computers: Sync takes it there. It changes nothing on this touch screen.':
+      'Para as suas TVs e computadores: a sincronização leva-o até lá. Nada muda neste ecrã tátil.',
   'Quality on the preview': "Qualidade na pré-visualização",
   'HD, FHD or 4K and the frame rate in a corner of the guide\'s preview.':
       "HD, FHD ou 4K e a frequência de imagem num canto da pré-visualização do guia.",
@@ -902,6 +906,8 @@ const Map<String, String> kPt = {
   'Move to Top': "Mover para o Topo",
   'Unhide this channel': "Mostrar este canal",
   'Hide this channel': "Ocultar este canal",
+  'Show this group': "Mostrar este grupo",
+  '{group} is back in Live TV': "{group} está de volta à TV em Direto",
   'Double': "Duplo",
   'for groups': "para grupos",
   'Exit': "Sair",
@@ -1361,12 +1367,12 @@ const Map<String, String> kPt = {
       "A linha cronológica mostra todos os canais de uma vez, numa grelha de programação deslizante, em vez do agora/a seguir de um canal de cada vez.",
   'Full-screen video behind the guide':
       "Vídeo em ecrã inteiro por trás do guia",
-  'The live channel fills the screen behind a see-through guide showing 3 rows':
-      "O canal em direto preenche o ecrã por trás de um guia transparente com 3 linhas",
+  "The live channel fills the screen behind a see-through guide at the bottom":
+      "O canal em direto preenche o ecrã por trás de um guia transparente na parte inferior",
   'Auto': "Auto",
   'Phone': "Telemóvel",
   'Timeline': "Linha cronológica",
-  'Platinum': "Platina",
+  'Ivory': "Marfim",
   'Rosé': "Rosé",
   'Neon Purple': "Roxo Néon",
   'Neon Green': "Verde Néon",
@@ -1966,8 +1972,8 @@ const Map<String, String> kPt = {
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Abre a aplicação sem esperar que Filmes e Séries carreguem; preenchem-se alguns segundos depois. Para dispositivos rápidos — deixa desativado numa box mais antiga se a aplicação fechar sozinha logo após arrancar. Aplica-se a partir do próximo arranque.",
   // Group hold menu: New group
-  "{group} created. Hold OK on a channel > Move to group… to add channels.":
-      "{group} criado. Mantém OK premido num canal > Mover para o grupo… para adicionar canais.",
+  "{group} created. Hold OK on a channel > Edit > Move to group… to add channels.":
+      "{group} criado. Mantém OK premido num canal > Editar > Mover para o grupo… para adicionar canais.",
   // Channel menu: Remove from group
   "Remove from {group}": "Remover de {group}",
   // Settings > Device & data > Send log
@@ -4372,8 +4378,8 @@ const Map<String, String> kPt = {
       "Copiado",
   "Copy code":
       "Copiar código",
-  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
-      "Ainda não há nada no servidor Tuliprox. Mantém OK premido num canal em direto e escolhe Gravar no servidor.",
+  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "Ainda não há nada no servidor Tuliprox. Mantém OK premido num canal em direto e escolhe Gravar > Gravar no servidor.",
   // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
   "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
       "Os canais em direto guardam os últimos minutos neste dispositivo enquanto vês em ecrã inteiro, na mesma ligação: Pausa pára a imagem, não o stream, e Reproduzir continua onde paraste. Os botões recuar / avançar andam para trás e para a frente nele, EM DIRETO salta para agora; com um comando, Cima a partir dos botões chega à linha do tempo (Esquerda / Direita, depois OK). Usa armazenamento enquanto vês: a cópia cresce enquanto o canal passa (cerca de 3 GB por hora num canal HD) até {gb} GB neste dispositivo, e depois o canal volta a abrir em direto por um momento. É apagada quando mudas de canal ou paras. Aplica-se a partir do próximo canal.",
@@ -5203,8 +5209,8 @@ const Map<String, String> kPt = {
   "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
       "O que a lista, o guia e os canais desta lista dizem ser ao fornecedor. Alguns fornecedores só reproduzem, ou só reproduzem sem anúncios, nas apps que conhecem. O agente de utilizador próprio de um canal na lista continua a ter prioridade. Aplica-se a partir do próximo canal.",
   "Logos only": "Só logótipos",
-  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
-      "O guia mostra o logótipo de cada canal sem o nome, maior, numa coluna mais estreita que deixa mais espaço aos programas. Um canal sem logótipo mantém o nome.",
+  "The guide shows each channel's logo without its name, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
+      "O guia mostra o logótipo de cada canal sem o nome, numa coluna mais estreita que deixa mais espaço aos programas. Um canal sem logótipo mantém o nome.",
   // Settings > Appearance > Live TV > Channel name width; Release notes.
   "Channel name width": "Largura dos nomes dos canais",
   "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
@@ -5728,8 +5734,8 @@ const Map<String, String> kPt = {
       "O Dispatcharr não tem guia para este canal, por isso não consegue encontrar os episódios.",
   "On the Dispatcharr server":
       "No servidor Dispatcharr",
-  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
-      "Ainda não há nada no servidor Dispatcharr. Mantém OK num canal em direto e escolhe Gravar no servidor.",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "Ainda não há nada no servidor Dispatcharr. Mantém OK num canal em direto e escolhe Gravar > Gravar no servidor.",
   "A recording on the Dispatcharr server is ready.":
       "Uma gravação no servidor Dispatcharr está pronta.",
   "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
@@ -6256,8 +6262,8 @@ const Map<String, String> kPt = {
       "Atualizar quando o VesperTV não está a ser usado",
   "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
       "Quando o VesperTV fica no ecrã sem ninguém o usar, o guia e as suas listas atualizam-se no horário habitual, prontos para quando voltar. Nunca enquanto algo reproduz, grava ou toca V-Musik, nem nos 30 minutos após o comando.",
-  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
-      "As gravações mais recentes da sua pasta de rede, numa fila no Início. OK reproduz uma. Só para este perfil.",
+  "The latest recordings and downloads in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "As gravações e transferências mais recentes da sua pasta de rede, numa fila no Início. OK reproduz uma. Só para este perfil.",
   // Posters > Make it your own (2026-12-12).
   "Posters":
       "Cartazes",
@@ -7814,12 +7820,12 @@ const Map<String, String> kPt = {
       "Um deserto à noite: o elemento escolhido é uma faixa de areia e o vento leva-lhe a ponta.",
   "How should the guide look?":
       "Que aspeto deve ter o guia?",
-  "Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
-      "As linhas compactas mostram mais canais. O que está a ver pode ficar numa imagem pequena por cima do guia ou encher o ecrã por trás dele.",
+  "Larger rows have bigger text and fit fewer channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
+      "As linhas maiores têm um texto maior e mostram menos canais. O que está a ver pode ficar numa imagem pequena por cima do guia ou encher o ecrã por trás dele.",
   "Normal rows":
       "Linhas normais",
-  "Compact rows":
-      "Linhas compactas",
+  "Larger rows":
+      "Linhas maiores",
   "A desert at night, behind every page.":
       "Um deserto à noite, por trás de cada página.",
   "Small picture":
@@ -8166,11 +8172,11 @@ const Map<String, String> kPt = {
   'Standard dark': "Escuro padrão",
   'Shade': "Tonalidade",
   'How VesperTV looks. Just for this profile.': "O aspeto do VesperTV. Só para este perfil.",
+  "How VesperTV looks, just for this profile. Each theme remembers its own colors and focus.":
+      "O aspeto do VesperTV, só para este perfil. Cada tema lembra-se das suas cores e do seu foco.",
   'Soft dark boxes behind the lists.': "Caixas escuras e suaves atrás das listas.",
   'Pure black: no boxes, just the icon and the text.': "Preto puro: sem caixas, só o ícone e o texto.",
   "The theme's own colour. Just for this profile.": "A cor própria do tema. Só para este perfil.",
-  'Your wallpaper, and what Home shows.': "O seu fundo e o que o Início mostra.",
-  'Wallpaper and rows': "Fundo e linhas",
   'The guide, its channels and your groups.': "O guia, os seus canais e os seus grupos.",
   'How the movie and show pages look.': "O aspeto das páginas de filmes e séries.",
   'Reading size, language, times and the screen saver.': "Tamanho de leitura, idioma, horas e protetor de ecrã.",
@@ -8210,6 +8216,41 @@ const Map<String, String> kPt = {
   "Used {when}": "Usado {when}",
   "It needs a new code to come back in.": "Vai precisar de um novo código para voltar.",
   "A parental PIN was set since. Enter it to open the web page again.": "Entretanto foi definido um PIN parental. Introduz o PIN para voltar a abrir a página web.",
+  // Home: layout, background, row sizes, several wallpapers (2026-12-29).
+  "Home layout": "Disposição do Início",
+  "All the rows: every row under the words of the card you are on. Full picture: the picture fills the screen, with one row along the bottom. On TVs, computers and tablets. Just for this profile.":
+      "Todas as filas: cada fila por baixo do texto do cartão onde está. Imagem completa: a imagem enche o ecrã, com uma só fila em baixo. Em televisores, computadores e tablets. Só para este perfil.",
+  "All the rows": "Todas as filas",
+  "Down from the first row": "Baixo a partir da primeira fila",
+  "Row by row: the next row takes its place. All the rows: the page with every row opens; Up on the first row brings the picture back. Just for this profile.":
+      "Fila a fila: a fila seguinte ocupa o lugar dela. Todas as filas: abre-se a página com todas as filas; Cima na primeira traz a imagem de volta. Só para este perfil.",
+  "Row by row": "Fila a fila",
+  "Home background": "Fundo do Início",
+  "What is behind Home. What you are on: the picture of the card the remote is on. The others change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Just for this profile.":
+      "O que está por trás do Início. Onde está: a imagem do cartão selecionado. As outras mudam sozinhas a cada 25 segundos: imagens de filmes e séries, os seus fundos ou as fotos que a família enviou. Se não houver nenhuma neste dispositivo, o Início mostra onde está. Só para este perfil.",
+  "What you are on": "Onde está",
+  "Movies and shows": "Filmes e séries",
+  "My wallpapers": "Os meus fundos",
+  "Row size": "Tamanho das filas",
+  "How big the cards in Home's rows are. A row can have its own size: hold OK on one of its cards > Row size…. Just for this profile.":
+      "O tamanho dos cartões nas filas do Início. Uma fila pode ter o seu próprio tamanho: mantenha OK num dos cartões > Tamanho da fila…. Só para este perfil.",
+  "Its layout, its background and its rows.":
+      "A disposição, o fundo e as filas.",
+  "Layout, background and rows": "Disposição, fundo e filas",
+  "Row size…": "Tamanho da fila…",
+  "Like all the rows ({size})": "Como todas as filas ({size})",
+  "Size of all the rows…": "Tamanho de todas as filas…",
+  "Use as my wallpaper": "Usar como o meu fundo",
+  "OK on a picture to use it or remove it. {n} at most.":
+      "OK numa imagem para a usar ou remover. {n} no máximo.",
+  "You have {n} pictures, the most there can be. Remove one first.":
+      "Tem {n} imagens, o máximo. Remova uma primeiro.",
+  "Show them one after the other": "Mostrá-las uma após a outra",
+  "Behind Home, a new one every 25 seconds. The same as Home background > My wallpapers.":
+      "Por trás do Início, uma nova a cada 25 segundos. O mesmo que Fundo do Início > Os meus fundos.",
+  // The channel menu: Edit > Select…, Move, groups, Rename…
+  "Edit": "Editar",
+  "Search for this show": "Procurar este programa",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

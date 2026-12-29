@@ -37,6 +37,8 @@ final class StreamStats implements TransferListener {
   final java.util.concurrent.atomic.AtomicInteger reconnects =
       new java.util.concurrent.atomic.AtomicInteger();
   @Nullable volatile String lastReconnect;
+  /** A live connection was the channel itself, not Tuliprox's fallback video (LiveReconnect). */
+  volatile boolean channelPlayed;
   /** TsSplice: programs changed under the open stream (a Tuliprox source switch). */
   final java.util.concurrent.atomic.AtomicInteger tsSplices =
       new java.util.concurrent.atomic.AtomicInteger();

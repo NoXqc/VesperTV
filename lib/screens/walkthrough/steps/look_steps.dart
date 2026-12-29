@@ -142,15 +142,10 @@ class _LookThemePage extends StatefulWidget {
 }
 
 class _LookThemePageState extends State<_LookThemePage> {
-  /// The colour each look had last on this page: coming back to a look gives
-  /// the same one, and its picture shows what a press gives.
-  final Map<AppLook, String> _versions = {};
-
   @override
   Widget build(BuildContext context) {
     final prefs = context.watch<AppPreferences>();
     final inUse = prefs.look;
-    if (prefs.lookVersion.isNotEmpty) _versions[inUse] = prefs.lookVersion;
     final wide = _tvLayout(context);
     final looks = [
       // A phone held upright: the looks made for it, and the one in use
@@ -174,11 +169,11 @@ class _LookThemePageState extends State<_LookThemePage> {
                 label: l.label,
                 steady: true,
                 selected: l == inUse,
-                onTap: () => prefs.setLook(l, _versions[l] ?? ''),
+                onTap: () => prefs.setLook(l),
                 picture: LookPicture(
                     look: l,
-                    version: _versions[l] ?? '',
-                    palette: prefs.palette),
+                    version: prefs.themeShade(l.id),
+                    palette: prefs.themePalette(l.id)),
               ),
           ]),
           const SizedBox(height: 10),
@@ -285,8 +280,8 @@ class _VersionChipState extends State<_VersionChip> {
   }
 }
 
-/// The guide: normal or compact rows, and where the picture plays (Settings >
-/// Appearance > Live TV > Compact guide and Full-screen video behind the
+/// The guide: normal or larger rows, and where the picture plays (Settings >
+/// Appearance > Live TV > Larger guide and Full-screen video behind the
 /// guide, the same setters). Drawn in the look just picked.
 class LookGuideStep extends WalkthroughStep {
   const LookGuideStep();
@@ -309,7 +304,7 @@ class LookGuideStep extends WalkthroughStep {
   @override
   Widget build(BuildContext context, WalkthroughHost host) {
     final prefs = context.watch<AppPreferences>();
-    final compact = prefs.guideCompact, full = prefs.guideFullVideo;
+    final compact = prefs.guideShortRows, full = prefs.guideFullVideo;
     Widget choice(String key, String label, bool selected, VoidCallback onTap,
             {bool? rows, bool? behind}) =>
         PictureChoice(
@@ -329,15 +324,15 @@ class LookGuideStep extends WalkthroughStep {
     return WalkthroughCard(
       title: tr('How should the guide look?'),
       body: tr(
-          'Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.'),
+          'Larger rows have bigger text and fit fewer channels. What you watch can play in a small picture above the guide, or fill the screen behind it.'),
       actions: _lookActions(host),
       child: _PictureLine(split: 2, children: [
-        choice('normal', tr('Normal rows'), !compact,
-            () => prefs.setGuideCompact(false),
-            rows: false),
-        choice('compact', tr('Compact rows'), compact,
-            () => prefs.setGuideCompact(true),
+        choice('normal', tr('Normal rows'), compact,
+            () => prefs.setGuideShortRows(true),
             rows: true),
+        choice('larger', tr('Larger rows'), !compact,
+            () => prefs.setGuideShortRows(false),
+            rows: false),
         choice('corner', tr('Small picture'), !full,
             () => prefs.setGuideFullVideo(false),
             behind: false),
@@ -786,7 +781,7 @@ class _SwatchState extends State<_Swatch> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final p = widget.palette;
     final colors = p.swatch;
-    final ring = p.isMinimal ? Colors.white : p.primary;
+    final ring = p.primary;
     return Tooltip(
       message: tr(p.label),
       child: InkLayer(

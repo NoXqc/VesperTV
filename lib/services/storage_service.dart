@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/channel.dart';
+import '../models/cyberpunk_palette.dart' show platinumId;
 import '../models/playlist_profile.dart';
 import '../models/viewer_profile.dart';
 import '../models/profile_copy.dart';
@@ -1870,6 +1871,11 @@ class StorageService {
   Future<void> setHomeContinueApart(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHomeContinueApart), value);
 
+  /// Home's look: see [AppConstants.keyHomeLayout]. Null = the default.
+  String? getHomeLook(String key) => _prefs.getString(_vk(key));
+  Future<void> setHomeLook(String key, String value) =>
+      _prefs.setString(_vk(key), value);
+
   /// When each title last started here (ms), at most [_playedAtMax].
   /// Decoded once per saved value (the Movies tab reads it while building).
   Map<String, int> getPlayedAt() {
@@ -2292,7 +2298,7 @@ class StorageService {
 
   String getPaletteId() =>
       _prefs.getString(_vk(AppConstants.keyPaletteId)) ??
-      (newLookDefaults ? 'dark_gold' : AppConstants.cyberpunkPalettes.first.id);
+      (newLookDefaults ? 'dark_gold' : platinumId);
   Future<void> setPaletteId(String id) =>
       _prefs.setString(_vk(AppConstants.keyPaletteId), id);
 
@@ -2440,6 +2446,10 @@ class StorageService {
   bool getGuideCompact() => _guideBool(AppConstants.keyGuideCompact) ?? false;
   Future<void> setGuideCompact(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyGuideCompact), value);
+  bool getGuideLarger() =>
+      _prefs.getBool(_vk(AppConstants.keyGuideLarger)) ?? false;
+  Future<void> setGuideLarger(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyGuideLarger), value);
   // New with profiles in place: each viewer's own value only (no fallback
   // to Main's, unlike the guide settings that were shared before).
   bool getCompactUi() =>
@@ -2578,6 +2588,11 @@ class StorageService {
   Future<void> setDeepBlueBefore(String value) => value.isEmpty
       ? _prefs.remove(_vk(AppConstants.keyDeepBlueBefore))
       : _prefs.setString(_vk(AppConstants.keyDeepBlueBefore), value);
+
+  /// See [AppConstants.keyThemesOwn].
+  String? getThemesOwn() => _prefs.getString(_vk(AppConstants.keyThemesOwn));
+  Future<void> setThemesOwn(String json) =>
+      _prefs.setString(_vk(AppConstants.keyThemesOwn), json);
 
   /// See [AppConstants.keyOledBeforeFrost].
   bool getOledBeforeFrost() =>
@@ -4429,6 +4444,7 @@ class StorageService {
     AppConstants.keyGuideFullVideoPc,
     AppConstants.keyGuideExpanded,
     AppConstants.keyGuideCompact,
+    AppConstants.keyGuideLarger,
     AppConstants.keyGuideRowDetails,
     AppConstants.keyGuideFade,
     AppConstants.keyGuideChannelNumbers,
@@ -4499,6 +4515,7 @@ class StorageService {
     AppConstants.keyPanelZapOnMove,
     AppConstants.keyDataPool,
     // ---- Read from storage on every use (AppPreferences' getters)
+    AppConstants.keyThemesOwn,
     AppConstants.keyGuideTransparency,
     AppConstants.keyPlayerMenuTransparency,
     AppConstants.keyPlayerBarTransparency,
@@ -4511,6 +4528,10 @@ class StorageService {
     AppConstants.keyHomeWhatsNew,
     AppConstants.keyHomeContinueApart,
     AppConstants.keyHomeRows,
+    AppConstants.keyHomeLayout,
+    AppConstants.keyHomeDown,
+    AppConstants.keyHomeBackground,
+    AppConstants.keyHomeRowSizes,
     AppConstants.keyMixGroupPlaylists,
     AppConstants.keyPlaylistsMenuAlone,
     AppConstants.keyAskBeforeExit,

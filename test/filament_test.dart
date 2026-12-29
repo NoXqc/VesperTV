@@ -173,8 +173,7 @@ void main() {
     for (final p in palettes) {
       final light = Filament.lightOf(p);
       expect(light, p.primary);
-      expect(light == vesperGold, p.id == 'minimal' || p.id == 'dark_gold',
-          reason: p.id);
+      expect(light == vesperGold, p.id == 'dark_gold', reason: p.id);
     }
     expect(VesperSky.gold, vesperGold);
     expect(SportsTrakName.gold, vesperGold);
@@ -214,7 +213,8 @@ void main() {
       textDirection: TextDirection.ltr,
       child: Column(children: [
         page(
-            RefinedFinish.apply(base, true, line: true, rim: true),
+            RefinedFinish.apply(base, true,
+                line: true, rim: AppConstants.cyberpunkPalettes.first.rimLight),
             (c) => lit = RefinedFinish.decorate(
                 c,
                 BoxDecoration(

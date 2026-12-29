@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +90,58 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(find.text('row 40'), findsOneWidget);
+    expect(middleOf(tester), closeTo(300, 1));
+  });
+
+  /// How far each picture moved the list while Down is held (a step every
+  /// 50 ms), a picture every [frame] ms and every 12th one after [late].
+  Future<List<double>> heldAt(WidgetTester tester,
+      {required int frame, required int late}) async {
+    await list(tester);
+    final moved = <double>[];
+    var at = 0, key = 50, picture = frame, took = frame, n = 0;
+    while (at < 4000) {
+      if (key <= picture) {
+        at = key;
+        now = Duration(milliseconds: at);
+        key += 50;
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        continue;
+      }
+      at = picture;
+      now = Duration(milliseconds: at);
+      final before = scroll.offset;
+      await tester.pump(Duration(milliseconds: took));
+      // From where the first row reached the middle.
+      if (at > 1000) moved.add(scroll.offset - before);
+      took = ++n % 12 == 0 ? late : frame;
+      picture += took;
+    }
+    return moved;
+  }
+
+  // Owner's Homatics, 2026-12-29: "still feels like it will jump at times".
+  // Every step started its own glide: 10, 36, 28, 10, 36, 28 px.
+  testWidgets('a held key is as even at 30 pictures a second as at 60',
+      (tester) async {
+    // Rows of 40 and 56 (one in seven): 42 px each 50 ms on average.
+    for (final (frame, least, most) in [(16, 12, 19), (34, 26, 39)]) {
+      final moved = await heldAt(tester, frame: frame, late: frame);
+      expect(moved.length, greaterThan(50));
+      expect(moved.reduce(math.min), greaterThan(least), reason: '$moved');
+      expect(moved.reduce(math.max), lessThan(most), reason: '$moved');
+      await tester.pumpWidget(const SizedBox());
+      now = Duration.zero;
+    }
+  });
+
+  testWidgets('a late picture: the rows it missed come over the next ones',
+      (tester) async {
+    final moved = await heldAt(tester, frame: 34, late: 124);
+    // It was about 100 at once, a row and a half now.
+    expect(moved.reduce(math.max), lessThan(66), reason: '$moved');
+    expect(moved.reduce(math.min), greaterThan(20), reason: '$moved');
+    await tester.pumpAndSettle();
     expect(middleOf(tester), closeTo(300, 1));
   });
 

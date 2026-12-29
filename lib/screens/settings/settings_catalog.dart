@@ -2,6 +2,7 @@ import 'appearance_pictures.dart';
 import 'guide_font_screen.dart';
 import 'poster_look_screen.dart';
 import 'theme_light_screen.dart';
+import '../../utils/home_page_look.dart';
 import '../../utils/hub_look.dart';
 import '../../utils/looks.dart';
 import '../../utils/on_demand_look.dart';
@@ -26,6 +27,7 @@ import '../../services/aether/player_engine.dart';
 import '../../services/sports_helper.dart';
 import '../../services/sports_service.dart';
 import '../../services/app_preferences.dart';
+import '../../services/archive_playback_preferences.dart';
 import '../../services/archive_service.dart';
 import '../../services/audio_delay.dart';
 import '../../services/backup_service.dart';
@@ -55,6 +57,7 @@ import '../../services/tuliprox.dart';
 import '../../services/dispatcharr.dart';
 import '../../services/apple_tv_remote.dart';
 import '../../services/auto_start.dart';
+import '../../widgets/archive_playback_settings.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../services/remote_buttons.dart';
 import '../../services/storage_service.dart';
@@ -260,6 +263,7 @@ class SettingsAction extends SettingsItem {
       required super.title,
       super.subtitle,
       super.help,
+      super.keywords,
       super.indent,
       required this.run,
       this.value});
@@ -439,6 +443,7 @@ class SettingsCatalog {
     'card_trailers',
     'auto_trailers',
     'hub_largest_file',
+    'hub_auto_play',
     'hub_iptv_sources',
     'title_link_opens',
     'poster_look',
@@ -785,35 +790,12 @@ class SettingsCatalog {
 
   // ------------------------------------------------------------- appearance
 
-  /// The colours each look had last, for the run: coming back to one gives
-  /// it the same, and its picture shows what a press gives.
-  static final Map<AppLook, String> _lookVersions = {};
-
-  /// The look in use as Settings > Appearance > Theme names it: the standard
-  /// one is two there, with and without its boxes (OLED black).
-  static String lookId(AppPreferences prefs) => switch (prefs.look) {
-        AppLook.standard => prefs.oledBlack ? 'oled' : 'dark',
-        final look => look.id,
-      };
-
-  static void pickLook(AppPreferences prefs, String id) {
-    final look = AppLook.of(id);
-    if (look != null && look != AppLook.standard) {
-      prefs.setLook(look, _lookVersions[look] ?? '');
-      return;
-    }
-    // Another look going off puts OLED black back when it was on before.
-    prefs.setLook(AppLook.standard);
-    final oled = id == 'oled';
-    if (prefs.oledBlack != oled) prefs.setOledBlack(oled);
-  }
-
   Widget _lookPicture(AppPreferences prefs, String id) {
     final look = AppLook.of(id) ?? AppLook.standard;
     return LookPicture(
         look: look,
-        version: _lookVersions[look] ?? '',
-        palette: prefs.palette,
+        version: prefs.themeShade(id),
+        palette: prefs.themePalette(id),
         oled: id != 'dark');
   }
 
@@ -837,9 +819,6 @@ class SettingsCatalog {
     final timeline = prefs.guideViewMode == 'timeline';
     final archive = context.watch<ArchiveService?>();
     final accent = prefs.palette.swatch.first;
-    if (prefs.lookVersion.isNotEmpty) {
-      _lookVersions[prefs.look] = prefs.lookVersion;
-    }
     final look = prefs.look;
     // A phone held upright only gets the ground of some looks. All of them
     // are here all the same (first setup leaves those out): Filament went
@@ -883,7 +862,7 @@ class SettingsCatalog {
         icon: Icons.palette_outlined,
         title: tr('Theme'),
         description: tr('How VesperTV looks. Just for this profile.'),
-        summary: '${lookName(lookId(prefs))} · ${tr(prefs.palette.label)}',
+        summary: '${lookName(prefs.themeId)} · ${tr(prefs.palette.label)}',
         picture: () => ThemePicture(
             look: look,
             version: prefs.lookVersion,
@@ -900,7 +879,8 @@ class SettingsCatalog {
               id: 'look',
               icon: Icons.nights_stay_outlined,
               title: tr('Theme'),
-              help: tr('How VesperTV looks. Just for this profile.'),
+              help: tr(
+                  'How VesperTV looks, just for this profile. Each theme remembers its own colors and focus.'),
               keywords: [
                 for (final l in AppLook.values)
                   for (final v in l.versions) v.label
@@ -915,9 +895,9 @@ class SettingsCatalog {
                         _ => AppLook.of(id)!.lineFor(upright: !wide),
                       }),
               ],
-              selected: lookId(prefs),
+              selected: prefs.themeId,
               picture: (id) => _lookPicture(prefs, id),
-              onPick: (id) => pickLook(prefs, id)),
+              onPick: prefs.setTheme),
           if (look.versions.isNotEmpty)
             SettingsChoice(
                 id: 'look_colour',
@@ -1014,13 +994,14 @@ class SettingsCatalog {
         id: 'home',
         icon: Icons.home_outlined,
         title: tr('Home'),
-        description: tr('Your wallpaper, and what Home shows.'),
-        summary: tr('Wallpaper and rows'),
+        description: tr('Its layout, its background and its rows.'),
+        summary: tr('Layout, background and rows'),
         picture: () => HomePicture(
             accent: accent,
             profiles: !prefs.hideProfiles,
             whatsNew: prefs.homeWhatsNew,
             mini: prefs.homeMiniPlayer && !_isPhone(prefs),
+            full: prefs.homeLayout == HomeLayout.full && !_isPhone(prefs),
             rows: 1 +
                 (prefs.homeContinueApart ? 1 : 0) +
                 [
@@ -1030,6 +1011,57 @@ class SettingsCatalog {
                     .where((r) => !HomeRows.load(_storage).hidden.contains(r))
                     .length),
         main: [
+          // Owner, 2026-12-29: "more option to customize the home page"
+          // (utils/home_page_look.dart).
+          if (_highlightRows(prefs))
+            SettingsChoice(
+                id: 'home_layout',
+                icon: Icons.view_quilt_outlined,
+                title: tr('Home layout'),
+                keywords: 'big full screen picture cinema netflix rows bottom',
+                help: _highlightHelp(
+                    prefs,
+                    tr(
+                        'All the rows: every row under the words of the card you are on. Full picture: the picture fills the screen, with one row along the bottom. On TVs, computers and tablets. Just for this profile.')),
+                options: [
+                  SettingsOption('rows', tr('All the rows')),
+                  SettingsOption('full', tr('Full picture')),
+                ],
+                selected: prefs.homeLayout.name,
+                onPick: (v) => prefs.setHomeLayout(HomeLayout.decode(v))),
+          if (_highlightRows(prefs) && prefs.homeLayout == HomeLayout.full)
+            SettingsChoice(
+                id: 'home_down',
+                icon: Icons.south,
+                indent: true,
+                title: tr('Down from the first row'),
+                help: _highlightHelp(
+                    prefs,
+                    tr(
+                        'Row by row: the next row takes its place. All the rows: the page with every row opens; Up on the first row brings the picture back. Just for this profile.')),
+                options: [
+                  SettingsOption('one', tr('Row by row')),
+                  SettingsOption('all', tr('All the rows')),
+                ],
+                selected: prefs.homeDown.name,
+                onPick: (v) => prefs.setHomeDown(HomeDown.decode(v))),
+          SettingsChoice(
+              id: 'home_background',
+              icon: Icons.slideshow,
+              title: tr('Home background'),
+              keywords: 'slideshow wallpaper photos pictures art backdrop',
+              help: tr(
+                  'What is behind Home. What you are on: the picture of the card the remote is on. The others change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Just for this profile.'),
+              options: [
+                SettingsOption('focus', tr('What you are on')),
+                SettingsOption('titles', tr('Movies and shows')),
+                SettingsOption('wallpapers', tr('My wallpapers')),
+                if (FamilyPhotos.instance.takes ||
+                    prefs.homeBackground == HomeBackground.photos)
+                  SettingsOption('photos', tr('Family photos')),
+              ],
+              selected: prefs.homeBackground.name,
+              onPick: (v) => prefs.setHomeBackground(HomeBackground.decode(v))),
           SettingsLink(
               id: 'wallpaper',
               floating: true,
@@ -1039,20 +1071,20 @@ class SettingsCatalog {
               help: tr(
                   'A picture of your own behind Home and Settings, just for this profile.'),
               page: (_) => const HomeWallpaperScreen()),
-          // Owner, 2026-12-08: one row by default (the look before
-          // 2026-12-06); Critical (Discord) wanted them apart.
           SettingsChoice(
-              id: 'home_continue_rows',
-              icon: Icons.history,
-              title: tr('Continue Watching'),
+              id: 'home_row_size',
+              icon: Icons.photo_size_select_large,
+              title: tr('Row size'),
+              keywords: 'bigger smaller cards posters rows home',
               help: tr(
-                  "Your playlists' movies and shows and the Media Hub's together in one row, or in two rows you can move or hide on their own. Just for this profile."),
+                  'How big the cards in Home\'s rows are. A row can have its own size: hold OK on one of its cards > Row size…. Just for this profile.'),
               options: [
-                SettingsOption('one', tr('One row')),
-                SettingsOption('apart', tr('Playlists and Media Hub apart')),
+                for (final e in homeRowSizeLabels.entries)
+                  SettingsOption(e.key, tr(e.value)),
               ],
-              selected: prefs.homeContinueApart ? 'apart' : 'one',
-              onPick: (v) => prefs.setHomeContinueApart(v == 'apart')),
+              selected: prefs.homeRowSizes.all,
+              onPick: (v) => prefs
+                  .setHomeRowSizes(prefs.homeRowSizes.withAll(v))),
           newTitles(),
           if (!_isPhone(prefs))
             SettingsToggle(
@@ -1063,53 +1095,72 @@ class SettingsCatalog {
                     'OK on a live card plays it at the top right of Home, OK again opens it full screen (with Preview on highlight on, the card you stop on plays by itself). Play/Pause or hold OK turns it off.'),
                 value: prefs.homeMiniPlayer,
                 onChanged: prefs.setHomeMiniPlayer),
-          SettingsToggle(
-              id: 'home_profiles',
-              icon: Icons.groups_outlined,
-              title: tr('Profiles row on Home'),
-              help: tr('The profile cards at the top of Home.'),
-              value: !prefs.hideProfiles,
-              onChanged: (v) => prefs.setHideProfiles(!v)),
-          // Owner, 2026-12-12: "an option in the Home settings to show
-          // recent recordings". The row's own switch (Home's row editors
-          // have it too); off by default, only where VesperTV records.
-          if (HomeRows.recordingsHere)
-            SettingsToggle(
-                id: 'home_recordings',
-                icon: Icons.fiber_smart_record_outlined,
-                title: tr('Recent recordings'),
-                help: RecordingService.homeFromNetwork
-                    ? tr(
-                        'The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.')
-                    : tr(
-                        'Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.'),
-                value: !HomeRows.load(_storage)
-                    .hidden
-                    .contains(HomeRowKind.recordings),
-                onChanged: (v) async {
-                  final rows = HomeRows.load(_storage)
-                    ..setHidden(HomeRowKind.recordings, !v);
-                  await rows.save(_storage);
-                  HomeRows.editedElsewhere.value++;
-                  refresh();
-                }),
-          if (FamilyPhotos.instance.takes)
-            SettingsToggle(
-                id: 'home_family_photos',
-                icon: Icons.photo_library_outlined,
-                title: tr('Family photos'),
-                help: tr(
-                    'The latest photos in a row on Home. Just for this profile.'),
-                value: !HomeRows.load(_storage)
-                    .hidden
-                    .contains(HomeRowKind.familyPhotos),
-                onChanged: (v) async {
-                  final rows = HomeRows.load(_storage)
-                    ..setHidden(HomeRowKind.familyPhotos, !v);
-                  await rows.save(_storage);
-                  HomeRows.editedElsewhere.value++;
-                  refresh();
-                }),
+        ],
+        more: [
+          SettingsSection(title: tr('More options'), [
+              // Owner, 2026-12-08: one row by default (the look before
+              // 2026-12-06); Critical (Discord) wanted them apart.
+              SettingsChoice(
+                  id: 'home_continue_rows',
+                  icon: Icons.history,
+                  title: tr('Continue Watching'),
+                  help: tr(
+                      "Your playlists' movies and shows and the Media Hub's together in one row, or in two rows you can move or hide on their own. Just for this profile."),
+                  options: [
+                    SettingsOption('one', tr('One row')),
+                    SettingsOption('apart', tr('Playlists and Media Hub apart')),
+                  ],
+                  selected: prefs.homeContinueApart ? 'apart' : 'one',
+                  onPick: (v) => prefs.setHomeContinueApart(v == 'apart')),
+              SettingsToggle(
+                  id: 'home_profiles',
+                  icon: Icons.groups_outlined,
+                  title: tr('Profiles row on Home'),
+                  help: tr('The profile cards at the top of Home.'),
+                  value: !prefs.hideProfiles,
+                  onChanged: (v) => prefs.setHideProfiles(!v)),
+              // Owner, 2026-12-12: "an option in the Home settings to show
+              // recent recordings"; downloads too since 2026-12-29. The
+              // row's own switch (Home's row editors have it too); off by
+              // default, only where VesperTV records or downloads.
+              if (HomeRows.recordingsHere)
+                SettingsToggle(
+                    id: 'home_recordings',
+                    icon: Icons.fiber_smart_record_outlined,
+                    title: tr('Recordings & downloads'),
+                    help: RecordingService.homeFromNetwork
+                        ? tr(
+                            'The latest recordings and downloads in your network folder, in a row on Home. OK plays one. Just for this profile.')
+                        : tr(
+                            'Your latest recordings and finished downloads in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.'),
+                    value: !HomeRows.load(_storage)
+                        .hidden
+                        .contains(HomeRowKind.recordings),
+                    onChanged: (v) async {
+                      final rows = HomeRows.load(_storage)
+                        ..setHidden(HomeRowKind.recordings, !v);
+                      await rows.save(_storage);
+                      HomeRows.editedElsewhere.value++;
+                      refresh();
+                    }),
+              if (FamilyPhotos.instance.takes)
+                SettingsToggle(
+                    id: 'home_family_photos',
+                    icon: Icons.photo_library_outlined,
+                    title: tr('Family photos'),
+                    help: tr(
+                        'The latest photos in a row on Home. Just for this profile.'),
+                    value: !HomeRows.load(_storage)
+                        .hidden
+                        .contains(HomeRowKind.familyPhotos),
+                    onChanged: (v) async {
+                      final rows = HomeRows.load(_storage)
+                        ..setHidden(HomeRowKind.familyPhotos, !v);
+                      await rows.save(_storage);
+                      HomeRows.editedElsewhere.value++;
+                      refresh();
+                    }),
+          ]),
         ],
       ),
       SettingsPlace(
@@ -1123,7 +1174,7 @@ class SettingsCatalog {
             times: prefs.use24h
                 ? const ['21:00', '21:30', '22:00']
                 : const ['9:00', '9:30', '10:00'],
-            compact: prefs.guideCompact,
+            compact: prefs.guideShortRows,
             fullVideo: prefs.guideFullVideo,
             timeline: timeline,
             names: !prefs.guideLogosOnly,
@@ -1153,7 +1204,7 @@ class SettingsCatalog {
                 title: tr('Full-screen video behind the guide'),
                 help: tr(prefs.guideExpanded
                     ? 'The live channel fills the screen behind a see-through guide'
-                    : 'The live channel fills the screen behind a see-through guide showing 3 rows'),
+                    : 'The live channel fills the screen behind a see-through guide at the bottom'),
                 value: prefs.guideFullVideo,
                 onChanged: prefs.setGuideFullVideo),
             if (prefs.guideFullVideo) ...[
@@ -1205,7 +1256,20 @@ class SettingsCatalog {
                   'color colour guide text',
               value: GuideFontScreen.summary(prefs),
               page: (_) => const GuideFontScreen()),
-          if (timeline)
+          // Owner, 2026-12-29: "the compact guide should probably be the
+          // standard, the standard is now the toggle - larger with bigger
+          // font".
+          if (timeline && !prefs.guideTouched)
+            SettingsToggle(
+                id: 'larger_guide',
+                icon: Icons.format_line_spacing,
+                title: tr('Larger guide'),
+                help: tr(
+                    'Bigger text and logos in the Timeline guide, easier to read from the couch. Fewer channels fit. Just for this profile.'),
+                value: prefs.guideLarger,
+                onChanged: prefs.setGuideLarger),
+          // A phone or a tablet keeps the taller rows, for the finger.
+          if (timeline && prefs.guideTouched)
             SettingsToggle(
                 id: 'compact_guide',
                 icon: Icons.density_medium,
@@ -1226,7 +1290,7 @@ class SettingsCatalog {
               icon: Icons.image_outlined,
               title: tr('Logos only'),
               help: tr(
-                  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name."),
+                  "The guide shows each channel's logo without its name, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name."),
               value: prefs.guideLogosOnly,
               onChanged: prefs.setGuideLogosOnly),
         ],
@@ -1331,24 +1395,33 @@ class SettingsCatalog {
           ]),
           SettingsSection(title: tr('Groups and lists'), [
             // Remote and keyboard only: a touch screen has no highlight to
-            // follow (a tap already previews).
-            if (prefs.isTelevision || isDesktopTarget)
+            // follow (a tap already previews). A phone has them for the TVs
+            // on its sync ([_highlightRows]).
+            if (_highlightRows(prefs))
               SettingsToggle(
                   id: 'preview_on_highlight',
                   icon: Icons.visibility_outlined,
                   title: tr('Preview on highlight'),
-                  help: tr(
-                      "The channel you stop on plays in the preview and in Home's mini player, without pressing OK. OK again opens it full screen."),
+                  // Andrew12345 (Discord, 2026-12-29) looked for it with
+                  // "preview" and "mini screen".
+                  keywords: 'mini small screen window player autoplay auto '
+                      'play change switch channel moving scroll guide epg',
+                  help: _highlightHelp(
+                      prefs,
+                      tr(
+                          "The channel you stop on plays in the preview and in Home's mini player, without pressing OK. OK again opens it full screen.")),
                   value: prefs.guideFocusPreview,
                   onChanged: prefs.setGuideFocusPreview),
             // Remote and keyboard only, like Preview on highlight.
-            if (prefs.isTelevision || isDesktopTarget)
+            if (_highlightRows(prefs))
               SettingsToggle(
                   id: 'groups_follow_focus',
                   icon: Icons.low_priority,
                   title: tr('Show channels while moving through groups'),
-                  help: tr(
-                      'The channels of the group you move onto show right away, without pressing OK.'),
+                  help: _highlightHelp(
+                      prefs,
+                      tr(
+                          'The channels of the group you move onto show right away, without pressing OK.')),
                   value: prefs.groupsFollowFocus,
                   onChanged: prefs.setGroupsFollowFocus),
             SettingsToggle(
@@ -1987,6 +2060,19 @@ class SettingsCatalog {
   bool _isPhone(AppPreferences prefs) =>
       !prefs.isTelevision && !isDesktopTarget;
 
+  /// The switches about a remote's highlight. They do nothing on a phone,
+  /// but they sync: with Sync on it has them for its TVs (Andrew12345,
+  /// Discord, 2026-12-29: his phone is the mother ship and the switch he
+  /// looked for on it wasn't there, in Appearance or in search).
+  bool _highlightRows(AppPreferences prefs) =>
+      !_isPhone(prefs) ||
+      context.watch<CloudSyncService?>()?.status == SyncStatus.on;
+
+  /// [help], on a phone with what the switch is for there.
+  String _highlightHelp(AppPreferences prefs, String help) => _isPhone(prefs)
+      ? '$help ${tr('For your TVs and computers: Sync takes it there. It changes nothing on this touch screen.')}'
+      : help;
+
   /// Back to home first: main.dart remounts home on a language change, but
   /// routes already pushed above it would keep their old-language strings.
   Future<void> _setLanguage(String value) async {
@@ -2383,6 +2469,8 @@ class SettingsCatalog {
                 id: 'panel_zap_on_move',
                 icon: Icons.swap_vert,
                 title: tr('Switch channels while moving in the side panel'),
+                keywords: 'preview autoplay auto play change channel scroll '
+                    'highlight zap',
                 help: tr(
                     'The channel changes when the highlight stops on it, without pressing OK. The side panel stays open.'),
                 value: prefs.panelZapOnMove,
@@ -2451,6 +2539,27 @@ class SettingsCatalog {
                     'Use the largest known file size when starting a title. Resume keeps your selected stream.'),
                 value: archive.autoPlayLargest,
                 onChanged: archive.setAutoPlayLargest),
+          // The source list's own button opens this too, but with Auto-play
+          // on that list closes by itself before anyone can reach it
+          // (Etherune, Discord, 2026-12-29).
+          if (archive != null)
+            SettingsAction(
+                id: 'hub_auto_play',
+                icon: Icons.playlist_play,
+                title: tr('Auto-play preferred stream'),
+                keywords: 'autoplay reset choose a stream source list',
+                subtitle: [
+                  tr('Preferred source'),
+                  tr('Preferred audio language'),
+                  tr('Maximum quality'),
+                  tr('Prefer SDR'),
+                ].join(' · '),
+                help: tr(
+                    'If no stream matches, choose one manually. Format and language information comes from your sources.'),
+                value: ArchivePlaybackPreferences.read(_storage).autoPlay
+                    ? tr('On')
+                    : tr('Off'),
+                run: showArchivePlaybackSettings),
           if (archive != null)
             SettingsToggle(
                 id: 'hub_iptv_sources',

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The app's one gold: Dark / Gold, Platinum's wordmark, Filament's light,
+/// The app's one gold: Dark / Gold, Filament's light,
 /// the Vesper theme's stars, the gold tags, stars, ticks and frames.
 /// Owner, 2026-12-23: "match the others themes gold accent with the
 /// filaments gold ... Oxblood and Black looks golder while the other looks
@@ -9,6 +9,41 @@ import 'package:flutter/material.dart';
 /// The logo, the splash and the website keep the logo's own golds; warnings
 /// keep their amber.
 const vesperGold = Color(0xFFFFA938);
+
+/// Platinum's saved id. Ivory took its place (owner, 2026-12-29); this is still
+/// what an install from before Dark / Gold was the first look has when it
+/// never picked a colour (`AppPreferences._paletteOf` reads it).
+const platinumId = 'minimal';
+
+/// The light behind what the remote is on, for a palette that has one
+/// (`utils/eclipse_glow.dart`): the ring, its bright spot, the halo next to
+/// the box and further out.
+class RimLight {
+  const RimLight(
+      {required this.ring,
+      required this.spot,
+      required this.near,
+      required this.far,
+      this.sheen});
+
+  final Color ring, spot, near, far;
+
+  /// The shade on both sides of the bright spot, for a ring as bright as the
+  /// spot itself (Ivory: silver on white, like light on polished metal).
+  final Color? sheen;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RimLight &&
+      other.ring == ring &&
+      other.spot == spot &&
+      other.near == near &&
+      other.far == far &&
+      other.sheen == sheen;
+
+  @override
+  int get hashCode => Object.hash(ring, spot, near, far, sheen);
+}
 
 /// A curated duo-tone accent pair for the TV UI — deliberately two distinct
 /// hues (primary + secondary) rather than Material's single-seed tonal
@@ -20,17 +55,17 @@ class CyberpunkPalette {
     required this.label,
     required this.primary,
     required this.secondary,
-    this.isMinimal = false,
     this.highlight,
     this.trueBlack = false,
     this.vivid = false,
     this.surface,
-    this.rimLight = false,
+    this.rimLight,
   });
 
-  /// Eclipse: what the remote is on is lit from behind (a ring of light and
-  /// a halo, `utils/eclipse_glow.dart`) instead of the accent sheen.
-  final bool rimLight;
+  /// Eclipse and Ivory: what the remote is on is lit from behind (a ring of
+  /// light and a halo, `utils/eclipse_glow.dart`) instead of the accent
+  /// sheen. Null for every other palette.
+  final RimLight? rimLight;
 
   /// A seeded duo-tone palette (gradient background like Neon Purple) whose
   /// [primary] is used as-is instead of `ColorScheme.fromSeed`'s tone — the
@@ -41,23 +76,14 @@ class CyberpunkPalette {
   /// [trueBlack] on black: the accent stays as given, nothing seeded.
   final Color? surface;
 
-  /// Its colours as a swatch. Platinum ([isMinimal]) keeps the brand gold in
-  /// primary / secondary for the wordmark only; its focus outline, tab and
-  /// badges are white (tv_theme.dart), so its swatch is silver (owner,
-  /// 2026-12-11: "the platinum palette shows gold but it's actually silver").
-  List<Color> get swatch => isMinimal
-      ? const [Color(0xFFF4F5F7), Color(0xFF9AA0A8)]
-      : [primary, secondary];
+  /// Its colours as a swatch.
+  List<Color> get swatch => [primary, secondary];
 
   /// Stored in prefs — stable even if [label] wording changes later.
   final String id;
   final String label;
 
-  /// Focus border/gradient/text accent, for every palette except
-  /// [isMinimal] ones, where these stay reserved for the VesperTV
-  /// wordmark specifically (see `_TvTopBar`) rather than the theme's own
-  /// derived `ColorScheme.primary`, which [withTvThemeIfNeeded]
-  /// substitutes a neutral white for instead.
+  /// Focus border/gradient/text accent, and the wordmark's first colour.
   final Color primary;
 
   /// Gradient partner, badges, secondary glow — and, for a [highlight]
@@ -81,25 +107,13 @@ class CyberpunkPalette {
   /// doesn't need a third color.
   final Color? highlight;
 
-  /// True for the single "Minimalist" palette: flat black backgrounds
-  /// (no duo-tone gradient) and a translucent white "glass" focus style
-  /// instead of every other palette's solid, saturated fill — see
-  /// [withTvThemeIfNeeded] and `SettingsGradientBackground`. [primary]/
-  /// [secondary] are still real colors on this palette (not black/white)
-  /// specifically so the wordmark keeps its own accent regardless of
-  /// which palette is active.
-  final bool isMinimal;
-
   /// True for palettes whose own accent needs to survive untouched — a
   /// saturated metallic color (gold) gets muted toward olive by
-  /// `ColorScheme.fromSeed`'s HCT tonal derivation in dark mode, the same
-  /// problem [isMinimal] already had to work around by hand-building its
-  /// scheme instead of seeding it (see [buildPaletteColorScheme]). Also
+  /// `ColorScheme.fromSeed`'s HCT tonal derivation in dark mode, so its
+  /// scheme is built by hand (see [buildPaletteColorScheme]). Also
   /// swaps the duo-tone gradient background ([SettingsGradientBackground])
-  /// for flat OLED black instead of a heavy accent-to-black wash, same as
-  /// [isMinimal]. Unlike [isMinimal], [primary]/[secondary] stay real,
-  /// distinct accent colors throughout the theme rather than being
-  /// neutralized to white/gray. [highlight] stays unset for this palette
+  /// for flat OLED black instead of a heavy accent-to-black wash.
+  /// [highlight] stays the wordmark's for these palettes
   /// (gold has no second brand color to diverge the icon accent toward —
   /// see [highlight]'s own doc comment) — confirmed directly on real
   /// hardware that a pale highlight painted as a wide solid fill (the

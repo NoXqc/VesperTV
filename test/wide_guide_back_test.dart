@@ -153,6 +153,11 @@ void main() {
     final groupState = tester.state(groups);
     final context = tester.element(find.byType(TvHomeScreen));
     final prefs = context.read<AppPreferences>();
+    // Ivory and Eclipse light the row the remote is on instead: dark, not
+    // the finish.
+    prefs.setPalette(AppConstants.cyberpunkPalettes
+        .firstWhere((p) => p.rimLight == null));
+    await tester.pumpAndSettle();
     final focus = FocusManager.instance.primaryFocus;
 
     void verify(Finder row, bool translucent) {

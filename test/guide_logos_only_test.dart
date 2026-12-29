@@ -108,6 +108,7 @@ void main() {
       String nameWidth = 'normal',
       bool numbers = true,
       String uiSize = 'normal',
+      bool larger = false,
       bool secondPlaylist = false}) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
@@ -128,6 +129,7 @@ void main() {
     prefs.setGuideNameWidth(nameWidth);
     if (!numbers) prefs.setGuideChannelNumbers(false);
     prefs.setUiSize(uiSize);
+    if (larger) prefs.setGuideLarger(true);
     final playlist = _Playlist(storage, [_a, _b, if (secondPlaylist) _other]);
     final playback = PlaybackService(storage, playlist);
     final epg = _Epg(storage);
@@ -172,11 +174,19 @@ void main() {
   final columnHead = find.byKey(const ValueKey('guide-channel-column'));
   double column(WidgetTester tester) => tester.getRect(columnHead).width;
 
-  testWidgets('Timeline: the logo, bigger, no name; the column narrows',
+  /// The logo's row: the channel cell of the row's height.
+  Rect row(WidgetTester tester, double height) => tester.getRect(find
+      .ancestor(
+          of: _logoImage,
+          matching: find
+              .byWidgetPredicate((w) => w is SizedBox && w.height == height))
+      .first);
+
+  testWidgets('Timeline: the logo, no name; the column narrows',
       (tester) async {
     await pumpHome(tester, logosOnly: true);
-    expect(tester.getSize(_logoImage), const Size(84, 42),
-        reason: 'two thirds of a 64 px row, twice as wide');
+    expect(tester.getSize(_logoImage), const Size(60, 28),
+        reason: 'a 40 px row, 6 px clear of its edges');
     // No name beside the logo; while it loads (never, in a test) the name
     // stands in its box.
     expect(find.text('V Sport UHD'), findsOneWidget);
@@ -184,14 +194,22 @@ void main() {
         findsOneWidget);
     expect(find.text('BBC One London'), findsOneWidget,
         reason: 'no logo: the name stays');
-    // Padding 8 + number 26.4 + 10 + logo 84 + 8.
-    expect(column(tester), closeTo(136.4, 0.1));
+    // Padding 8 + number 26.4 + 10 + logo 60 + 8.
+    expect(column(tester), closeTo(112.4, 0.1));
     // A logo that doesn't load shows the name in its place.
     final image = tester.widget<CachedNetworkImage>(_logoImage);
     final fallback =
         image.errorWidget!(tester.element(_logoImage), _logo, Exception('404'));
     expect(fallback, isA<Align>());
     expect(((fallback as Align).child as GuideChannelName).channel, _a);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Timeline, Larger guide: bigger logos', (tester) async {
+    await pumpHome(tester, logosOnly: true, larger: true);
+    expect(tester.getSize(_logoImage), const Size(84, 42));
+    expect(tester.getCenter(_logoImage).dy,
+        closeTo(row(tester, 58).center.dy, 0.1));
     expect(tester.takeException(), isNull);
   });
 
@@ -228,8 +246,15 @@ void main() {
 
   testWidgets('the loading name is one line where two do not fit',
       (tester) async {
-    for (final (size, lines) in [('compact', false), ('normal', true)]) {
-      await pumpHome(tester, logosOnly: true, uiSize: size);
+    for (final (size, lines) in [
+      ('compact', false),
+      ('normal', false),
+      ('larger', true),
+    ]) {
+      await pumpHome(tester,
+          logosOnly: true,
+          larger: size == 'larger',
+          uiSize: size == 'larger' ? 'normal' : size);
       final name = tester.widget<GuideChannelName>(find.descendant(
           of: _logoImage, matching: find.byType(GuideChannelName)));
       expect(name.twoLines, lines, reason: size);
@@ -260,32 +285,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  /// The logo's row: the channel cell of the row's height.
-  Rect row(WidgetTester tester, double height) => tester.getRect(find
-      .ancestor(
-          of: _logoImage,
-          matching: find
-              .byWidgetPredicate((w) => w is SizedBox && w.height == height))
-      .first);
-
   // GitHub #46: the room for a playlist name was kept on every row, so every
   // logo sat low.
   testWidgets(
       'Timeline: without a playlist name the logo is centred in its row',
       (tester) async {
     await pumpHome(tester, logosOnly: true);
-    expect(tester.getSize(_logoImage).height, 42);
+    expect(tester.getSize(_logoImage).height, 28);
     expect(tester.getCenter(_logoImage).dy,
-        closeTo(row(tester, 64).center.dy, 0.1));
+        closeTo(row(tester, 40).center.dy, 0.1));
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Timeline, Compact UI: the logo is centred, its size unchanged',
+  testWidgets('Timeline, Compact UI: the logo is centred',
       (tester) async {
     await pumpHome(tester, logosOnly: true, uiSize: 'compact');
-    expect(tester.getSize(_logoImage).height, 20, reason: '40 - 18 - 2');
+    expect(tester.getSize(_logoImage).height, 22, reason: '34 - 12');
     expect(tester.getCenter(_logoImage).dy,
-        closeTo(row(tester, 40).center.dy, 0.1));
+        closeTo(row(tester, 34).center.dy, 0.1));
     expect(tester.takeException(), isNull);
   });
 
@@ -293,9 +310,10 @@ void main() {
       (tester) async {
     await pumpHome(tester, logosOnly: true, secondPlaylist: true);
     expect(find.text('Playlist'), findsWidgets, reason: 'the rows are tagged');
-    // Centred in what is left under the 18 px.
+    // Centred in what is left under the 12 px.
     expect(tester.getCenter(_logoImage).dy,
-        closeTo(row(tester, 64).center.dy + 9, 0.1));
+        closeTo(row(tester, 40).center.dy + 6, 0.1));
+    expect(tester.getSize(_logoImage).height, 26);
     expect(tester.takeException(), isNull);
   });
 
@@ -306,6 +324,16 @@ void main() {
     expect(find.text('BBC One London'), findsOneWidget);
     expect(tester.getSize(_logoImage), const Size(56, 32));
     expect(column(tester), closeTo(264, 0.1));
+  });
+
+  testWidgets('Timeline, Larger guide: a bigger logo beside the name',
+      (tester) async {
+    await pumpHome(tester, logosOnly: false, larger: true);
+    expect(find.text('V Sport UHD'), findsOneWidget);
+    expect(tester.getSize(_logoImage).height, 40);
+    // 14 more for the logo, then a quarter bigger text.
+    expect(column(tester), closeTo(316, 0.1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets("live list: a wider logo, the programme in the name's place",
@@ -344,7 +372,7 @@ void main() {
   testWidgets('Channel name width: Logos only keeps its narrow column',
       (tester) async {
     await pumpHome(tester, logosOnly: true, nameWidth: 'wider');
-    expect(column(tester), closeTo(136.4, 0.1));
+    expect(column(tester), closeTo(112.4, 0.1));
   });
 
   test('guideColumnWidth: never past 45 % of the screen, never narrower', () {

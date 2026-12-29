@@ -21,16 +21,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../models/cyberpunk_palette.dart' show RimLight;
 import 'refined_finish.dart' show GlassBlur;
 
 class FocusLook extends ThemeExtension<FocusLook> {
-  const FocusLook({required this.quiet, this.rim = false, this.line = false});
+  const FocusLook({required this.quiet, this.rim, this.line = false});
 
   final bool quiet;
 
-  /// The theme colour lights what the remote is on from behind (Eclipse,
-  /// `EclipseGlow`). Never with [quiet].
-  final bool rim;
+  /// The theme colour lights what the remote is on from behind (Eclipse and
+  /// Ivory, `EclipseGlow`): its light. Never with [quiet].
+  final RimLight? rim;
 
   /// Filament (utils/filament.dart): a square lit outline with a glow.
   /// Never with [quiet]; wins over [rim].
@@ -44,11 +45,11 @@ class FocusLook extends ThemeExtension<FocusLook> {
   static bool of(BuildContext context) =>
       Theme.of(context).extension<FocusLook>()?.quiet ?? false;
 
-  /// Whether what the remote is on is drawn by its own light (Eclipse's rim
-  /// or Filament's outline, both `EclipseGlow.over`).
+  /// Whether what the remote is on is drawn by its own light (Eclipse's and
+  /// Ivory's rim or Filament's outline, all `EclipseGlow.over`).
   static bool rimOf(BuildContext context) {
     final look = Theme.of(context).extension<FocusLook>();
-    return look != null && (look.rim || look.line);
+    return look != null && (look.rim != null || look.line);
   }
 
   /// Whether that light is Filament's.
@@ -148,7 +149,7 @@ class FocusLook extends ThemeExtension<FocusLook> {
       _SideBar(base ?? const BoxDecoration(), accent);
 
   @override
-  FocusLook copyWith({bool? quiet, bool? rim, bool? line}) => FocusLook(
+  FocusLook copyWith({bool? quiet, RimLight? rim, bool? line}) => FocusLook(
       quiet: quiet ?? this.quiet,
       rim: rim ?? this.rim,
       line: line ?? this.line);

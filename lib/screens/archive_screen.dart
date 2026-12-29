@@ -3443,6 +3443,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         _railShowsNode,
         if (service.collectionRows().isNotEmpty) _tilesNode,
         if (_hasNewPage(service)) _barNewNode,
+        if (service.hasLiveTv) _railLiveNode,
         _railWatchListNode,
         if (ArchiveType.values.any(service.canSearch)) _railSearchNode,
         // These two belong to Movies / TV Shows.
@@ -3514,6 +3515,14 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   label: tr("What's New"),
                   active: _newPage,
                   onTap: _openNewPage),
+            // TV add-ons' channels. It was only in More: the owner turned one
+            // on and found no live TV anywhere (2026-12-29).
+            if (nodes.contains(_railLiveNode))
+              HubBarItem(
+                  onPicture: _newPage || _full,
+                  focusNode: _railLiveNode,
+                  label: tr('Live TV'),
+                  onTap: _openLiveTv),
             HubBarItem(
                 onPicture: _newPage || _full,
                 focusNode: _railWatchListNode,
@@ -3561,7 +3570,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       if (rows.length > 1) ('row', tr('Go to row')),
       if (_page == _HubPage.titles && _showNewest(service))
         ('newest', '${service.newest(_type) ? '✓  ' : ''}${tr('Newest')}'),
-      if (service.hasLiveTv) ('live', tr('Live TV')),
       ('customize', _tilesPage ? tr('Customize') : tr('Customize rows')),
       ('refresh', service.refreshing ? tr('Updating…') : tr('Refresh')),
       ('sources', tr('Settings & Sources')),
@@ -3594,8 +3602,6 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         if (await _pickSliceRow(service, rows)) return;
       case 'newest':
         await _toggleNewest(service);
-      case 'live':
-        _openLiveTv();
       case 'customize':
         await _customize();
       case 'refresh':

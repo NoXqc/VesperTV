@@ -2584,9 +2584,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
   /// Movies/episodes can get subtitles from an add-on (Settings > Add-ons).
   bool get _canSearchOnline {
     final c = _channel;
-    return c != null &&
-        (c.subtitles.isNotEmpty ||
-            (AddonService.supports(c) && _addons.anyEnabled));
+    return c != null && AddonService.supports(c) && _addons.anyEnabled;
   }
 
   @override
@@ -2697,15 +2695,21 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     if (!mounted) return;
     setState(() => _tracks = tracks);
     final online = _canSearchOnline;
-    if (tracks.isEmpty && !online) return;
+    final own = AddonService.ownFiles(_channel);
+    if (tracks.isEmpty && own.isEmpty && !online) return;
     final external = SubtitleTracks.externalFor.value == id
         ? SubtitleTracks.externalLabel[id]
         : null;
+    final shownOwn = external == null
+        ? null
+        : own
+            .where((s) => s.url == SubtitleTracks.externalUrl[id])
+            .firstOrNull;
     final anySelected = external != null || tracks.any((t) => t.selected);
     final remembered = online
         ? context.read<StorageService>().getOnlineSubtitleLangs()
         : const <String>[];
-    // 'off', 'online', or a SubtitleTrack.
+    // 'off', 'online', a SubtitleTrack or one of the title's own files.
     final chosen = await _sheet<Object>(
       tr('Subtitles'),
       (sheet) => [
@@ -2716,7 +2720,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
             subtitle: _preferredName(),
             result: 'preferred'),
         _option(sheet, selected: !anySelected, title: tr('Off'), result: 'off'),
-        if (external != null)
+        if (external != null && shownOwn == null)
           _option(sheet,
               selected: true,
               title: external,
@@ -2727,11 +2731,21 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
               selected: external == null && t.selected,
               title: _trackLabel(t),
               result: t),
+        // The files the title brings along, as if they were in it.
+        for (final s in own)
+          _option(sheet,
+              selected: identical(s, shownOwn),
+              title: languageName(s.lang).isEmpty
+                  ? s.fileName ?? s.lang
+                  : languageName(s.lang),
+              subtitle: languageName(s.lang).isEmpty ? null : s.fileName,
+              result: identical(s, shownOwn) ? 'keep' : s),
         // Languages picked online before, one press each (owner,
         // 2026-10-18): the first match in that language for this title.
         if (online)
           for (final lang in remembered)
-            if (external != _langLabel(lang))
+            if (external != _langLabel(lang) &&
+                !own.any((s) => sameTrackLanguage(s.lang, lang)))
               _option(sheet,
                   selected: false,
                   icon: Icons.cloud_outlined,
@@ -2781,6 +2795,9 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     if (chosen == 'preferred') return _pickPreferred();
     if (chosen == 'online') return _searchOnline();
     if (chosen is ({String lang})) return _applyOnlineLang(chosen.lang);
+    if (chosen is OnlineSubtitle) {
+      return _applyOnline(chosen, ScaffoldMessenger.of(context));
+    }
     final track = chosen is SubtitleTrack ? chosen : null;
     // An episode: the choice carries on to the rest of the series; Off
     // forgets it (SubtitleTracks.rememberForSeries).
@@ -2962,9 +2979,10 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     try {
       final text =
           await AddonService.download(chosen, automatic: automatic);
-      await SubtitleTracks.useExternal(widget.controller, text);
+      await SubtitleTracks.useExternal(widget.controller, text,
+          url: chosen.url);
       SubtitleTracks.externalLabel[_playerId] = _langLabel(chosen.lang);
-      await storage.addOnlineSubtitleLang(chosen.lang);
+      if (!chosen.own) await storage.addOnlineSubtitleLang(chosen.lang);
       await SubtitleTracks.rememberForSeries(storage, _channel,
           kind: 'online', lang: chosen.lang);
     } catch (_) {
@@ -2997,7 +3015,11 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (_tracks.isEmpty && !_canSearchOnline) return const SizedBox.shrink();
+    if (_tracks.isEmpty &&
+        !_canSearchOnline &&
+        (_channel?.subtitles.isEmpty ?? true)) {
+      return const SizedBox.shrink();
+    }
     return LabeledIconButton(
       icon: Icons.subtitles,
       label: tr('Subtitles'),

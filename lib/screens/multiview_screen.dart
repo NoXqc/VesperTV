@@ -14,12 +14,14 @@ import '../models/channel.dart';
 import '../services/stream_dashboard/stream_dashboard.dart';
 import '../services/box_in_use.dart';
 import '../services/app_preferences.dart';
+import '../services/archive_service.dart';
 import '../services/channel_copy_fallback.dart';
 import '../services/playlist_edits.dart';
 import '../services/stream_probe.dart';
 import '../services/display_match.dart';
 import '../services/epg_service.dart';
 import '../services/growing_recording.dart';
+import '../services/hub_live_channels.dart';
 import '../services/multiview_presets.dart';
 import '../services/multiview_sports.dart';
 import '../services/playback_service.dart'
@@ -36,6 +38,7 @@ import '../widgets/data_pool_overlay.dart';
 import '../widgets/game_channel_chooser.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/multiview_header_cue.dart';
+import '../widgets/archive_source_drawer.dart';
 import '../widgets/multiview_presets_menu.dart';
 import '../widgets/ink_layer.dart';
 import '../widgets/multiview_bar_button.dart';
@@ -112,7 +115,12 @@ class MultiviewScreen extends StatefulWidget {
       this.initialChannel,
       this.initialChannels = const [],
       this.initialPosition,
+      this.pickFirst = false,
       this.handover});
+
+  /// Opens the channel picker for screen 1 at once (Media Hub > Live TV's
+  /// Multiview button).
+  final bool pickFirst;
 
   /// "Open in Multiview" from the full-screen player: its playing player
   /// (`PlaybackService.releaseLive`), screen 1 as is — the channel keeps
@@ -599,6 +607,44 @@ bool isDecoderShortageError(String raw) {
       lower.contains('reclaimed');
 }
 
+/// A screen whose Media Hub channel is being opened: its add-on is asked for
+/// the stream first, which can take seconds.
+class MultiviewOpeningBadge extends StatelessWidget {
+  const MultiviewOpeningBadge(this.name, {super.key});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: Center(
+          child: Container(
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+                // Solid: an empty screen's + is right behind it.
+                color: const Color(0xFF101014),
+                borderRadius: BorderRadius.circular(20)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
 /// What a screen that couldn't play says on itself ([isDecoderShortageError]
 /// or any other error): the other screens keep playing.
 String multiviewTileErrorText(String raw) => isDecoderShortageError(raw)
@@ -916,6 +962,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// = the big one); back to equal, the playing screens move to the front
   /// (nothing reconnects).
   void _nextLayout() {
+    _hubOpening.clear();
     final main = !_main && !_pip && !_nine;
     final pip = _main;
     final nine = _pip;
@@ -1016,6 +1063,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// (streams, sound and all; nothing reconnects).
   void _moveToMain(int index) {
     if (index == 0) return;
+    _hubOpening
+      ..remove(0)
+      ..remove(index);
     final a = _cells[0], b = _cells[index];
     final channel = a.channel, controller = a.controller, error = a.error;
     a
@@ -1074,6 +1124,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         if (_cells[i].channel != null && _cells[i].controller != null) i
     ];
     if (slots.length < 2) return;
+    // A pick still opening on one of them would land on another screen.
+    _hubOpening.removeWhere((i, _) => slots.contains(i));
     final order = swapRotation(slots, step);
     final moved = [
       for (final from in order) (_cells[from].channel, _cells[from].controller)
@@ -1151,8 +1203,10 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// others close first, then the new ones open one at a time (one
   /// connection each, like opening Multiview with several channels).
   Future<void> _openPreset(MultiviewPreset preset) async {
-    final found = MultiviewPresets.resolve(preset,
-        context.read<PlaylistManager>().visibleChannels(category: 'tv'));
+    _hubOpening.clear();
+    final found = MultiviewPresets.resolve(
+        preset, context.read<PlaylistManager>().visibleChannels(category: 'tv'),
+        hubChannel: context.read<ArchiveService?>()?.liveChannelFrom);
     tellMissingPresetChannels(context, found.missing, preset.count);
     // 1 + 3 / picture in picture need the landscape grid; a phone held
     // upright gets the first two channels as equal screens.
@@ -1235,6 +1289,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// Remove screen: closes it and moves the later screens up one place
   /// (their streams keep playing, nothing reconnects).
   void _removeScreen(int index) {
+    _hubOpening.clear();
     final old = _cells[index].controller;
     if (_main || _pip) {
       setState(() {
@@ -1855,6 +1910,9 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         for (var i = 0; i < _cells.length; i++)
           if (i != _activeCell &&
               _cells[i].channel?.isLive == true &&
+              // Never an add-on's channel: a playlist's copy would take a
+              // provider connection the viewer didn't ask for.
+              !_isHub(_cells[i].channel) &&
               (_heights[i] ?? 0) > 720 &&
               !_lighterTried.contains(_cells[i].channel!.id))
             i
@@ -2183,7 +2241,53 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// instead, accepting a brief black flash on the cell actually being
   /// touched, is the safer trade-off once multiview is already this
   /// close to the hardware's real limit.
+  static bool _isHub(Channel? channel) =>
+      channel != null && Channel.isHubLiveId(channel.rawId);
+
+  /// Media Hub channels whose add-on is being asked for the stream, by
+  /// screen (its tile says so; what played there plays on). Another pick for
+  /// that screen, or the screens moving, drops it.
+  final _hubOpening = <int, Channel>{};
+
+  /// [channel] (a TV add-on's, without an address) with a stream to play.
+  /// Null = nothing to open now: said on the screen, or dropped meanwhile.
+  Future<Channel?> _openHub(int index, Channel channel) async {
+    final hub = context.read<ArchiveService?>();
+    final asked = channel.copyWith();
+    setState(() => _hubOpening[index] = asked);
+    final watch = Stopwatch()..start();
+    // The channel already on this screen = a reload.
+    final again = _cells[index].channel?.id == channel.id;
+    final opened = hub == null
+        ? null
+        : await HubLiveChannels.instance.open(hub, channel, again: again);
+    if (!mounted || !identical(_hubOpening[index], asked)) return null;
+    debugPrint('Multiview: screen ${index + 1} Media Hub channel '
+        '${opened == null ? 'has no stream' : 'answered'} '
+        'in ${watch.elapsedMilliseconds} ms');
+    final cell = _cells[index];
+    setState(() {
+      _hubOpening.remove(index);
+      if (opened == null && cell.controller == null) {
+        // Kept on the screen: OK > Reload asks the add-on again.
+        cell.channel = channel;
+        cell.error = tr('No playable stream for this title.');
+      }
+    });
+    if (opened == null && cell.controller != null) {
+      TopNotice.show(tr('No playable stream for this title.'));
+    }
+    return opened;
+  }
+
   Future<void> _assign(int index, Channel channel, {Duration? startAt}) async {
+    if (HubLiveChannels.needsLink(channel)) {
+      final opened = await _openHub(index, channel);
+      if (opened == null || !mounted) return;
+      channel = opened;
+    } else if (_hubOpening.remove(index) != null) {
+      setState(() {});
+    }
     // V-Musik: a screen starting pauses the music (owner: never both). The
     // screens are this page's own players, not PlaybackService's, so they
     // say it themselves (alpha 1195 review). Nothing playing: no-op.
@@ -2361,7 +2465,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// copies later. A channel picked from Stream sources (in
   /// [_lighterTried]) stays as picked.
   Channel _nineCopy(Channel channel) {
-    if (!channel.isLive || _lighterTried.contains(channel.id)) return channel;
+    if (!channel.isLive ||
+        _isHub(channel) ||
+        _lighterTried.contains(channel.id)) {
+      return channel;
+    }
     final pm = context.read<PlaylistManager>();
     final own = pm.measuredOf(channel)?.height;
     if (own != null && own <= 720) return channel;
@@ -2411,7 +2519,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   /// multiview cell for the same reason.
   Future<void> _reload(int index) async {
     final channel = _cells[index].channel;
-    if (channel != null) await _assign(index, channel);
+    if (channel == null) return;
+    // A Media Hub channel: a new link, the old one may have run out.
+    final known = _isHub(channel) &&
+        (context.read<ArchiveService?>()?.knowsLive(channel.id) ?? false);
+    await _assign(index, known ? channel.copyWith(url: '') : channel);
   }
 
   /// Moves audio to [index] by volume alone — no reconnect, no track
@@ -2455,18 +2567,31 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   Future<void> _openPicker(int index) async {
     if (_openingPicker) return;
     _openingPicker = true;
+    Channel? hub;
     try {
-      await _assignPicked(index, await _pickFromGuide(index));
+      final chosen = await _pickFromGuide(index);
+      if (chosen != null && HubLiveChannels.needsLink(chosen)) {
+        hub = chosen;
+      } else {
+        await _assignPicked(index, chosen);
+      }
     } finally {
       _openingPicker = false;
     }
+    // Its add-on can take a while to answer: other screens can be filled
+    // meanwhile.
+    if (hub != null) await _assignPicked(index, hub);
   }
 
   Future<void> _assignPicked(int index, Channel? chosen) async {
     if (chosen == null || !mounted) return;
     await _assign(index, chosen);
-    // The sound follows the selected screen.
-    if (mounted && _cells[index].focusNode.hasFocus) {
+    if (!mounted) return;
+    // The sound follows the selected screen, not onto one that found no
+    // stream: that left silence.
+    final now = _cells[index].channel;
+    if (now != null && HubLiveChannels.needsLink(now)) return;
+    if (_cells[index].focusNode.hasFocus) {
       await _setActive(index);
     }
   }
@@ -2483,6 +2608,21 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     if (playing == null || !playing.isLive || _openingPicker) return;
     _openingPicker = true;
     try {
+      // A Media Hub channel: what its add-on has for it.
+      final hub = context.read<ArchiveService?>();
+      if (hub != null && _isHub(playing) && hub.knowsLive(playing.id)) {
+        final sources = HubLiveChannels.instance.sourcesOf(hub, playing);
+        final picked = await showArchiveSourceDrawer(context,
+            sources: sources, channelId: playing.id);
+        if (!mounted ||
+            picked == null ||
+            _cells[index].channel?.id != playing.id) {
+          return;
+        }
+        await sources.remember(playing.id, picked.option);
+        await _assign(index, picked.channel);
+        return;
+      }
       final manager = context.read<PlaylistManager>();
       final (:rows, canAdd: _) = await liveSourceRows(manager, playing);
       if (!mounted || rows.isEmpty || _cells[index].channel != playing) {
@@ -2537,7 +2677,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     _panelPick?.complete(null);
     final done = Completer<Channel?>();
     _panelPick = done;
-    setState(() => _panelFor = index);
+    // The header goes with it (Add screen / Change channel from it): it
+    // stayed over the guide's titles, as on Apple TV before +921.
+    _headerTimer?.cancel();
+    setState(() {
+      _panelFor = index;
+      _headerShown = false;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final panel = _panelKey.currentState;
       if (!mounted || panel == null) return;
@@ -2561,6 +2707,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   Future<void> _searchAndAdd(int index) async {
     if (_openingPicker) return;
     _openingPicker = true;
+    Channel? hub;
     try {
       final playlist = context.read<PlaylistManager>();
       final channels = playlist.visibleChannels(category: 'tv');
@@ -2577,12 +2724,18 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             pageBuilder: (_, __, ___) => _ChannelPickerScreen(
                 channels: channels,
                 favorites: favorites,
+                hub: context.read<ArchiveService?>(),
                 groupOrder: [for (final g in playlist.tvGroups) g.title])),
       );
-      await _assignPicked(index, chosen);
+      if (chosen != null && HubLiveChannels.needsLink(chosen)) {
+        hub = chosen;
+      } else {
+        await _assignPicked(index, chosen);
+      }
     } finally {
       _openingPicker = false;
     }
+    if (hub != null) await _assignPicked(index, hub);
   }
 
   /// OK on a screen (TiviMate-style): a small menu inside the tile's top
@@ -2792,6 +2945,10 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       if (handover != null && _fullscreen == 0) _exitFullscreen();
       await _showTips();
       if (mounted) _cells[0].focusNode.requestFocus();
+      if (mounted && widget.pickFirst && _cells[0].channel == null) {
+        await _openPicker(0);
+        return;
+      }
       // Opened empty: the saved presets first (Back = empty screens).
       if (mounted &&
           initial.isEmpty &&
@@ -2825,7 +2982,14 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     _leaving = true;
     final index = _activeCell;
     final cell = _cells[index];
-    final channel = cell.channel;
+    var channel = cell.channel;
+    // A Media Hub channel that found no stream has nothing to go on with.
+    if (channel != null && HubLiveChannels.needsLink(channel)) {
+      channel = _cells
+          .where((c) => c.controller != null)
+          .map((c) => c.channel)
+          .firstOrNull;
+    }
     final c = cell.controller;
     final keep = channel != null && c != null && c == _handedOver;
     if (keep && _tileControllers[c] == true) {
@@ -3176,6 +3340,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                 onRight: () => _panelKey.currentState?.focusGroups(),
                 liveGames: _panelLiveGames,
                 showConnections: true,
+                hub: context.read<ArchiveService?>(),
               ),
             ),
           ),
@@ -3294,11 +3459,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
           fill: true,
           bare: full,
           alignment: Alignment.center,
-          badge: _swapMode && index == 0
-              ? MultiviewSwapModeBadge(swaps: _swapCount)
-              : _lighter.contains(cell.channel?.id)
-                  ? const _LighterBadge()
-                  : null,
+          badge: _hubOpening[index] != null
+              ? MultiviewOpeningBadge(_hubOpening[index]!.name)
+              : _swapMode && index == 0
+                  ? MultiviewSwapModeBadge(swaps: _swapCount)
+                  : _lighter.contains(cell.channel?.id)
+                      ? const _LighterBadge()
+                      : null,
           info: _streamInfo(index, full: full),
         ),
       ),
@@ -3750,7 +3917,11 @@ class _ChannelPickerScreen extends StatefulWidget {
   const _ChannelPickerScreen(
       {required this.channels,
       required this.favorites,
+      this.hub,
       this.groupOrder = const []});
+
+  /// The viewer's TV add-ons' channels, listed after the playlists'.
+  final ArchiveService? hub;
 
   final List<Channel> channels;
 
@@ -3793,6 +3964,29 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
   static const _liveEntry = '\u0001live';
   static const _sportsEntry = '\u0001sports';
 
+  /// Media Hub groups ([HubLiveGroup.key]), after the playlists' ones: added
+  /// when their add-ons have answered.
+  final Map<String, HubLiveGroup> _hubGroups = {};
+
+  Future<void> _loadHub() async {
+    final hub = widget.hub;
+    if (hub == null || !hub.hasLiveTv) return;
+    final groups = await HubLiveChannels.instance.groups(hub);
+    if (!mounted || groups.isEmpty) return;
+    setState(() {
+      for (final g in groups) {
+        if (_hubGroups.containsKey(g.key)) continue;
+        _hubGroups[g.key] = g;
+        _groupEntries.add(g.key);
+        _groupFocusNodes.add(FocusNode());
+      }
+      _names = LowerCaseNames([
+        ...widget.channels,
+        ...HubLiveChannels.channelsOf(_hubGroups.values),
+      ]);
+    });
+  }
+
   /// Live now: loaded the first time the entry is picked (it fetches
   /// scores and runs the channel matcher), null until then.
   List<LiveGameChannel>? _live;
@@ -3821,7 +4015,9 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
   List<LiveGameChannel> get _liveRows =>
       MultiviewSports.search(_live ?? const [], _query);
 
-  static String _entryTitle(String entry) => switch (entry) {
+  String _entryTitle(String entry) => switch (entry) {
+        _ when _hubGroups[entry] != null =>
+          '${tr('Media Hub')} · ${_hubGroups[entry]!.title}',
         'All' || 'Favorites' => tr(entry),
         _liveEntry => tr('Live now'),
         _sportsEntry => tr('Sports'),
@@ -3880,6 +4076,7 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
     HardwareKeyboard.instance.addHandler(_handleSearchFieldEscapeKey);
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _groupFocusNodes.first.requestFocus());
+    unawaited(_loadHub());
   }
 
   @override
@@ -3911,17 +4108,17 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
   /// One filtered list per group / search / Live now load: every build
   /// (a guide update, a group pick) filtered all the channels again, 27k on
   /// the Homatics, 200-300 ms each.
-  (int, String, Object?)? _filteredFor;
+  (int, String, Object?, int)? _filteredFor;
   List<Channel> _filtered = const [];
 
   List<Channel> get _filteredChannels {
-    final key = (_selectedGroupIndex, _query, _live);
+    final key = (_selectedGroupIndex, _query, _live, _hubGroups.length);
     if (key == _filteredFor) return _filtered;
     _filteredFor = key;
     return _filtered = _filter();
   }
 
-  late final _names = LowerCaseNames(widget.channels);
+  late var _names = LowerCaseNames(widget.channels);
   late final _favoriteNames = LowerCaseNames(widget.favorites);
 
   List<Channel> _filter() {
@@ -3932,7 +4129,10 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
       // One row per game (see build); search matches the game too.
       _liveEntry => [for (final l in _liveRows) l.channel],
       _sportsEntry => _names.search(_query, only: MultiviewSports.isSports),
-      _ => _names.search(_query, only: (c) => c.group == entry),
+      _ when _hubGroups[entry] != null =>
+        LowerCaseNames(_hubGroups[entry]!.channels).search(_query),
+      _ => _names.search(_query,
+          only: (c) => c.group == entry && !Channel.isHubLiveId(c.rawId)),
     };
   }
 
@@ -4136,7 +4336,9 @@ class _ChannelPickerScreenState extends State<_ChannelPickerScreen> {
                                     children: [
                                       ConnectionSourceTag(
                                           playlistId: c.playlistId,
-                                          name: _playlistNames?[c.playlistId]),
+                                          name: Channel.isHubLiveId(c.rawId)
+                                              ? tr('Media Hub')
+                                              : _playlistNames?[c.playlistId]),
                                       const SizedBox(width: 8),
                                       _ResolutionTag(context
                                           .read<PlaylistManager>()

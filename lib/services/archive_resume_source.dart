@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import 'archive_service.dart';
+import 'archive_stream_session.dart';
 import 'archive_stream_size.dart';
 import 'storage_service.dart';
 import 'silo_api.dart';
@@ -90,15 +91,81 @@ class ArchiveResumeSource {
           if ((option.stream.name ?? '').isNotEmpty ||
               (option.stream.title ?? '').isNotEmpty)
             'description': _hash(_description(option)),
+          // The release, for the episode after this one ([sameRelease]).
+          if ((option.stream.bingeGroup ?? '').isNotEmpty)
+            'group': _hash(option.stream.bingeGroup!),
+          if ((option.stream.name ?? '').isNotEmpty)
+            'name': _hash(option.stream.name!),
         }),
         viewerId: viewerId);
   }
 
-  Future<ArchiveResumeChoice> restore(List<ArchiveStreamOption> options) async {
+  /// Continue Watching has a stream to go back to: it was picked here and the
+  /// title isn't finished (left in its first seconds counts too, where
+  /// [restore] alone wants a saved position).
+  bool get canCarryOn =>
+      isCurrent &&
+      !storage.isFullyWatched(channelId) &&
+      _savedPick(channelId) != null;
+
+  Map? _savedPick(String id) {
+    try {
+      final raw = jsonDecode(
+          storage.getArchiveResumeSource(id, viewerId: viewerId) ?? 'null');
+      return raw is Map ? raw : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The source of the saved pick has answered with streams: [restore] finds
+  /// the same one now as once every other source has.
+  bool pickedSourceAnswered(ArchiveStreamSession session) {
+    final saved = _savedPick(channelId)?['source'];
+    final sources = {
+      for (final o in session.options) o.source.key: o.source.manifestUrl
+    };
+    return saved != null && sources.values.any((url) => _hash(url) == saved);
+  }
+
+  /// The release of the nearest of [episodes] (nearest first) played here:
+  /// an episode Continue Watching hasn't started yet goes on with it. Null
+  /// when that pick has nothing to follow (made before releases were saved).
+  Map? lastRelease(Iterable<String> episodes) {
+    for (final id in episodes) {
+      final saved = _savedPick(id);
+      if (saved == null) continue;
+      return saved['group'] == null && saved['name'] == null ? null : saved;
+    }
+    return null;
+  }
+
+  /// The first of [options] of [release], as the player's Next episode picks
+  /// it: same source and release group; only a source that names no groups
+  /// goes by the stream's name ([byName]).
+  static ArchiveStreamOption? sameRelease(
+      Map release, List<ArchiveStreamOption> options,
+      {bool byName = true}) {
+    final group = release['group'];
+    if (group == null && !byName) return null;
+    final sources = <String, bool>{};
+    return options
+        .where((o) => sources[o.source.key] ??=
+            _hash(o.source.manifestUrl) == release['source'])
+        .where((o) {
+      final own = group == null ? o.stream.name : o.stream.bingeGroup;
+      return own != null && _hash(own) == (group ?? release['name']);
+    }).firstOrNull;
+  }
+
+  /// [fromStart]: also for a title without a saved position yet
+  /// ([canCarryOn]).
+  Future<ArchiveResumeChoice> restore(List<ArchiveStreamOption> options,
+      {bool fromStart = false}) async {
     ArchiveResumeChoice fallback(ArchiveResumeReason reason) =>
         ArchiveResumeChoice(options, reason: reason);
     if (!isCurrent ||
-        storage.getLastPosition(channelId) <= 0 ||
+        (!fromStart && storage.getLastPosition(channelId) <= 0) ||
         storage.isFullyWatched(channelId)) {
       return fallback(ArchiveResumeReason.notResuming);
     }

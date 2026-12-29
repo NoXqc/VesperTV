@@ -231,4 +231,91 @@ void main() {
     await playFor(3);
     expect(actions, isEmpty);
   });
+
+  // Reddit, Fire TV Cube, LOG-HJ9DVR, 2026-12-29: "Channel just keeps
+  // repeating same thing over n over". The provider's stream lost a piece,
+  // the picture stood still, and the restart from the device's own copy began
+  // at the keyframe before it: 259 times in 30 minutes.
+  group('a bad spot in the copy', () {
+    /// A copy with keyframes at [keys] (seconds) whose picture stands still
+    /// from each of [spots] until the next keyframe, while the sound (and so
+    /// the position) goes on.
+    late List<int> keys;
+    late List<int> spots;
+    late int pos;
+    late bool copy;
+
+    Future<void> second() async {
+      final key = keys.lastWhere((k) => k <= pos);
+      if (!spots.any((s) => s >= key && s <= pos)) frames += 25;
+      pos++;
+      now = now.add(const Duration(seconds: 1));
+      await guard.tick();
+    }
+
+    setUp(() {
+      keys = [for (var k = 0; k <= 400; k += 10) k];
+      pos = 0;
+      copy = true;
+      guard = LiveFreezeGuard(
+        target: () => (
+          player: Object(),
+          key: 'p1|ch1',
+          channel: 'ch1',
+          playing: true,
+          buffering: false
+        ),
+        stats: (_) async =>
+            {'rendered': frames, 'height': 1080, 'bufferedMs': 60000},
+        nudge: () async {
+          actions.add('back');
+          pos = keys.lastWhere((k) => k <= pos);
+        },
+        skipAhead: () async {
+          if (!copy) return false;
+          actions.add('past');
+          pos = keys.firstWhere((k) => k > pos);
+          return true;
+        },
+        reload: () async => actions.add('reload'),
+        nudgeReconnects: () => !copy,
+        clock: () => now,
+      );
+    });
+
+    test('goes back once, then on past it', () async {
+      spots = [24];
+      for (var i = 0; i < 90; i++) {
+        await second();
+      }
+      expect(actions, ['back', 'past']);
+      expect(pos, greaterThan(80));
+    });
+
+    test('another one much later is a first freeze again', () async {
+      spots = [24, 124];
+      for (var i = 0; i < 160; i++) {
+        await second();
+      }
+      expect(actions, ['back', 'past', 'back', 'past']);
+    });
+
+    test('bad spots all the way: reloads, at most two', () async {
+      spots = [for (var s = 4; s < 400; s += 10) s];
+      for (var i = 0; i < 200; i++) {
+        await second();
+      }
+      expect(actions.take(6), ['back', 'past', 'past', 'past', 'past', 'reload']);
+      expect(actions.where((a) => a == 'reload'), hasLength(2));
+    });
+
+    test('Live pause & rewind off: Pause/Play each time, as before', () async {
+      copy = false;
+      spots = [24];
+      for (var i = 0; i < 60; i++) {
+        await second();
+      }
+      expect(actions.toSet(), {'back'});
+    });
+  });
 }

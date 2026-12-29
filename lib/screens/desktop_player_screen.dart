@@ -2052,6 +2052,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _touchHide = Timer(const Duration(seconds: 4), () {
       if (!mounted || !_player.state.playing || _sourceDrawerOpen) return;
       if (_dragMs != null) return;
+      // Audio's or Subtitles' menu is open: its button is in this bar and
+      // has to be there to take the pick.
+      if (ModalRoute.isCurrentOf(context) == false) return _armTouchHide();
       setState(() => _controlsVisible = false);
     });
   }

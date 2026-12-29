@@ -1079,6 +1079,14 @@ class AppConstants {
   // Settings > Appearance > Home > What's New > On Home (per viewer, off).
   static const String keyHomeWhatsNew = 'vesper_home_whats_new';
   static const String keyHomeContinueApart = 'vesper_home_continue_apart';
+
+  /// Settings > Appearance > Home (per viewer, utils/home_page_look.dart):
+  /// Home layout, Full picture's Going down, Background, and the rows' sizes
+  /// (JSON, `HomeRowSizes`).
+  static const String keyHomeLayout = 'vesper_home_layout';
+  static const String keyHomeDown = 'vesper_home_down';
+  static const String keyHomeBackground = 'vesper_home_background';
+  static const String keyHomeRowSizes = 'vesper_home_row_sizes';
   // Search's Sort chip per category (view id -> SearchSort id); per viewer.
   static const String keySearchSorts = 'vesper_search_sorts';
   // Movies' / TV Shows' own search: its results as a grid (+ '_movies' /
@@ -1289,6 +1297,7 @@ class AppConstants {
 
   static const String keyGuideExpanded = 'vesper_guide_expanded';
   static const String keyGuideCompact = 'vesper_guide_compact';
+  static const String keyGuideLarger = 'vesper_guide_larger';
 
   /// Full-video Timeline: resting on a programme opens its details under
   /// the row (per viewer, on by default).
@@ -1418,6 +1427,10 @@ class AppConstants {
   /// 'filament:' and its ground; Dunes off puts it back.
   static const String keyDunesBefore = 'vesper_dunes_before';
 
+  /// What each theme keeps for itself while another is on (per viewer, JSON
+  /// by `AppPreferences.themeId`): `ThemeOwn`.
+  static const String keyThemesOwn = 'vesper_themes_own';
+
   /// Settings > Appearance > Live TV > Guide text (per viewer): the Timeline guide's
   /// programme titles and channel names. '' = white, 'accent' = the
   /// palette colour, or a `GroupColor` id (`guideTextColorOf`).
@@ -1471,22 +1484,29 @@ class AppConstants {
   /// restrained of the four — muted rather than neon — so there's a safe
   /// option for a shared device an older user might also use.
   static const List<CyberpunkPalette> cyberpunkPalettes = [
-    // First entry is the fresh-install default — see
-    // StorageService.getPaletteId's fallback and AppPreferences._paletteById's
-    // orElse, both of which fall back to cyberpunkPalettes.first.
+    // First entry: what an install from before 1.0.77 that never picked a
+    // colour has, and what an unknown id falls back to
+    // (AppPreferences._paletteOf).
     //
-    // primary/secondary here are VesperTV's brand gold/amber (this used to
-    // be the Neon Purple pair, from before the rename) — not shown as a
-    // colored gradient/fill anywhere (see CyberpunkPalette.isMinimal), just
-    // kept as the wordmark's own accent (and the small section-header
-    // accent bars) so the default theme reads as the brand rather than
-    // plain white.
+    // Owner, 2026-12-29: "replace platinum with Ivory. Same pattern as
+    // Eclipse but in bright white shades". Platinum's id was 'minimal': who
+    // has it saved, or never picked one, has Ivory.
     CyberpunkPalette(
-      id: 'minimal',
-      label: 'Platinum',
-      primary: vesperGold,
-      secondary: Color(0xFFC9781A),
-      isMinimal: true,
+      id: 'ivory',
+      label: 'Ivory',
+      primary: Color(0xFFFAF4E8),
+      secondary: Color(0xFFB8B0A2),
+      highlight: Colors.white,
+      trueBlack: true,
+      // Owner, 2026-12-29: "we can't really see the dynamic that eclipse
+      // has maybe add a bit of grey silver", then of a silver ring: "I'd
+      // prefer it to be white with silver effects".
+      rimLight: RimLight(
+          ring: Colors.white,
+          spot: Colors.white,
+          sheen: Color(0xFF727780),
+          near: Color(0xFFF6F1E7),
+          far: Color(0xFFBDBEC2)),
     ),
     CyberpunkPalette(
       id: 'red_blue',
@@ -1572,7 +1592,11 @@ class AppConstants {
       secondary: Color(0xFF9A5330),
       highlight: Color(0xFFFFE9D6),
       trueBlack: true,
-      rimLight: true,
+      rimLight: RimLight(
+          ring: Color(0xFFE0A070),
+          spot: Color(0xFFFFF3E8),
+          near: Color(0xFFFFB078),
+          far: Color(0xFFFF8C50)),
     ),
   ];
 

@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../models/media_subtitle.dart';
 import '../utils/app_store.dart';
 import '../utils/title_search.dart';
 import 'search_title_groups.dart' show searchTitleParts;
@@ -64,6 +65,7 @@ class OnlineSubtitle {
     required this.addonName,
     this.fileName,
     this.matched,
+    this.own = false,
   });
 
   final String url;
@@ -72,6 +74,9 @@ class OnlineSubtitle {
   final String lang;
   final String addonName;
   final String? fileName;
+
+  /// A file the stream itself brings along ([AddonService.ownFiles]).
+  final bool own;
 
   /// What it was fetched for, for the log: the Cinemeta title and year the
   /// name matched, or the title's own IMDb id. Null = the stream's own.
@@ -255,20 +260,27 @@ class AddonService {
     }
   }
 
+  /// The subtitle files [channel]'s stream brings along: the ones a media
+  /// server keeps beside the video, or an add-on stream's. The player lists
+  /// them with the file's own tracks (GitHub #83: they were only under
+  /// Search online subtitles).
+  static List<OnlineSubtitle> ownFiles(Channel? channel) => [
+        for (final s in channel?.subtitles ?? const <MediaSubtitle>[])
+          OnlineSubtitle(
+              url: s.url,
+              lang: s.language,
+              addonName: tr('Current stream'),
+              fileName: s.name,
+              own: true)
+      ];
+
   /// Every enabled add-on's subtitles for [channel], the app language
   /// first, then English, then the rest by language. [sureOnly] (anything
   /// picked for the viewer): add-ons are only asked for a sure title; the
   /// list the viewer picks from keeps the loose match.
   Future<List<OnlineSubtitle>> search(Channel channel,
       {bool sureOnly = false}) async {
-    final supplied = [
-      for (final s in channel.subtitles)
-        OnlineSubtitle(
-            url: s.url,
-            lang: s.language,
-            addonName: tr('Current stream'),
-            fileName: s.name)
-    ];
+    final supplied = ownFiles(channel);
     // App Store builds: no subtitle add-ons ([kAppStoreBinary]).
     if (kAppStoreBinary || !supports(channel)) return supplied;
     final enabled = addons.where((a) => a.enabled).toList();
@@ -308,9 +320,15 @@ class AddonService {
       return 2;
     }
 
+    // As they came: the title's own files first, each source's best first
+    // (a long list's sort doesn't keep equals in order).
+    final came = {for (final (i, s) in results.indexed) s: i};
     results.sort((a, b) {
       final r = rank(a).compareTo(rank(b));
-      return r != 0 ? r : a.lang.compareTo(b.lang);
+      if (r != 0) return r;
+      final l = _twoLetter(a.lang).compareTo(_twoLetter(b.lang));
+      if (l != 0) return l;
+      return came[a]! - came[b]!;
     });
     return results;
   }

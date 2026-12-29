@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/utils/channel_names.dart';
 import 'package:nox_iptv/models/channel.dart';
 import 'package:nox_iptv/models/epg_program.dart';
 import 'package:nox_iptv/screens/search_screen.dart';
@@ -57,7 +58,7 @@ class _Playlists extends PlaylistManager {
   @override
   List<Channel> visibleChannels(
           {String? playlistId, String? groupTitle, required String category}) =>
-      vodNames == null
+      vodNames == null && live <= ChannelNames.atOnce
           ? _make(category)
           : _kept.putIfAbsent(category, () => _make(category));
 
@@ -330,6 +331,42 @@ void main() {
     expect(find.byType(SearchChannelTile), findsNothing,
         reason: 'OK on the switch: Row');
     expect(focused(), 'switch');
+    await done(tester);
+  });
+
+  // Owner's Homatics, 2026-12-29: every channel of every playlist looked
+  // through in one go stopped the app.
+  testWidgets('thousands of channels: Live TV\'s row comes when it is ready, '
+      'and has the remote', (tester) async {
+    await pump(tester, live: 3000, tv: true, text: null, recents: ['tsn']);
+    await tester.tap(find.widgetWithText(ActionChip, 'tsn'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('TSN Story vod'), findsWidgets, reason: 'Movies first');
+    expect(find.text('TSN 1'), findsNothing);
+    Future<void> wait(bool Function() until) async {
+      for (var i = 0; i < 200 && !until(); i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(until(), isTrue);
+      await tester.pumpAndSettle();
+    }
+
+    await wait(() => find.text('TSN 1').evaluate().isNotEmpty);
+    expect(focused(), 'TSN 1', reason: 'not on Movies, which was there first');
+    // The list changes (a playlist loads): the found channels stay.
+    playlists._kept.clear();
+    playlists.notifyListeners();
+    await tester.pump();
+    expect(find.text('TSN 1'), findsWidgets);
+    expect(focused(), 'TSN 1');
+    await wait(() => true);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    expect(focused(), 'TSN 1');
     await done(tester);
   });
 

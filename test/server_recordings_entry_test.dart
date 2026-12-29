@@ -216,7 +216,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
           find.text(
-              'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.'),
+              'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record > Record on the server.'),
           findsOneWidget);
       expect(find.textContaining('Downloads:'), findsNothing);
     });
@@ -256,7 +256,7 @@ void main() {
         // ones about games and downloads.
         expect(
             find.text(
-                'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.'),
+                'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record > Record on the server.'),
             findsOneWidget);
         expect(find.textContaining('Downloads:'), findsNothing);
         expect(find.text('Downloads'), findsNothing);

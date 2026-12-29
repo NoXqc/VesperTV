@@ -705,7 +705,9 @@ mixin _RecordingVolumes<T extends StatefulWidget> on State<T> {
 
 /// Every row matching [query] (title, description, help, choices, its
 /// category and section; accents and case ignored), each a working row:
-/// a switch flips right in the results.
+/// a switch flips right in the results. Those with every word in their title
+/// first: "channel" listed "Preview on highlight" 13th and dropped the rest
+/// past [settingsSearchMax] by their place in Settings alone.
 List<Widget> settingsSearchResults(
     List<SettingsCategory> categories, String query,
     {required VoidCallback refresh, ValueNotifier<String?>? help}) {
@@ -714,8 +716,8 @@ List<Widget> settingsSearchResults(
       .where((w) => w.isNotEmpty)
       .toList();
   if (words.isEmpty) return const [];
-  final rows = <Widget>[];
-  var more = 0;
+  final titled = <Widget Function()>[];
+  final others = <Widget Function()>[];
   for (final c in categories) {
     for (final section in c.sections) {
       for (final item in section.items) {
@@ -730,21 +732,26 @@ List<Widget> settingsSearchResults(
           item.keywords ?? '',
         ].join(' '));
         if (!words.every(text.contains)) continue;
-        if (rows.length >= settingsSearchMax) {
-          more++;
-          continue;
-        }
-        rows.add(SettingsItemTile(
-          key: ValueKey('search-${item.id}'),
-          item: item,
-          refresh: refresh,
-          help: help,
-          where:
-              [c.title, if (section.title != null) section.title!].join(' › '),
-        ));
+        final title = TitleSearch.fold(item.title);
+        (words.every(title.contains) ? titled : others)
+            .add(() => SettingsItemTile(
+                  key: ValueKey('search-${item.id}'),
+                  item: item,
+                  refresh: refresh,
+                  help: help,
+                  where: [
+                    c.title,
+                    if (section.title != null) section.title!
+                  ].join(' › '),
+                ));
       }
     }
   }
+  final found = [...titled, ...others];
+  final rows = <Widget>[
+    for (final row in found.take(settingsSearchMax)) row(),
+  ];
+  final more = found.length - rows.length;
   if (rows.isEmpty) {
     rows.add(Padding(
       padding: const EdgeInsets.all(16),

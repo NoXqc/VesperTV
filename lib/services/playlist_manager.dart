@@ -3417,8 +3417,9 @@ class PlaylistManager extends ChangeNotifier {
     // real low-memory kill on real hardware.
     return live
         .where((c) =>
-            !session.hiddenGroups.contains(session.liveGroupOf(c)) &&
-            !session.isLiveHidden(c.rawId))
+            !session.isLiveHidden(c.rawId) &&
+            (!session.hiddenGroups.contains(session.liveGroupOf(c)) ||
+                _shownByCopy(c)))
         .map((c) => c.epgId)
         .toSet();
   }
@@ -3468,8 +3469,9 @@ class PlaylistManager extends ChangeNotifier {
       for (final c
           in (session.isXtream ? session.liveChannels : session.channels)) {
         if (!c.hasCatchup ||
-            session.hiddenGroups.contains(session.liveGroupOf(c)) ||
-            session.isLiveHidden(c.rawId)) {
+            session.isLiveHidden(c.rawId) ||
+            (session.hiddenGroups.contains(session.liveGroupOf(c)) &&
+                !_shownByCopy(c))) {
           continue;
         }
         final days = c.catchupDays.clamp(1, AppConstants.catchupEpgMaxDays);
@@ -3568,8 +3570,9 @@ class PlaylistManager extends ChangeNotifier {
     final hasAt = name.contains('@');
     if (!hasAt && !mayBeIdleEventChannelName(name)) return;
     if (!c.isLive ||
-        session.hiddenGroups.contains(session.liveGroupOf(c)) ||
-        session.isLiveHidden(c.rawId)) {
+        session.isLiveHidden(c.rawId) ||
+        (session.hiddenGroups.contains(session.liveGroupOf(c)) &&
+            !_shownByCopy(c))) {
       return;
     }
     final event = hasAt ? parseChannelNameEvent(name, now: now) : null;
@@ -3742,7 +3745,8 @@ class PlaylistManager extends ChangeNotifier {
       for (final c in live)
         if (c.isFavorite &&
             !s.mergedAway.contains(c.rawId) &&
-            !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)))
+            (!_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)) ||
+                _shownByCopy(c)))
           c,
     ];
     final groups = [
@@ -3768,7 +3772,8 @@ class PlaylistManager extends ChangeNotifier {
     final visible = live
         .where((c) =>
             !s.mergedAway.contains(c.rawId) &&
-            !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)))
+            (!_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)) ||
+                (c.isFavorite && _shownByCopy(c))))
         .toList();
     final starred = visible.where((c) => c.isFavorite).toList();
     final starredIds = {for (final c in starred) c.id};
@@ -3917,7 +3922,8 @@ class PlaylistManager extends ChangeNotifier {
           .expand((s) => s.allLiveChannels.where((c) =>
               c.isFavorite &&
               !s.mergedAway.contains(c.rawId) &&
-              !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c))))
+              (!_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)) ||
+                  _shownByCopy(c))))
           .toList());
 
   /// Resolve saved ids, never the database's legacy Main-only favourite bit.
@@ -5067,6 +5073,16 @@ class PlaylistManager extends ChangeNotifier {
     if (s.isChannelNativeLockedNow(c)) return false;
     return !_activeViewerRestricted || !_nativeHidden(c);
   }
+
+  /// Whether live [c], whose own group is hidden, is still on the TV: copied
+  /// into a group that is shown ([_withPlaced] lists it there). Its guide,
+  /// its catch-up days and its star count like any shown channel's
+  /// (Several_Arrival_7174 on Reddit, LOG-Y9H3FR: 56 of 66 copies without a
+  /// guide once the provider's group was hidden).
+  bool _shownByCopy(Channel c) =>
+      _myGroups.copies.containsKey(c.id) &&
+      _placedVisible(c) &&
+      _myGroups.copiesOf(c.id).any(_groupShown);
 
   /// Whether destination [r] shows its channels: an own group that exists
   /// or a provider group of an enabled playlist that isn't hidden.

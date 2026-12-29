@@ -288,11 +288,10 @@ void main() {
       expect(look()['theme'], 'standard');
       expect([for (final t in look()['themes']! as List) (t as List).first],
           ['standard', 'vesper', 'frost', 'filament', 'dunes']);
-      // Platinum is silver there too, not its wordmark's gold.
       expect(
           (look()['pals']! as List)
-              .firstWhere((p) => (p as List).first == 'minimal'),
-          containsAllInOrder(['#f4f5f7', '#9aa0a8']));
+              .firstWhere((p) => (p as List).first == 'ivory'),
+          containsAllInOrder(['#faf4e8', '#b8b0a2']));
       var q = 0;
       Future<void> pick(Map<String, Object?> v) async {
         await page.send(RemoteSetupAsk(++q, PhoneSetup.look, v));
@@ -306,9 +305,14 @@ void main() {
       expect(look()['ver'], 'black_sun');
       await pick({'theme': 'nothing we know'});
       expect(prefs.dunes, 'black_sun');
-      await pick({'compact': true});
+      // A TV starts with the shorter rows (a phone with the taller ones).
+      prefs.isTelevision = true;
+      addTearDown(() => prefs.isTelevision = false);
+      expect(look()['guide'], {'compact': true, 'full': false});
+      await pick({'compact': false});
       await pick({'full': true});
-      expect(look()['guide'], {'compact': true, 'full': true});
+      expect(look()['guide'], {'compact': false, 'full': true});
+      expect(prefs.guideLarger, isTrue);
       expect(setup.statusOf(PhoneSetup.look), 'done');
       // Basic chose the guide itself: nothing to pick, nothing taken.
       await prefs.setMinimalist(true);
@@ -317,7 +321,7 @@ void main() {
       expect(prefs.guideFullVideo, isFalse);
       await prefs.setMinimalist(false);
       prefs.setLook(AppLook.standard);
-      prefs.setGuideCompact(false);
+      prefs.setGuideLarger(false);
       prefs.setGuideFullVideo(false);
     });
 

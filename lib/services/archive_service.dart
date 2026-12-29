@@ -886,11 +886,49 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
     return channel;
   }
 
+  /// [liveStreams] can be asked for [channelId].
+  bool knowsLive(String channelId) => _liveById.containsKey(channelId);
+
+  /// What brings the live channel [channelId] back in another session
+  /// ([liveChannelFrom]): a Multiview preset keeps it. Null when it isn't an
+  /// add-on's channel (or one whose entry isn't known).
+  Map<String, Object?>? liveChannelRef(String channelId) {
+    final entry = _liveById[channelId];
+    if (entry == null) return null;
+    final (source, m) = entry;
+    return {
+      'source': source.key,
+      'meta': ArchiveMeta(
+        id: m.id,
+        type: m.type,
+        name: m.name,
+        wireType: m.wireType,
+        posterUrl: m.posterUrl,
+        logoUrl: m.logoUrl,
+      ).toJson(),
+    };
+  }
+
+  /// The channel [ref] ([liveChannelRef]) stands for, from an add-on this
+  /// viewer still has on; null otherwise.
+  Channel? liveChannelFrom(Object? ref) {
+    if (ref is! Map) return null;
+    final source =
+        liveTvSources.where((s) => s.key == ref['source']).firstOrNull;
+    final json = ref['meta'];
+    if (source == null || json is! Map) return null;
+    final meta = ArchiveMeta.fromJson(Map<String, dynamic>.from(json));
+    return meta == null ? null : liveChannelFor(source, meta);
+  }
+
   /// The add-on's stream options for a live channel made by
-  /// [liveChannelFor] (empty when unknown).
-  Future<List<ArchiveStreamOption>> liveStreams(String channelId) async {
+  /// [liveChannelFor] (empty when unknown). Kept for 2 minutes
+  /// ([searchStreams]); [fresh] asks the add-on now (a link that ran out).
+  Future<List<ArchiveStreamOption>> liveStreams(String channelId,
+      {bool fresh = false}) async {
     final entry = _liveById[channelId];
     if (entry == null) return const [];
+    if (fresh) return liveStreamsOf(entry.$1, entry.$2);
     return [
       for (final o in await streams(entry.$1, entry.$2))
         if (o.stream.url.isNotEmpty && o.stream.ytId == null) o

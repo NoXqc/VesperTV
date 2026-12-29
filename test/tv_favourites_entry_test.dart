@@ -311,6 +311,14 @@ void main() {
     expect(find.text('Favourite channel'), findsNothing);
     await close(tester);
   });
+
+  /// The channel menu's rows behind Edit.
+  Future<void> openMore(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Edit'));
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> holdChannel(WidgetTester tester, String name) async {
     final label = find.text(name).first;
     await tester.ensureVisible(label);
@@ -369,6 +377,7 @@ void main() {
         ('Revert to original order', original),
       ]) {
         await holdChannel(tester, 'Favourite channel');
+        await openMore(tester);
         final sort = find.text('Sort favourites');
         await tester.ensureVisible(sort);
         await tester.tap(sort);
@@ -411,7 +420,11 @@ void main() {
       await open(tester);
       await holdChannel(tester, 'Favourite channel');
       expect(find.text('Remove from Favourites'), findsOneWidget);
+      await openMore(tester);
+      expect(find.text('Select…'), findsOneWidget);
       expect(find.text('Sort favourites'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await close(tester);
@@ -426,7 +439,11 @@ void main() {
     await tester.tap(find.text('Test group'));
     await tester.pumpAndSettle();
     await holdChannel(tester, 'Test channel');
+    await openMore(tester);
+    expect(find.text('Select…'), findsOneWidget);
     expect(find.text('Sort favourites'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await close(tester);
@@ -439,12 +456,14 @@ void main() {
     prefs.mixFavoritePlaylists = true;
     await open(tester);
     await holdChannel(tester, 'Favourite channel');
+    await openMore(tester);
     await tester.tap(find.text('Sort favourites'));
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(storage.getFavoriteLiveSort(), isNull);
     await holdChannel(tester, 'Favourite channel');
+    await openMore(tester);
     await tester.tap(find.text('Sort favourites'));
     await tester.pumpAndSettle();
     await storage.setActiveViewerId('other');

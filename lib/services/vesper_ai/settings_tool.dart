@@ -117,7 +117,7 @@ const _liveBuffers = [
 
 /// Colour themes: (key, palette id). The key is the name without accents.
 const _themes = [
-  ('platinum', 'minimal'),
+  ('ivory', 'ivory'),
   ('rose', 'red_blue'),
   ('neon_purple', 'purple_magenta'),
   ('neon_green', 'neon_green'),
@@ -856,10 +856,19 @@ final List<_AiSetting> _aiSettings = [
       read: (b) => b.prefs.guideTransparency,
       write: (b, v) async => b.prefs.setGuideTransparency(v as int)),
   _switch(
+      'guide_larger',
+      'guide',
+      'Larger guide',
+      'TVs and computers: bigger text and logos in taller Timeline rows; '
+          'fewer channels fit.',
+      (b) => b.prefs.guideLarger,
+      (b, on) => b.prefs.setGuideLarger(on)),
+  _switch(
       'guide_compact',
       'guide',
       'Compact guide',
-      'Shorter Timeline rows: more channels fit.',
+      'Phones and tablets: shorter Timeline rows, more channels fit. '
+          'A TV or a computer has them already (guide_larger).',
       (b) => b.prefs.guideCompact,
       (b, on) => b.prefs.setGuideCompact(on)),
   _switch(
@@ -1195,6 +1204,56 @@ final List<_AiSetting> _aiSettings = [
       ],
       read: (b) => b.prefs.homeContinueApart ? 'apart' : 'one',
       write: (b, v) async => b.prefs.setHomeContinueApart('$v' == 'apart')),
+  // Owner, 2026-12-29 (utils/home_page_look.dart).
+  _AiSetting(
+      'home_layout',
+      'tabs',
+      'Home layout',
+      'rows = every row on the page (default); full = the picture fills the '
+          'screen with one row along the bottom (TVs, computers, tablets).',
+      choices: const [('rows', 'All the rows'), ('full', 'Full picture')],
+      read: (b) => b.prefs.homeLayout.name,
+      write: (b, v) async => b.prefs.setHomeLayout(HomeLayout.decode('$v'))),
+  _AiSetting(
+      'home_down',
+      'tabs',
+      'Down from the first row',
+      'With home_layout full: one = the next row takes the first one\'s place '
+          '(default); all = the page with every row opens.',
+      choices: const [('one', 'Row by row'), ('all', 'All the rows')],
+      read: (b) => b.prefs.homeDown.name,
+      write: (b, v) async => b.prefs.setHomeDown(HomeDown.decode('$v'))),
+  _AiSetting(
+      'home_background',
+      'tabs',
+      'Home background',
+      'focus = the picture of the card the remote is on (default); titles = a '
+          'slideshow of movie and show art; wallpapers = the viewer\'s own '
+          'pictures; photos = the family photos sent to this TV.',
+      choices: const [
+        ('focus', 'What you are on'),
+        ('titles', 'Movies and shows'),
+        ('wallpapers', 'My wallpapers'),
+        ('photos', 'Family photos'),
+      ],
+      read: (b) => b.prefs.homeBackground.name,
+      write: (b, v) async =>
+          b.prefs.setHomeBackground(HomeBackground.decode('$v'))),
+  _AiSetting(
+      'home_row_size',
+      'tabs',
+      'Row size',
+      "How big the cards in Home's rows are (a row with its own size keeps "
+          'it).',
+      choices: const [
+        ('small', 'Small'),
+        ('standard', 'Standard'),
+        ('large', 'Large'),
+        ('xlarge', 'Extra large'),
+      ],
+      read: (b) => b.prefs.homeRowSizes.all,
+      write: (b, v) async =>
+          b.prefs.setHomeRowSizes(b.prefs.homeRowSizes.withAll('$v'))),
   _switch(
       'show_group_counts',
       'tabs',

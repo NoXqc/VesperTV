@@ -205,7 +205,7 @@ class PhoneSetup extends ChangeNotifier implements RemoteSetupHost {
         ],
         if (LookGuideStep.shown(prefs))
           'guide': {
-            'compact': prefs.guideCompact,
+            'compact': prefs.guideShortRows,
             'full': prefs.guideFullVideo,
           },
       },
@@ -329,7 +329,7 @@ class PhoneSetup extends ChangeNotifier implements RemoteSetupHost {
           }
         }
         if (LookGuideStep.shown(prefs)) {
-          if (v['compact'] case final bool on) prefs.setGuideCompact(on);
+          if (v['compact'] case final bool on) prefs.setGuideShortRows(on);
           if (v['full'] case final bool on) prefs.setGuideFullVideo(on);
         }
         if (v['pal'] case final String id) {

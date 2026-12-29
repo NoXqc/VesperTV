@@ -138,8 +138,7 @@ class _ScreenPainter extends CustomPainter {
   final AppLook look;
   final DunesLook? dunes;
 
-  /// The viewer's colour (Platinum's is silver); [light]: Filament's, gold
-  /// there.
+  /// The viewer's colour; [light]: Filament's.
   final Color accent, light;
   final bool compact, fullVideo;
 

@@ -6,7 +6,7 @@ import 'package:nox_iptv/utils/hub_look.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Owner, 2026-12-19: new users start with OLED black, transparent column
-/// lines and Dark / Gold (Platinum "is pretty much silver"); a theme picked
+/// lines and Dark / Gold (Platinum, Ivory since, "is pretty much silver"); a theme picked
 /// in setup wins; existing users keep exactly what they had.
 void main() {
   setUp(() => StorageService.debugDecideNewLook = true);
@@ -55,7 +55,7 @@ void main() {
     expect(s.newLookDefaults, isFalse);
     expect(s.getOledBlack(), isFalse);
     expect(s.getColumnLines(), '');
-    expect(s.getPaletteId(), AppConstants.cyberpunkPalettes.first.id);
+    expect(s.getPaletteId(), 'minimal'); // Platinum: Ivory now
     // Decided once: removing the playlists later doesn't flip it.
     await s.setPlaylists([]);
     final again = StorageService();

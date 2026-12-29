@@ -60,6 +60,9 @@ const Map<String, String> kIt = {
   "Movies and TV Shows groups open the full poster grid instead of the rows.":
       "I gruppi Film e Serie TV aprono la griglia completa di locandine invece delle righe.",
   "Compact guide": "Guida compatta",
+  "Larger guide": "Guida più grande",
+  "Bigger text and logos in the Timeline guide, easier to read from the couch. Fewer channels fit. Just for this profile.":
+      "Testo e loghi più grandi nella timeline, più facili da leggere dal divano. Ci stanno meno canali. Solo per questo profilo.",
   "Shorter Timeline rows so more channels fit in the same space.":
       "Righe più basse nella timeline per mostrare più canali.",
   // The Live guide over the player (2026-12-24).
@@ -263,9 +266,8 @@ const Map<String, String> kIt = {
   "Home": "Home",
   "Today's games": "Partite di oggi",
   "Recent channels": "Canali recenti",
-  "Recent recordings": "Registrazioni recenti",
-  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
-      "Le tue ultime registrazioni in una fila della Home. OK ne riproduce una, tieni premuto OK per riprodurla o eliminarla. Solo per questo profilo.",
+  "Your latest recordings and finished downloads in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Le tue ultime registrazioni e i download completati in una fila della Home. OK ne riproduce uno, tieni premuto OK per riprodurlo o eliminarlo. Solo per questo profilo.",
   "Favourite channels": "Canali preferiti",
   "New movies": "Nuovi film",
   "New TV shows": "Nuove serie",
@@ -572,6 +574,8 @@ const Map<String, String> kIt = {
       "Mostra i canali scorrendo i gruppi",
   'The channels of the group you move onto show right away, without pressing OK.':
       "I canali del gruppo su cui ti fermi compaiono subito, senza premere OK.",
+  'For your TVs and computers: Sync takes it there. It changes nothing on this touch screen.':
+      'Per le tue TV e i tuoi computer: la sincronizzazione lo porta lì. Su questo touchscreen non cambia nulla.',
   'Quality on the preview': "Qualità nell'anteprima",
   'HD, FHD or 4K and the frame rate in a corner of the guide\'s preview.':
       "HD, FHD o 4K e la frequenza dei fotogrammi in un angolo dell'anteprima della guida.",
@@ -900,6 +904,8 @@ const Map<String, String> kIt = {
   'Move to Top': "Sposta in cima",
   'Unhide this channel': "Mostra di nuovo il canale",
   'Hide this channel': "Nascondi questo canale",
+  'Show this group': "Mostra questo gruppo",
+  '{group} is back in Live TV': "{group} è di nuovo in TV in diretta",
   'Double': "Doppio",
   'for groups': "per i gruppi",
   'Exit': "Esci",
@@ -1361,12 +1367,12 @@ const Map<String, String> kIt = {
       "«Palinsesto» mostra tutti i canali insieme in una griglia scorrevole, invece dell'ora/dopo di un canale alla volta.",
   'Full-screen video behind the guide':
       "Video a schermo intero dietro la guida",
-  'The live channel fills the screen behind a see-through guide showing 3 rows':
-      "Il canale in diretta riempie lo schermo dietro una guida trasparente a 3 righe",
+  "The live channel fills the screen behind a see-through guide at the bottom":
+      "Il canale in diretta riempie lo schermo dietro una guida trasparente in basso",
   'Auto': "Auto",
   'Phone': "Telefono",
   'Timeline': "Palinsesto",
-  'Platinum': "Platino",
+  'Ivory': "Avorio",
   'Rosé': "Rosé",
   'Neon Purple': "Viola neon",
   'Neon Green': "Verde neon",
@@ -1970,8 +1976,8 @@ const Map<String, String> kIt = {
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Apre l’app senza aspettare il caricamento di Film e Serie TV; si completano qualche secondo dopo. Per dispositivi veloci — lascialo disattivato su un box più vecchio se l’app si chiude da sola subito dopo l’avvio. Vale dal prossimo avvio.",
   // Group hold menu: New group
-  "{group} created. Hold OK on a channel > Move to group… to add channels.":
-      "{group} creato. Tieni premuto OK su un canale > Sposta in un gruppo… per aggiungere canali.",
+  "{group} created. Hold OK on a channel > Edit > Move to group… to add channels.":
+      "{group} creato. Tieni premuto OK su un canale > Modifica > Sposta in un gruppo… per aggiungere canali.",
   // Channel menu: Remove from group
   "Remove from {group}": "Rimuovi da {group}",
   // Settings > Device & data > Send log
@@ -4374,8 +4380,8 @@ const Map<String, String> kIt = {
       "Copiato",
   "Copy code":
       "Copia codice",
-  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
-      "Ancora niente sul server Tuliprox. Tieni premuto OK su un canale in diretta e scegli Registra sul server.",
+  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "Ancora niente sul server Tuliprox. Tieni premuto OK su un canale in diretta e scegli Registra > Registra sul server.",
   // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
   "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
       "I canali in diretta tengono gli ultimi minuti su questo dispositivo mentre guardi a schermo intero, con la stessa connessione: Pausa ferma l'immagine, non lo stream, e Play riprende da dove eri. I pulsanti indietro / avanti si muovono al suo interno, LIVE torna al presente; con un telecomando, Su dai pulsanti raggiunge la linea del tempo (Sinistra / Destra, poi OK). Usa spazio di archiviazione mentre guardi: la copia cresce finché il canale è in onda (circa 3 GB all'ora per un canale HD) fino a {gb} GB su questo dispositivo, poi il canale si riapre in diretta per un attimo. Viene cancellata al cambio canale o allo stop. Vale dal canale successivo.",
@@ -5204,8 +5210,8 @@ const Map<String, String> kIt = {
   "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
       "Ciò che la lista, la guida e i canali di questa lista dichiarano di essere al provider. Alcuni provider riproducono, o riproducono senza pubblicità, solo nelle app che conoscono. Lo user agent proprio di un canale nella lista ha comunque la precedenza. Si applica dal prossimo canale.",
   "Logos only": "Solo loghi",
-  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
-      "La guida mostra il logo di ogni canale senza il nome, più grande, in una colonna più stretta che lascia più spazio ai programmi. Un canale senza logo mantiene il suo nome.",
+  "The guide shows each channel's logo without its name, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
+      "La guida mostra il logo di ogni canale senza il nome, in una colonna più stretta che lascia più spazio ai programmi. Un canale senza logo mantiene il suo nome.",
   // Settings > Appearance > Live TV > Channel name width; Release notes.
   "Channel name width": "Larghezza dei nomi dei canali",
   "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
@@ -5729,8 +5735,8 @@ const Map<String, String> kIt = {
       "Dispatcharr non ha una guida per questo canale, quindi non può trovare gli episodi.",
   "On the Dispatcharr server":
       "Sul server Dispatcharr",
-  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
-      "Ancora niente sul server Dispatcharr. Tieni premuto OK su un canale in diretta e scegli Registra sul server.",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "Ancora niente sul server Dispatcharr. Tieni premuto OK su un canale in diretta e scegli Registra > Registra sul server.",
   "A recording on the Dispatcharr server is ready.":
       "Una registrazione sul server Dispatcharr è pronta.",
   "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
@@ -6256,8 +6262,8 @@ const Map<String, String> kIt = {
       "Aggiorna quando VesperTV non è in uso",
   "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
       "Quando VesperTV resta sullo schermo senza che nessuno lo usi, la guida e le tue playlist si aggiornano secondo il solito programma, pronte al tuo ritorno. Mai mentre qualcosa è in riproduzione, in registrazione o suona V-Musik, né nei 30 minuti dopo il telecomando.",
-  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
-      "Le ultime registrazioni della tua cartella di rete, in una fila della Home. OK ne riproduce una. Solo per questo profilo.",
+  "The latest recordings and downloads in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "Le ultime registrazioni e gli ultimi download della tua cartella di rete, in una fila della Home. OK ne riproduce uno. Solo per questo profilo.",
   // Posters > Make it your own (2026-12-12).
   "Posters":
       "Locandine",
@@ -7814,12 +7820,12 @@ const Map<String, String> kIt = {
       "Un deserto di notte: l'elemento scelto è una striscia di sabbia e il vento ne porta via la fine.",
   "How should the guide look?":
       "Come deve essere la guida?",
-  "Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
-      "Le righe compatte mostrano più canali. Ciò che guardi può stare in una piccola immagine sopra la guida o riempire lo schermo dietro di essa.",
+  "Larger rows have bigger text and fit fewer channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
+      "Le righe più grandi hanno un testo più grande e mostrano meno canali. Ciò che guardi può stare in una piccola immagine sopra la guida o riempire lo schermo dietro di essa.",
   "Normal rows":
       "Righe normali",
-  "Compact rows":
-      "Righe compatte",
+  "Larger rows":
+      "Righe più grandi",
   "A desert at night, behind every page.":
       "Un deserto di notte, dietro ogni pagina.",
   "Small picture":
@@ -8166,11 +8172,11 @@ const Map<String, String> kIt = {
   'Standard dark': "Scuro standard",
   'Shade': "Tonalità",
   'How VesperTV looks. Just for this profile.': "L'aspetto di VesperTV. Solo per questo profilo.",
+  "How VesperTV looks, just for this profile. Each theme remembers its own colors and focus.":
+      "L'aspetto di VesperTV, solo per questo profilo. Ogni tema ricorda i suoi colori e il suo focus.",
   'Soft dark boxes behind the lists.': "Riquadri scuri e morbidi dietro gli elenchi.",
   'Pure black: no boxes, just the icon and the text.': "Nero puro: nessun riquadro, solo l'icona e il testo.",
   "The theme's own colour. Just for this profile.": "Il colore proprio del tema. Solo per questo profilo.",
-  'Your wallpaper, and what Home shows.': "Il tuo sfondo e ciò che mostra la Home.",
-  'Wallpaper and rows': "Sfondo e righe",
   'The guide, its channels and your groups.': "La guida, i suoi canali e i tuoi gruppi.",
   'How the movie and show pages look.': "L'aspetto delle pagine di film e serie.",
   'Reading size, language, times and the screen saver.': "Dimensione di lettura, lingua, orari e salvaschermo.",
@@ -8210,6 +8216,41 @@ const Map<String, String> kIt = {
   "Used {when}": "Usato {when}",
   "It needs a new code to come back in.": "Per rientrare servirà un nuovo codice.",
   "A parental PIN was set since. Enter it to open the web page again.": "Nel frattempo è stato impostato un PIN parentale. Inseriscilo per riaprire la pagina web.",
+  // Home: layout, background, row sizes, several wallpapers (2026-12-29).
+  "Home layout": "Disposizione della Home",
+  "All the rows: every row under the words of the card you are on. Full picture: the picture fills the screen, with one row along the bottom. On TVs, computers and tablets. Just for this profile.":
+      "Tutte le righe: ogni riga sotto il testo della scheda su cui sei. Immagine intera: l'immagine riempie lo schermo, con una sola riga in basso. Su TV, computer e tablet. Solo per questo profilo.",
+  "All the rows": "Tutte le righe",
+  "Down from the first row": "Giù dalla prima riga",
+  "Row by row: the next row takes its place. All the rows: the page with every row opens; Up on the first row brings the picture back. Just for this profile.":
+      "Una riga alla volta: la riga successiva prende il suo posto. Tutte le righe: si apre la pagina con tutte le righe; Su nella prima riporta l'immagine. Solo per questo profilo.",
+  "Row by row": "Una riga alla volta",
+  "Home background": "Sfondo dietro la Home",
+  "What is behind Home. What you are on: the picture of the card the remote is on. The others change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Just for this profile.":
+      "Cosa c'è dietro la Home. Dove sei: l'immagine della scheda selezionata. Le altre cambiano da sole ogni 25 secondi: immagini di film e serie, i tuoi sfondi o le foto inviate dalla famiglia. Se su questo dispositivo non ce ne sono, la Home mostra dove sei. Solo per questo profilo.",
+  "What you are on": "Dove sei",
+  "Movies and shows": "Film e serie",
+  "My wallpapers": "I miei sfondi",
+  "Row size": "Dimensione delle righe",
+  "How big the cards in Home's rows are. A row can have its own size: hold OK on one of its cards > Row size…. Just for this profile.":
+      "Quanto sono grandi le schede nelle righe della Home. Una riga può avere la sua dimensione: tieni premuto OK su una delle sue schede > Dimensione della riga…. Solo per questo profilo.",
+  "Its layout, its background and its rows.":
+      "La disposizione, lo sfondo e le righe.",
+  "Layout, background and rows": "Disposizione, sfondo e righe",
+  "Row size…": "Dimensione della riga…",
+  "Like all the rows ({size})": "Come tutte le righe ({size})",
+  "Size of all the rows…": "Dimensione di tutte le righe…",
+  "Use as my wallpaper": "Usa come mio sfondo",
+  "OK on a picture to use it or remove it. {n} at most.":
+      "OK su un'immagine per usarla o rimuoverla. Al massimo {n}.",
+  "You have {n} pictures, the most there can be. Remove one first.":
+      "Hai {n} immagini, il massimo. Rimuovine prima una.",
+  "Show them one after the other": "Mostrale una dopo l'altra",
+  "Behind Home, a new one every 25 seconds. The same as Home background > My wallpapers.":
+      "Dietro la Home, una nuova ogni 25 secondi. Come Sfondo dietro la Home > I miei sfondi.",
+  // The channel menu: Edit > Select…, Move, groups, Rename…
+  "Edit": "Modifica",
+  "Search for this show": "Cerca questo programma",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

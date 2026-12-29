@@ -14,11 +14,13 @@ import '../utils/build_safe_notifier.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/guide_font.dart';
+import '../utils/home_page_look.dart';
 import '../utils/hub_look.dart';
 import '../utils/on_demand_look.dart';
 import '../utils/looks.dart';
 import '../utils/page_opening.dart';
 import '../utils/poster_look.dart';
+import '../utils/theme_own.dart';
 import 'sync_map.dart' show SyncMapLook, SyncMapStart;
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
@@ -109,7 +111,29 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// The Timeline's channel column: 'normal', 'wide' (1.3x) or 'wider'
   /// (1.6x), for long channel names.
   late String guideNameWidth;
+
+  /// Compact guide: the shorter Timeline rows on a phone or a tablet
+  /// ([guideTouched]), where the taller ones are the standard, for the finger.
   late bool guideCompact;
+
+  /// Larger guide: taller Timeline rows with bigger text and logos on a TV or
+  /// a computer, where the shorter rows are the standard (owner, 2026-12-29:
+  /// "the compact guide should probably be the standard, the standard is now
+  /// the toggle - larger with bigger font"). At every Interface size: the
+  /// owner's own box is on Compact and could not find it.
+  late bool guideLarger;
+
+  /// [guideLarger] where it does something.
+  bool get largerGuideOn =>
+      guideLarger && !guideTouched && guideViewMode == 'timeline';
+
+  /// A phone or a tablet.
+  bool get guideTouched => !isTelevision && !isDesktopTarget && !isAppleTv;
+
+  /// The shorter rows, whichever switch this device has.
+  bool get guideShortRows => guideTouched ? guideCompact : !guideLarger;
+  void setGuideShortRows(bool value) =>
+      guideTouched ? setGuideCompact(value) : setGuideLarger(!value);
 
   /// Interface size in the TV home (per viewer): 'compact' (smaller tabs,
   /// groups and channel rows), 'normal' or 'large' (bigger text and rows,
@@ -152,7 +176,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
 
   /// Filament on turns Frost, OLED black and the Vesper theme off and remembers
   /// which was on; off ('') puts it back. Another ground only changes it.
-  void setFilament(String value) {
+  void setFilament(String value) => _changeLook(() => _setFilament(value));
+
+  void _setFilament(String value) {
     final was = filament.isNotEmpty;
     if (value.isNotEmpty) _dunesOff();
     filament = value;
@@ -219,7 +245,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
 
   /// Dunes on turns the look that was on off and remembers it; off ('')
   /// puts it back. Another of its four only changes it.
-  void setDunes(String value) {
+  void setDunes(String value) => _changeLook(() => _setDunes(value));
+
+  void _setDunes(String value) {
     final was = dunes.isNotEmpty;
     dunes = DunesLook.of(value)?.id ?? '';
     _storage.setDunes(dunes);
@@ -282,6 +310,78 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
                   ? AppLook.dunes
                   : AppLook.standard;
 
+  /// The theme in use as Settings > Appearance > Theme names it: the
+  /// standard look is two there, with and without its boxes (OLED black).
+  String get themeId => switch (look) {
+        AppLook.standard => oledBlack ? 'oled' : 'dark',
+        final look => look.id,
+      };
+
+  /// Settings > Appearance > Theme: a [themeId], in one change (OLED black on
+  /// the way to Standard dark isn't a theme the viewer used).
+  void setTheme(String id) => _changeLook(() {
+        final look = AppLook.of(id);
+        if (look != null && look != AppLook.standard) {
+          setLook(look);
+          return;
+        }
+        // Another look going off puts OLED black back when it was on before.
+        setLook(AppLook.standard);
+        final oled = id == 'oled';
+        if (oledBlack != oled) setOledBlack(oled);
+      });
+
+  Map<String, ThemeOwn> get _themesOwn =>
+      ThemeOwn.decode(_storage.getThemesOwn());
+
+  /// The shade theme [id] has or comes back with; '' = its first.
+  String themeShade(String id) =>
+      id == themeId ? lookVersion : _themesOwn[id]?.shade ?? '';
+
+  /// The colour theme [id] has or comes back with (one never used takes the
+  /// one in use along).
+  CyberpunkPalette themePalette(String id) => id == themeId
+      ? palette
+      : _paletteOf(_themesOwn[id]?.palette, filament: id == 'filament') ??
+          palette;
+
+  bool _changingLook = false;
+
+  /// Runs [change]; when another theme is on after it, the one that was left
+  /// keeps its shade, Theme color, Focus style and Column lines, and the new
+  /// one gets back its own ([ThemeOwn]). A theme used for the first time
+  /// takes them along. The setters call each other: only the outer one counts.
+  void _changeLook(void Function() change) {
+    if (_changingLook) return change();
+    final from = themeId;
+    final left = ThemeOwn(
+        shade: lookVersion,
+        palette: palette.id,
+        quiet: quietFocus,
+        lines: columnLines);
+    _changingLook = true;
+    try {
+      change();
+    } finally {
+      _changingLook = false;
+    }
+    final to = themeId;
+    if (to == from) return;
+    final all = _themesOwn..[from] = left;
+    _storage.setThemesOwn(ThemeOwn.encode(all));
+    // Platinum's old id reads by theme ([_paletteOf]): the colour that comes
+    // along is saved as the one it is.
+    if (_storage.getPaletteId() != palette.id) {
+      _storage.setPaletteId(palette.id);
+    }
+    final own = all[to];
+    if (own == null) return;
+    final colour = _paletteOf(own.palette, filament: to == 'filament');
+    if (colour != null && colour.id != palette.id) setPalette(colour);
+    if (own.quiet != quietFocus) setQuietFocus(own.quiet);
+    if (own.lines != columnLines) setColumnLines(own.lines);
+  }
+
   /// Which of its colours is on; '' for a look without any.
   String get lookVersion => switch (look) {
         AppLook.vesper => vesper,
@@ -321,7 +421,12 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// setters. Each look puts back the one before it when it goes off: here
   /// they are taken off down to the standard one first (OLED black as the
   /// viewer had it), so trying them all in a row leaves nothing behind.
-  void setLook(AppLook value, [String version = '']) {
+  void setLook(AppLook value, [String version = '']) =>
+      _changeLook(() => _setLook(value, version));
+
+  void _setLook(AppLook value, String version) {
+    // Come back to without a colour: the one it had.
+    if (version.isEmpty && look != value) version = themeShade(value.id);
     if (look != value) {
       for (var i = 0; i < 6 && look != AppLook.standard; i++) {
         switch (look) {
@@ -387,7 +492,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// The Vesper theme on turns Frost / OLED black / Filament off and
   /// remembers which of the first two; off ('') puts it back (like Frost
   /// over OLED black). Another colour only changes the colour.
-  void setVesper(String value) {
+  void setVesper(String value) => _changeLook(() => _setVesper(value));
+
+  void _setVesper(String value) {
     final ground = VesperGround.of(value);
     final was = vesper.isNotEmpty;
     vesper = ground?.id ?? '';
@@ -436,7 +543,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// Frost and OLED black never show together (OLED black hid Frost: the
   /// owner turned Frost on and saw nothing, 2026-12-15). Frost on turns OLED
   /// black off and remembers it was on; Frost off puts it back.
-  void setFrostTheme(bool value) {
+  void setFrostTheme(bool value) => _changeLook(() => _setFrostTheme(value));
+
+  void _setFrostTheme(bool value) {
     frostTheme = value;
     _storage.setFrostTheme(value);
     if (value) _vesperOff();
@@ -638,6 +747,31 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
 
   void setHomeContinueApart(bool value) {
     _storage.setHomeContinueApart(value);
+    notifyListeners();
+  }
+
+  /// Home's look (Settings > Appearance > Home, utils/home_page_look.dart).
+  /// Per viewer.
+  HomeLayout get homeLayout =>
+      HomeLayout.decode(_storage.getHomeLook(AppConstants.keyHomeLayout));
+  HomeDown get homeDown =>
+      HomeDown.decode(_storage.getHomeLook(AppConstants.keyHomeDown));
+  HomeBackground get homeBackground => HomeBackground.decode(
+      _storage.getHomeLook(AppConstants.keyHomeBackground));
+  HomeRowSizes get homeRowSizes =>
+      HomeRowSizes.decode(_storage.getHomeLook(AppConstants.keyHomeRowSizes));
+
+  void setHomeLayout(HomeLayout value) =>
+      _setHomeLook(AppConstants.keyHomeLayout, value.name);
+  void setHomeDown(HomeDown value) =>
+      _setHomeLook(AppConstants.keyHomeDown, value.name);
+  void setHomeBackground(HomeBackground value) =>
+      _setHomeLook(AppConstants.keyHomeBackground, value.name);
+  void setHomeRowSizes(HomeRowSizes value) =>
+      _setHomeLook(AppConstants.keyHomeRowSizes, value.encode());
+
+  void _setHomeLook(String key, String value) {
+    _storage.setHomeLook(key, value);
     notifyListeners();
   }
 
@@ -1244,7 +1378,6 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     quietFocus = _storage.getQuietFocus();
     showClock = _storage.getShowClock();
     playerClock = _storage.getPlayerClock();
-    palette = _paletteById(_storage.getPaletteId());
     layoutMode = _storage.getLayoutMode();
     PhoneLayout.forced = layoutMode == PhoneLayout.mode;
     guideViewMode = _storage.getGuideViewMode();
@@ -1259,6 +1392,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     programmeArt = _storage.getProgrammeArt();
     guideNameWidth = _storage.getGuideNameWidth();
     guideCompact = _storage.getGuideCompact();
+    guideLarger = _storage.getGuideLarger();
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
     pageOpening = PageOpening.byId(_storage.getPageOpening());
@@ -1272,6 +1406,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     filamentBorderless = _storage.getFilamentBorderless();
     filamentNumbers = _storage.getFilamentNumbers();
     dunes = _storage.getDunes();
+    palette = _savedPalette();
     guideTextColor = _storage.getGuideTextColor();
     guideFont = GuideFont.decode(_storage.getGuideFont());
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
@@ -1323,9 +1458,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     TimeFormat.use24h = _storage.getTime24h();
   }
 
-  /// Eclipse's light on what the remote is on (utils/eclipse_glow.dart);
-  /// Focus style Quiet keeps its own look.
-  bool get rimLight => palette.rimLight && !quietFocus;
+  /// Eclipse's or Ivory's light on what the remote is on
+  /// (utils/eclipse_glow.dart); Focus style Quiet keeps its own look.
+  RimLight? get rimLight => quietFocus ? null : palette.rimLight;
 
   /// 24-hour vs 12-hour times (see TimeFormat).
   bool get use24h => TimeFormat.use24h;
@@ -1336,13 +1471,25 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
-  CyberpunkPalette _paletteById(String id) {
-    // Blue replaces Habs and its older Green / Orange alias. Resolve on
-    // read so existing viewer-scoped keys and backups stay untouched.
-    final resolved = id == 'green_orange' || id == 'habs' ? 'blue' : id;
-    return AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == resolved,
-        orElse: () => AppConstants.cyberpunkPalettes.first);
+  /// null = a colour this version doesn't have. Retired ids are read as what
+  /// took their place, so saved choices, backups and other devices on the
+  /// sync stay as they are:
+  /// - Blue replaced Habs and its older Green / Orange alias.
+  /// - Ivory replaced Platinum ('minimal', 2026-12-29), except on Filament
+  ///   ([filament]), whose light was the gold with it: it stays gold.
+  static CyberpunkPalette? _paletteOf(String? id, {required bool filament}) {
+    final now = switch (id) {
+      'green_orange' || 'habs' => 'blue',
+      platinumId => filament ? 'dark_gold' : 'ivory',
+      _ => id,
+    };
+    return AppConstants.cyberpunkPalettes.where((p) => p.id == now).firstOrNull;
   }
+
+  /// The saved colour, once the look is read.
+  CyberpunkPalette _savedPalette() =>
+      _paletteOf(_storage.getPaletteId(), filament: filamentOn != null) ??
+      AppConstants.cyberpunkPalettes.first;
 
   void setShowClock(bool value) {
     showClock = value;
@@ -1360,7 +1507,6 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// guide layout and the Tabs switches. Device settings (layout, video
   /// compatibility, clock, etc.) stay as they are.
   void reloadPaletteForViewer() {
-    palette = _paletteById(_storage.getPaletteId());
     refinedFinish = _storage.getRefinedFinish();
     quietFocus = _storage.getQuietFocus();
     guideViewMode = _storage.getGuideViewMode();
@@ -1375,6 +1521,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     programmeArt = _storage.getProgrammeArt();
     guideNameWidth = _storage.getGuideNameWidth();
     guideCompact = _storage.getGuideCompact();
+    guideLarger = _storage.getGuideLarger();
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
     pageOpening = PageOpening.byId(_storage.getPageOpening());
@@ -1388,6 +1535,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     filamentBorderless = _storage.getFilamentBorderless();
     filamentNumbers = _storage.getFilamentNumbers();
     dunes = _storage.getDunes();
+    palette = _savedPalette();
     guideTextColor = _storage.getGuideTextColor();
     guideFont = GuideFont.decode(_storage.getGuideFont());
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
@@ -1584,7 +1732,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   }
 
   /// OLED black on while Frost is on: Frost goes off (it would draw nothing).
-  void setOledBlack(bool value) {
+  void setOledBlack(bool value) => _changeLook(() => _setOledBlack(value));
+
+  void _setOledBlack(bool value) {
     oledBlack = value;
     _storage.setOledBlack(value);
     _storage.setOledBeforeFrost(false);
@@ -1635,6 +1785,12 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   void setGuideCompact(bool value) {
     guideCompact = value;
     _storage.setGuideCompact(value);
+    notifyListeners();
+  }
+
+  void setGuideLarger(bool value) {
+    guideLarger = value;
+    _storage.setGuideLarger(value);
     notifyListeners();
   }
 
@@ -2172,6 +2328,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
         'guideViewMode': guideViewMode,
         _fullVideoBefore: guideFullVideo,
         'guideCompact': guideCompact,
+        'guideLarger': guideLarger,
         if (device) 'keepGroupsOpen': keepGroupsOpen,
         'hideHome': hideHome,
         'hideProfiles': hideProfiles,
@@ -2191,6 +2348,8 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
       await _storage.setGuideFullVideo(false);
       guideCompact = true;
       await _storage.setGuideCompact(true);
+      guideLarger = false;
+      await _storage.setGuideLarger(false);
       if (device) {
         keepGroupsOpen = false;
         await _storage.setKeepGroupsOpen(false);
@@ -2229,6 +2388,8 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     await _storage.setGuideFullVideo(guideFullVideo);
     guideCompact = was('guideCompact', guideCompact);
     await _storage.setGuideCompact(guideCompact);
+    guideLarger = was('guideLarger', guideLarger);
+    await _storage.setGuideLarger(guideLarger);
     if (before.containsKey('keepGroupsOpen')) {
       keepGroupsOpen = was('keepGroupsOpen', keepGroupsOpen);
       await _storage.setKeepGroupsOpen(keepGroupsOpen);

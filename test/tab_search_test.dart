@@ -360,6 +360,45 @@ void main() {
       }
     }
 
+    // GitHub #84: on a phone it sat on What's New's highlight.
+    for (final uiSize in ['normal', 'large', 'compact']) {
+      for (final whatsNew in [true, false]) {
+        final first = whatsNew ? "What's New" : 'Favourites';
+        testWidgets('phone, $uiSize: beside $first, not on it', (tester) async {
+          await pumpHome(tester,
+              pill: false,
+              size: const Size(390, 844),
+              tv: false,
+              uiSize: uiSize,
+              whatsNew: whatsNew);
+          await tester.tap(find.text('On Demand'));
+          await tester.pumpAndSettle();
+          if (find.byKey(const ValueKey('tv-tab-search')).evaluate().isEmpty) {
+            await tester.tap(find.text('Movies').last);
+            await tester.pumpAndSettle();
+          }
+          Rect row(String label) => tester.getRect(find
+              .ancestor(of: find.text(label), matching: find.byType(InkWell))
+              .first);
+          final button =
+              tester.getRect(find.byKey(const ValueKey('tv-tab-search')));
+          expect(button.overlaps(row(first)), isFalse);
+          expect(button.left - row(first).right, lessThan(16));
+          expect(button.center.dy,
+              moreOrLessEquals(row(first).center.dy, epsilon: 1));
+          expect(button.right, lessThanOrEqualTo(390));
+          // The rows under it keep the whole width.
+          final under = whatsNew ? 'Favourites' : 'All';
+          expect(row(under).right, greaterThan(row(first).right));
+          await tester.tap(find.byKey(const ValueKey('tv-tab-search')));
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('tv-tab-search-field')),
+              findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
     // Owner on 1284: "It's not very clean. Can it be floating", then on
     // 1285: "Just have it outside of the groups column but attached to it
     // sticking out a little bit".

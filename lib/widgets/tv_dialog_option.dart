@@ -20,12 +20,18 @@ class TvDialogOption extends StatefulWidget {
     this.child,
     this.autofocus = false,
     this.padding,
+    this.focusNode,
+    this.selected = false,
   });
 
   final VoidCallback? onPressed;
   final Widget? child;
   final bool autofocus;
   final EdgeInsetsGeometry? padding;
+  final FocusNode? focusNode;
+
+  /// Marked while its own options are open beside it.
+  final bool selected;
 
   @override
   State<TvDialogOption> createState() => _TvDialogOptionState();
@@ -48,6 +54,7 @@ class _TvDialogOptionState extends State<TvDialogOption> {
           child: InkLayer(
               child: InkWell(
         autofocus: widget.autofocus,
+        focusNode: widget.focusNode,
         onTap: widget.onPressed,
         borderRadius: BorderRadius.circular(10),
         focusColor: quiet || FocusLook.rimOf(context)
@@ -69,7 +76,8 @@ class _TvDialogOptionState extends State<TvDialogOption> {
           padding: widget.padding ??
               const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
           decoration: GlassMenuSurface.of(context)
-              ? GlassMenuSurface.rowDecoration(context, focused: _focused)
+              ? GlassMenuSurface.rowDecoration(context,
+                  focused: _focused, selected: widget.selected)
               : quiet
                   ? (_focused
                       ? FocusLook.row(BorderRadius.circular(10), width: 2)

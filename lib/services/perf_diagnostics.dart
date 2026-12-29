@@ -99,6 +99,7 @@ class PerfDiagnostics {
   static const _jankMs = 33;
   static int _frames = 0;
   static int _jankFrames = 0;
+  static int _buildTotalMs = 0;
   static int _rasterTotalMs = 0;
   static int _windowMaxRasterMs = 0;
 
@@ -131,6 +132,7 @@ class PerfDiagnostics {
           debugPrint('SlowFrame: build=${build}ms raster=${raster}ms');
         }
         _frames++;
+        _buildTotalMs += build;
         _rasterTotalMs += raster;
         if (raster > _windowMaxRasterMs) _windowMaxRasterMs = raster;
         if (build >= _jankMs || raster >= _jankMs) _jankFrames++;
@@ -177,6 +179,7 @@ class PerfDiagnostics {
         // with nothing to change (a forgotten repeating animation).
         debugPrint('Frames: n=$_frames slow=$_jankFrames '
             'maxBuild=${maxBuild}ms maxRaster=${_windowMaxRasterMs}ms '
+            'avgBuild=${_buildTotalMs ~/ _frames}ms '
             'avgRaster=${_rasterTotalMs ~/ _frames}ms homeBuilds=$builds'
             '${causes.isEmpty ? '' : ' homeCause=[$causes]'}'
             '${kept > 0 ? ' homeKept=$kept' : ''} $told'
@@ -187,7 +190,8 @@ class PerfDiagnostics {
               ].join(' ')}'}');
       }
       _parts.clear();
-      _frames = _jankFrames = _rasterTotalMs = _windowMaxRasterMs = 0;
+      _frames = _jankFrames = _buildTotalMs = 0;
+      _rasterTotalMs = _windowMaxRasterMs = 0;
       // Calls that waited 10 s for a database: one line, not one each.
       final locks = DbLockWarnings.takeWindowLine();
       if (locks != null) debugPrint(locks);

@@ -20,6 +20,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../utils/vesper_sky.dart';
 import '../widgets/vesper_backdrop.dart';
@@ -48,6 +49,7 @@ import '../services/family_photos/family_album.dart';
 import '../services/family_photos/family_photo_settings.dart';
 import '../services/home_rows.dart';
 import '../services/home_wallpaper.dart';
+import '../utils/home_page_look.dart';
 import '../services/logo_colors.dart';
 import '../services/multiview_sports.dart';
 import '../services/playback_service.dart';
@@ -63,7 +65,8 @@ import '../services/tracker_sync.dart';
 import '../services/viewer_profile_service.dart';
 import '../utils/image_urls.dart';
 import '../utils/time_format.dart';
-import '../widgets/download_sheet.dart' show playDownloadChannel;
+import '../widgets/download_sheet.dart'
+    show playDownload, playDownloadChannel;
 import '../widgets/fanned_poster_cover.dart';
 import '../widgets/hd_network_image.dart';
 import '../widgets/trimmed_logo.dart';
@@ -76,6 +79,8 @@ import 'archive_detail_screen.dart';
 import 'archive_playback.dart';
 import 'external_player_open.dart';
 import '../widgets/card_trailer.dart';
+import '../widgets/home_slideshow.dart';
+import '../widgets/hub_full.dart' show HubNextRow, hubFullScrim;
 import '../widgets/hub_spotlight.dart';
 import '../services/hub_digital_releases.dart';
 import '../widgets/hub_row_label.dart';
@@ -203,8 +208,9 @@ class _HomeItem {
   /// [FannedPosterCover] on Home).
   final List<String> previewPosters;
 
-  /// A Recent recordings card: its face (both teams, never the score; or
-  /// the channel's logo and programme), OK plays it, hold OK > Play.
+  /// A Recordings & downloads card: its face (both teams, never the score;
+  /// the channel's logo and programme; or a download's poster), OK plays it,
+  /// hold OK > Play.
   final RecordingEntry? recording;
 
   final String key;
@@ -299,6 +305,38 @@ class _HomeScreenState extends State<HomeScreen> {
   /// A phone's side margin (owner, 2026-11-13: rows started 40 px in; the
   /// cards a swipe had moved to the edge looked right).
   static const _phonePad = 12.0;
+
+  /// Settings > Appearance > Home > Row size, and a row's own (hold OK on it):
+  /// read at each build.
+  HomeRowSizes _sizes = const HomeRowSizes();
+  double _screenHeight = 0;
+
+  /// What [row]'s cards are multiplied by. Never more than leaves a poster
+  /// (and its title) whole on the screen, whatever the posters' own size is.
+  double _factor(_HomeRow row) {
+    final f = _sizes.of(row.id);
+    return f <= 1
+        ? f
+        : math.min(f, math.max(1.0, _screenHeight * 0.46 / _posterH));
+  }
+
+  double _cardW(_HomeRow row) =>
+      (row.shape == _CardShape.poster ? _posterW : _wideW) * _factor(row);
+  double _cardH(_HomeRow row) =>
+      (row.shape == _CardShape.poster ? _posterH : _wideH) * _factor(row);
+
+  /// Home layout "Full picture" is on (never on a phone): set by each build.
+  bool _fullOn = false;
+  HomeDown _down = HomeDown.one;
+
+  /// The page with [row] in use shows that row alone, along the bottom.
+  bool _aloneAt(int row) => _fullOn && (_down == HomeDown.one || row == 0);
+
+  /// The row the last build showed alone; null = all of them were there.
+  String? _aloneId;
+
+  /// Background = a title's slideshow: the name of the one on screen.
+  final _slideName = ValueNotifier<String?>(null);
 
   late HomeRows _rowsConfig;
   List<_HomeRow> _rows = const [];
@@ -608,6 +646,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _settingsNode.dispose();
     _musicNode.dispose();
     _emptyFocus.dispose();
+    _slideName.dispose();
     super.dispose();
   }
 
@@ -1402,9 +1441,10 @@ class _HomeScreenState extends State<HomeScreen> {
         [for (final c in live.take(20)) _channelItem(c, epg, 'rc')]);
   }
 
-  /// Settings > Appearance > Home > Recent recordings (Android, off by
-  /// default): this device's recordings, newest first. One still recording
-  /// shows with its REC cue; delete is only for a finished one.
+  /// Settings > Appearance > Home > Recordings & downloads (off by default):
+  /// this device's recordings and finished downloads, newest first. One
+  /// still recording shows with its REC cue; delete is only for a finished
+  /// one.
   _HomeRow? _recordingsRow() {
     if (RecordingService.homeFromNetwork) return _networkRecordingsRow();
     final service = RecordingService.instance;
@@ -1416,15 +1456,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ? (r.program.isEmpty ? r.channelName : r.program)
               : r.title,
           subtitle: [
-            if (r.channelName.isNotEmpty) r.channelName,
+            // A download: the show (none for a movie).
+            if ((r.isDownload ? r.league : r.channelName) case final from
+                when from.isNotEmpty)
+              from,
             TimeFormat.dayTime(r.startAt),
           ].join(' · '),
-          description: r.isChannel ? null : r.league,
+          description: r.isChannel || r.isDownload ? null : r.league,
           recording: r,
           removeFromHistory:
               r.state == RecState.recording ? null : () => service.delete(r),
-          removeLabel: 'Delete recording',
-          open: (ctx) => playRecording(ctx, r),
+          removeLabel: r.isDownload ? 'Delete download' : 'Delete recording',
+          open: (ctx) =>
+              r.isDownload ? playDownload(ctx, r) : playRecording(ctx, r),
         ),
     ]);
   }
@@ -1479,7 +1523,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _apply(_loadId, rows, focusFirst: false, done: !_loading);
   }
 
-  /// Apple TV / iPhone: what another device recorded into the network
+  /// Apple TV / iPhone: what another device saved into the network
   /// folder (the Recordings tab's "On the network folder"), newest first.
   /// OK plays it from the share, as the Recordings tab does.
   _HomeRow? _networkRecordingsRow() =>
@@ -1503,7 +1547,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _netRecordings = await RecordingService.instance.networkRecentForHome();
   }
 
-  /// What the Recent recordings row lists (ids and states): the recorder's
+  /// What that row lists (ids and states): the recorder's
   /// progress notifies every few seconds, the row only reloads on a change.
   String _recentRecordingsSig() => [
         for (final r
@@ -1952,19 +1996,24 @@ class _HomeScreenState extends State<HomeScreen> {
   /// [usual] less what Home's tallest row needs to show whole in
   /// [available] (the hero + rows area); 0 = no room for a hero at all.
   double _heroHeightIn(double usual, double available) {
+    // Rows made bigger on Home need more than a poster's row does.
+    final tallest = [
+      1.0,
+      for (final r in _rows) _cardH(r) / _posterH,
+    ].reduce(math.max);
     // Larger text on the device: the lines under the cards take more.
     final text = _underCards(PosterLook.standard) - 48;
     // Row title (10 + 8 + text) + the poster zoomed 1.08 + its title (and
     // a wide row's subtitle) + a little air.
-    double need(PosterLook look) =>
+    double need(PosterLook look, [double factor = 1]) =>
         38 +
-        150.0 * look.scale * look.heightFactor * 1.04 +
+        150.0 * look.scale * look.heightFactor * factor * 1.04 +
         _underCards(look) +
         8;
     return PosterLook.fitBanner(
         usual: usual,
         available: available,
-        need: need(PosterLook.current),
+        need: need(PosterLook.current, tallest),
         standardNeed: need(PosterLook.standard) - text,
         hideBelow: 72);
   }
@@ -1975,8 +2024,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static double _underCards(PosterLook look) =>
       look.showTitles ? 48 + 28 * (PosterLook.textGrowth - 1) : 20;
 
-  double _extent(_CardShape s) =>
-      (s == _CardShape.poster ? _posterW : _wideW) + _gap;
+  double _extent(_HomeRow row) => _cardW(row) + _gap;
 
   void _focusCard(int r, int i) {
     if (_rows.isEmpty) return;
@@ -1985,13 +2033,30 @@ class _HomeScreenState extends State<HomeScreen> {
     final row = _rows[r];
     i = i.clamp(0, row.items.length - 1);
     _row = r;
+    // Full picture: another row (or every row) takes the place of the one
+    // that is there. Its cards come with the next frame, and so does the
+    // remote.
+    final swap = _aloneAt(r) ? _aloneId != row.id : _aloneId != null;
     // Leaving the profiles shrinks the strip: the card's onFocus only
     // rebuilds the page while _inProfiles is still true, so do it here.
-    if (_inProfiles) setState(() => _inProfiles = false);
+    if (_inProfiles || swap) setState(() => _inProfiles = false);
+    if (!swap) return _toCard(row, i);
+    _cardIndex[row.id] = i;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // A held Down is a row further by now.
+      if (mounted && _rows.isNotEmpty &&
+          _rows[_row.clamp(0, _rows.length - 1)].id == row.id) {
+        _toCard(row, _cardIndex[row.id] ?? i);
+      }
+    });
+  }
+
+  /// Scrolls to [row]'s card [i] and gives it the remote; its row is built.
+  void _toCard(_HomeRow row, int i) {
     final c = _rowScrolls[row.id];
     if (c != null && c.hasClients) {
       final pos = c.position;
-      final ext = _extent(row.shape);
+      final ext = _extent(row);
       final start = i * ext;
       double? to;
       if (start - ext < pos.pixels) {
@@ -2009,7 +2074,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _focusWhenBuilt(FocusNode node, [int framesLeft = 4]) {
-    if (node.context != null) {
+    // A card that is gone keeps its old context (CLAUDE.md §10).
+    if (node.context?.mounted ?? false) {
       node.requestFocus();
     } else if (framesLeft > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2414,7 +2480,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context) => GlassMenuDialog(
         title: Text(homeRow?.title ?? tr(kind.title)),
         children: [
-          // A Recent recordings card: Play first (then Delete recording).
+          // A recording or a download: Play first (then Delete).
           if (recording != null)
             TvDialogOption(
               autofocus: !stopMini,
@@ -2482,6 +2548,11 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () => Navigator.of(context).pop('hide'),
             child: Text(tr('Hide this row')),
           ),
+          if (homeRow != null)
+            TvDialogOption(
+              onPressed: () => Navigator.of(context).pop('size'),
+              child: Text(tr('Row size…')),
+            ),
           TvDialogOption(
             onPressed: () => Navigator.of(context).pop('edit'),
             child: Text(tr('Edit Home rows…')),
@@ -2518,6 +2589,10 @@ class _HomeScreenState extends State<HomeScreen> {
           if (mounted) _refocusAfterReturn();
         }));
       }
+      return;
+    }
+    if (choice == 'size' && homeRow != null) {
+      await _pickRowSize(homeRow);
       return;
     }
     if (choice == 'external' && channel != null) {
@@ -2611,6 +2686,100 @@ class _HomeScreenState extends State<HomeScreen> {
     await _saveRows(keep: choice == 'hide' ? null : kind);
   }
 
+  /// Hold OK on a card > Row size…: this row's, or all of them (owner,
+  /// 2026-12-29: "customizing the row sizes either all or Per row"). The page
+  /// shows each one as it is picked.
+  Future<void> _pickRowSize(_HomeRow row) async {
+    final prefs = context.read<AppPreferences>();
+    final own = prefs.homeRowSizes.own[row.id];
+    String label(String id) => tr(homeRowSizeLabels[id]!);
+    final picked = await showGlassMenu<String>(
+      context: context,
+      builder: (context) => GlassMenuDialog(
+        title: Text(row.title ?? tr(row.kind.title)),
+        children: [
+          for (final (id, text) in [
+            (
+              '',
+              tr('Like all the rows ({size})',
+                  {'size': label(prefs.homeRowSizes.all)})
+            ),
+            for (final id in HomeRowSizes.steps.keys) (id, label(id)),
+          ])
+            TvDialogOption(
+              autofocus: id == (own ?? ''),
+              onPressed: () => Navigator.of(context).pop('row:$id'),
+              child: Row(children: [
+                Icon(
+                    id == (own ?? '')
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 20),
+                const SizedBox(width: 12),
+                Expanded(child: Text(text)),
+              ]),
+            ),
+          TvDialogOption(
+            onPressed: () => Navigator.of(context).pop('all'),
+            child: Text(tr('Size of all the rows…')),
+          ),
+          TvDialogOption(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Cancel')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || picked == null) return;
+    if (picked == 'all') {
+      await _pickAllSizes();
+    } else {
+      final id = picked.substring('row:'.length);
+      prefs.setHomeRowSizes(
+          prefs.homeRowSizes.withRow(row.id, id.isEmpty ? null : id));
+    }
+    _afterSize(row);
+  }
+
+  Future<void> _pickAllSizes() async {
+    final prefs = context.read<AppPreferences>();
+    final all = prefs.homeRowSizes.all;
+    final picked = await showGlassMenu<String>(
+      context: context,
+      builder: (context) => GlassMenuDialog(
+        title: Text(tr('Row size')),
+        children: [
+          for (final e in homeRowSizeLabels.entries)
+            TvDialogOption(
+              autofocus: e.key == all,
+              onPressed: () => Navigator.of(context).pop(e.key),
+              child: Row(children: [
+                Icon(
+                    e.key == all
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    size: 20),
+                const SizedBox(width: 12),
+                Expanded(child: Text(tr(e.value))),
+              ]),
+            ),
+        ],
+      ),
+    );
+    if (mounted && picked != null) {
+      prefs.setHomeRowSizes(prefs.homeRowSizes.withAll(picked));
+    }
+  }
+
+  /// The cards moved with their size: the one in use back in sight.
+  void _afterSize(_HomeRow row) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final r = _rows.indexWhere((x) => x.id == row.id);
+      if (r >= 0) _focusCard(r, _cardIndex[row.id] ?? 0);
+    });
+  }
+
   /// Every row with a switch (a hidden row comes back from here).
   Future<void> _editRows() async {
     await showGlassMenu<void>(
@@ -2683,6 +2852,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final phone = portraitPhone ||
         (!prefs.isTelevision && !isDesktopTarget && size.shortestSide < 500);
     final pad = phone ? _phonePad : _sidePad;
+    _sizes = prefs.homeRowSizes;
+    _screenHeight = size.height;
+    _fullOn = !phone && prefs.homeLayout == HomeLayout.full;
+    _down = prefs.homeDown;
+    final alone = _rows.isNotEmpty &&
+        _aloneAt(_row.clamp(0, _rows.length - 1).toInt());
+    _aloneId = alone ? _rows[_row.clamp(0, _rows.length - 1)].id : null;
+    final background = prefs.homeBackground;
     final phoneMini =
         phone && !portraitPhone && size.width >= HomeScreen.miniPlayerMinWidth
             ? _PhoneMini(on: prefs.homeMiniPlayer, onChanged: _setPhoneMini)
@@ -2744,8 +2921,28 @@ class _HomeScreenState extends State<HomeScreen> {
     // frame while the profiles or the top pill change height, and handing it
     // the same widgets leaves the rows and their cards alone.
     final rows = [
-      for (var r = 0; r < _rows.length; r++) _buildRow(r, scheme, pad),
+      for (var r = 0; r < _rows.length; r++)
+        if (!alone || _rows[r].id == _aloneId) _buildRow(r, scheme, pad),
     ];
+    // What the card the remote is on brings. Over the whole screen it waits
+    // for the remote to stop (a wide picture decoded per step).
+    Widget focusArt({Uint8List? wallpaper}) => _Rested(
+          listenable: Listenable.merge([_focusTick, _spotUp]),
+          rest: _fullOn ? _Rested.stop : Duration.zero,
+          item: () =>
+              phone || (spotOn && _spotUp.value) ? null : _focused,
+          builder: (item) => _Backdrop(
+              item: item,
+              wallpaper: wallpaper,
+              full: _fullOn,
+              behindRows: !alone,
+              // A cut, not a crossfade, while the mini player's video
+              // plays on the native surface: two full-screen pictures
+              // fading for 450 ms per step, on top of the video's
+              // memory traffic, gave half-drawn frames on the
+              // Homatics (owner photos, +782).
+              cut: NativeVideoSurface.active && _miniChannelId() != null),
+        );
     return Scaffold(
       backgroundColor:
           (vesper != null || ground != null || dunes != null) &&
@@ -2775,21 +2972,27 @@ class _HomeScreenState extends State<HomeScreen> {
             if (ownSky != null) VesperBackdrop(ownSky),
             if (ground != null && !widget.embedded) FilamentBackdrop(ground),
             if (dunes != null && !widget.embedded) DunesBackdrop(dunes),
-            RepaintBoundary(
-              child: ListenableBuilder(
-                listenable: Listenable.merge([_focusTick, _spotUp]),
-                builder: (_, __) => _Backdrop(
-                    item: phone || (spotOn && _spotUp.value) ? null : _focused,
-                    wallpaper: _wallpaper,
-                    // A cut, not a crossfade, while the mini player's video
-                    // plays on the native surface: two full-screen pictures
-                    // fading for 450 ms per step, on top of the video's
-                    // memory traffic, gave half-drawn frames on the
-                    // Homatics (owner photos, +782).
-                    cut: NativeVideoSurface.active && _miniChannelId() != null),
-              ),
-            ),
             ],
+            // The Frost theme keeps its glow unless a picture was asked for.
+            if (background != HomeBackground.focus)
+              RepaintBoundary(
+                child: HomeSlideshow(
+                    key: ValueKey(
+                        (background, context.read<ViewerProfileService>().active.id)),
+                    kind: background,
+                    viewer: context.read<ViewerProfileService>().active.id,
+                    scrim: alone ? hubFullScrim : _Backdrop._wallScrim,
+                    cut: NativeVideoSurface.active && _miniChannelId() != null,
+                    held: () => spotOn && _spotUp.value,
+                    homeTitles: _titlesHere,
+                    name: _slideName,
+                    empty: frost && !_fullOn
+                        ? const SizedBox.expand()
+                        : focusArt(wallpaper: frost ? null : _wallpaper)),
+              )
+            else if (!frost || _fullOn)
+              RepaintBoundary(
+                  child: focusArt(wallpaper: frost ? null : _wallpaper)),
             AnimatedOpacity(
               opacity: _switching ? 0 : 1,
               duration: const Duration(milliseconds: 220),
@@ -2958,7 +3161,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         final heroMiniHeight = math.max(0.0, hero - 16);
                         final heroMiniWidth = math.min(
                             heroMiniHeight * 16 / 9, size.width * 0.38);
-                        return Column(
+                        if (alone) {
+                          return _fullPage(
+                              scheme: scheme,
+                              row: rows.single,
+                              spotOn: spotOn,
+                              mini: mini,
+                              usual: heroHeight,
+                              television: prefs.isTelevision);
+                        }
+                        return _backToPicture(Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (!phone)
@@ -2973,39 +3185,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               _sidePad, 8, _sidePad, 12),
                                           child: FocusScope(
                                             node: _spotScope,
-                                            child: HubSpotlight(
-                                              items: _spotItems,
-                                              height: spot - 20,
-                                              playFocusNode: _spotPlay,
-                                              onUp: () {
-                                                if (context
-                                                    .read<AppPreferences>()
-                                                    .hideProfiles) {
-                                                  _focusPill();
-                                                } else {
-                                                  _focusProfiles();
-                                                }
-                                              },
-                                              onDown: () {
-                                                if (_rows.isNotEmpty) {
-                                                  _focusCard(
-                                                      0,
-                                                      _cardIndex[
-                                                              _rows.first.id] ??
-                                                          0);
-                                                }
-                                              },
-                                              onOpen: _openSpotlight,
-                                              onPlay: _playSpotlight,
-                                              // Play/Pause: the slide's
-                                              // trailer (owner, 2026-11-30).
-                                              findTrailer:
-                                                  CardTrailer.canFindForSlides
-                                                      ? _spotlightTrailer
-                                                      : null,
-                                              trailerFor:
-                                                  CardTrailer.slideCanHave,
-                                            ),
+                                            child: _spotlight(spot - 20),
                                           ),
                                         ),
                                       )
@@ -3086,7 +3266,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                           ],
-                        );
+                        ));
                       }),
                     ),
                   ],
@@ -3100,11 +3280,220 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// What's New's slideshow, [height] high (not on a phone).
+  Widget _spotlight(double height) => HubSpotlight(
+        items: _spotItems,
+        height: height,
+        playFocusNode: _spotPlay,
+        onUp: () {
+          if (context.read<AppPreferences>().hideProfiles) {
+            _focusPill();
+          } else {
+            _focusProfiles();
+          }
+        },
+        onDown: () {
+          if (_rows.isNotEmpty) {
+            _focusCard(0, _cardIndex[_rows.first.id] ?? 0);
+          }
+        },
+        onOpen: _openSpotlight,
+        onPlay: _playSpotlight,
+        // Play/Pause: the slide's trailer (owner, 2026-11-30).
+        findTrailer: CardTrailer.canFindForSlides ? _spotlightTrailer : null,
+        trailerFor: CardTrailer.slideCanHave,
+      );
+
+  /// Movies and shows on Home's own rows with a wide picture: the slideshow
+  /// of a viewer without Media Hub pictures.
+  List<({String url, String name})> _titlesHere() => [
+        for (final r in _rows)
+          for (final i in r.items)
+            if (!i.live &&
+                !i.photo &&
+                i.game == null &&
+                i.recording == null &&
+                (i.backdropUrl?.startsWith('http') ?? false))
+              (url: i.backdropUrl!, name: i.title),
+      ];
+
+  DateTime _wheelAt = DateTime(2000);
+
+  void _stepRow(int by) {
+    final to = _row + by;
+    if (to < 0 || to >= _rows.length) return;
+    _userMoved = true;
+    _focusCard(to, _cardIndex[_rows[to].id] ?? 0);
+  }
+
+  /// Full picture with "All the rows" under it: without a remote, a wheel or
+  /// a pull down at the top of the page is Up on the first row.
+  Widget _backToPicture(Widget page) {
+    if (!_fullOn) return page;
+    void back() {
+      if (_row > 0 && _rows.isNotEmpty) _stepRow(-_row);
+    }
+
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerSignal: (event) {
+        if (event is! PointerScrollEvent ||
+            event.scrollDelta.dy >= 0 ||
+            !_pageScroll.hasClients) {
+          return;
+        }
+        // Over the words nothing scrolls; over the rows, their top first.
+        final rows = _pageScroll.position.context.storageContext
+            .findRenderObject() as RenderBox?;
+        if (_pageScroll.offset <= 0 ||
+            (rows != null && rows.globalToLocal(event.position).dy < 0)) {
+          back();
+        }
+      },
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          // depth 0: the page's own scroll, not a row's.
+          if (n.depth == 0 &&
+              n.metrics.axis == Axis.vertical &&
+              ((n is OverscrollNotification &&
+                      n.dragDetails != null &&
+                      n.overscroll < 0) ||
+                  (n is ScrollUpdateNotification &&
+                      n.dragDetails != null &&
+                      n.metrics.pixels < -40))) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) back();
+            });
+          }
+          return false;
+        },
+        child: page,
+      ),
+    );
+  }
+
+  /// Home layout "Full picture" (owner, 2026-12-29: "only shows the row at the
+  /// bottom similar to the movies/media hub *full picture*"): the words (or
+  /// What's New), [row] along the bottom, the next row's name under it. A
+  /// mouse wheel, a swipe up or down and a press on a name go from row to row.
+  Widget _fullPage({
+    required ColorScheme scheme,
+    required Widget row,
+    required bool spotOn,
+    required bool mini,
+    required double usual,
+    required bool television,
+  }) {
+    final at = _rows.indexWhere((r) => r.id == _aloneId);
+    String name(int r) => _rows[r].title ?? tr(_rows[r].kind.title);
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerSignal: (event) {
+        if (event is! PointerScrollEvent) return;
+        final d = event.scrollDelta;
+        final now = DateTime.now();
+        if (d.dy.abs() <= d.dx.abs() ||
+            now.difference(_wheelAt) < const Duration(milliseconds: 180)) {
+          return;
+        }
+        _wheelAt = now;
+        _stepRow(d.dy > 0 ? 1 : -1);
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onVerticalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (v.abs() > 200) _stepRow(v < 0 ? 1 : -1);
+        },
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: LayoutBuilder(builder: (context, box) {
+              final miniHeight =
+                  math.max(0.0, math.min(box.maxHeight, usual) - 16);
+              final miniWidth = math.min(miniHeight * 16 / 9,
+                  MediaQuery.sizeOf(context).width * 0.38);
+              return ValueListenableBuilder<bool>(
+                valueListenable: _spotUp,
+                builder: (context, up, _) => spotOn && up
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                            _sidePad, 8, _sidePad, 12),
+                        child: FocusScope(
+                            node: _spotScope,
+                            child: _spotlight(
+                                math.max(0, box.maxHeight - 20))))
+                    : ValueListenableBuilder<int>(
+                        valueListenable: _focusTick,
+                        builder: (_, __, ___) => Row(
+                            key: const ValueKey('home-hero'),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                  child: _Hero(
+                                      item: _focused,
+                                      scheme: scheme,
+                                      slim: box.maxHeight < usual - 40)),
+                              if (mini)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      0, 8, _sidePad, 8),
+                                  child: Align(
+                                    alignment: Alignment.topRight,
+                                    child: _MiniPlayer(
+                                        width: miniWidth,
+                                        height: miniHeight,
+                                        focusedChannelId:
+                                            _focused?.preview?.id),
+                                  ),
+                                ),
+                            ]),
+                      ),
+              );
+            }),
+          ),
+          row,
+          Row(children: [
+            Expanded(
+              child: HubNextRow(
+                next: at + 1 < _rows.length ? name(at + 1) : null,
+                onNext: () => _stepRow(1),
+                previous: !television && at > 0 ? name(at - 1) : null,
+                onPrevious: () => _stepRow(-1),
+              ),
+            ),
+            // The film in the slideshow isn't the one the words are about.
+            ValueListenableBuilder<String?>(
+              valueListenable: _slideName,
+              builder: (context, name, _) => name == null ||
+                      context.read<AppPreferences>().homeBackground !=
+                          HomeBackground.titles
+                  ? const SizedBox.shrink()
+                  : ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * 0.35),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: _sidePad),
+                        child: Text(name,
+                            key: const ValueKey('home-slide-name'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Color(0xFFB3AB9B), fontSize: 13)),
+                      ),
+                    ),
+            ),
+          ]),
+          SizedBox(height: MediaQuery.sizeOf(context).height * 0.02),
+        ]),
+      ),
+    );
+  }
+
   Widget _buildRow(int r, ColorScheme scheme, double pad) {
     final row = _rows[r];
     final poster = row.shape == _CardShape.poster;
-    final w = poster ? _posterW : _wideW;
-    final h = poster ? _posterH : _wideH;
+    final w = _cardW(row);
+    final h = _cardH(row);
     final look = PosterLook.current;
     return Column(
       key: _rowKey(row.id),
@@ -3196,11 +3585,95 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// The card the remote is on, once it stopped there for [rest] (zero = at
+/// once): a picture over the whole screen isn't fetched and decoded for every
+/// card a held Right passes.
+class _Rested extends StatefulWidget {
+  const _Rested(
+      {required this.listenable,
+      required this.rest,
+      required this.item,
+      required this.builder});
+  final Listenable listenable;
+  final Duration rest;
+  final _HomeItem? Function() item;
+  final Widget Function(_HomeItem? item) builder;
+
+  static const stop = Duration(milliseconds: 350);
+
+  @override
+  State<_Rested> createState() => _RestedState();
+}
+
+class _RestedState extends State<_Rested> {
+  late _HomeItem? _item = widget.item();
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.listenable.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(_Rested old) {
+    super.didUpdateWidget(old);
+    old.listenable.removeListener(_changed);
+    widget.listenable.addListener(_changed);
+    // Already building: no setState.
+    final next = widget.item();
+    if (identical(next, _item)) return;
+    if (widget.rest == Duration.zero || _item == null || next == null) {
+      _timer?.cancel();
+      _item = next;
+    } else {
+      _later();
+    }
+  }
+
+  void _changed() {
+    if (widget.rest == Duration.zero) {
+      setState(() => _item = widget.item());
+    } else {
+      _later();
+    }
+  }
+
+  void _later() {
+    _timer?.cancel();
+    _timer = Timer(widget.rest, () {
+      final next = widget.item();
+      if (mounted && !identical(next, _item)) setState(() => _item = next);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    widget.listenable.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_item);
+}
+
 /// Full-screen art of the focused card, cross-faded, darkened toward the
 /// rows and the left edge so text always reads.
 class _Backdrop extends StatelessWidget {
-  const _Backdrop({required this.item, this.wallpaper, this.cut = false});
+  const _Backdrop(
+      {required this.item,
+      this.wallpaper,
+      this.cut = false,
+      this.full = false,
+      this.behindRows = false});
   final _HomeItem? item;
+
+  /// Home layout "Full picture": the art fills the screen.
+  final bool full;
+
+  /// ...with every row over it (Down from the first row: All the rows).
+  final bool behindRows;
 
   /// Switch the art at once (see the caller).
   final bool cut;
@@ -3222,6 +3695,18 @@ class _Backdrop extends StatelessWidget {
     final Widget child;
     if (teamGame) {
       child = _GameBackdrop(key: ValueKey('game:${game.id}'), game: game);
+    } else if (art && full) {
+      child = HdNetworkImage(
+        key: ValueKey(url),
+        url: url,
+        kind: ImageKind.backdrop,
+        decodeWidth: HdNetworkImage.screenDecodeWidth(context, size.width),
+        // Faces sit in the upper half.
+        alignment:
+            item!.photo ? item.artAlignment : const Alignment(0, -0.6),
+        fadeInDuration: Duration.zero,
+        errorWidget: (_) => const SizedBox.shrink(),
+      );
     } else if (art) {
       child = Align(
         key: ValueKey(url),
@@ -3269,7 +3754,9 @@ class _Backdrop extends StatelessWidget {
         ? _wallScrim
         : glow
             ? _glowScrim
-            : _artScrim;
+            : full && !teamGame
+                ? (behindRows ? _wallScrim : hubFullScrim)
+                : _artScrim;
     return Stack(fit: StackFit.expand, children: [
       AnimatedSwitcher(
         duration: cut ? Duration.zero : const Duration(milliseconds: 450),
@@ -4024,10 +4511,18 @@ class _HomeCard extends StatefulWidget {
 class _HomeCardState extends State<_HomeCard> {
   bool _focused = false;
 
+  /// What is on a card (texts, tags, team logos) has its own sizes, made for
+  /// a card of 3/4 of 176 x 99 / 100 x 150 (Row size > Standard) or more. On
+  /// a smaller one it is laid out for that and drawn this much smaller:
+  /// LIVE covered the score and the team names ran out of the card.
+  double get _shrink {
+    final (w, h) = widget.poster ? (75.0, 112.5) : (132.0, 74.25);
+    return math.min(1, math.min(widget.width / w, widget.height / h));
+  }
+
   /// A colour game card's face: logos, their codes, time or score.
-  Widget _teamArt(SportsGame game, TeamCardColors teams) {
+  Widget _teamArt(SportsGame game, TeamCardColors teams, double h) {
     final hideScores = context.read<StorageService>().getSportsHideScores();
-    final h = widget.height;
     return Stack(fit: StackFit.expand, children: [
       TeamMatchBackground(colors: teams, game: game),
       Padding(
@@ -4047,6 +4542,11 @@ class _HomeCardState extends State<_HomeCard> {
     ]);
   }
 
+  static Widget _shrunk(double by, double w, double h, Widget face) => by == 1
+      ? face
+      : FittedBox(
+          fit: BoxFit.fill, child: SizedBox(width: w, height: h, child: face));
+
   /// The walkthrough's light round a focused colour game card.
   Widget _withSweep(bool team, Widget card) => team
       ? TeamCardSweep(focused: _focused, radius: widget.radius, child: card)
@@ -4056,6 +4556,9 @@ class _HomeCardState extends State<_HomeCard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final item = widget.item;
+    final shrink = _shrink;
+    // The size the card's face is laid out for.
+    final faceW = widget.width / shrink, faceH = widget.height / shrink;
     final url = item.imageUrl;
     // Channel logos sit on a panel; real art fills the card.
     final logo = item.live && !widget.poster && item.backdropUrl == null;
@@ -4070,7 +4573,7 @@ class _HomeCardState extends State<_HomeCard> {
     final effects = teams != null && TeamCardSweep.enabled(context);
     final quiet = FocusLook.of(context);
     final art = teams != null
-        ? _teamArt(game!, teams)
+        ? _teamArt(game!, teams, faceH)
         : url == null || url.isEmpty
         ? item.previewPosters.isNotEmpty
             ? FannedPosterCover(
@@ -4088,7 +4591,10 @@ class _HomeCardState extends State<_HomeCard> {
                             color: Colors.white38,
                             size: 36))
         : Padding(
-            padding: logo ? const EdgeInsets.all(22) : EdgeInsets.zero,
+            // 22 round a logo on a 99 high card, less on a lower one.
+            padding: logo
+                ? EdgeInsets.all(math.min(22, faceH * 22 / 99))
+                : EdgeInsets.zero,
             child: HdNetworkImage(
               url: url,
               kind: widget.poster ? ImageKind.poster : ImageKind.backdrop,
@@ -4105,10 +4611,13 @@ class _HomeCardState extends State<_HomeCard> {
       scale: _focused ? 1.08 : 1.0,
       duration: const Duration(milliseconds: 160),
       curve: Curves.easeOut,
-      child: _withSweep(teams != null, AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+      child: _withSweep(teams != null, SizedBox(
+        // Its size at once (Row size), its look animated: a row already as
+        // small as its cards will be cut them for as long as they shrank.
         width: widget.width,
         height: widget.height,
+        child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
         foregroundDecoration: RefinedFinish.artworkRim(
             context, BorderRadius.circular(widget.radius),
             focused: _focused),
@@ -4148,7 +4657,7 @@ class _HomeCardState extends State<_HomeCard> {
             focused: _focused,
             artwork: true),
         clipBehavior: Clip.antiAlias,
-        child: Stack(fit: StackFit.expand, children: [
+        child: _shrunk(shrink, faceW, faceH, Stack(fit: StackFit.expand, children: [
           art,
           if (_focused && item.focusImageUrl != null)
             HdNetworkImage(
@@ -4198,8 +4707,8 @@ class _HomeCardState extends State<_HomeCard> {
                 color: scheme.primary,
               ),
             ),
-        ]),
-      )),
+        ])),
+      ))),
     );
     return HoldToActivate(
       onTap: widget.onTap,
@@ -4245,7 +4754,7 @@ class _HomeCardState extends State<_HomeCard> {
   }
 }
 
-/// "● REC" on a Recent recordings card still recording.
+/// "● REC" on a Home card still recording.
 class _RecPill extends StatelessWidget {
   const _RecPill();
 
@@ -4270,15 +4779,87 @@ class _RecPill extends StatelessWidget {
       );
 }
 
-/// A Recent recordings card, like the Recordings tab's: a game shows both
-/// teams (never the score), a channel recording its logo and programme.
+/// A Recordings & downloads card, like the Recordings tab's: a game shows
+/// both teams (never the score), a channel recording its logo and programme,
+/// a download its poster and title.
 class _RecordingCardFace extends StatelessWidget {
   const _RecordingCardFace({required this.entry});
   final RecordingEntry entry;
 
+  /// A poster is upright and the card is wide: the poster whole on the left,
+  /// its own colours behind (a tiny decode stretched, as the tab does).
+  Widget _download(RecordingEntry r) {
+    final poster = (r.poster?.isEmpty ?? true) ? null : r.poster;
+    return SizedBox.expand(
+      child: Stack(fit: StackFit.expand, children: [
+        if (poster != null) ...[
+          HdNetworkImage(
+            url: poster,
+            kind: ImageKind.poster,
+            fit: BoxFit.cover,
+            decodeWidth: 24,
+            errorWidget: (_) => const SizedBox.shrink(),
+          ),
+          ColoredBox(color: Colors.black.withValues(alpha: 0.62)),
+        ],
+        Row(children: [
+          AspectRatio(
+            aspectRatio: 2 / 3,
+            child: poster == null
+                ? const ColoredBox(
+                    color: Colors.white10,
+                    child: Icon(Icons.movie_outlined, color: Colors.white38))
+                : HdNetworkImage(
+                    url: poster,
+                    kind: ImageKind.poster,
+                    decodeWidth: 200,
+                    fit: BoxFit.cover,
+                    errorWidget: (_) => const ColoredBox(
+                        color: Colors.white10,
+                        child:
+                            Icon(Icons.movie_outlined, color: Colors.white38))),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (r.league.isNotEmpty) ...[
+                    Text(r.league,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 10.5, color: Colors.white70)),
+                    const SizedBox(height: 2),
+                  ],
+                  Flexible(
+                    child: Text(r.title,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12.5,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white)),
+                  ),
+                  const SizedBox(height: 4),
+                  const Icon(Icons.download_done_rounded,
+                      size: 14, color: Colors.white60),
+                ],
+              ),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = entry;
+    if (r.isDownload) return _download(r);
     if (r.isChannel) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10),

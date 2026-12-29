@@ -34,15 +34,20 @@ import '../widgets/glass_filter_chip.dart';
 import '../widgets/desktop_row_scroller.dart';
 import '../widgets/glass_menu.dart';
 import '../widgets/hold_to_activate.dart';
+import '../widgets/move_to_group_dialog.dart';
 import '../widgets/tv_dialog_option.dart';
 import '../services/storage_service.dart';
 import '../services/tmdb_enrichment_service.dart';
 import '../utils/tv_theme.dart';
+import '../utils/channel_names.dart';
+import '../utils/live_search.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
 import '../widgets/title_hold_menu.dart';
 import '../widgets/vod_group_pick.dart';
 import '../utils/poster_look.dart';
+import '../utils/programme_search.dart';
+import '../services/catchup_session.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/row_side_clip.dart';
 import '../widgets/search_list_tiles.dart';
@@ -82,7 +87,12 @@ class SearchScreen extends StatefulWidget {
     super.key,
     required this.initialScope,
     this.initialQuery,
+    this.showTitle,
   });
+
+  /// A guide programme to find the film or show of ([programmeSearch]):
+  /// films and shows come first, its channels and programmes after them.
+  final String? showTitle;
 
   /// Searched at once (Vesper AI's "search for ...").
   final String? initialQuery;
@@ -162,6 +172,10 @@ class _ResultRow {
   final FocusNode firstFocusNode;
   final List<Widget> children;
 }
+
+/// What a category's matches were made for: the words, whether event slots
+/// go last, and the channel list (its length, first and last channel).
+typedef _MatchKey = (String, bool, int, int, int);
 
 class _SearchScreenState extends State<SearchScreen> {
   /// Result cards (and their titles) at the TV home's browse size: bigger
@@ -673,30 +687,14 @@ class _SearchScreenState extends State<SearchScreen> {
   /// The last Up (-1) / Down (+1): which edge a list line scrolls to.
   int _lastDelta = 1;
 
-  /// Channel names folded once while this page is open
-  /// ([TitleSearch.prepare]), kept with each channel object: a rebuilt
-  /// visible list keeps the same channels. The name is kept beside it (an
-  /// editor rename shows a new one). Gone with the page: 350k channels'
-  /// names would be ~35 MB kept for nothing.
-  final _foldedNames = Expando<(String, FoldedTitle, bool)>('search names');
-
-  (String, FoldedTitle, bool) _named(Channel c) {
-    final name = c.name;
-    final hit = _foldedNames[c];
-    if (hit != null && identical(hit.$1, name)) return hit;
-    // A live event slot (TSN+ 05, ESPN+ 123: …) goes after the real
-    // networks ([isEventSlotName]); read once with the fold.
-    final named =
-        (name, TitleSearch.prepare(name), c.isLive && isEventSlotName(name));
-    _foldedNames[c] = named;
-    return named;
-  }
-
-  FoldedTitle _foldedName(Channel c) => _named(c).$2;
+  /// Channel names folded once while this page is open ([ChannelNames]).
+  /// Gone with the page: 350k channels' names would be ~35 MB kept for
+  /// nothing.
+  final _names = ChannelNames();
 
   /// Local matches of the last query per category, reused while neither the
   /// query nor the channel list changed (Media Hub replies rebuild the page).
-  final Map<String, (Object, List<Channel>)> _localMatches = {};
+  final Map<String, (_MatchKey, List<Channel>)> _localMatches = {};
   List<Channel> _matching(
     PlaylistManager playlist,
     String category,
@@ -725,13 +723,43 @@ class _SearchScreenState extends State<SearchScreen> {
     // query matches, in their own order, unless the query names a slot
     // ("TSN+ 05"): "TSN" lists TSN 1-5 first, not 300 slots (owner,
     // 2026-12-16). The list cap then keeps the real ones.
-    final found =
-        rankSearchChannels(all, search, slotsLast: slotsLast, named: (c) {
-      final (_, folded, isSlot) = _named(c);
-      return (folded, isSlot);
-    });
+    if (all.length > ChannelNames.atOnce) {
+      // Never in one go: the remote's keys wait for it.
+      unawaited(_matchLater(category, all, search, slotsLast, signature));
+      // The same words on a list that changed (a playlist loading): what was
+      // found stays on screen, with the remote on it, until then.
+      return cached != null &&
+              cached.$1.$1 == signature.$1 &&
+              cached.$1.$2 == slotsLast
+          ? cached.$2
+          : const [];
+    }
+    final found = _names.rankNow(all, search, slotsLast: slotsLast);
     _localMatches[category] = (signature, found);
     return found;
+  }
+
+  /// The long lists being matched now, by category: what for.
+  final Map<String, _MatchKey> _matchingNow = {};
+
+  Future<void> _matchLater(String category, List<Channel> all,
+      TitleSearch search, bool slotsLast, _MatchKey signature) async {
+    if (_matchingNow[category] == signature) return;
+    _matchingNow[category] = signature;
+    // Asked for in a build: not a slice of it.
+    await Future<void>.delayed(Duration.zero);
+    final found = await _names.rank(all, search,
+        slotsLast: slotsLast,
+        stale: () => !mounted || _matchingNow[category] != signature);
+    if (found == null) return;
+    // The remote on a live result: it stays on that channel, wherever the
+    // new list has it (its group just shown again, a playlist loaded).
+    final on = category == 'tv' ? _focusedLive : null;
+    setState(() {
+      _matchingNow.remove(category);
+      _localMatches[category] = (signature, found);
+    });
+    if (on != null) unawaited(_refocusChannel(on.id, on.at));
   }
 
   /// One row's results as one group per title ([groupSearchTitles]), kept
@@ -786,27 +814,24 @@ class _SearchScreenState extends State<SearchScreen> {
     } catch (_) {
       _guide = null; // No guide here (a test without one).
     }
+    final show = programmeSearch(widget.showTitle ?? '');
     final initial = widget.initialQuery?.trim() ?? '';
-    if (initial.isNotEmpty) {
+    if (show != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchShow(show);
+      });
+    } else if (initial.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _runSearch(initial);
       });
     }
   }
 
-  /// Folds the live channel names while the keyboard opens, a slice per
-  /// event-loop turn so frames keep drawing; a letter typed sooner folds
-  /// the rest itself ([_foldedName]). 68k names: ~150 ms on a PC.
+  /// Folds the live channel names while the keyboard opens.
   Future<void> _foldLiveNames(PlaylistManager playlist) async {
     if (!mounted) return;
     final all = playlist.searchChannels();
-    for (var i = 0; i < all.length; i++) {
-      _foldedName(all[i]);
-      if (i % 2000 == 1999) {
-        await Future<void>.delayed(Duration.zero);
-        if (!mounted) return;
-      }
-    }
+    if (all.length > ChannelNames.atOnce) await _names.prepare(all);
   }
 
   @override
@@ -870,6 +895,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void _applyQuery(String trimmed) {
     if (!mounted) return;
     _clearHub();
+    _titlesIn.clear();
     final programmes =
         TitleSearch(trimmed).compact.runes.length >= programmeSearchMinLetters;
     final catalog =
@@ -884,11 +910,21 @@ class _SearchScreenState extends State<SearchScreen> {
     });
     if (trimmed.isEmpty) return;
     if (programmes) _askOneAtATime('programmes', trimmed, _runProgrammeSearch);
-    if (catalog) _askOneAtATime('catalog', trimmed, _runDbSearch);
+    if (catalog) {
+      _askOneAtATime('catalog', trimmed, (q) async {
+        await _runDbSearch(q);
+        _titlesAnswered(q, 'catalog');
+      });
+    } else {
+      _titlesIn.add('catalog');
+    }
     // Asked over the network: a moment later, so a quick next word wins.
     _hubDebounce = Timer(
       const Duration(milliseconds: 150),
-      () => _runHubSearch(trimmed),
+      () async {
+        await _runHubSearch(trimmed);
+        _titlesAnswered(trimmed, 'hub');
+      },
     );
   }
 
@@ -1099,6 +1135,46 @@ class _SearchScreenState extends State<SearchScreen> {
     _applyQuery(query.trim());
   }
 
+  /// A guide programme's search ([SearchScreen.showTitle], the On now chip).
+  ProgrammeSearch? _show;
+  final Set<String> _titlesIn = {};
+
+  void _searchShow(ProgrammeSearch show) {
+    // TV: the ring stays on the field until there is something to go to.
+    (context.read<AppPreferences>().isTelevision
+            ? _searchFieldFocus
+            : _resultsHolder)
+        .requestFocus();
+    _focusedZone = -1;
+    _focusResultsWhenReady = true;
+    _show = show;
+    _runSearch(show.query);
+  }
+
+  /// The words searched came from [_show], and nothing was typed since.
+  bool get _showSearched => _show != null && _shown == _show!.query;
+
+  bool get _foundTitle =>
+      (_dbVodResults?.isNotEmpty ?? false) ||
+      (_dbSeriesResults?.isNotEmpty ?? false) ||
+      // Playlists without a catalog database.
+      (_localMatches['vod']?.$2.isNotEmpty ?? false) ||
+      (_localMatches['series']?.$2.isNotEmpty ?? false) ||
+      _hubMovies.isNotEmpty ||
+      _hubShows.isNotEmpty;
+
+  /// [part] (the playlists' catalog, the Media Hub) answered for [query].
+  /// Both without a film or show: the title without its episode's name.
+  void _titlesAnswered(String query, String part) {
+    if (!mounted || !_showSearched || _shown != query) return;
+    setState(() => _titlesIn.add(part));
+    if (_titlesIn.length < 2 || _foundTitle) return;
+    final shorter = _show!.shorter;
+    if (shorter == null) return;
+    _show = (query: shorter, shorter: null);
+    _runSearch(shorter);
+  }
+
   /// The guide's programmes for [query] ([EpgService.searchProgrammes]),
   /// each on the first of the viewer's channels showing that guide channel.
   Future<void> _runProgrammeSearch(String query) async {
@@ -1110,14 +1186,11 @@ class _SearchScreenState extends State<SearchScreen> {
     final playlist = context.read<PlaylistManager>();
     final found = await epg.searchProgrammes(query);
     if (!mounted || _query.trim() != query) return;
-    final byEpg = <String, Channel>{};
-    for (final c in playlist.searchChannels()) {
-      byEpg.putIfAbsent(normalizeEpgId(c.epgId), () => c);
-    }
-    final out = <(EpgProgram, Channel)>[
-      for (final p in found)
-        if (byEpg[normalizeEpgId(p.channelId)] case final c?) (p, c),
-    ];
+    bool stale() => !mounted || _query.trim() != query;
+    final out = await LiveSearchMatcher.matchProgrammes(
+        found, playlist.searchChannels(),
+        limit: found.length, stale: stale);
+    if (out == null || stale()) return;
     setState(() => _programmes = out);
   }
 
@@ -1186,12 +1259,197 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// Hold OK on a channel or movie result (user report: hold played the
-  /// title instead of adding it to Favourites).
+  /// Add to / Remove from Favourites for a channel or movie result.
   Future<void> _toggleChannelFavorite(Channel channel) async {
     final playlist = context.read<PlaylistManager>();
     await playlist.toggleFavorite(channel);
     _favoriteFeedback(playlist.isChannelFavorited(channel.id));
+  }
+
+  /// Hold OK on a live channel (owner, 2026-12-29: it only toggled the star,
+  /// also on a channel of a hidden group, which Favourites then left out).
+  /// Such a channel is hidden by its group ([PlaylistManager.isInHiddenGroup]):
+  /// what shows it again is the group.
+  Future<void> _holdChannel(Channel channel) async {
+    final playlist = context.read<PlaylistManager>();
+    final group = playlist.liveGroupOf(channel);
+    final inHiddenGroup =
+        playlist.searchesHiddenGroups && playlist.isInHiddenGroup(channel);
+    final choice = await showGlassMenu<String>(
+      context: context,
+      builder: (ctx) => SwallowHeldActivate(
+        child: GlassMenuDialog(
+          maxWidth: 360,
+          title:
+              Text(channel.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+          children: [
+            TvDialogOption(
+              autofocus: true,
+              onPressed: () => Navigator.pop(ctx, 'favorite'),
+              child: Text(playlist.isChannelFavorited(channel.id)
+                  ? tr('Remove from Favourites')
+                  : tr('Add to Favourites')),
+            ),
+            if (inHiddenGroup)
+              TvDialogOption(
+                onPressed: () => Navigator.pop(ctx, 'showGroup'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('Show this group')),
+                    const SizedBox(height: 2),
+                    Text(
+                      group,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.normal,
+                        color: Colors.white60,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              TvDialogOption(
+                onPressed: () => Navigator.pop(ctx, 'hide'),
+                child: Text(tr('Hide this channel')),
+              ),
+            // Only with an own group to add it to (owner).
+            if (playlist.userGroups.isNotEmpty)
+              TvDialogOption(
+                onPressed: () => Navigator.pop(ctx, 'addGroup'),
+                child: Text(tr('Add to group…')),
+              ),
+            TvDialogOption(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(tr('Cancel')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    final at = _liveMatches.indexWhere((c) => c.id == channel.id);
+    String? note;
+    switch (choice) {
+      case 'favorite':
+        return _toggleChannelFavorite(channel);
+      case 'showGroup':
+        await playlist.setGroupHidden(channel.playlistId, group, false);
+        note = tr('{group} is back in Live TV', {'group': group});
+      case 'hide':
+        // Off the list at once: a long one is matched again behind the page
+        // ([_matchLater]) and kept showing it until then.
+        if (_localMatches['tv'] case (final key, final list)) {
+          _localMatches['tv'] = (
+            key,
+            [
+              for (final c in list)
+                if (c.id != channel.id) c
+            ]
+          );
+        }
+        await playlist.setChannelsHidden([channel], true);
+        // Its programmes go too: they list the viewer's own channels only.
+        _programmes = _programmes
+            ?.where((p) => p.$2.id != channel.id)
+            .toList(growable: false);
+        note = tr(
+            'Hidden — find it again in Settings > Playlist Manager > Hidden Channels');
+      case 'addGroup':
+        note = await addChannelToOwnGroup(context, channel);
+    }
+    if (note == null || !mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(note), duration: const Duration(seconds: 3)),
+    );
+    await _refocusChannel(channel.id, at);
+  }
+
+  /// The live results as last listed.
+  List<Channel> get _liveMatches => _localMatches['tv']?.$2 ?? const [];
+
+  /// The live results built right now (a lazy row / list), by channel id.
+  Map<String, FocusNode> get _builtLive {
+    final out = <String, FocusNode>{};
+    if (_isList('live')) {
+      const prefix = 'live|';
+      for (final e in _itemNodes.entries) {
+        if (e.key.startsWith(prefix) && _built(e.value)) {
+          out[e.key.substring(prefix.length)] = e.value;
+        }
+      }
+      return out;
+    }
+    final prefix = '${tr('Live TV')}_';
+    for (final n in _rowHolder('live').traversalDescendants.where(_built)) {
+      final key = n.context!.findAncestorWidgetOfExactType<PosterCard>()?.key;
+      if (key is ValueKey<String> && key.value.startsWith(prefix)) {
+        out.putIfAbsent(key.value.substring(prefix.length), () => n);
+      }
+    }
+    return out;
+  }
+
+  /// The live result the remote is on, and its place in the list.
+  ({String id, int at})? get _focusedLive {
+    for (final e in _builtLive.entries) {
+      if (!e.value.hasPrimaryFocus) continue;
+      return (id: e.key, at: _liveMatches.indexWhere((c) => c.id == e.key));
+    }
+    return null;
+  }
+
+  /// The remote stays on channel [id] once the results are listed again
+  /// (shown, it can move along the row); gone (hidden), on the result that
+  /// took place [at], else on the search field.
+  Future<void> _refocusChannel(String id, int at) async {
+    // A finger needs no focus, and the field's would open its keyboard.
+    if (!isDesktopTarget && !context.read<AppPreferences>().isTelevision) {
+      return;
+    }
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final shown = _shown.isEmpty ? const <Channel>[] : _liveMatches;
+    if (shown.isEmpty) {
+      _focusedZone = -1;
+      _searchFieldFocus.requestFocus();
+      return;
+    }
+    var i = shown.indexWhere((c) => c.id == id);
+    if (i < 0) i = at.clamp(0, shown.length - 1);
+    var built = _builtLive;
+    if (built[shown[i].id] == null) {
+      // Out of the lazy list's reach: along to its place first, counted from
+      // a result that is built (they are all the same size).
+      final near = shown.indexWhere((c) => built.containsKey(c.id));
+      final from = near < 0 ? null : built[shown[near].id];
+      Size? size;
+      from?.context!.visitAncestorElements((e) {
+        if (e.widget is! PosterCard && e.widget is! SearchChannelTile) {
+          return true;
+        }
+        size = e.size;
+        return false;
+      });
+      if (from != null && size != null) {
+        final along = Scrollable.of(from.context!).position;
+        final step =
+            along.axis == Axis.horizontal ? size!.width : size!.height;
+        along.jumpTo((along.pixels + (i - near) * step)
+            .clamp(0.0, along.maxScrollExtent));
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        built = _builtLive;
+      }
+    }
+    final node = built[shown[i].id];
+    // Never nowhere: the Row / List switch above the results.
+    (node ?? _switchNode('live')).requestFocus();
+    node?.context!.findRenderObject()?.showOnScreen();
   }
 
   /// Hold OK on a movie / show / Media Hub result: favourite or watched
@@ -1358,7 +1616,9 @@ class _SearchScreenState extends State<SearchScreen> {
     final target = _focusedZone + delta;
     // Nothing typed: the recent-search chips are the one row below the
     // field (owner: after Back closed the keyboard, Down went nowhere).
-    if (rows.isEmpty && _shown.isEmpty && _recentSearches.isNotEmpty) {
+    if (rows.isEmpty &&
+        _shown.isEmpty &&
+        (_recentSearches.isNotEmpty || _onNow() != null)) {
       if (target < -1 || target > 0) return;
       _focusedZone = target;
       (target == -1 ? _searchFieldFocus : _recentFirstFocus).requestFocus();
@@ -1451,10 +1711,10 @@ class _SearchScreenState extends State<SearchScreen> {
         if (heading != null) Scrollable.ensureVisible(heading, alignment: 0);
         return;
       }
-      final ctx = node.context;
-      if (ctx == null) return;
+      // Not its last context alone: a channel hidden from its menu is gone.
+      if (!_built(node)) return;
       Scrollable.ensureVisible(
-        ctx,
+        node.context!,
         alignmentPolicy: _lastDelta < 0
             ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
             : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
@@ -1513,11 +1773,23 @@ class _SearchScreenState extends State<SearchScreen> {
     final scheme = Theme.of(context).colorScheme;
     final q = _shown.toLowerCase();
     final rows = q.isEmpty ? const <_ResultRow>[] : _buildRows(playlist, q);
-    if (_focusResultsWhenReady && rows.isNotEmpty) {
+    // Not before Live TV's row, the first one, had its turn; for a
+    // programme's film or show, not before there is one to go to, or both
+    // places that may have it answered.
+    if (_focusResultsWhenReady &&
+        rows.isNotEmpty &&
+        _matchingNow.isEmpty &&
+        (!_showSearched || _foundTitle || _titlesIn.length > 1)) {
       _focusResultsWhenReady = false;
       final first = rows.first;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_resultsHolder.hasFocus) return;
+        if (!mounted ||
+            !(_resultsHolder.hasFocus ||
+                _showSearched &&
+                    _searchFieldFocus.hasFocus &&
+                    !TvTextFieldGate.isEditing(_searchFieldFocus))) {
+          return;
+        }
         _focusedZone = 0;
         _focusCards(first);
       });
@@ -1581,7 +1853,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     controller: _controller,
                     focusNode: _searchFieldFocus,
                     readOnly: readOnly,
-                    autofocus: true,
+                    // Opened on a programme's results: no phone keyboard
+                    // over them.
+                    autofocus: readOnly || widget.showTitle == null,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       // readOnly = a TV box until OK is pressed.
@@ -1680,30 +1954,64 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  /// What the channel playing shows now, one press from finding its film or
+  /// show (owner, 2026-12-29: "another way to do this" beside the channel's
+  /// hold menu): Search opened from the player, or over the TV page's
+  /// preview. Null: nothing live plays, or nothing to look for.
+  ({String title, ProgrammeSearch search})? _onNow() {
+    final epg = _guide;
+    if (epg == null) return null;
+    EpgProgram? programme;
+    if (usesMediaKit) {
+      final mini = DesktopMiniPlayer.instance;
+      final channel = mini.channel.value;
+      if (channel == null || !channel.isLive) return null;
+      programme = mini.inCatchup
+          ? mini.catchupProgramme
+          : epg.getCurrentProgram(channel.epgId);
+    } else {
+      final playback = context.read<PlaybackService?>();
+      final session = playback?.catchup;
+      final channel = session?.live ?? playback?.currentChannel;
+      if (channel == null || !channel.isLive) return null;
+      final at = session
+          ?.playhead(playback?.controller?.value.position ?? Duration.zero);
+      programme = at == null
+          ? epg.getCurrentProgram(channel.epgId)
+          : CatchupSession.programmeAt(epg.getPrograms(channel.epgId), at);
+    }
+    if (programme == null) return null;
+    final search = programmeSearch(programme.title);
+    return search == null ? null : (title: programme.title, search: search);
+  }
+
   Widget _buildSuggestionPills(ColorScheme scheme) {
-    if (_recentSearches.isEmpty) return const SizedBox();
+    final onNow = _onNow();
+    final chips = [if (onNow != null) onNow.title, ..._recentSearches];
+    if (chips.isEmpty) return const SizedBox();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr('Recent searches'),
-                  style: Theme.of(context).textTheme.labelLarge,
+          if (_recentSearches.isNotEmpty)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr('Recent searches'),
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
                 ),
-              ),
-              TextButton(
-                onPressed: () {
-                  context.read<StorageService>().clearRecentSearches();
-                  setState(() => _recentSearches = []);
-                },
-                child: Text(tr('Clear')),
-              ),
-            ],
-          ),
+                TextButton(
+                  onPressed: () {
+                    context.read<StorageService>().clearRecentSearches();
+                    setState(() => _recentSearches = []);
+                  },
+                  child: Text(tr('Clear')),
+                ),
+              ],
+            ),
           const SizedBox(height: 4),
           SizedBox(
             // Computers: room for the row arrows (44 px) around the chips.
@@ -1718,10 +2026,18 @@ class _SearchScreenState extends State<SearchScreen> {
                 // All of them: Down from the field asks for the first one,
                 // wherever the row was left ([_focusCards]).
                 scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
-                itemCount: _recentSearches.length,
+                itemCount: chips.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (context, i) {
-                  final term = _recentSearches[i];
+                  if (i == 0 && onNow != null) {
+                    return ActionChip(
+                      focusNode: _recentFirstFocus,
+                      avatar: const Icon(Icons.live_tv, size: 16),
+                      label: Text('${tr('On now')}: ${onNow.title}'),
+                      onPressed: () => _searchShow(onNow.search),
+                    );
+                  }
+                  final term = chips[i];
                   return ActionChip(
                     focusNode: i == 0 ? _recentFirstFocus : null,
                     avatar: const Icon(Icons.history, size: 16),
@@ -1760,15 +2076,37 @@ class _SearchScreenState extends State<SearchScreen> {
     // let a restricted viewer search their way straight to a hidden
     // channel without ever un-hiding its group.
     final channelMatches = _matching(playlist, 'tv', search, q);
-    if (channelMatches.isNotEmpty) {
-      rows.add(_buildChannelRow(rows.length, tr('Live TV'), channelMatches));
-    }
     final programmes = _programmes;
-    if (programmes != null && programmes.isNotEmpty) {
-      rows.add(_buildProgrammeRow(rows.length, tr('Programmes'), programmes));
+    void addLive() {
+      if (channelMatches.isNotEmpty) {
+        rows.add(_buildChannelRow(rows.length, tr('Live TV'), channelMatches));
+      }
     }
+
+    void addProgrammes() {
+      if (programmes != null && programmes.isNotEmpty) {
+        rows.add(_buildProgrammeRow(rows.length, tr('Programmes'), programmes));
+      }
+    }
+
+    // A programme's film or show was asked for: those lead, then when else
+    // it airs.
+    final titlesFirst = _showSearched;
+    if (!titlesFirst) {
+      addLive();
+      addProgrammes();
+    }
+    List<_ResultRow> done() {
+      rows.addAll(_buildHubRows(rows.length));
+      if (titlesFirst) {
+        addProgrammes();
+        addLive();
+      }
+      return rows;
+    }
+
     final prefs = context.read<AppPreferences>();
-    if (prefs.hideMoviesShows) return rows..addAll(_buildHubRows(rows.length));
+    if (prefs.hideMoviesShows) return done();
 
     final vodFound = playlist.hasCatalogDb
         ? _dbVodResults
@@ -1832,7 +2170,7 @@ class _SearchScreenState extends State<SearchScreen> {
       }
     }
 
-    return rows..addAll(_buildHubRows(rows.length));
+    return done();
   }
 
   /// The Media Hub's Movies and TV Shows, after the playlists' rows, under
@@ -1995,7 +2333,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   _liveSource(shown[i], playlist, hiddenGroups: hiddenGroups),
               starred: playlist.isChannelFavorited(shown[i].id),
               onTap: () => _openChannel(shown[i]),
-              onHold: () => _toggleChannelFavorite(shown[i]),
+              onHold: () => unawaited(_holdChannel(shown[i])),
               onFocusGained: () {
                 _focusedZone = rowIndex;
                 _showListItem(rowKey, nodes[i], i);
@@ -2028,7 +2366,7 @@ class _SearchScreenState extends State<SearchScreen> {
           cardPosterHeight: 64 * _scale,
           fit: BoxFit.contain,
           isFavorite: playlist.isChannelFavorited(items[i].id),
-          onToggleFavorite: () => _toggleChannelFavorite(items[i]),
+          onToggleFavorite: () => unawaited(_holdChannel(items[i])),
           onTap: () => _openChannel(items[i]),
           onFocusGained: () {
             _focusedZone = rowIndex;
@@ -2547,7 +2885,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildResultRows(List<_ResultRow> rows) {
-    if (rows.isEmpty && _hubSearching) {
+    if (rows.isEmpty && (_hubSearching || _matchingNow.isNotEmpty)) {
       return const Center(child: CircularProgressIndicator());
     }
     if (rows.isEmpty) {
@@ -2737,24 +3075,4 @@ class _WarmupLine extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Search's channel order: best match first, the list's order within one;
-/// with [slotsLast], event slots ([named]'s flag) after every other match,
-/// in their own order.
-@visibleForTesting
-List<Channel> rankSearchChannels(List<Channel> all, TitleSearch search,
-    {required bool slotsLast,
-    required (FoldedTitle, bool) Function(Channel) named}) {
-  final ranked = <(int, int, int, Channel)>[
-    for (final (i, c) in all.indexed)
-      if (named(c) case (final f, final slot))
-        if (search.rankFolded(f) case final r?)
-          (slotsLast && slot ? 1 : 0, r, i, c),
-  ]..sort((a, b) => a.$1 != b.$1
-      ? a.$1 - b.$1
-      : a.$2 != b.$2
-          ? a.$2 - b.$2
-          : a.$3 - b.$3);
-  return [for (final r in ranked) r.$4];
 }

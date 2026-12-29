@@ -65,6 +65,8 @@ Future<ArchiveStreamOption?> pickArchiveStream(
         {ArchiveStreamSession? session,
         Future<ArchiveStreamOption?> Function(List<ArchiveStreamOption>)?
             autoSelect,
+        bool Function(ArchiveStreamSession)? settled,
+        bool quiet = false,
         ValueListenable<String?>? notice,
         ArchiveMeta? meta,
         ArchiveVideo? episode}) =>
@@ -79,6 +81,8 @@ Future<ArchiveStreamOption?> pickArchiveStream(
             options: options,
             session: session,
             autoSelect: autoSelect,
+            settled: settled,
+            quiet: quiet,
             notice: notice));
 
 /// Room for the sources beside the streams on a wide screen
@@ -266,6 +270,9 @@ void _track(Channel channel, ArchiveMeta meta, ArchiveVideo? episode,
 /// as placeholders) and [videosById] (their [ArchiveVideo]s by channel id)
 /// the player's Next / auto-advance continue with the same source.
 /// [chosen] plays that stream without the list (Vesper AI's media_hub).
+/// [carryOn] (a Continue Watching card) starts without the list whenever
+/// there is something to go by: the stream picked last time, the release the
+/// episode before played from, or Largest file / Auto-play.
 Future<void> playArchiveTitle(
   BuildContext context, {
   required ArchiveSource source,
@@ -274,6 +281,7 @@ Future<void> playArchiveTitle(
   List<Channel>? queue,
   Map<String, ArchiveVideo> videosById = const {},
   ArchiveStreamOption? chosen,
+  bool carryOn = false,
   // Play in external player / Open in external player (Android): the stream
   // picked as usual goes to the Player app whatever Settings' automatic
   // choice says; the app can't open it = VesperTV's player, with a notice.
@@ -294,43 +302,78 @@ Future<void> playArchiveTitle(
   final session = service.searchStreams(source, meta, episode: episode);
   ArchiveResumeChoice? savedChoice;
   final notice = ValueNotifier<String?>(null);
+  // Owner, 2026-12-29: the source list came up on every Continue Watching
+  // and sat there until the slowest add-on answered (10 s on his box), for a
+  // stream that then started by itself.
+  final replay = carryOn && resumeSource.canCarryOn;
+  final at = carryOn && !replay && queue != null
+      ? queue.indexWhere((c) => c.id == resumeSource.channelId)
+      : -1;
+  final release = resumeSource
+      .lastRelease([for (var i = at - 1; i >= 0; i--) queue![i].id]);
+  final quiet = replay ||
+      release != null ||
+      (carryOn &&
+          (storage.getArchiveAutoLargest() ||
+              ArchivePlaybackPreferences.read(storage).autoPlay));
+  ArchiveStreamOption? followed;
+  ArchiveStreamOption? sameRelease(List<ArchiveStreamOption> ranked) =>
+      release == null
+          ? null
+          : ArchiveResumeSource.sameRelease(release, ranked,
+              byName: !storage.getArchiveAutoLargest());
   var picked = chosen ??
       await pickArchiveStream(context, session.options,
           session: session,
           notice: notice,
           meta: meta,
-          episode: episode, autoSelect: (options) async {
-        if (!resumeSource.isCurrent) return null;
-        savedChoice = await resumeSource.restore(options);
-        if (!resumeSource.isCurrent) return null;
-        final usable = savedChoice!.options;
-        for (final option in options) {
-          if (!usable.contains(option)) session.exclude(option);
-        }
-        // Resuming a stream the user picked that can't be found again: ask,
-        // don't guess (the largest file looked like the app ignored the pick,
-        // LOG-3NEYPN; owner, 2026-11-07).
-        if (savedChoice!.picked == null &&
-            const {
-              ArchiveResumeReason.unmatched,
-              ArchiveResumeReason.unavailable,
-              ArchiveResumeReason.missingSource,
-            }.contains(savedChoice!.reason)) {
-          notice.value = tr(
-              "Couldn't replay the stream you picked. Choose one to resume.");
-          return null;
-        }
-        final prefs = ArchivePlaybackPreferences.read(storage);
-        late final ranked = prefs.ranked(usable);
-        // Largest file before Auto-play: the narrower choice wins, as in
-        // hubBestStream (an AI app's "best").
-        return savedChoice!.picked ??
-            (storage.getArchiveAutoLargest()
-                ? largestArchiveStream(prefs.bestLanguage(ranked))
-                : null) ??
-            (prefs.autoPlay ? ranked.firstOrNull : null) ??
-            (usable.length == 1 && ranked.isNotEmpty ? usable.single : null);
-      });
+          episode: episode,
+          quiet: quiet,
+          settled: (session) => replay
+              ? resumeSource.pickedSourceAnswered(session)
+              : release != null &&
+                  sameRelease(ArchivePlaybackPreferences.read(storage)
+                          .ranked(session.options)) !=
+                      null,
+          autoSelect: (options) async {
+            if (!resumeSource.isCurrent) return null;
+            savedChoice =
+                await resumeSource.restore(options, fromStart: replay);
+            if (!resumeSource.isCurrent) return null;
+            final usable = savedChoice!.options;
+            for (final option in options) {
+              if (!usable.contains(option)) session.exclude(option);
+            }
+            // Resuming a stream the user picked that can't be found again:
+            // ask, don't guess (the largest file looked like the app ignored
+            // the pick, LOG-3NEYPN; owner, 2026-11-07).
+            if (savedChoice!.picked == null &&
+                const {
+                  ArchiveResumeReason.unmatched,
+                  ArchiveResumeReason.unavailable,
+                  ArchiveResumeReason.missingSource,
+                }.contains(savedChoice!.reason)) {
+              notice.value = tr(
+                  "Couldn't replay the stream you picked. Choose one to resume.");
+              return null;
+            }
+            final prefs = ArchivePlaybackPreferences.read(storage);
+            late final ranked = prefs.ranked(usable);
+            if (savedChoice!.picked == null) {
+              followed = sameRelease(ranked);
+              if (followed != null) return followed;
+            }
+            // Largest file before Auto-play: the narrower choice wins, as in
+            // hubBestStream (an AI app's "best").
+            return savedChoice!.picked ??
+                (storage.getArchiveAutoLargest()
+                    ? largestArchiveStream(prefs.bestLanguage(ranked))
+                    : null) ??
+                (prefs.autoPlay ? ranked.firstOrNull : null) ??
+                (usable.length == 1 && ranked.isNotEmpty
+                    ? usable.single
+                    : null);
+          });
   notice.dispose();
   if (picked == null || !context.mounted || !resumeSource.isCurrent) return;
   var options = session.options;
@@ -404,12 +447,14 @@ Future<void> playArchiveTitle(
           ? 'ai'
           : restored.picked != null
               ? 'resume'
-              : storage.getArchiveAutoLargest() &&
-                      identical(largestArchiveStream(options), first)
-                  ? 'largest'
-                  : options.length == 1
-                      ? 'single'
-                      : 'picker');
+              : identical(followed, first)
+                  ? 'release'
+                  : storage.getArchiveAutoLargest() &&
+                          identical(largestArchiveStream(options), first)
+                      ? 'largest'
+                      : options.length == 1
+                          ? 'single'
+                          : 'picker');
   try {
     await resumeSource.remember(first);
   } catch (_) {/* Playback still works if preferences cannot be written. */}
@@ -696,7 +741,8 @@ Future<void> openArchiveContinuation(
       meta: item.meta,
       episode: item.episode,
       queue: queue,
-      videosById: videos);
+      videosById: videos,
+      carryOn: true);
 }
 
 /// Opens an Archive show on the regular [SeriesDetailScreen]: the meta

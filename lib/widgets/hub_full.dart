@@ -166,7 +166,7 @@ class HubFullShow {
 
 /// Dark enough for the words over a bright picture: the left, the foot (the
 /// cards) and the bar at the top.
-const List<Decoration> _scrim = [
+const List<Decoration> hubFullScrim = [
   BoxDecoration(
     gradient: LinearGradient(
       colors: [
@@ -229,7 +229,7 @@ class HubFullPicture extends StatelessWidget {
             ),
           ),
           if (title != null) video(title),
-          const BakedBackdrop(layers: _scrim),
+          const BakedBackdrop(layers: hubFullScrim),
         ]),
       );
 }

@@ -366,8 +366,8 @@ Future<Map<String, Object?>> _desktopSetSubtitles(VesperToolbox box,
   if (DesktopPlayerControl.current?.player != player) {
     throw VesperToolError('The stream changed meanwhile.');
   }
-  await DesktopSubtitles.useOnline(player, text, match.lang);
-  await storage.addOnlineSubtitleLang(match.lang);
+  await DesktopSubtitles.useOnline(player, text, match.lang, url: match.url);
+  if (!match.own) await storage.addOnlineSubtitleLang(match.lang);
   await SubtitleTracks.rememberForSeries(storage, channel,
       kind: 'online', lang: match.lang);
   return {

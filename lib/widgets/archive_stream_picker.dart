@@ -25,6 +25,8 @@ class ArchiveStreamPicker extends StatefulWidget {
       required this.options,
       this.session,
       this.autoSelect,
+      this.settled,
+      this.quiet = false,
       this.notice,
       this.title,
       this.details});
@@ -45,6 +47,15 @@ class ArchiveStreamPicker extends StatefulWidget {
   final ArchiveStreamSession? session;
   final Future<ArchiveStreamOption?> Function(List<ArchiveStreamOption>)?
       autoSelect;
+
+  /// [autoSelect] can choose before every source has answered: asked each
+  /// time one has.
+  final bool Function(ArchiveStreamSession)? settled;
+
+  /// Continue Watching: only a small "Starting…" bar while [autoSelect] looks
+  /// for the stream; the list comes when it finds none, or from the bar's
+  /// button.
+  final bool quiet;
   @override
   State<ArchiveStreamPicker> createState() => _ArchiveStreamPickerState();
 }
@@ -54,6 +65,14 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
   final List<ArchiveStreamOption> _visible = [];
   String? _source;
   bool _interacted = false, _checked = false;
+
+  /// The small bar ([ArchiveStreamPicker.quiet]) instead of the list.
+  late bool _quiet = widget.quiet && widget.autoSelect != null;
+
+  /// The bar's button takes no OK at first: a second press on the card that
+  /// opened it asked for the title, not for the list.
+  bool _listReady = false;
+  Timer? _listReadyTimer;
 
   /// Search again was pressed and its answers aren't all in: the button
   /// stays (and keeps the remote) until they are.
@@ -82,6 +101,10 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
     _viewer = context.read<StorageService>().viewerGeneration;
     widget.session?.addListener(_changed);
     _merge();
+    if (_quiet) {
+      _listReadyTimer =
+          Timer(const Duration(milliseconds: 700), () => _listReady = true);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkAuto());
   }
 
@@ -109,7 +132,7 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
     // The first streams came: when the remote was on Search again (gone
     // now) or on nothing, the first one takes it. A remote moved elsewhere
     // (a source chip) stays there.
-    if (wasEmpty && _visible.isNotEmpty) {
+    if (wasEmpty && _visible.isNotEmpty && !_quiet) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final focused = FocusManager.instance.primaryFocus;
@@ -139,19 +162,36 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
         !current ||
         _interacted ||
         widget.autoSelect == null ||
-        (widget.session != null && !widget.session!.complete)) {
+        (widget.session != null &&
+            !widget.session!.complete &&
+            widget.settled?.call(widget.session!) != true)) {
       return;
     }
     _checked = true;
     final chosen = await widget.autoSelect!(List.of(_visible));
-    if (mounted && current && !_interacted && chosen != null) {
+    if (!mounted || !current || _interacted) return;
+    if (chosen != null) {
       Navigator.pop(context, chosen);
+    } else {
+      _showList();
     }
+  }
+
+  /// From the small bar to the list, the remote on its first stream.
+  void _showList() {
+    if (!_quiet) return;
+    setState(() => _quiet = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final first = _shown.firstOrNull;
+      _focus(first == null ? _searchNode : _nodes[identity(first)]);
+    });
   }
 
   @override
   void dispose() {
     widget.session?.removeListener(_changed);
+    _listReadyTimer?.cancel();
     for (final node in _nodes.values) {
       node.dispose();
     }
@@ -166,6 +206,7 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
 
   @override
   Widget build(BuildContext context) {
+    if (_quiet) return SafeArea(child: _starting());
     final options = _shown;
     return SafeArea(
         child: Listener(
@@ -174,7 +215,10 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                 canRequestFocus: false,
                 skipTraversal: true,
                 onKeyEvent: (_, event) {
-                  _interacted = true;
+                  // Not the release of the OK that opened the list: with a
+                  // source that answers at once it landed here and kept the
+                  // stream from starting by itself.
+                  if (event is KeyDownEvent) _interacted = true;
                   return KeyEventResult.ignored;
                 },
                 child: LayoutBuilder(
@@ -183,6 +227,55 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                                 box.hasBoundedHeight
                             ? _wide(context, box, options)
                             : _narrow(options)))));
+  }
+
+  /// [ArchiveStreamPicker.quiet]: what is starting, and the way to the list.
+  Widget _starting() {
+    final details = widget.details ?? '';
+    return SizedBox(
+        width: 560,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 10),
+              child: Row(children: [
+                const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2.5)),
+                const SizedBox(width: 18),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(
+                          widget.title == null
+                              ? tr('Starting...')
+                              : tr('Starting {name}…', {'name': widget.title!}),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w700)),
+                      if (details.isNotEmpty)
+                        Text(details,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 14, color: Colors.white70)),
+                    ])),
+              ])),
+          Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+              child: TvMenuTile(
+                  key: const ValueKey('archive-show-list'),
+                  autofocus: true,
+                  icon: Icons.list,
+                  title: tr('Choose a stream'),
+                  onTap: () {
+                    if (!_listReady) return;
+                    _interacted = true;
+                    _showList();
+                  })),
+        ]));
   }
 
   Widget _narrow(List<ArchiveStreamOption> options) {

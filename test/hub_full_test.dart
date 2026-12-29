@@ -3,13 +3,18 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/l10n/l10n.dart';
 import 'package:nox_iptv/models/archive_library.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/models/hub_collection.dart';
+import 'package:nox_iptv/screens/archive_live_tv_screen.dart';
 import 'package:nox_iptv/screens/archive_screen.dart';
 import 'package:nox_iptv/screens/settings/archive_sources_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
+import 'package:nox_iptv/services/catalog_database.dart';
+import 'package:nox_iptv/services/playback_service.dart';
+import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/hub_look.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
@@ -42,9 +47,20 @@ ArchiveMeta _meta(String id, {bool picture = true}) => ArchiveMeta(
     year: '2026',
     genres: const ['Drama']);
 
+/// A TV add-on: its catalogs are live channels.
+const _tv = ArchiveSource(
+  manifestUrl: 'https://tv.example.com/manifest.json',
+  name: 'Demo TV',
+  catalogs: [
+    ArchiveCatalog(
+        type: ArchiveType.movie, id: 'news', name: 'News', wireType: 'tv')
+  ],
+);
+
 class _Rows extends ArchiveService {
   _Rows(super.storage);
   bool tiles = true;
+  bool tv = false;
 
   static ArchiveRow catalog(String id, int n) => ArchiveRow(
       source: _source,
@@ -72,9 +88,17 @@ class _Rows extends ArchiveService {
     catalog('b', 12),
   ];
   @override
-  List<ArchiveSource> get enabledSources => [_source];
+  List<ArchiveSource> get enabledSources => [_source, if (tv) _tv];
   @override
-  List<ArchiveSource> get sources => [_source];
+  List<ArchiveSource> get sources => enabledSources;
+  @override
+  Future<List<ArchiveMeta>> liveCatalog(
+          ArchiveSource source, ArchiveCatalog catalog) async =>
+      const [];
+  void turnTvOn() {
+    tv = true;
+    notifyListeners();
+  }
   @override
   Future<void> open() async {}
   @override
@@ -147,6 +171,7 @@ Future<_Rows> _start(WidgetTester t,
     {Size size = const Size(960, 540),
     bool enter = true,
     bool television = true,
+    bool player = false,
     Map<String, Object> prefs = const {}}) async {
   t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   t.view.physicalSize = size;
@@ -159,8 +184,21 @@ Future<_Rows> _start(WidgetTester t,
   final preferences = AppPreferences(storage);
   await preferences.init();
   preferences.isTelevision = television;
+  PlaybackService? playback;
+  if (player) {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMessageHandler(
+            'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle',
+            (_) async => const StandardMessageCodec().encodeMessage([null]));
+    final playlist = PlaylistManager(storage, CatalogDatabase());
+    playback = PlaybackService(storage, playlist);
+    addTearDown(playlist.dispose);
+    addTearDown(playback.dispose);
+  }
   await t.pumpWidget(MultiProvider(
       providers: [
+        if (playback != null)
+          ChangeNotifierProvider<PlaybackService>.value(value: playback),
         Provider<StorageService>.value(value: storage),
         ChangeNotifierProvider<ArchiveService>.value(value: service),
         ChangeNotifierProvider<AppPreferences>.value(value: preferences),
@@ -466,6 +504,72 @@ void main() {
       await _end(t);
     }
     t.platformDispatcher.clearTextScaleFactorTestValue();
+  });
+
+  // Owner, 2026-12-29: "the TV doesn't show up at the top even if I toggle
+  // the addon as live tv". It was only in More.
+  for (final look in ['full', 'slices']) {
+    testWidgets('a TV add-on: Live TV in the bar, not in More ($look)',
+        (t) async {
+      final service =
+          await _start(t,
+              enter: false, player: true, prefs: {'vesper_hub_look': look});
+      await _rest(t);
+      Finder item(String label) => find.widgetWithText(HubBarItem, label);
+      bool on(String label) =>
+          t.widget<HubBarItem>(item(label)).focusNode.hasFocus;
+      expect(item('Movies'), findsOneWidget);
+      expect(item('Live TV'), findsNothing);
+      // Turned on while the page is there.
+      service.turnTvOn();
+      await _rest(t);
+      expect(item('Live TV'), findsOneWidget);
+      // After Collections, before Watch list, as in Classic.
+      await _press(t, _right, 2);
+      expect(on('Collections'), isTrue);
+      await _press(t, _right);
+      expect(on('Live TV'), isTrue);
+      await _press(t, _right);
+      expect(on('Watch list'), isTrue);
+      await _press(t, _left);
+      await _press(t, LogicalKeyboardKey.select);
+      await t.pumpAndSettle();
+      expect(find.byType(ArchiveLiveTvScreen), findsOneWidget);
+      // Back: on Live TV again.
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.byType(ArchiveLiveTvScreen), findsNothing);
+      expect(on('Live TV'), isTrue);
+      await _press(t, _right, 9);
+      expect(on('More'), isTrue);
+      await _press(t, LogicalKeyboardKey.select);
+      await t.pumpAndSettle();
+      expect(find.widgetWithText(TvDialogOption, 'Settings & Sources'),
+          findsOneWidget);
+      expect(find.widgetWithText(TvDialogOption, 'Live TV'), findsNothing);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await _end(t);
+    });
+  }
+
+  testWidgets('the bar with everything in it fits, in French too', (t) async {
+    addTearDown(() => L10n.apply('en'));
+    await L10n.apply('fr');
+    final service = await _start(t, enter: false);
+    service.turnTvOn();
+    await _rest(t);
+    final live = find.widgetWithText(HubBarItem, tr('Live TV'));
+    expect(live, findsOneWidget);
+    for (final e in find.byType(HubBarItem).evaluate()) {
+      final box = t.getRect(find.byWidget(e.widget));
+      expect(box.left, greaterThanOrEqualTo(0));
+      expect(box.right, lessThanOrEqualTo(960));
+    }
+    expect(t.getSize(live).height, greaterThan(18), reason: 'still readable');
+    expect(t.takeException(), isNull);
+    await _end(t);
   });
 
   testWidgets(

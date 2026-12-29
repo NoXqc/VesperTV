@@ -263,6 +263,13 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       if (controller == c) await c.play();
     },
+    skipAhead: () async {
+      final c = controller;
+      return c != null &&
+          _timeshiftPlayer == c &&
+          timeshift.value != null &&
+          await LiveTimeshift.jumpPast(c) != null;
+    },
     reload: reloadCurrentChannel,
     onLoop: () {
       final ch = currentChannel;
@@ -2063,8 +2070,12 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
       debugPrint('Timeshift: off (setting)');
       return;
     }
+    // Compatibility video's player (Android 7 and older) is a texture one,
+    // like a Multiview screen: the copy works the same there, it only wants
+    // to be told that this is the player in front (cillfog, 2018 Fire TV
+    // Stick 4K, LOG-7LABXE).
     final why = await PerfDiagnostics.timedCall(
-        'Live pause on', () => LiveTimeshift.arm(c));
+        'Live pause on', () => LiveTimeshift.arm(c, tile: textureVideo));
     if (controller != c || currentChannel?.id != channel.id) return;
     if (why != null) {
       debugPrint('Timeshift: off ($why)');

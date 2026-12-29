@@ -51,7 +51,7 @@ final _myGroupsTool = VesperTool(
   name: 'my_groups',
   description:
       'The viewer\'s own live TV groups (top of the TV tab\'s groups, like '
-      'hold OK > Move to group… on the TV, and the playlist editor\'s Move / '
+      'hold OK > Edit > Move to group… on the TV, and the playlist editor\'s Move / '
       'Copy to group). list: each with its channels (1000 in all; with group '
       'and offset / limit: that group page by page, next_offset = more). '
       'create: a new empty '

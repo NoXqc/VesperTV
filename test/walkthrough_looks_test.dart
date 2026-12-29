@@ -248,15 +248,16 @@ void main() {
     testWidgets('the pictures are Settings\' own switches', (tester) async {
       final host = FakeWalkthroughHost();
       await show(tester, const LookGuideStep(), host: host);
-      await press(tester, 'guide-compact');
-      expect(prefs.guideCompact, isTrue);
-      expect(storage.getGuideCompact(), isTrue);
+      expect(prefs.guideLarger, isFalse, reason: 'the standard');
+      await press(tester, 'guide-larger');
+      expect(prefs.guideLarger, isTrue);
+      expect(storage.getGuideLarger(), isTrue);
       await press(tester, 'guide-behind');
       expect(prefs.guideFullVideo, isTrue);
-      expect(prefs.guideCompact, isTrue, reason: 'two choices, not one');
+      expect(prefs.guideLarger, isTrue, reason: 'two choices, not one');
       await press(tester, 'guide-normal');
       await press(tester, 'guide-corner');
-      expect(prefs.guideCompact, isFalse);
+      expect(prefs.guideLarger, isFalse);
       expect(prefs.guideFullVideo, isFalse);
       await tapWalkthroughAction(tester, 'Next');
       expect(host.calls, ['next']);
@@ -308,15 +309,11 @@ void main() {
     }
   });
 
-  test('Platinum\'s swatch is silver, the others\' their own colours', () {
+  test('a swatch is its own two colours; no Platinum any more', () {
     for (final p in AppConstants.cyberpunkPalettes) {
-      expect(
-          p.swatch,
-          p.isMinimal
-              ? const [Color(0xFFF4F5F7), Color(0xFF9AA0A8)]
-              : [p.primary, p.secondary]);
+      expect(p.swatch, [p.primary, p.secondary]);
+      expect(p.label, isNot('Platinum'));
     }
-    expect(
-        AppConstants.cyberpunkPalettes.where((p) => p.isMinimal), hasLength(1));
+    expect(AppConstants.cyberpunkPalettes.first.label, 'Ivory');
   });
 }

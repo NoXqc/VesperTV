@@ -32,7 +32,7 @@ import 'player_screen.dart';
 import '../widgets/ink_layer.dart';
 import '../utils/refined_finish.dart';
 
-/// OK on a recording (the Recordings tab, Home's Recent recordings): one
+/// OK on a recording (the Recordings tab, Home's row): one
 /// still recording plays live from the recorder's tap, a finished one from
 /// its file, and a past show saved from catch-up always from its file.
 /// False = nothing to play (the caller shows its menu).
@@ -566,9 +566,9 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                       ? _serverRead && _dispatcharrRead
                           ? _server.isEmpty && _dispatcharr != null
                               ? tr(
-                                  'Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.')
+                                  'Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record > Record on the server.')
                               : tr(
-                                  'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.')
+                                  'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record > Record on the server.')
                           : tr('Loading…')
                       : '${tr('Nothing recorded yet. Hold OK on a game in {tab} and pick Record, or hold OK on a live channel.', {
                               'tab': AppConstants.sportsTabName

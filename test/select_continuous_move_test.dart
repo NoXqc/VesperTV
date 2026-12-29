@@ -244,6 +244,11 @@ void main() {
       );
 
   Future<void> tapMenu(WidgetTester tester, String label) async {
+    if (find.text(label).evaluate().isEmpty) {
+      await tester.ensureVisible(find.text('Edit'));
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+    }
     final target = find.text(label).last;
     await tester.ensureVisible(target);
     await tester.pumpAndSettle();

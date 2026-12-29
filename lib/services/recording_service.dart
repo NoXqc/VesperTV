@@ -186,41 +186,44 @@ class RecordingService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Home's Recent recordings row: recordings (not downloads) with
-  /// something to play, plus one still recording (its REC cue), newest
-  /// first, at most [limit]. Scheduled ones, missed ones and failures with
-  /// nothing recorded never show, nor a past programme still being saved.
+  /// Home's Recordings & downloads row: recordings with something to play,
+  /// one still recording (its REC cue), and downloads once they are all
+  /// here (owner, 2026-12-29: it "only shows recordings and not
+  /// downloads"), newest first, at most [limit]. Scheduled ones, missed
+  /// ones and failures with nothing recorded never show, nor a download or
+  /// a past programme still being saved.
   static List<RecordingEntry> recentForHome(Iterable<RecordingEntry> items,
       {int limit = 20}) {
     final list = [
       for (final r in items)
-        if (!r.isDownload &&
-            ((r.state == RecState.recording && !r.isCatchup) ||
-                (r.state.finished && r.playable)))
+        if (r.isDownload
+            ? r.complete && r.playable
+            : (r.state == RecState.recording && !r.isCatchup) ||
+                (r.state.finished && r.playable))
           r,
     ]..sort((a, b) => b.startAt.compareTo(a.startAt));
     return list.take(limit).toList();
   }
 
-  /// Apple TV / iPhone: VesperTV records nothing there, so Home's Recent
-  /// recordings row lists what another device recorded into the network
+  /// Apple TV / iPhone: VesperTV saves nothing there, so Home's Recordings
+  /// & downloads row lists what another device saved into the network
   /// folder (owner: "record from my Homatic and watch on Apple box"), once
   /// one is saved ([networkFolderSet]).
   static bool get homeFromNetwork => !supported && networkBrowseOnly;
 
-  /// Home's Recent recordings row on Apple ([homeFromNetwork]): the
-  /// folder's recordings (a channel's or a game's, never a download or a
-  /// file put there by hand), ready to play, newest first, at most [limit].
+  /// Home's Recordings & downloads row on Apple ([homeFromNetwork]): what
+  /// VesperTV saved in the folder (never a file put there by hand), ready
+  /// to play, newest first, at most [limit].
   static List<NetworkFile> recentNetworkForHome(Iterable<NetworkFile> files,
       {int limit = 20}) {
     final list = [
       for (final f in files)
-        if (f.ready && f.isRecording) f,
+        if (f.ready && (f.isRecording || f.isDownload)) f,
     ]..sort((a, b) => b.date.compareTo(a.date));
     return list.take(limit).toList();
   }
 
-  /// The network folder's recordings for Home ([recentNetworkForHome]),
+  /// The network folder's files for Home ([recentNetworkForHome]),
   /// listed at most every 2 minutes (each read lists the share, and Home
   /// loads again on every return to it). A share that doesn't answer within
   /// [homeListCap] (an iPhone away from home, the NAS asleep: the listing
@@ -262,12 +265,13 @@ class RecordingService extends ChangeNotifier {
   @visibleForTesting
   void debugForgetHomeNetwork() => _homeNet = null;
 
-  /// A network folder recording drawn as a Recent recordings card: the
-  /// channel's logo and the programme (its details carry no teams).
+  /// A network folder file drawn as a Home card: a recording's channel logo
+  /// and programme (its details carry no teams), a download's poster.
   static RecordingEntry networkCardEntry(NetworkFile f) => RecordingEntry(
         id: f.path,
         title: f.title,
-        league: '',
+        league: f.isDownload ? f.group : '',
+        poster: f.isDownload ? f.poster : null,
         gameKey: '',
         leagueId: '',
         gameStart: f.date,
@@ -280,7 +284,7 @@ class RecordingService extends ChangeNotifier {
         playlistId: '',
         url: '',
         path: f.path,
-        kind: 'channel',
+        kind: f.isDownload ? 'download' : 'channel',
         state: RecState.done,
         bytes: f.size,
         totalBytes: f.size,
@@ -856,6 +860,13 @@ class RecordingService extends ChangeNotifier {
 
   /// Also asked by every Timeline block to come (its red dot): the key is
   /// built once, and nothing at all without programme recordings.
+  /// Anything that [entryForProgramme] could find: asked for every programme
+  /// of the guide.
+  bool get hasPlanned => _items.any((r) =>
+      r.state == RecState.scheduled ||
+      r.state == RecState.recording ||
+      r.state == RecState.waiting);
+
   RecordingEntry? entryForProgramme(Channel channel, EpgProgram programme) {
     if (_items.isEmpty) return null;
     final key = programmeKey(channel, programme);

@@ -424,10 +424,14 @@ class HomePicture extends StatelessWidget {
     required this.whatsNew,
     required this.mini,
     required this.rows,
+    this.full = false,
   });
 
   final Color accent;
   final bool profiles, whatsNew, mini;
+
+  /// Home layout "Full picture": one row along the bottom.
+  final bool full;
 
   /// Continue Watching (one or two), recordings, photos.
   final int rows;
@@ -439,7 +443,7 @@ class HomePicture extends StatelessWidget {
         profiles: profiles,
         whatsNew: whatsNew,
         mini: mini,
-        rows: rows,
+        rows: full ? 1 : rows,
       )));
 }
 

@@ -291,7 +291,7 @@ void main() {
       await service.recordProgramme(live(), next);
       // ...and gets no extra minutes of its own while it waits.
       expect(r.endAt, start.add(const Duration(days: 3)).toLocal());
-      // Home's Recent recordings: once it's there.
+      // Home's Recordings & downloads: once it's there.
       expect(RecordingService.recentForHome(service.items), isEmpty);
       await status(r, {'state': 'done', 'bytes': 100, 'total': 100});
       expect(RecordingService.recentForHome(service.items), [r]);

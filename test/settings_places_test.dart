@@ -104,7 +104,7 @@ void main() {
     }
     expect(tile('whats_new'), findsNothing);
     expect(tile('shown_tabs'), findsNothing);
-    expect(find.text('Standard dark · Platinum'), findsOneWidget);
+    expect(find.text('Standard dark · Ivory'), findsOneWidget);
     expect(focused(), 'Theme');
 
     // The remote goes by the pictures' places; the end of a row stays.
@@ -151,7 +151,7 @@ void main() {
   testWidgets('TV: an OK held a little long only opens the page',
       (tester) async {
     await openAppearance(tester);
-    await press(tester, [right, ok, down, down]);
+    await press(tester, [right, ok, down, down, down, down]);
     expect(focused(), "What's New");
     await tester.sendKeyDownEvent(ok);
     await tester.pumpAndSettle();
@@ -169,7 +169,7 @@ void main() {
       "TV: What's New is one page with every place, and back to its "
       'row', (tester) async {
     await openAppearance(tester);
-    await press(tester, [right, ok, down, down]);
+    await press(tester, [right, ok, down, down, down, down]);
     expect(focused(), "What's New");
     await press(tester, [ok]);
     expect(find.text("Appearance › What's New", findRichText: true),
@@ -238,19 +238,19 @@ void main() {
       expect(prefs.look, AppLook.standard);
       // OLED black was on before the looks: Standard dark means dark.
       expect(prefs.oledBlack, isFalse);
-      expect(SettingsCatalog.lookId(prefs), 'dark');
+      expect(prefs.themeId, 'dark');
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('a look comes back in the shade it had', (tester) async {
       await openAppearance(tester);
       await press(tester, [ok]);
-      SettingsCatalog.pickLook(prefs, 'vesper');
+      prefs.setTheme('vesper');
       prefs.setLook(AppLook.vesper, 'forest');
       await tester.pumpAndSettle();
-      SettingsCatalog.pickLook(prefs, 'oled');
+      prefs.setTheme('oled');
       await tester.pumpAndSettle();
-      SettingsCatalog.pickLook(prefs, 'vesper');
+      prefs.setTheme('vesper');
       await tester.pumpAndSettle();
       expect(prefs.lookVersion, 'forest');
       final picture = tester
@@ -325,12 +325,12 @@ void main() {
     await press(tester, [right, right, ok]);
     GuidePicture picture() => tester.widget(find.byType(GuidePicture));
     expect(picture().timeline, isTrue);
-    expect(picture().compact, isFalse);
-    prefs.setGuideCompact(true);
+    expect(picture().compact, isTrue);
+    prefs.setGuideLarger(true);
     prefs.setGuideFullVideo(true);
     prefs.setGuideLogosOnly(true);
     await tester.pumpAndSettle();
-    expect(picture().compact, isTrue);
+    expect(picture().compact, isFalse);
     expect(picture().fullVideo, isTrue);
     expect(picture().names, isFalse);
     // Its own rows, set in under it.
@@ -338,6 +338,22 @@ void main() {
         of: find.byKey(const ValueKey('setting-guide_transparency')),
         matching: find.byType(SettingRow)));
     expect(row.indent, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Larger guide: there at every Interface size', (tester) async {
+    await openAppearance(tester);
+    await press(tester, [right, right, ok]);
+    Finder row(String id) =>
+        find.byKey(ValueKey('setting-$id'), skipOffstage: false);
+    expect(row('larger_guide'), findsOneWidget);
+    expect(row('compact_guide'), findsNothing, reason: 'a phone has that one');
+    expect(find.text('Larger guide', skipOffstage: false), findsOneWidget);
+    for (final size in ['compact', 'large']) {
+      prefs.setUiSize(size);
+      await tester.pumpAndSettle();
+      expect(row('larger_guide'), findsOneWidget, reason: size);
+    }
     expect(tester.takeException(), isNull);
   });
 

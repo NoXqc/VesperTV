@@ -18,6 +18,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/tv_text_field_gate.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -67,6 +68,7 @@ void main() {
       {bool hide = true,
       bool mix = false,
       bool follow = false,
+      bool searchHidden = false,
       Future<void> Function()? before}) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
@@ -82,6 +84,7 @@ void main() {
       temp = await Directory.systemTemp.createTemp('vesper_samegrp_');
       storage = _DirStorage(temp);
       await storage.init();
+      await storage.setSearchHiddenGroups(searchHidden);
       catalog = CatalogDatabase(databasePath: '${temp.path}/catalog.db');
       playlist = PlaylistManager(storage, catalog);
       for (final (i, name) in ['CA', 'USA'].indexed) {
@@ -254,5 +257,38 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
     expect(listed(tester), ['TSN on CA', 'TNT on USA']);
+  });
+
+  // Owner, 2026-12-29: "When searching through hidden groups ... context menu
+  // -> show (if hidden) or hide". The Search page: search_channel_menu_test.
+  testWidgets('Search in Live TV: a hidden group\'s channel shows its group',
+      (tester) async {
+    await pumpHome(tester, searchHidden: true);
+    await tester.tap(find.byKey(const ValueKey('live-search-group')));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('live-search-field')), 'tnt');
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
+    // The keyboard off the results.
+    TvTextFieldGate.stopEditing(FocusManager.instance.primaryFocus!);
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('TNT on USA'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hide this channel'), findsOneWidget);
+    expect(find.text('Show this group'), findsNothing);
+    // No Cancel row: a tap beside the menu closes it.
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('TNT on CA'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hide this channel'), findsNothing);
+    await tester.tap(find.text('Show this group'));
+    await tester.pumpAndSettle();
+    expect(find.text('4K UHD is back in Live TV'), findsOneWidget);
+    expect(row('CA', '4K UHD'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

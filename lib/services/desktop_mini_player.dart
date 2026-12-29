@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../models/channel.dart';
+import '../models/epg_program.dart';
 import 'apple_tv_comeback.dart';
 import 'apple_tv_display.dart';
 import 'apple_tv_render_size.dart';
@@ -74,6 +75,9 @@ class DesktopMiniPlayer {
 
   /// Catch-up is playing (not the live channel).
   bool get inCatchup => _catchup?.active ?? false;
+
+  /// The programme its catch-up is at.
+  EpgProgram? get catchupProgramme => _catchup?.programme;
 
   /// The guide's OK on a past programme: [live] from [at] here, OK again
   /// goes full screen on it (`TvHomeScreen._previewOrOpenCatchup`).

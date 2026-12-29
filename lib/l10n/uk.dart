@@ -60,6 +60,9 @@ const Map<String, String> kUk = {
   "Movies and TV Shows groups open the full poster grid instead of the rows.":
       "Групи фільмів і серіалів відкривають повну сітку постерів замість рядків.",
   "Compact guide": "Компактний телегід",
+  "Larger guide": "Більший телегід",
+  "Bigger text and logos in the Timeline guide, easier to read from the couch. Fewer channels fit. Just for this profile.":
+      "Більший текст і логотипи на шкалі часу, їх легше читати з дивана. Вміщується менше каналів. Лише для цього профілю.",
   "Shorter Timeline rows so more channels fit in the same space.":
       "Нижчі рядки шкали часу, щоб у тому ж місці вміщалося більше каналів.",
   // The Live guide over the player (2026-12-24).
@@ -252,9 +255,8 @@ const Map<String, String> kUk = {
   "Home": "Головна",
   "Today's games": "Сьогоднішні ігри",
   "Recent channels": "Нещодавні канали",
-  "Recent recordings": "Нещодавні записи",
-  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
-      "Ваші останні записи в рядку на Головній. OK відтворює запис, утримуйте OK, щоб відтворити або видалити його. Лише для цього профілю.",
+  "Your latest recordings and finished downloads in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Ваші останні записи та готові завантаження в рядку на Головній. OK відтворює, утримуйте OK, щоб відтворити або видалити. Лише для цього профілю.",
   "Favourite channels": "Улюблені канали",
   "New movies": "Нові фільми",
   "New TV shows": "Нові серіали",
@@ -551,6 +553,8 @@ const Map<String, String> kUk = {
       "Показувати канали під час переходу між групами",
   "The channels of the group you move onto show right away, without pressing OK.":
       "Канали групи, на яку ви переходите, показуються одразу, без натискання OK.",
+  'For your TVs and computers: Sync takes it there. It changes nothing on this touch screen.':
+      'Для ваших телевізорів і комп’ютерів: синхронізація перенесе це туди. На цьому сенсорному екрані нічого не зміниться.',
   "Quality on the preview": "Якість у попередньому перегляді",
   "HD, FHD or 4K and the frame rate in a corner of the guide's preview.":
       "HD, FHD або 4K і частота кадрів у куті попереднього перегляду телегіда.",
@@ -869,6 +873,8 @@ const Map<String, String> kUk = {
   "Move to Top": "Перемістити нагору",
   "Unhide this channel": "Показати цей канал",
   "Hide this channel": "Приховати цей канал",
+  "Show this group": "Показати цю групу",
+  "{group} is back in Live TV": "{group} знову в розділі «Ефір»",
   "Double": "Подвійний",
   "for groups": "для груп",
   "Exit": "Вийти",
@@ -1297,12 +1303,12 @@ const Map<String, String> kUk = {
   "Timeline shows every channel at once, on a scrollable schedule grid, instead of one channel's now/next at a time.":
       "Шкала часу показує всі канали одночасно на сітці розкладу, яку можна прокручувати, замість «зараз/далі» одного каналу.",
   "Full-screen video behind the guide": "Відео на весь екран за телегідом",
-  "The live channel fills the screen behind a see-through guide showing 3 rows":
-      "Канал в ефірі заповнює екран за прозорим телегідом із 3 рядками",
+  "The live channel fills the screen behind a see-through guide at the bottom":
+      "Канал наживо заповнює екран за напівпрозорим телегідом унизу",
   "Auto": "Авто",
   "Phone": "Телефон",
   "Timeline": "Шкала часу",
-  "Platinum": "Платина",
+  "Ivory": "Слонова кістка",
   "Rosé": "Розе",
   "Neon Purple": "Неоновий фіолетовий",
   "Neon Green": "Неоновий зелений",
@@ -1874,8 +1880,8 @@ const Map<String, String> kUk = {
       "Menu на першому екрані показує підказку, а друге Menu переходить на головний екран Apple TV, тож зайве Menu не закриває застосунок.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Відкриває застосунок, не чекаючи завантаження фільмів і серіалів; вони з'являються за кілька секунд. Для швидких пристроїв — залиште вимкненим на старішому пристрої, якщо застосунок закривається сам одразу після запуску. Діє з наступного запуску.",
-  "{group} created. Hold OK on a channel > Move to group… to add channels.":
-      "Групу {group} створено. Утримуйте OK на каналі > «Перемістити до групи…», щоб додати канали.",
+  "{group} created. Hold OK on a channel > Edit > Move to group… to add channels.":
+      "Групу {group} створено. Утримуйте OK на каналі > «Змінити» > «Перемістити до групи…», щоб додати канали.",
   "Remove from {group}": "Прибрати з {group}",
   "Send log": "Надіслати журнал",
   "Send the app's log to the developer":
@@ -4190,8 +4196,8 @@ const Map<String, String> kUk = {
       "Скопійовано",
   "Copy code":
       "Копіювати код",
-  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
-      "На сервері Tuliprox ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати на сервері».",
+  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "На сервері Tuliprox ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати» > «Записати на сервері».",
   // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
   "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
       "Канали прямого ефіру зберігають останні хвилини на цьому пристрої, поки ви дивитеся на весь екран, через те саме з'єднання: Пауза зупиняє зображення, а не потік, і Відтворення продовжує з місця паузи. Кнопки назад / вперед рухаються в ньому, НАЖИВО повертає до зараз; з пультом Вгору від кнопок веде до шкали часу (Ліворуч / Праворуч, потім OK). Займає пам'ять пристрою під час перегляду: копія росте, поки канал грає (близько 3 ГБ на годину HD-каналу), до {gb} ГБ на цьому пристрої, потім канал на мить відкривається знову в прямому ефірі. Видаляється при зміні каналу або зупинці. Діє з наступного каналу.",
@@ -5020,8 +5026,8 @@ const Map<String, String> kUk = {
   "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
       "Ким список, гід і канали цього плейлиста представляються провайдеру. Деякі провайдери відтворюють, або відтворюють без реклами, лише в застосунках, які знають. Власний агент користувача каналу з плейлиста й надалі має перевагу. Діє з наступного каналу.",
   "Logos only": "Лише логотипи",
-  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
-      "Телегід показує логотип кожного каналу без назви, більшим, у вужчій колонці, що лишає більше місця для передач. Канал без логотипа зберігає свою назву.",
+  "The guide shows each channel's logo without its name, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
+      "Телегід показує логотип кожного каналу без назви, у вужчій колонці, що лишає більше місця для передач. Канал без логотипа зберігає свою назву.",
   // Settings > Appearance > Live TV > Channel name width; Release notes.
   "Channel name width": "Ширина назв каналів",
   "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
@@ -5545,8 +5551,8 @@ const Map<String, String> kUk = {
       "Dispatcharr не має телегіда для цього каналу, тож не може знайти епізоди.",
   "On the Dispatcharr server":
       "На сервері Dispatcharr",
-  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
-      "На сервері Dispatcharr ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати на сервері».",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "На сервері Dispatcharr ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати» > «Записати на сервері».",
   "A recording on the Dispatcharr server is ready.":
       "Запис на сервері Dispatcharr готовий.",
   "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
@@ -6072,8 +6078,8 @@ const Map<String, String> kUk = {
       "Оновлювати, коли VesperTV не використовується",
   "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
       "Коли VesperTV лишається на екрані й ніхто ним не користується, телегід і ваші плейлисти оновлюються за звичним розкладом і будуть готові, коли ви повернетеся. Ніколи під час відтворення, запису чи музики V-Musik і протягом 30 хвилин після пульта.",
-  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
-      "Найновіші записи з вашої мережевої теки, у рядку на Головній. OK відтворює один. Лише для цього профілю.",
+  "The latest recordings and downloads in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "Найновіші записи та завантаження з вашої мережевої теки, у рядку на Головній. OK відтворює. Лише для цього профілю.",
   // Posters > Make it your own (2026-12-12).
   "Posters":
       "Постери",
@@ -7642,12 +7648,12 @@ const Map<String, String> kUk = {
       "Пустеля вночі: вибраний елемент — смуга піску, і вітер здуває її край.",
   "How should the guide look?":
       "Яким має бути телегід?",
-  "Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
-      "Компактні рядки вміщують більше каналів. Те, що ви дивитеся, може грати в малому вікні над телегідом або заповнювати екран за ним.",
+  "Larger rows have bigger text and fit fewer channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
+      "Більші рядки мають більший текст і вміщують менше каналів. Те, що ви дивитеся, може грати в малому вікні над телегідом або заповнювати екран за ним.",
   "Normal rows":
       "Звичайні рядки",
-  "Compact rows":
-      "Компактні рядки",
+  "Larger rows":
+      "Більші рядки",
   "A desert at night, behind every page.":
       "Нічна пустеля позаду кожної сторінки.",
   "Small picture":
@@ -8014,11 +8020,11 @@ const Map<String, String> kUk = {
   'Standard dark': "Стандартна темна",
   'Shade': "Відтінок",
   'How VesperTV looks. Just for this profile.': "Вигляд VesperTV. Лише для цього профілю.",
+  "How VesperTV looks, just for this profile. Each theme remembers its own colors and focus.":
+      "Вигляд VesperTV, лише для цього профілю. Кожна тема пам’ятає свої кольори й фокус.",
   'Soft dark boxes behind the lists.': "М'які темні рамки за списками.",
   'Pure black: no boxes, just the icon and the text.': "Чистий чорний: без рамок, лише значок і текст.",
   "The theme's own colour. Just for this profile.": "Власний колір теми. Лише для цього профілю.",
-  'Your wallpaper, and what Home shows.': "Ваші шпалери та те, що показує Головна.",
-  'Wallpaper and rows': "Шпалери та ряди",
   'The guide, its channels and your groups.': "Телегід, його канали та ваші групи.",
   'How the movie and show pages look.': "Вигляд сторінок фільмів і серіалів.",
   'Reading size, language, times and the screen saver.': "Розмір тексту, мова, час і екранна заставка.",
@@ -8058,6 +8064,40 @@ const Map<String, String> kUk = {
   "Used {when}": "Використано {when}",
   "It needs a new code to come back in.": "Щоб повернутися, йому потрібен новий код.",
   "A parental PIN was set since. Enter it to open the web page again.": "Відтоді встановлено батьківський PIN. Введіть його, щоб знову відкрити сторінку.",
+  // Home: layout, background, row sizes, several wallpapers (2026-12-29).
+  "Home layout": "Вигляд головної",
+  "All the rows: every row under the words of the card you are on. Full picture: the picture fills the screen, with one row along the bottom. On TVs, computers and tablets. Just for this profile.":
+      "Усі ряди: кожен ряд під описом картки, на якій ви стоїте. Повне зображення: зображення на весь екран, з одним рядом унизу. На телевізорах, комп'ютерах і планшетах. Лише для цього профілю.",
+  "All the rows": "Усі ряди",
+  "Down from the first row": "Вниз із першого ряду",
+  "Row by row: the next row takes its place. All the rows: the page with every row opens; Up on the first row brings the picture back. Just for this profile.":
+      "Ряд за рядом: наступний ряд стає на його місце. Усі ряди: відкривається сторінка з усіма рядами; Вгору в першому ряду повертає зображення. Лише для цього профілю.",
+  "Row by row": "Ряд за рядом",
+  "Home background": "Тло головної",
+  "What is behind Home. What you are on: the picture of the card the remote is on. The others change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Just for this profile.":
+      "Що видно за головною. Те, на чому ви стоїте: зображення вибраної картки. Інші змінюються самі кожні 25 секунд: кадри з фільмів і серіалів, ваші шпалери або фото від родини. Якщо на цьому пристрої їх немає, головна показує те, на чому ви стоїте. Лише для цього профілю.",
+  "What you are on": "Те, на чому ви стоїте",
+  "Movies and shows": "Фільми та серіали",
+  "My wallpapers": "Мої шпалери",
+  "Row size": "Розмір рядів",
+  "How big the cards in Home's rows are. A row can have its own size: hold OK on one of its cards > Row size…. Just for this profile.":
+      "Наскільки великі картки в рядах головної. Ряд може мати власний розмір: утримуйте OK на одній із його карток > Розмір ряду…. Лише для цього профілю.",
+  "Its layout, its background and its rows.": "Її вигляд, тло та ряди.",
+  "Layout, background and rows": "Вигляд, тло та ряди",
+  "Row size…": "Розмір ряду…",
+  "Like all the rows ({size})": "Як усі ряди ({size})",
+  "Size of all the rows…": "Розмір усіх рядів…",
+  "Use as my wallpaper": "Зробити моїми шпалерами",
+  "OK on a picture to use it or remove it. {n} at most.":
+      "OK на зображенні, щоб використати або прибрати його. Щонайбільше {n}.",
+  "You have {n} pictures, the most there can be. Remove one first.":
+      "У вас {n} зображень, це найбільше. Спершу приберіть одне.",
+  "Show them one after the other": "Показувати їх по черзі",
+  "Behind Home, a new one every 25 seconds. The same as Home background > My wallpapers.":
+      "За головною, нове кожні 25 секунд. Те саме, що Тло головної > Мої шпалери.",
+  // The channel menu: Edit > Select…, Move, groups, Rename…
+  "Edit": "Змінити",
+  "Search for this show": "Шукати цю передачу",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
