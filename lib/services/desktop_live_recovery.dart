@@ -111,6 +111,11 @@ class DesktopLiveRecovery {
   static void Function(Channel channel, ProbeResult measured) recordMeasured =
       (_, __) {};
 
+  /// What a reconnect opens the stream with (tests: a fake open).
+  @visibleForTesting
+  static Future<void> Function(Player player, Channel channel) reopenStream =
+      openDesktopStream;
+
   final Player player;
   late final List<StreamSubscription<Object?>> _subs;
 
@@ -378,6 +383,13 @@ class DesktopLiveRecovery {
       status.value = notYet;
       return;
     }
+    // A new reconnect: positions from before its first reopen don't count
+    // as playing again. The last reconnect's reopen time stayed set, so the
+    // ended stream's own last position (media_kit keeps the file open at
+    // its end) passed for "playing again" 0.1 s after "ended" and cancelled
+    // the reopen: the channel stayed stopped, and Play replayed the minute
+    // mpv still had cached (GitHub #78, LOG-6TGFKM, Linux).
+    if (!_recovering) _reopenedAt = null;
     _attempt++;
     _recovering = true;
     _troubleAt ??= DateTime.now();
@@ -461,7 +473,7 @@ class DesktopLiveRecovery {
                 ? 'its own address'
                 : 'the same address';
     try {
-      await openDesktopStream(player, pick.target);
+      await reopenStream(player, pick.target);
       debugPrint('DesktopLive: try $_attempt opened ($what) in '
           '${DateTime.now().difference(openedAt).inMilliseconds} ms, '
           'waiting up to 15 s for the picture');
