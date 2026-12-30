@@ -530,9 +530,18 @@ MpvFailureStep mpvFailureStep({
 /// above don't reach HLS segment and playlist requests: ffmpeg's HLS reader
 /// passes only headers, user agent, cookies and rw_timeout to them, and one
 /// failed playlist reload ends the stream; [DesktopLiveRecovery] reopens it.)
+///
+/// No `reconnect_at_eof`: an HLS / DASH link is the one connection these
+/// options do reach. mpv leaves those to ffmpeg, which opens the first
+/// `.m3u8` with them, and at the playlist's normal end it asked for it
+/// again. A server that sends a length and no Range support answered each
+/// time, so the playlist was read forever and the first segment never
+/// asked for: no picture, "hls: Error when loading first segment" at every
+/// reconnect, while other players played it (GitHub #90, LOG-3DYP6N, M3U
+/// .m3u8 channels on Windows). With Range support it cost 4 s of waits.
+/// It did nothing for .ts (mpv's own http, see above).
 String desktopLavfOptions({required bool apple}) => [
       'reconnect=1',
-      'reconnect_at_eof=1',
       'reconnect_streamed=1',
       'reconnect_delay_max=5',
       'rw_timeout=30000000',
