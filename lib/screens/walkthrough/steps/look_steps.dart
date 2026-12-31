@@ -9,7 +9,6 @@ import 'package:provider/provider.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/cyberpunk_palette.dart';
 import '../../../services/app_preferences.dart';
-import '../../../utils/constants.dart';
 import '../../../utils/desktop_platform.dart';
 import '../../../utils/looks.dart';
 import '../../../widgets/ink_layer.dart';
@@ -28,7 +27,7 @@ bool _tvLayout(BuildContext context) {
 }
 
 /// Main tabs as pictures: Left column / Top pill / Top pill that slides
-/// away (Settings > Appearance > Look > Main tabs, the same setter).
+/// away (Settings > Appearance > Menu & tabs > Main tabs, the same setter).
 class LookTabsStep extends WalkthroughStep {
   const LookTabsStep();
 
@@ -46,9 +45,9 @@ class LookTabsStep extends WalkthroughStep {
   Widget build(BuildContext context, WalkthroughHost host) {
     final prefs = context.watch<AppPreferences>();
     final options = [
-      ('column', tr('Left column'), _TabsLayout.column),
-      ('pill', tr('Top pill'), _TabsLayout.pill),
-      ('pill_auto', tr('Top pill, slides away'), _TabsLayout.pillSlides),
+      ('column', tr('Left column'), TabsLayout.column),
+      ('pill', tr('Top pill'), TabsLayout.pill),
+      ('pill_auto', tr('Top pill, slides away'), TabsLayout.pillSlides),
     ];
     return WalkthroughCard(
       title: tr('Where do you want the tabs?'),
@@ -62,7 +61,7 @@ class LookTabsStep extends WalkthroughStep {
             label: label,
             selected: prefs.mainTabs == value,
             onTap: () => prefs.setMainTabs(value),
-            picture: _TabsPicture(layout: layout),
+            picture: TabsPicture(layout: layout),
           ),
       ]),
     );
@@ -70,7 +69,7 @@ class LookTabsStep extends WalkthroughStep {
 }
 
 /// Interface size with a guide row drawn at each size (Settings >
-/// Appearance > Look > Interface size).
+/// Appearance > Size, language & clock > Interface size).
 class LookSizeStep extends WalkthroughStep {
   const LookSizeStep();
 
@@ -142,22 +141,11 @@ class _LookThemePage extends StatefulWidget {
 }
 
 class _LookThemePageState extends State<_LookThemePage> {
-  /// The colour each look had last on this page: coming back to a look gives
-  /// the same one, and its picture shows what a press gives.
-  final Map<AppLook, String> _versions = {};
-
   @override
   Widget build(BuildContext context) {
     final prefs = context.watch<AppPreferences>();
     final inUse = prefs.look;
-    if (prefs.lookVersion.isNotEmpty) _versions[inUse] = prefs.lookVersion;
     final wide = _tvLayout(context);
-    final looks = [
-      // A phone held upright: the looks made for it, and the one in use
-      // (picked on a TV, it came here through sync).
-      for (final l in AppLook.values)
-        if (wide || l.upright || l == inUse) l,
-    ];
     return WalkthroughCard(
       title: tr('Pick your look'),
       body: tr(
@@ -168,17 +156,17 @@ class _LookThemePageState extends State<_LookThemePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _PictureLine(children: [
-            for (final l in looks)
+            for (final l in AppLook.offered)
               PictureChoice(
                 key: ValueKey('walkthrough-look-${l.id}'),
                 label: l.label,
                 steady: true,
                 selected: l == inUse,
-                onTap: () => prefs.setLook(l, _versions[l] ?? ''),
+                onTap: () => prefs.setLook(l),
                 picture: LookPicture(
                     look: l,
-                    version: _versions[l] ?? '',
-                    palette: prefs.palette),
+                    version: prefs.themeShade(l.id),
+                    palette: prefs.themePalette(l.id)),
               ),
           ]),
           const SizedBox(height: 10),
@@ -285,8 +273,8 @@ class _VersionChipState extends State<_VersionChip> {
   }
 }
 
-/// The guide: normal or compact rows, and where the picture plays (Settings >
-/// Appearance > Live TV > Compact guide and Full-screen video behind the
+/// The guide: normal or larger rows, and where the picture plays (Settings >
+/// Appearance > Live TV > Larger guide and Full-screen video behind the
 /// guide, the same setters). Drawn in the look just picked.
 class LookGuideStep extends WalkthroughStep {
   const LookGuideStep();
@@ -309,7 +297,7 @@ class LookGuideStep extends WalkthroughStep {
   @override
   Widget build(BuildContext context, WalkthroughHost host) {
     final prefs = context.watch<AppPreferences>();
-    final compact = prefs.guideCompact, full = prefs.guideFullVideo;
+    final compact = prefs.guideShortRows, full = prefs.guideFullVideo;
     Widget choice(String key, String label, bool selected, VoidCallback onTap,
             {bool? rows, bool? behind}) =>
         PictureChoice(
@@ -329,15 +317,15 @@ class LookGuideStep extends WalkthroughStep {
     return WalkthroughCard(
       title: tr('How should the guide look?'),
       body: tr(
-          'Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.'),
+          'Larger rows have bigger text and fit fewer channels. What you watch can play in a small picture above the guide, or fill the screen behind it.'),
       actions: _lookActions(host),
       child: _PictureLine(split: 2, children: [
-        choice('normal', tr('Normal rows'), !compact,
-            () => prefs.setGuideCompact(false),
-            rows: false),
-        choice('compact', tr('Compact rows'), compact,
-            () => prefs.setGuideCompact(true),
+        choice('normal', tr('Normal rows'), compact,
+            () => prefs.setGuideShortRows(true),
             rows: true),
+        choice('larger', tr('Larger rows'), !compact,
+            () => prefs.setGuideShortRows(false),
+            rows: false),
         choice('corner', tr('Small picture'), !full,
             () => prefs.setGuideFullVideo(false),
             behind: false),
@@ -377,7 +365,7 @@ class LookColourStep extends WalkthroughStep {
         spacing: 10,
         runSpacing: 10,
         children: [
-          for (final p in AppConstants.cyberpunkPalettes)
+          for (final p in AppPreferences.palettes)
             _Swatch(
               key: ValueKey('walkthrough-colour-${p.id}'),
               palette: p,
@@ -472,7 +460,17 @@ class PictureChoice extends StatefulWidget {
     required this.onTap,
     required this.picture,
     this.steady = false,
+    this.focusNode,
+    this.autofocus,
+    this.onFocusChange,
   });
+
+  /// Settings' gallery moves the remote itself.
+  final FocusNode? focusNode;
+
+  /// null = the one picked takes the remote as the page opens (setup).
+  final bool? autofocus;
+  final ValueChanged<bool>? onFocusChange;
 
   final String label;
   final bool selected;
@@ -502,10 +500,14 @@ class _PictureChoiceState extends State<PictureChoice> {
     final outline = widget.selected || _focused ? 2.0 : 1.0;
     return InkLayer(
       child: InkWell(
-        autofocus: widget.selected,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus ?? widget.selected,
         borderRadius: BorderRadius.circular(14),
         onTap: widget.onTap,
-        onFocusChange: (f) => setState(() => _focused = f),
+        onFocusChange: (f) {
+          setState(() => _focused = f);
+          widget.onFocusChange?.call(f);
+        },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
           padding: EdgeInsets.all(steady ? 9 - outline : 8),
@@ -569,13 +571,16 @@ class _PictureChoiceState extends State<PictureChoice> {
   }
 }
 
-enum _TabsLayout { column, pill, pillSlides }
+enum TabsLayout { column, pill, pillSlides }
 
 /// A small TV screen drawn with boxes in the theme's colours: the tabs, the
 /// groups and the guide. Built, not a screenshot (never out of date).
-class _TabsPicture extends StatelessWidget {
-  const _TabsPicture({required this.layout});
-  final _TabsLayout layout;
+class TabsPicture extends StatelessWidget {
+  const TabsPicture({super.key, required this.layout, this.tabs = 5});
+  final TabsLayout layout;
+
+  /// How many tabs are drawn (Settings: as many as show, 8 at most).
+  final int tabs;
 
   @override
   Widget build(BuildContext context) {
@@ -619,13 +624,13 @@ class _TabsPicture extends StatelessWidget {
         color: Colors.white10,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-            color: layout == _TabsLayout.pillSlides
+            color: layout == TabsLayout.pillSlides
                 ? accent.withValues(alpha: 0.45)
                 : accent),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         bar(10, color: accent),
-        for (var i = 0; i < 4; i++) ...[const SizedBox(width: 4), bar(8)],
+        for (var i = 1; i < tabs; i++) ...[const SizedBox(width: 4), bar(8)],
       ]),
     );
     return Container(
@@ -636,7 +641,7 @@ class _TabsPicture extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: switch (layout) {
-        _TabsLayout.column => Row(
+        TabsLayout.column => Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
@@ -645,7 +650,7 @@ class _TabsPicture extends StatelessWidget {
                 padding: const EdgeInsets.all(4),
                 child: Column(children: [
                   bar(14, color: accent),
-                  for (var i = 0; i < 4; i++) bar(14),
+                  for (var i = 1; i < tabs; i++) bar(14),
                 ]),
               ),
               groups,
@@ -655,10 +660,10 @@ class _TabsPicture extends StatelessWidget {
         _ => Column(
             children: [
               Opacity(
-                opacity: layout == _TabsLayout.pillSlides ? 0.55 : 1,
+                opacity: layout == TabsLayout.pillSlides ? 0.55 : 1,
                 child: pill,
               ),
-              if (layout == _TabsLayout.pillSlides)
+              if (layout == TabsLayout.pillSlides)
                 Icon(Icons.keyboard_arrow_up, size: 10, color: accent),
               Expanded(
                 child: Row(
@@ -769,7 +774,7 @@ class _SwatchState extends State<_Swatch> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final p = widget.palette;
     final colors = p.swatch;
-    final ring = p.isMinimal ? Colors.white : p.primary;
+    final ring = p.primary;
     return Tooltip(
       message: tr(p.label),
       child: InkLayer(

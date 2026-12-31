@@ -1,19 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
-import '../services/app_preferences.dart';
 import '../services/hub_digital_releases.dart';
-import '../utils/desktop_platform.dart' show isIosTarget;
 import '../utils/image_urls.dart';
 import '../utils/refined_finish.dart';
+import '../utils/touch_device.dart';
 import 'baked_backdrop.dart';
 import 'card_trailer.dart';
 import 'detail_header.dart';
@@ -53,7 +50,11 @@ class HubSpotlight extends StatefulWidget {
     this.trailerFor,
     this.touch,
     this.page = false,
+    this.badge,
   });
+
+  /// What the slides are; null = What's New.
+  final String? badge;
 
   /// The titles ([ArchiveService.whatsNewSlides]); the first [maxSlides] are
   /// shown.
@@ -96,10 +97,7 @@ class HubSpotlight extends StatefulWidget {
   final bool page;
 
   /// iPhone / iPad, or an Android device that isn't a TV.
-  static bool touchScreen(BuildContext context) =>
-      isIosTarget ||
-      (defaultTargetPlatform == TargetPlatform.android &&
-          !(context.read<AppPreferences?>()?.isTelevision ?? false));
+  static bool touchScreen(BuildContext context) => isTouchDevice(context);
 
   static const maxSlides = HubDigitalReleases.slideCount;
   static const advanceEvery = Duration(seconds: 8);
@@ -452,6 +450,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
                     ? _Dots(count: slides.length, index: _index)
                     : null,
                 finding: finding,
+                badge: widget.badge,
                 video: trailer == null
                     ? null
                     : CardTrailer(
@@ -839,7 +838,10 @@ class _Slide extends StatelessWidget {
     this.dots,
     this.video,
     this.finding = false,
+    this.badge,
   });
+
+  final String? badge;
 
   final ArchiveMeta meta;
   final double scale;
@@ -896,7 +898,7 @@ class _Slide extends StatelessWidget {
             left: 28 * scale,
             top: 18 * scale,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              _Badge(label: tr("What's New"), scale: scale),
+              _Badge(label: badge ?? tr("What's New"), scale: scale),
               if (finding) ...[
                 SizedBox(width: 10 * scale),
                 SizedBox(
@@ -947,7 +949,13 @@ class _Slide extends StatelessWidget {
             ),
           ),
           if (dots case final dots?)
-            Positioned(right: 24 * scale, bottom: 26 * scale, child: dots),
+            // A phone's three buttons fill the slide's width: the dots were
+            // over the last one.
+            Positioned(
+                right: 24 * scale,
+                top: compact ? 26 * scale : null,
+                bottom: compact ? null : 26 * scale,
+                child: dots),
         ],
       );
     });

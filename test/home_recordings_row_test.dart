@@ -15,6 +15,7 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/recording_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
+import 'package:nox_iptv/utils/home_page_look.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,11 +32,18 @@ RecordingEntry _entry(
   String team1 = '',
   String team2 = '',
   String program = '',
+  String league = '',
+  int total = 0,
+  String title = '',
 }) =>
     RecordingEntry(
       id: id,
-      title: team2.isEmpty ? 'Programme $id' : '$team1 vs $team2',
-      league: gameKey.isEmpty ? '' : 'NHL',
+      title: title.isNotEmpty
+          ? title
+          : team2.isEmpty
+              ? 'Programme $id'
+              : '$team1 vs $team2',
+      league: gameKey.isEmpty ? league : 'NHL',
       gameKey: gameKey,
       leagueId: '',
       gameStart: start,
@@ -48,6 +56,7 @@ RecordingEntry _entry(
       path: 'C:/nowhere/$id.ts',
       state: state,
       bytes: bytes,
+      totalBytes: total,
       kind: kind,
       team1: team1,
       team2: team2,
@@ -60,7 +69,7 @@ void main() {
   final t0 = DateTime(2026, 12, 10, 20);
 
   group('RecordingService.recentForHome', () {
-    test('recordings only, newest first, nothing scheduled or empty', () {
+    test('newest first, nothing scheduled or empty', () {
       final list = RecordingService.recentForHome([
         _entry('old', start: t0),
         _entry('new', start: t0.add(const Duration(days: 1))),
@@ -91,9 +100,24 @@ void main() {
             start: t0.add(const Duration(hours: 5)), state: RecState.cancelled),
         _entry('movie',
             start: t0.add(const Duration(days: 4)), kind: 'download'),
+        // Downloads still coming in, or stopped part way.
+        _entry('coming',
+            start: t0.add(const Duration(days: 5)),
+            kind: 'download',
+            state: RecState.recording,
+            total: 5000),
+        _entry('half',
+            start: t0.add(const Duration(days: 5)),
+            kind: 'download',
+            state: RecState.stopped,
+            total: 5000),
+        _entry('short',
+            start: t0.add(const Duration(days: 5)),
+            kind: 'download',
+            total: 5000),
       ]);
       expect([for (final r in list) r.id],
-          ['live', 'new', 'cut', 'stopped', 'old']);
+          ['movie', 'live', 'new', 'cut', 'stopped', 'old']);
     });
 
     test('at most 20 (or the limit given)', () {
@@ -123,7 +147,7 @@ void main() {
     });
   });
 
-  group('Home with Recent recordings', () {
+  group('Home with Recordings & downloads', () {
     late ZapStorage storage;
     late GuidePlaylist playlist;
     late PlaybackService playback;
@@ -139,8 +163,11 @@ void main() {
     });
 
     Future<void> show(WidgetTester tester, Widget screen,
-        {List<String>? rows, bool settle = true}) async {
-      tester.view.physicalSize = const Size(1920, 1080);
+        {List<String>? rows,
+        bool settle = true,
+        Size size = const Size(1920, 1080),
+        void Function(AppPreferences)? look}) async {
+      tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -156,6 +183,7 @@ void main() {
       prefs = AppPreferences(storage);
       await prefs.init();
       prefs.isTelevision = true;
+      look?.call(prefs);
       viewers = ViewerProfileService(storage, playlist, playback);
       epg = EpgService(storage);
       archive = ArchiveService(storage);
@@ -202,7 +230,7 @@ void main() {
     testWidgets('off by default: no row, even with recordings', (tester) async {
       RecordingService.instance.debugSetItems([game, show1]);
       await show(tester, const HomeScreen());
-      expect(find.text('Recent recordings'), findsNothing);
+      expect(find.text('Recordings & downloads'), findsNothing);
       expect(card('Hockey Night'), findsNothing);
       await close(tester);
     });
@@ -211,7 +239,7 @@ void main() {
         (tester) async {
       RecordingService.instance.debugSetItems([show1, later, game]);
       await show(tester, const HomeScreen(), rows: ['recordings']);
-      expect(find.text('Recent recordings'), findsOneWidget);
+      expect(find.text('Recordings & downloads'), findsOneWidget);
       // Game card: both teams, the "vs", never a score.
       expect(card('Montreal Canadiens vs Toronto Maple Leafs'), findsOneWidget);
       expect(find.text('MON'), findsWidgets);
@@ -255,10 +283,75 @@ void main() {
       await close(tester);
     });
 
+    // Owner, 2026-12-29: "only shows recordings and not downloads".
+    testWidgets('finished downloads too: the show, and Delete download',
+        (tester) async {
+      RecordingService.instance.debugSetItems([
+        show1,
+        _entry('ep',
+            start: t0.add(const Duration(days: 2)),
+            kind: 'download',
+            league: 'Harbour Lights',
+            total: 1000),
+        _entry('coming',
+            start: t0.add(const Duration(days: 3)),
+            kind: 'download',
+            state: RecState.recording,
+            total: 5000),
+      ]);
+      await show(tester, const HomeScreen(), rows: ['recordings']);
+      expect(card('Programme ep'), findsWidgets);
+      expect(card('Harbour Lights'), findsWidgets);
+      expect(card('Programme coming'), findsNothing);
+      expect(tester.getTopLeft(card('Programme ep').first).dx,
+          lessThan(tester.getTopLeft(card('Hockey Night').first).dx));
+      expect(tester.takeException(), isNull);
+      await tester.longPress(card('Programme ep').first);
+      await tester.pumpAndSettle();
+      final inDialog = find.byType(Dialog);
+      expect(find.descendant(of: inDialog, matching: find.text('Play')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: inDialog, matching: find.text('Delete download')),
+          findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await close(tester);
+    });
+
+    // Home's row sizes and Full picture came the same day.
+    for (final layout in HomeLayout.values) {
+      for (final size in HomeRowSizes.steps.keys) {
+        testWidgets("a download's card fits (${layout.name}, $size)",
+            (tester) async {
+          const long = 'The Very Long Name of an Episode That Runs Over Lines';
+          RecordingService.instance.debugSetItems([
+            _entry('ep',
+                start: t0,
+                kind: 'download',
+                title: long,
+                league: 'A Show With Quite a Long Name of Its Own',
+                total: 1000),
+            show1,
+          ]);
+          await show(tester, const HomeScreen(),
+              rows: ['recordings'],
+              size: const Size(960, 540),
+              look: (p) => p
+                ..setHomeLayout(layout)
+                ..setHomeRowSizes(HomeRowSizes(all: size)));
+          expect(card(long), findsWidgets);
+          expect(tester.takeException(), isNull);
+          await close(tester);
+        });
+      }
+    }
+
     testWidgets('no recordings: no row', (tester) async {
       RecordingService.instance.debugSetItems([later]);
       await show(tester, const HomeScreen(), rows: ['recordings']);
-      expect(find.text('Recent recordings'), findsNothing);
+      expect(find.text('Recordings & downloads'), findsNothing);
       await close(tester);
     });
 
@@ -266,7 +359,7 @@ void main() {
         (tester) async {
       RecordingService.instance.debugSetItems([]);
       await show(tester, const HomeScreen(), rows: ['recordings']);
-      expect(find.text('Recent recordings'), findsNothing);
+      expect(find.text('Recordings & downloads'), findsNothing);
       RecordingService.instance.debugSetItems([show1]);
       await tester.pumpAndSettle();
       expect(card('Hockey Night'), findsWidgets);
@@ -327,14 +420,17 @@ void main() {
         RecordingService.instance.networkFolderSet.value = false;
       });
 
-      test('what the row lists: recordings only, newest first', () {
+      test('what the row lists: what VesperTV saved, newest first', () {
         final list = RecordingService.recentNetworkForHome([
           file('a.ts', 'channel', t0),
           file('b.mkv', 'game', t0.add(const Duration(days: 1))),
           file('c.mkv', 'download', t0.add(const Duration(days: 2))),
           file('d.mkv', '', t0, details: false),
         ]);
-        expect(list.map((f) => f.name), ['b.mkv', 'a.ts']);
+        expect(list.map((f) => f.name), ['c.mkv', 'b.mkv', 'a.ts']);
+        final movie = RecordingService.networkCardEntry(list.first);
+        expect(movie.isDownload, isTrue);
+        expect(movie.title, 'Show c.mkv');
         final card = RecordingService.networkCardEntry(list.last);
         expect(card.isChannel, isTrue);
         expect(card.program, 'Show a.ts');
@@ -364,7 +460,7 @@ void main() {
             () async => (files: const <NetworkFile>[], error: 'timeout');
         final kept = await service.networkRecentForHome(
             now: t0.add(const Duration(minutes: 6)));
-        expect(kept, hasLength(2));
+        expect(kept, hasLength(3));
       });
 
       test('a failed read with nothing kept is asked again next time',
@@ -408,19 +504,19 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
         }
         expect(asked, 1);
-        expect(find.text('Recent recordings'), findsNothing);
+        expect(find.text('Recordings & downloads'), findsNothing);
         // Done loading: the empty page's words, not the spinner.
         expect(find.textContaining('Nothing here yet'), findsOneWidget);
         await close(tester);
       });
 
-      testWidgets("the row: the folder's recordings, Play (no delete)",
+      testWidgets("the row: the folder's files, Play (no delete)",
           (tester) async {
         await show(tester, const HomeScreen(), rows: ['recordings']);
-        expect(find.text('Recent recordings'), findsOneWidget);
+        expect(find.text('Recordings & downloads'), findsOneWidget);
         expect(card('Show b.mkv'), findsWidgets);
         expect(card('Show a.ts'), findsWidgets);
-        expect(card('Show c.mkv'), findsNothing, reason: 'a download');
+        expect(card('Show c.mkv'), findsWidgets, reason: 'a download');
         expect(card('hand'), findsNothing);
         expect(tester.getTopLeft(card('Show b.mkv').first).dx,
             lessThan(tester.getTopLeft(card('Show a.ts').first).dx),
@@ -441,15 +537,15 @@ void main() {
       });
     });
 
-    testWidgets('the row editors offer it only where VesperTV records',
+    testWidgets('the row editors offer it only where VesperTV saves',
         (tester) async {
       await show(tester, const HomeRowsPage());
-      expect(find.text('Recent recordings'), findsOneWidget);
+      expect(find.text('Recordings & downloads'), findsOneWidget);
       await close(tester);
 
       HomeRows.debugRecordingsHere = false;
       await show(tester, const HomeRowsPage(), rows: ['recordings']);
-      expect(find.text('Recent recordings'), findsNothing);
+      expect(find.text('Recordings & downloads'), findsNothing);
       // The saved choice is kept for a device that records.
       expect(HomeRows.load(storage).hidden,
           isNot(contains(HomeRowKind.recordings)));

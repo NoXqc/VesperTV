@@ -85,6 +85,68 @@ void main() {
     expect(find.text('Before you start'), findsNothing);
   });
 
+  // Owner, 2026-12-31: "2 screens instead of 4 when an iPhone is held
+  // upright? Android phones already do that": "Yes both".
+  group('held upright', () {
+    Future<void> hold(WidgetTester tester, Size size) async {
+      // The screen's own size (MediaQuery), not only the surface.
+      await tester.binding.setSurfaceSize(null);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    final places = find.byIcon(Icons.add_circle_outline);
+    final layouts = find.byIcon(Icons.grid_view);
+
+    testWidgets(
+        'an iPhone: two screens, one over the other, in any layout; '
+        'turned: the layout is back', (tester) async {
+      for (final MapEntry(key: prefs, value: turned) in {
+        const {AppConstants.keyMultiviewQuad: true}: 4,
+        const {AppConstants.keyMultiviewMain: true}: 4,
+        const {AppConstants.keyMultiviewPip: true}: 1,
+      }.entries) {
+        final storage = await pump(tester, prefs: prefs);
+        await hold(tester, const Size(393, 852));
+        expect(places, findsNWidgets(2), reason: '$prefs');
+        expect(tester.getCenter(places.at(0)).dx,
+            tester.getCenter(places.at(1)).dx);
+        // Nothing to choose there: the layout is kept for later.
+        expect(layouts, findsNothing);
+        expect(find.widgetWithText(TextButton, 'Swap mode'), findsNothing);
+        expect(find.widgetWithText(TextButton, 'Add screen'), findsNothing);
+        await hold(tester, const Size(852, 393));
+        expect(places, findsNWidgets(turned), reason: '$prefs turned');
+        expect(layouts, findsOneWidget);
+        expect(storage.getMultiviewMain(),
+            prefs.containsKey(AppConstants.keyMultiviewMain));
+        await tester.pumpWidget(const SizedBox());
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('an open iPhone Duo turned: two; an iPad: all four',
+        (tester) async {
+      await pump(tester, prefs: const {AppConstants.keyMultiviewQuad: true});
+      await hold(tester, const Size(669, 951));
+      expect(places, findsNWidgets(2));
+      await hold(tester, const Size(951, 669));
+      expect(places, findsNWidgets(4));
+      await hold(tester, const Size(744, 1133));
+      expect(places, findsNWidgets(4));
+      expect(layouts, findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('a tall window on a computer keeps its screens',
+        (tester) async {
+      await pump(tester, prefs: const {AppConstants.keyMultiviewQuad: true});
+      await hold(tester, const Size(600, 900));
+      expect(places, findsNWidgets(4));
+    }, variant: TargetPlatformVariant.desktop());
+  });
+
   group('opening with channels (Sports Trak picks, the player bar)', () {
     const dual = DesktopMultiviewLayout.dual,
         quad = DesktopMultiviewLayout.quad,

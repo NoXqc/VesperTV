@@ -37,4 +37,14 @@ class JavaCrashNoteTest {
         assertEquals(listOf("  (no trace kept)"), JavaCrashNote.linesFrom(null, 5L))
         assertEquals(listOf("  (no trace kept)"), JavaCrashNote.linesFrom("garbage", 5L))
     }
+
+    @Test fun olderAndroidShowsTheLastNoteWithItsTime() {
+        val note = JavaCrashNote.format(1_000_000L, "main", crash())
+        val lines = JavaCrashNote.lastFrom(note) { "at $it" }
+        assertEquals("at 1000000 crash (java), the last one", lines.first())
+        assertEquals("  thread main", lines[1])
+        assertTrue(lines.any { it.contains("IllegalStateException") })
+        assertEquals(emptyList<String>(), JavaCrashNote.lastFrom(null) { "" })
+        assertEquals(emptyList<String>(), JavaCrashNote.lastFrom("garbage") { "" })
+    }
 }

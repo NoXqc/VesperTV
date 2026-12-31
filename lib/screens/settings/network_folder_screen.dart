@@ -232,7 +232,7 @@ class _NetworkFolderScreenState extends State<NetworkFolderScreen> {
           children: [
             if (_browseOnly) ...[
               Text(tr(
-                  'Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.')),
+                  'Watch what another VesperTV device records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.')),
               const SizedBox(height: 6),
               Text(
                 tr('The user name and password stay on this device. The videos show in Recordings > On the network folder.'),

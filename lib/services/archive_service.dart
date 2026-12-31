@@ -159,7 +159,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
       HubDigitalReleases? digital,
       HubDirectCatalogs? directCatalogs})
       : _api = api ?? ArchiveApiService(diagnostics: debugPrint),
-        _digital = digital ?? HubDigitalReleases(),
+        _digital = digital ?? HubDigitalReleases.shared,
         _directCatalogs = directCatalogs ?? HubDirectCatalogs(),
         _cache = cache ?? ArchiveCache(),
         _servers = servers ?? MediaServerApi(),
@@ -808,7 +808,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
 
   bool get showCinemetaCatalog => _storage.getArchiveCinemetaCatalog();
 
-  /// Settings > Appearance > Movies & TV Shows > What's New ([_digitalOn]).
+  /// Settings > Appearance > Movies & TV Shows > What's New > Row in the Media Hub ([_digitalOn]).
   bool get whatsNewOn => _storage.getHubWhatsNewRow();
 
   Future<void> setWhatsNewOn(bool on) async {
@@ -886,11 +886,49 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
     return channel;
   }
 
+  /// [liveStreams] can be asked for [channelId].
+  bool knowsLive(String channelId) => _liveById.containsKey(channelId);
+
+  /// What brings the live channel [channelId] back in another session
+  /// ([liveChannelFrom]): a Multiview preset keeps it. Null when it isn't an
+  /// add-on's channel (or one whose entry isn't known).
+  Map<String, Object?>? liveChannelRef(String channelId) {
+    final entry = _liveById[channelId];
+    if (entry == null) return null;
+    final (source, m) = entry;
+    return {
+      'source': source.key,
+      'meta': ArchiveMeta(
+        id: m.id,
+        type: m.type,
+        name: m.name,
+        wireType: m.wireType,
+        posterUrl: m.posterUrl,
+        logoUrl: m.logoUrl,
+      ).toJson(),
+    };
+  }
+
+  /// The channel [ref] ([liveChannelRef]) stands for, from an add-on this
+  /// viewer still has on; null otherwise.
+  Channel? liveChannelFrom(Object? ref) {
+    if (ref is! Map) return null;
+    final source =
+        liveTvSources.where((s) => s.key == ref['source']).firstOrNull;
+    final json = ref['meta'];
+    if (source == null || json is! Map) return null;
+    final meta = ArchiveMeta.fromJson(Map<String, dynamic>.from(json));
+    return meta == null ? null : liveChannelFor(source, meta);
+  }
+
   /// The add-on's stream options for a live channel made by
-  /// [liveChannelFor] (empty when unknown).
-  Future<List<ArchiveStreamOption>> liveStreams(String channelId) async {
+  /// [liveChannelFor] (empty when unknown). Kept for 2 minutes
+  /// ([searchStreams]); [fresh] asks the add-on now (a link that ran out).
+  Future<List<ArchiveStreamOption>> liveStreams(String channelId,
+      {bool fresh = false}) async {
     final entry = _liveById[channelId];
     if (entry == null) return const [];
+    if (fresh) return liveStreamsOf(entry.$1, entry.$2);
     return [
       for (final o in await streams(entry.$1, entry.$2))
         if (o.stream.url.isNotEmpty && o.stream.ytId == null) o
@@ -2953,6 +2991,106 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
               '${e.runtimeType}');
         }
       }
+    }
+  }
+
+  // ---- the trackers' watch lists (Media Hub > Watch List) -----------------
+
+  /// What a Trakt / Simkl account keeps to watch: the Trakt watchlist,
+  /// Simkl's plan to watch.
+  static bool isTrackerWatchList(ArchiveSource s, ArchiveCatalog c) =>
+      s.tracker != null &&
+      (c.id.endsWith('.watchlist') || c.id.endsWith('.plantowatch'));
+
+  /// Per account: movies, then TV shows. A row hidden in the Movies / TV
+  /// Shows tab too: the Watch List page is where it belongs.
+  List<(ArchiveSource, ArchiveCatalog)> get _trackerWatchLists => [
+        for (final s in enabledSources)
+          for (final c in s.catalogs)
+            if (isTrackerWatchList(s, c)) (s, c),
+      ];
+
+  /// The watch lists of this profile's Trakt / Simkl accounts as loaded,
+  /// under the names the viewer gave those rows (cillfog, Discord,
+  /// 2026-12-30: every watch list in one place, each its own row).
+  List<ArchiveRow> trackerWatchListRows() {
+    _ensureViewerState();
+    final titles = rowPreferences['titles'] as Map? ?? const {};
+    return [
+      for (final (s, c) in _trackerWatchLists)
+        if (_items[_rowKey(s, c)] case final items? when items.isNotEmpty)
+          ArchiveRow(
+              source: s,
+              catalog: c,
+              items: items,
+              customTitle: titles[_rowKey(s, c)] is String
+                  ? titles[_rowKey(s, c)] as String
+                  : null),
+    ];
+  }
+
+  bool _watchListsLoading = false;
+
+  /// [refreshTrackerWatchLists] is reading.
+  bool get trackerWatchListsLoading => _watchListsLoading;
+
+  /// The Watch List page opened: what's saved at once, then each list again
+  /// when it is older than 5 minutes (the tab's 12 hours: a title just added
+  /// on Trakt would be missing here). A list that can't be read keeps what
+  /// it had.
+  Future<void> refreshTrackerWatchLists() async {
+    if (_watchListsLoading) return;
+    final lists = _trackerWatchLists;
+    if (lists.isEmpty) return;
+    _watchListsLoading = true;
+    final viewer = _storage.viewerGeneration;
+    bool gone() => _disposed || viewer != _storage.viewerGeneration;
+    _notify();
+    try {
+      for (final (s, c) in lists) {
+        final key = _rowKey(s, c);
+        if (_items.containsKey(key)) continue;
+        try {
+          final saved = await _cache.read(s.key, c);
+          if (gone()) return;
+          _items[key] ??= saved;
+        } catch (e) {
+          debugPrint('ArchiveService: cache read failed: ${e.runtimeType}');
+        }
+      }
+      _notify();
+      // One after the other: two at once could renew the same sign-in twice.
+      for (final (s, c) in lists) {
+        final key = _rowKey(s, c);
+        try {
+          final at = await _cache.fetchedAt(s.key, c);
+          if (gone()) return;
+          if (at != null &&
+              DateTime.now().difference(at) < _trackerContinueStaleAfter) {
+            continue;
+          }
+          final items = <ArchiveMeta>[];
+          final seen = <String>{};
+          for (var page = 0; page < _pagesPerCatalog; page++) {
+            final batch = await _page(s, c, skip: items.length);
+            if (gone()) return;
+            final fresh = batch.where((m) => seen.add(m.id)).toList();
+            if (fresh.isEmpty) break;
+            items.addAll(fresh);
+            if (batch.length < 50) break;
+          }
+          _items[key] = items;
+          _exhausted.remove(key);
+          await _cache.write(s.key, c, items);
+          _notify();
+        } catch (e) {
+          debugPrint('ArchiveRow: ${s.key} watch list refresh failed: '
+              '${e.runtimeType}');
+        }
+      }
+    } finally {
+      _watchListsLoading = false;
+      _notify();
     }
   }
 

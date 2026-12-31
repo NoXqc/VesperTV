@@ -35,12 +35,14 @@ import 'trimmed_logo.dart';
 import 'wide_card_art.dart';
 
 /// The Media Hub look on this screen: a phone or a small window has Classic.
-HubLook hubLookOn(BuildContext context) {
-  final size = MediaQuery.sizeOf(context);
-  return size.width >= 700 && size.height >= 520
-      ? context.read<AppPreferences?>()?.hubLook ?? HubLook.classic
-      : HubLook.classic;
-}
+HubLook hubLookOn(BuildContext context) => hubLooksFit(context)
+    ? context.read<AppPreferences?>()?.hubLook ?? HubLook.classic
+    : HubLook.classic;
+
+/// Slices and Full picture have the room they need.
+bool hubLooksFit(BuildContext context) =>
+    hubLooksFitIn(MediaQuery.sizeOf(context));
+bool hubLooksFitIn(Size size) => size.width >= 700 && size.height >= 520;
 
 /// The sizes of a row on one screen, and where it scrolls to. Two shapes: the
 /// row the remote is on is tall slices; every other row is small 16:9 cards
@@ -766,9 +768,14 @@ class _Closed extends StatelessWidget {
   /// A long word that would break in the middle of a slice gets smaller
   /// letters, down to the smallest that reads from a couch.
   static double nameSize(String name, double width) {
-    final longest =
-        name.split(RegExp(r'\s+')).fold(0, (n, w) => math.max(n, w.length));
-    return (width / math.max(1, longest) / 0.56).clamp(12.0, 14.0);
+    // Capitals are a fifth wider (TIMBERLAKE).
+    final longest = name.split(RegExp(r'\s+')).fold(
+        1.0,
+        (n, w) => math.max(
+            n,
+            w.length +
+                0.2 * RegExp(r'\p{Lu}', unicode: true).allMatches(w).length));
+    return (width / longest / 0.56).clamp(11.0, 14.0);
   }
 
   @override
@@ -1228,6 +1235,59 @@ class HubNoPicture extends StatelessWidget {
         child: Center(
             child: Icon(Icons.movie_creation_outlined,
                 color: Colors.white24, size: 34)),
+      );
+}
+
+/// The top bar's frame: its two ends on one line whatever the language, all
+/// of it a little smaller when it would run past the edge (Greek).
+class HubBarFrame extends StatelessWidget {
+  const HubBarFrame({super.key, required this.left, required this.right});
+  final List<Widget> left, right;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            HubSliceMetrics.side - 12, 22, HubSliceMetrics.side - 12, 10),
+        child: SizedBox(
+          height: 34,
+          width: double.infinity,
+          child: LayoutBuilder(
+            builder: (_, box) => FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: box.maxWidth),
+                child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(mainAxisSize: MainAxisSize.min, children: left),
+                      Row(mainAxisSize: MainAxisSize.min, children: right),
+                    ]),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// The bar's back arrow (computers, tablets, iPhone), as high as its words: a
+/// usual [IconButton] is 48 high, and [HubBarFrame] made the whole bar smaller
+/// to fit it, so it stopped well short of the right edge.
+class HubBarBack extends StatelessWidget {
+  const HubBarBack({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+        child: IconButton(
+          tooltip: tr('Back'),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 44, height: 34),
+          style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          icon: const Icon(Icons.arrow_back),
+          onPressed: onTap,
+        ),
       );
 }
 

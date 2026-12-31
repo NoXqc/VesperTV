@@ -105,6 +105,26 @@ List<ChannelMatch> distinctCopiesFirst(List<ChannelMatch> sorted, int limit) {
   ];
 }
 
+/// What the player may tie a channel to, from a long match list ([all],
+/// [distinctCopiesFirst] order): the [cards] channels Sports Trak's cards
+/// show, with their copies, then only those the guide or their name says
+/// carry the game. A channel picked from More sources (which lists all) used
+/// to belong to no game when 8 others came first (issue #80).
+List<ChannelMatch> cardsAndConfirmed(List<ChannelMatch> all,
+    {int cards = SportsChannelMatcher.cardLimit}) {
+  if (all.length <= cards) return all;
+  final first = {
+    for (final m in all.take(cards)) channelCopyKey(m.channel.sourceName)
+  }..remove('');
+  return [
+    for (final (i, m) in all.indexed)
+      if (i < cards ||
+          m.gameEvidence ||
+          first.contains(channelCopyKey(m.channel.sourceName)))
+        m,
+  ];
+}
+
 /// The game [channel] is showing right now, among [games] (live, or about
 /// to start) and their [matches] (keyed by [SportsChannelPicks.eventKey],
 /// added sources merged): the full-screen player's left drawer lists that
@@ -318,7 +338,10 @@ class SportsChannelPicks {
         match.reason != MatchReason.pick &&
         preferences.selected.contains('US') &&
         preferences.isIn(match.channel, 'US');
-    final officials = {for (final match in ordered) if (official(match)) match};
+    final officials = {
+      for (final match in ordered)
+        if (official(match)) match
+    };
     int tier(ChannelMatch match) => match.reason == MatchReason.pick
         ? (match.score >= 1000 ? 0 : 1)
         : match.gameEvidence || officials.contains(match)
@@ -1041,8 +1064,8 @@ class SportsChannelMatcher {
     if (league != null && _isBrazilian(league)) {
       for (final s in [t.shortName, t.name]) {
         final n = sportsNormalize(s);
-        // CRB, CSA: three letters, but nobody else's.
-        if (n == ' crb ' || n == ' csa ') out.add(n);
+        // CRB, CSA, URT: three letters, but nobody else's.
+        if (n == ' crb ' || n == ' csa ' || n == ' urt ') out.add(n);
         // "Sport", "ABC", "ASA", "SSA": a common word, a network or a piece
         // of one ("AU: ABC SPORT"), so only where the title sets two sides.
         if (!_brazilCommonNames.contains(n)) continue;
@@ -1158,6 +1181,10 @@ class SportsChannelMatcher {
       ' atletico paranaense ',
       ' athletico ',
     ],
+    // Two clubs in Minas Gerais, told apart by their town's letters on ESPN;
+    // guides write "Democrata" (the other team is required too).
+    ' democrata sl ': [' democrata '],
+    ' democrata gv ': [' democrata '],
     // Saudi Arabia: common English transliterations IPTV event channels and
     // guides use alongside ESPN's spellings.
     ' al qadsiah ': [' al qadisiyah ', ' al qadisiya '],
@@ -1169,8 +1196,7 @@ class SportsChannelMatcher {
     ' neom sc ': [' neom '],
   };
 
-  static bool _isBrazilian(SportsLeague league) =>
-      league.id.startsWith('bra.');
+  static bool _isBrazilian(SportsLeague league) => league.id.startsWith('bra.');
 
   static const _brazilCommonNames = {' sport ', ' abc ', ' asa ', ' ssa '};
 
@@ -1383,6 +1409,15 @@ class SportsChannelMatcher {
   /// still on at kickoff may start (the build-up listed with the game).
   static const _coverBefore = Duration(hours: 3);
 
+  /// A Test match ([SportsGame.lastDay]) after its first day's play.
+  static bool _laterTestDay(SportsGame g) {
+    final last = g.lastDay;
+    if (last == null) return false;
+    final now = DateTime.now().toUtc();
+    return now.isAfter(g.start.add(const Duration(hours: 12))) &&
+        now.isBefore(last.add(const Duration(days: 1)));
+  }
+
   static (DateTime, DateTime) _guideWindow(SportsGame g) {
     if (g.end != null) {
       final now = DateTime.now().toUtc();
@@ -1391,6 +1426,12 @@ class SportsChannelMatcher {
           ? now.subtract(const Duration(hours: 2))
           : g.start;
       return (from, from.add(const Duration(hours: 24)));
+    }
+    // A Test from its second day on: today's play and the next one's (its
+    // start is still day one's). The block on now may have begun hours ago.
+    if (_laterTestDay(g)) {
+      final from = DateTime.now().toUtc().subtract(const Duration(hours: 10));
+      return (from, from.add(const Duration(hours: 34)));
     }
     // Tennis times are "not before": a match often starts hours late.
     // Darts: TheSportsDB times the tournament day/session, not each match,
@@ -1495,6 +1536,15 @@ class SportsChannelMatcher {
       }
     }
     return false;
+  }
+
+  /// [_dateFits] for [g]: a Test's channels are named after any of its days.
+  static bool _dateFitsGame(({int? month, int day}) d, SportsGame g) {
+    final last = g.lastDay;
+    for (var day = g.start;; day = day.add(const Duration(days: 1))) {
+      if (_dateFits(d, day)) return true;
+      if (last == null || !day.isBefore(last)) return false;
+    }
   }
 
   /// Providers carry the same game in many languages; the app's audience
@@ -1670,6 +1720,12 @@ class SportsChannelMatcher {
     return future;
   }
 
+  /// How many channels a game's card lists (their quality copies come after).
+  static const cardLimit = 8;
+
+  /// How many a lookup of ONE channel's game reads ([cardsAndConfirmed]).
+  static const channelLimit = 80;
+
   /// Suggestions for every game in [games], keyed by
   /// [SportsChannelPicks.eventKey], best first, at most [limit] each.
   ///
@@ -1678,7 +1734,7 @@ class SportsChannelMatcher {
   /// just after a start; a caller then asks again with it.
   Future<Map<String, List<ChannelMatch>>> matchDay(
       List<SportsGame> games, SportsChannelPicks picks,
-      {int limit = 8, bool guide = true}) async {
+      {int limit = cardLimit, bool guide = true}) async {
     // prepare() can replace the shared index during a guide query or hidden
     // name normalization. One match uses an immutable snapshot throughout.
     final snapshot = SportsChannelMatcher(_epg)
@@ -1753,11 +1809,33 @@ class SportsChannelMatcher {
     // passed, the anchor moved to a later game and the live game left the
     // guide scan, so only the viewer's pick stayed in its menu (Man City v
     // Fulham at 45', owner 2026-11-21).
-    bool current(SportsGame g) =>
-        _guideWindow(g).$2.isAfter(now) || g.state == GameState.live;
+    // One still "live" more than a day after its start is a feed that
+    // forgot it: it would take every other game's guide days back.
+    bool current(SportsGame g) {
+      final (from, to) = _guideWindow(g);
+      return to.isAfter(now) ||
+          (g.state == GameState.live &&
+              from.isAfter(now.subtract(const Duration(hours: 24))));
+    }
+
     final anchor = ordered.where(current).firstOrNull ?? ordered.last;
     final lower = _guideWindow(anchor).$1;
-    final upper = lower.add(const Duration(hours: 36));
+    var upper = lower.add(const Duration(hours: 36));
+    // A tournament or a Test sorts first by its first day, on every day it
+    // is on: tomorrow's evening games must stay in the scan.
+    bool severalDays(SportsGame g) => g.end != null || g.lastDay != null;
+    if (severalDays(anchor)) {
+      final next =
+          ordered.where((g) => !severalDays(g) && current(g)).firstOrNull;
+      if (next != null) {
+        final from = _guideWindow(next).$1;
+        final to = from.add(const Duration(hours: 24));
+        if (from.difference(lower) < const Duration(hours: 60) &&
+            to.isAfter(upper)) {
+          upper = to;
+        }
+      }
+    }
     final scanGames = games.where((g) {
       final (from, to) = _guideWindow(g);
       return from.isBefore(upper) && to.isAfter(lower);
@@ -1797,10 +1875,9 @@ class SportsChannelMatcher {
       if (to.isAfter(latest)) latest = to;
     }
     if (latest.isAfter(upper)) latest = upper;
-    final List<EpgProgram> programmes =
-        !guide || _byEpgId.isEmpty
-            ? const []
-            : await breather.wait(_guideHits(earliest, latest, terms));
+    final List<EpgProgram> programmes = !guide || _byEpgId.isEmpty
+        ? const []
+        : await breather.wait(_guideHits(earliest, latest, terms));
     breather.step = 'guide hits';
     // Send log: once per day, league set and guide update ([_logRun]).
     final logKey = guide ? _logRun(anchor, games) : null;
@@ -1847,6 +1924,7 @@ class SportsChannelMatcher {
       // A guide programme naming the game on a channel the viewer hid.
       String? hiddenInGuide;
       final found = <String, ChannelMatch>{};
+
       /// The schedule's network on a channel already found ([hits] of the
       /// network pass), see [ChannelMatch.broadcaster].
       void listed(int index, String network, bool alone) {
@@ -1895,7 +1973,7 @@ class SportsChannelMatcher {
           continue;
         }
         final d = _dateInName(_names[i]);
-        if (d != null && !_dateFits(d, g.start)) continue;
+        if (d != null && !_dateFitsGame(d, g)) continue;
         // The same two schools often play twice in two days, men and women,
         // and ESPN+ names both alike ("Rider vs. Manhattan"): 272 games on
         // Jan 16, 2027 listed 124 channels of the other game. The start time
@@ -1921,13 +1999,9 @@ class SportsChannelMatcher {
         for (final i in _channelsNaming(const [' pwhl ', ' lphf '])) {
           if (!PwhlTeam.namesGame(g, groups, _names[i])) continue;
           final d = _dateInName(_names[i]);
-          if (d != null && !_dateFits(d, g.start)) continue;
-          add(
-              i,
-              MatchReason.name,
-              (d != null ? 120 : 100) + _regionBias(i, g.league),
-              null,
-              true);
+          if (d != null && !_dateFitsGame(d, g)) continue;
+          add(i, MatchReason.name,
+              (d != null ? 120 : 100) + _regionBias(i, g.league), null, true);
         }
       }
 
@@ -1945,7 +2019,7 @@ class SportsChannelMatcher {
           for (final i in _channelsNaming(distinctive)) {
             if (!_fightChannelCue.hasMatch(_names[i])) continue;
             final d = _dateInName(_names[i]);
-            if (d != null && !_dateFits(d, g.start)) continue;
+            if (d != null && !_dateFitsGame(d, g)) continue;
             add(i, MatchReason.name, 75 + _regionBias(i, g.league), null, true);
           }
         }
@@ -1967,7 +2041,7 @@ class SportsChannelMatcher {
               // A dated event feed is not a permanent team channel. Apply
               // the same stale-date guard as the both-team event path above.
               final date = _dateInName(_names[i]);
-              if (date != null && !_dateFits(date, g.start)) continue;
+              if (date != null && !_dateFitsGame(date, g)) continue;
               final bias = _regionBias(i, g.league);
               if (bias < 0) continue;
               add(i, MatchReason.teamChannel, 65 + bias, t.shortName);
@@ -2016,13 +2090,12 @@ class SportsChannelMatcher {
 
           if (!near(written) && !near(local)) continue;
           final date = _dateInName(_names[e.index]);
-          if (date != null && !_dateFits(date, g.start)) continue;
+          if (date != null && !_dateFitsGame(date, g)) continue;
           // The PWHL shares its codes with the NHL (DET @ OTT), and its
           // sport: only a name or group that says so is its, and never
           // another league's.
           if ((PwhlTeam.named(_names[e.index]) ||
-                  PwhlTeam.named(
-                      sportsNormalize(_channels[e.index].group))) !=
+                  PwhlTeam.named(sportsNormalize(_channels[e.index].group))) !=
               PwhlTeam.isPwhl(g.league)) {
             continue;
           }
@@ -2050,6 +2123,7 @@ class SportsChannelMatcher {
       // its end, read in the order the guide gave them (ties keep the
       // first, as before).
       final cover = g.start.subtract(_coverBefore);
+      final laterDay = _laterTestDay(g);
       final window = <int>[
         for (var k =
                 _firstAtOrAfter(starts, from.isBefore(cover) ? from : cover);
@@ -2066,12 +2140,15 @@ class SportsChannelMatcher {
         // City v Fulham" 06:00-10:00 for a 07:30 kickoff, owner 2026-11-21):
         // it counts when it names the teams, checked below.
         final covers = g.end == null &&
+            !laterDay &&
             start.isBefore(from) &&
             !start.isBefore(g.start.subtract(_coverBefore)) &&
             p.stop.toUtc().isAfter(g.start.add(const Duration(minutes: 15)));
         if ((start.isBefore(from) && !covers) || !start.isBefore(to)) {
           continue;
         }
+        // This morning's play is over: only what is on now or later.
+        if (laterDay && !p.stop.toUtc().isAfter(now)) continue;
         final title = titles[window[n]] ??= sportsNormalize(p.title);
         if (g.league.id == 'racing.motogp' &&
             _isNotMotoGpSession(title, p.title)) {
@@ -2129,8 +2206,8 @@ class SportsChannelMatcher {
           byDescription = PwhlTeam.describes(g, groups, text);
         }
         if (byDescription) described.add(g);
-        final diff = g.end != null || covers
-            ? 0 // golf: all day; a block on at kickoff: right on time
+        final diff = g.end != null || laterDay || covers
+            ? 0 // golf, a Test: all day; a block on at kickoff: right on time
             : start.difference(g.start).inMinutes;
         if ((byName || byCode || byDescription) &&
             !_byEpgId.containsKey(p.channelId)) {
@@ -2411,8 +2488,7 @@ class SportsChannelMatcher {
           !identical(other, g) &&
           other.id != g.id &&
           other.start.difference(g.start).abs() < const Duration(hours: 2) &&
-          other.broadcasts
-              .any((name) => name.toUpperCase().trim() == network));
+          other.broadcasts.any((name) => name.toUpperCase().trim() == network));
 
   /// Games at the same time must not all point to one station: a channel
   /// the guide confirms is showing game A is dropped from an overlapping
@@ -2529,8 +2605,7 @@ List<ChannelMatch> preferSportsSources(List<ChannelMatch> matches) {
       if (a.reason == MatchReason.pick || b.reason == MatchReason.pick) {
         return b.score.compareTo(a.score);
       }
-      final quality =
-          qualityOf(b.channel).compareTo(qualityOf(a.channel));
+      final quality = qualityOf(b.channel).compareTo(qualityOf(a.channel));
       return quality != 0 ? quality : b.score.compareTo(a.score);
     });
   }
@@ -2551,8 +2626,7 @@ List<ChannelMatch> preferSportsSources(List<ChannelMatch> matches) {
       final pick = b.score.compareTo(a.score);
       if (pick != 0) return pick;
     } else if (priority(a) == 2) {
-      final quality =
-          qualityOf(b.channel).compareTo(qualityOf(a.channel));
+      final quality = qualityOf(b.channel).compareTo(qualityOf(a.channel));
       if (quality != 0) return quality;
       final evidence = b.score.compareTo(a.score);
       if (evidence != 0) return evidence;

@@ -154,8 +154,12 @@ PosterCard _focused(WidgetTester tester) =>
     tester.widget<PosterCard>(find.byWidgetPredicate(
         (w) => w is PosterCard && (w.focusNode?.hasFocus ?? false)));
 
+/// Along the row; from the top bar, down into it.
 Future<void> _right(WidgetTester tester) async {
-  await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+  final inRow =
+      FocusManager.instance.primaryFocus?.debugLabel == 'archive-card';
+  await tester.sendKeyEvent(
+      inRow ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowDown);
   await tester.pump();
   await tester.pump();
 }

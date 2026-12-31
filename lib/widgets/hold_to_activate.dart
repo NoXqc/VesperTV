@@ -96,8 +96,16 @@ class HoldToActivate extends StatefulWidget {
     required this.onTap,
     this.onHold,
     this.holdDuration = const Duration(milliseconds: 550),
+    this.keysOnly = false,
+    this.onDown,
     required this.child,
   });
+
+  /// The remote only, no touch: for one of these around many things (the
+  /// Timeline guide's programmes). [onDown]: OK went down, on what has the
+  /// focus then; the same thing may not have it any more when [onTap] comes.
+  final bool keysOnly;
+  final VoidCallback? onDown;
 
   final VoidCallback onTap;
   final VoidCallback? onHold;
@@ -162,6 +170,7 @@ class _HoldToActivateState extends State<HoldToActivate> {
     if (!isActivateKey) return KeyEventResult.ignored;
 
     if (event is KeyDownEvent) {
+      widget.onDown?.call();
       _holdFired = false;
       _downReceived = true;
       _repeatSeen = false;
@@ -222,7 +231,7 @@ class _HoldToActivateState extends State<HoldToActivate> {
         // MergeSemantics: TalkBack reads one item (the child's label) with
         // both actions; double-tap-and-hold opens the hold menu. Unmerged,
         // the long press was its own unlabeled node.
-        child: widget.onHold == null
+        child: widget.onHold == null || widget.keysOnly
             ? widget.child
             : MergeSemantics(
                 child: RawGestureDetector(

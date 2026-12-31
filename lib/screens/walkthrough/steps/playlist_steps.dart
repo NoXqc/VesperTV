@@ -78,7 +78,8 @@ class _PlaylistPageState extends State<_PlaylistPage> {
     await widget.host.openScreen<void>(
         widget.addRoute?.call() ??
             MaterialPageRoute<void>(builder: (_) => const AddPlaylistScreen()),
-        coach: _coach());
+        coach: _coach(),
+        nextButton: false);
     _open = false;
     if (!mounted) return;
     final added = _ids().where((id) => !before.contains(id)).toList();

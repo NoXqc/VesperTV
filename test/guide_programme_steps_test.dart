@@ -68,7 +68,15 @@ class _Playlist extends PlaylistManager {
 /// between two half-hour marks, a 10-minute news covering no :00 / :30
 /// mark, then a half-hour, a three-hour film and two short ones after it.
 class _Epg extends EpgService {
-  _Epg(super.storage);
+  _Epg(super.storage, {this.slivers = false, this.edge = false});
+
+  /// A few seconds of each programme once more after it, as a guide that
+  /// lists every show twice was cut (owner's film, 2026-12-29).
+  final bool slivers;
+
+  /// A show that ends seconds before the guide's right edge (five hours from
+  /// now), so the next one has no room in these hours.
+  final bool edge;
   final Map<String, List<EpgProgram>> _rows = {};
 
   @override
@@ -83,13 +91,37 @@ class _Epg extends EpgService {
             title: channelId == 'plain.ca' ? '$title 2' : title,
             start: base.add(Duration(minutes: from)),
             stop: base.add(Duration(minutes: to)));
-        return [
+        if (edge) {
+          final at = now.add(const Duration(hours: 5, seconds: -20));
+          EpgProgram q(String title, DateTime from, DateTime to) => EpgProgram(
+              channelId: channelId, title: title, start: from, stop: to);
+          return [
+            q('On now', now.subtract(const Duration(minutes: 90)),
+                now.add(const Duration(minutes: 40))),
+            q('To the edge', now.add(const Duration(minutes: 40)), at),
+            q('Past the edge', at, at.add(const Duration(minutes: 45))),
+            q('Later', at.add(const Duration(minutes: 45)),
+                at.add(const Duration(minutes: 90))),
+          ];
+        }
+        final shows = [
           p('On now', -90, 40),
           p('Short news', 40, 50),
           p('Half hour', 50, 80),
           p('Long film', 80, 260),
           p('After film', 260, 290),
           p('Late show', 290, 420),
+        ];
+        if (!slivers) return shows;
+        return [
+          for (final s in shows) ...[
+            s,
+            EpgProgram(
+                channelId: channelId,
+                title: '${s.title} again',
+                start: s.stop,
+                stop: s.stop.add(const Duration(seconds: 20))),
+          ]
         ];
       });
 }
@@ -151,6 +183,8 @@ void main() {
   Future<void> pumpHome(WidgetTester tester,
       {bool fullVideo = false,
       bool hideCatchupGroup = false,
+      bool slivers = false,
+      bool edge = false,
       String viewMode = 'timeline'}) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
@@ -172,7 +206,7 @@ void main() {
         opened.add(url);
         return _FakePlayer(url);
       };
-    final epg = _Epg(storage);
+    final epg = _Epg(storage, slivers: slivers, edge: edge);
     final viewers = ViewerProfileService(storage, playlist, playback);
     await tester.pumpWidget(MultiProvider(
         providers: [
@@ -263,6 +297,43 @@ void main() {
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(focusedTitle(), startsWith('Short news'));
     expect(tester.getTopLeft(find.text('Long film').first), before);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a few seconds of a show are never a stop for the remote',
+      (tester) async {
+    await pumpHome(tester, slivers: true);
+    await intoGuide(tester);
+    double width() => tester
+        .getSize(find.byElementPredicate(
+            (e) => e == FocusManager.instance.primaryFocus!.context))
+        .width;
+    for (final title in ['Short news', 'Half hour', 'Long film', 'After film']) {
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedTitle(), startsWith(title));
+      expect(focusedTitle(), isNot(contains('again')));
+      expect(width(), greaterThan(20));
+    }
+    for (final title in ['Long film', 'Half hour', 'Short news', 'On now']) {
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusedTitle(), startsWith(title));
+      expect(focusedTitle(), isNot(contains('again')));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a show starting seconds before the edge: one press gets there',
+      (tester) async {
+    await pumpHome(tester, edge: true);
+    await intoGuide(tester);
+    for (final title in ['To the edge', 'Past the edge', 'Later']) {
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      expect(focusedTitle(), startsWith(title));
+    }
+    for (final title in ['Past the edge', 'To the edge', 'On now']) {
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focusedTitle(), startsWith(title));
+    }
     expect(tester.takeException(), isNull);
   });
 

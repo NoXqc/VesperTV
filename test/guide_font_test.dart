@@ -24,7 +24,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
-/// Settings > Appearance > Look > Guide font (Discord, 2026-12-26: "change the
+/// Settings > Appearance > Live TV > Guide text (Discord, 2026-12-26: "change the
 /// guide font size ... like a slider how the poster art is ... still like to
 /// keep the normal view"; owner: "also add font style while at it").
 Channel _ch(int i, String name) => Channel(
@@ -118,7 +118,7 @@ void main() {
       {GuideFont font = GuideFont.standard,
       String mode = 'timeline',
       String uiSize = 'normal',
-      bool compactGuide = false,
+      bool larger = false,
       bool twoLineNames = false,
       String look = '',
       Size size = const Size(960, 540),
@@ -137,7 +137,7 @@ void main() {
     prefs.guideViewMode = mode;
     prefs.guideFullVideo = false;
     prefs.setUiSize(uiSize);
-    prefs.setGuideCompact(compactGuide);
+    if (larger) prefs.setGuideLarger(true);
     prefs.setGuideTwoLineNames(twoLineNames);
     if (look == 'dunes') prefs.setDunes('night_tan');
     if (look == 'filament') prefs.setFilament('black');
@@ -295,13 +295,14 @@ void main() {
   });
 
   group('the Timeline guide', () {
-    testWidgets('as it always was until changed', (tester) async {
+    testWidgets('the usual size until changed', (tester) async {
       final prefs = await pump(tester, const TvHomeScreen());
       await openGroup(tester);
       expect(prefs.guideFont, GuideFont.standard);
       expect(titles(tester), isNotEmpty);
       for (final t in titles(tester)) {
-        expect((t.style!.fontSize, t.style!.height, t.maxLines), (12, null, 2));
+        // Two lines in a 40 px row, a little closer together.
+        expect((t.style!.fontSize, t.style!.height, t.maxLines), (12, 1.25, 2));
         expect(t.style!.fontFamily, isNull);
       }
       expect({for (final n in names(tester)) n.style.fontSize}, {12.0});
@@ -324,7 +325,7 @@ void main() {
         expect(t.style!.fontSize, 18);
         expect(t.style!.fontFamily, 'RobotoCondensed');
         expect(t.style!.fontWeight, FontWeight.w700);
-        expect(t.maxLines, 2);
+        expect(t.maxLines, 1, reason: 'a 40 px row');
       }
       expect({for (final n in names(tester)) n.style.fontSize}, {18.0});
       expect(tester.getCenter(below).dy - tester.getCenter(name).dy, step,
@@ -337,22 +338,44 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Compact guide: one line once two no longer fit',
-        (tester) async {
+    testWidgets('one line once two no longer fit', (tester) async {
       await pump(tester, const TvHomeScreen(),
-          compactGuide: true,
-          twoLineNames: true,
-          font: const GuideFont(percent: 160));
+          twoLineNames: true, font: const GuideFont(percent: 160));
       await openGroup(tester);
       expect({for (final t in titles(tester)) t.maxLines}, {1});
-      // 48 px still hold a name's two lines.
-      expect({for (final n in names(tester)) n.twoLines}, {true});
+      // Nor do 40 px hold a name's two lines at the biggest size.
+      expect({for (final n in names(tester)) n.twoLines}, {false});
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Larger guide: a quarter bigger, on top of Guide text',
+        (tester) async {
+      final prefs = await pump(tester, const TvHomeScreen(), larger: true);
+      await openGroup(tester);
+      expect(titles(tester), isNotEmpty);
+      for (final t in titles(tester)) {
+        expect((t.style!.fontSize, t.maxLines), (15, 2));
+        expect(t.style!.fontFamily, isNull);
+      }
+      expect({for (final n in names(tester)) n.style.fontSize}, {15.0});
+      prefs.setGuideFont(const GuideFont(percent: 120));
+      await tester.pumpAndSettle();
+      expect({for (final t in titles(tester)) t.style!.fontSize}, {18.0});
+      expect(prefs.guideFont.percent, 120, reason: 'the slider as chosen');
+      prefs.setGuideLarger(false);
+      await tester.pumpAndSettle();
+      expect({for (final t in titles(tester)) t.style!.fontSize},
+          {closeTo(14.4, 0.001)});
       expect(tester.takeException(), isNull);
     });
 
     for (final (uiSize, look) in [
       ('compact', ''),
       ('large', ''),
+      ('normal', ''),
+      ('normal', 'larger'),
+      ('compact', 'larger'),
+      ('large', 'larger'),
       ('normal', 'dunes'),
       ('normal', 'filament'),
     ]) {
@@ -360,15 +383,20 @@ void main() {
         await pump(tester, const TvHomeScreen(),
             uiSize: uiSize,
             look: look,
+            larger: look == 'larger',
             twoLineNames: true,
             font: const GuideFont(percent: 160, font: 'serif', bold: true));
         await openGroup(tester);
         expect(titles(tester), isNotEmpty);
         // No title or name taller than its room.
-        final row = {'compact': 40.0, 'large': 84.0}[uiSize] ?? 64.0;
+        final row = look == 'larger' && uiSize != 'large'
+            ? 58.0
+            : {'compact': 34.0, 'normal': 40.0, 'large': 78.0}[uiSize]!;
+        // Dunes has 2 px around a block, Filament none, the others 1.
+        final gaps = switch (look) { 'dunes' => 4, 'filament' => 0, _ => 2 };
         for (final t in titles(tester)) {
           expect(tester.getSize(find.byWidget(t)).height,
-              lessThanOrEqualTo(row - 16 + 0.01));
+              lessThanOrEqualTo(row - gaps - 8 + 0.01));
         }
         for (final n in find.byType(GuideChannelName).evaluate()) {
           expect(n.size!.height, lessThanOrEqualTo(row));

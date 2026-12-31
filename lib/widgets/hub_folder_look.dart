@@ -4,7 +4,9 @@
 /// A collection tile's page in the Media Hub's own look (the page was still
 /// the old one, its second row cut in half: owner, 2026-12-21): Slices
 /// (hub_slices.dart) or Full picture (hub_full.dart), the tile's name where
-/// the Media Hub has its top bar.
+/// the Media Hub has its top bar. On Demand's Movies / TV Shows draw their
+/// rows with it too (`OnDemandScreen`): their own bar, and what the cards say
+/// from the playlists instead of the Media Hub's sources ([HubLookSource]).
 library;
 
 import 'dart:async';
@@ -16,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
+import '../models/archive_models.dart';
 import '../models/hub_collection.dart';
 import '../services/app_preferences.dart';
 import '../services/archive_service.dart';
@@ -29,21 +32,130 @@ import 'hub_slices.dart';
 import 'trimmed_logo.dart';
 import 'wide_card_art.dart';
 
+/// What a card says besides its title.
+class HubLookCard {
+  const HubLookCard({
+    this.progress,
+    this.closedLabel,
+    this.actionLabel,
+    this.tag,
+    this.tagStrong = false,
+    this.favorite = false,
+  });
+
+  /// 0..1, Continue watching.
+  final double? progress;
+
+  /// Slices, closed: under the name. Null = the year.
+  final String? closedLabel;
+
+  /// What OK does, when that isn't just opening the title ("Resume").
+  final String? actionLabel;
+  final String? tag;
+  final bool tagStrong, favorite;
+}
+
+/// Where a page's titles come from, when that isn't the Media Hub.
+abstract class HubLookSource {
+  HubLookCard cardOf(ArchiveRow row, int i);
+
+  /// The title with what only its own page has (a backdrop, its story);
+  /// asked while the remote rests on it. Null = nothing more.
+  Future<ArchiveMeta?> details(ArchiveRow row, int i);
+  Future<Uri?> trailer(BuildContext context, ArchiveRow row, int i,
+      {required bool large});
+
+  /// The remote is near [row]'s end: its next titles, if it has more. True
+  /// when some came in.
+  Future<bool> more(ArchiveRow row);
+}
+
+/// The page's own bar reaches the rows through it.
+class HubLookRemote {
+  _HubFolderLookState? _look;
+
+  /// The remote is on a title.
+  bool get inRows => _look?._held ?? false;
+
+  /// Row [key] holds other titles now (another order): the remote goes to its
+  /// first one.
+  void toStart(String key) {
+    final look = _look;
+    if (look == null) return;
+    look._last[key] = 0;
+    final scroll = look._rowScrolls[key];
+    if (scroll?.hasClients ?? false) scroll!.jumpTo(0);
+    toRow(key);
+  }
+
+  /// The remote goes into the rows, where it was last.
+  void enter() {
+    final look = _look;
+    if (look == null) return;
+    look._used = true;
+    look._focusRow(look._rowAt);
+  }
+
+  /// The rows are in another order: the page shows its first one again, the
+  /// remote stays where it is.
+  void showTop() {
+    final look = _look;
+    if (look == null || look.widget.rows.isEmpty) return;
+    look
+      .._used = false
+      .._followed = null
+      .._use(look.widget.rows.first);
+    if (look._scroll.hasClients) look._scroll.jumpTo(0);
+    look._enter();
+  }
+
+  /// To row [key]'s titles.
+  void toRow(String key) {
+    final look = _look;
+    if (look == null) return;
+    final r = look.widget.rows.indexWhere((row) => row.key == key);
+    if (r < 0) return;
+    look._used = true;
+    look._focusRow(r);
+  }
+}
+
 class HubFolderLook extends StatefulWidget {
   const HubFolderLook({
     super.key,
-    required this.folder,
-    required this.collection,
+    this.folder,
+    this.collection,
     required this.rows,
     required this.full,
     required this.nameOf,
     required this.onOpen,
     required this.onHold,
     required this.empty,
-  });
+    this.top,
+    this.onTop,
+    this.mayTakeRemote,
+    this.onRow,
+    this.remote,
+    this.source,
+  }) : assert(folder != null || top != null);
 
-  final HubFolder folder;
+  final HubFolder? folder;
   final String? collection;
+
+  /// Instead of the tile's name; as tall ([HubBarFrame]).
+  final Widget? top;
+
+  /// Up from the first row.
+  final VoidCallback? onTop;
+
+  /// Whether rows that come in may take the remote (not while it is used on
+  /// [top]).
+  final bool Function()? mayTakeRemote;
+
+  /// The remote came to this row.
+  final ValueChanged<int>? onRow;
+  final HubLookRemote? remote;
+  final HubLookSource? source;
   final List<ArchiveRow> rows;
 
   /// Full picture, else Slices.
@@ -77,7 +189,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
   (String, int, String)? _open;
   String? _openArt;
   WideCardArt? _art;
-  Timer? _artTimer, _openTimer;
+  Timer? _artTimer, _openTimer, _storyTimer;
 
   /// A mouse or finger picked this one: it shows at once.
   (String, int)? _clicked;
@@ -101,19 +213,26 @@ class _HubFolderLookState extends State<HubFolderLook> {
   void initState() {
     super.initState();
     _trailer.current.addListener(_onTrailer);
+    widget.remote?._look = this;
     _enter();
   }
 
   @override
   void didUpdateWidget(HubFolderLook old) {
     super.didUpdateWidget(old);
+    if (old.remote != widget.remote) {
+      if (old.remote?._look == this) old.remote?._look = null;
+      widget.remote?._look = this;
+    }
     _enter();
   }
 
   @override
   void dispose() {
+    if (widget.remote?._look == this) widget.remote?._look = null;
     _artTimer?.cancel();
     _openTimer?.cancel();
+    _storyTimer?.cancel();
     _art?.release();
     _show.dispose();
     _trailer.current.removeListener(_onTrailer);
@@ -187,9 +306,13 @@ class _HubFolderLookState extends State<HubFolderLook> {
     if (_at == row.key) return;
     _at = row.key;
     _atTick.value++;
+    widget.onRow?.call(_rowAt);
   }
 
   // ---- The remote ----------------------------------------------------------
+
+  bool get _held =>
+      _nodes.values.any((row) => row.values.any((node) => node.hasFocus));
 
   /// The rows changed: the first title takes the remote as soon as there is
   /// one, and it is never left on nothing.
@@ -197,15 +320,37 @@ class _HubFolderLookState extends State<HubFolderLook> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final rows = widget.rows;
       if (!mounted || rows.isEmpty) return;
-      final held = _nodes.values.any((n) => n.values.any((n) => n.hasFocus));
+      final held = _held;
       if (held && (_used || rows.first.key == _at)) {
         _pin();
+        _follow(rows[_rowAt]);
+      } else if (!held && widget.mayTakeRemote?.call() == false) {
+        // The remote is on the page's bar: the first title only shows.
+        final first = rows.first, i = _lastOf(first);
+        if (widget.full &&
+            !_used &&
+            _followed != (first.key, first.items[i].id)) {
+          _followed = (first.key, first.items[i].id);
+          _fill(first, i, Duration.zero);
+        }
       } else if (ModalRoute.of(context)?.isCurrent != false) {
         // The start, or the row in use is gone.
         _focusRow(_used ? _rowAt : 0);
       }
     });
   }
+
+  /// The rows were made again and the card in use is another title, or the
+  /// same one with more to show: it opens (or fills the screen) again.
+  void _follow(ArchiveRow row) {
+    final i = _lastOf(row);
+    if (_followed == (row.key, row.items[i].id) || !_node(row, i).hasFocus) {
+      return;
+    }
+    _onFocus(row, i);
+  }
+
+  (String, String)? _followed;
 
   /// A row came in above the one in use: that one stays where it is.
   void _pin() {
@@ -271,7 +416,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
       case LogicalKeyboardKey.arrowDown:
         _focusRow(r + 1);
       case LogicalKeyboardKey.arrowUp:
-        _focusRow(r - 1);
+        r == 0 ? widget.onTop?.call() : _focusRow(r - 1);
       case LogicalKeyboardKey.arrowRight:
         if (i < row.items.length - 1) _focusCard(row, i + 1);
       case LogicalKeyboardKey.arrowLeft:
@@ -289,9 +434,8 @@ class _HubFolderLookState extends State<HubFolderLook> {
     final clicked = _clicked == (row.key, i);
     _clicked = null;
     _last[row.key] = i;
-    if (i >= row.items.length - 12) {
-      context.read<ArchiveService>().loadMore(row);
-    }
+    _followed = (row.key, row.items[i].id);
+    if (i >= row.items.length - 12) _more(row);
     _use(row);
     if (widget.full) {
       _tickOf(row).value++;
@@ -300,6 +444,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
     } else {
       _openSoon(row, i, atOnce: clicked);
     }
+    _storySoon(row, i);
     _playSoon(row, i);
   }
 
@@ -309,9 +454,43 @@ class _HubFolderLookState extends State<HubFolderLook> {
       _node(row, i).hasFocus &&
       ModalRoute.of(context)?.isCurrent != false;
 
+  /// A title without its story gets it once the remote rests there.
+  void _storySoon(ArchiveRow row, int i) {
+    _storyTimer?.cancel();
+    final source = widget.source;
+    if (source == null || row.items[i].description != null) return;
+    _storyTimer = Timer(HubFullShow.rest, () async {
+      if (!_still(row, i)) return;
+      final full = await source.details(row, i);
+      if (full?.description == null ||
+          !mounted ||
+          i >= row.items.length ||
+          row.items[i].id != full!.id) {
+        return;
+      }
+      row.items[i] = full;
+      if (!_still(row, i)) return;
+      widget.full ? _fill(row, i, Duration.zero) : _tickOf(row).value++;
+    });
+  }
+
+  void _more(ArchiveRow row) {
+    final source = widget.source;
+    if (source == null) {
+      context.read<ArchiveService>().loadMore(row);
+      return;
+    }
+    source.more(row).then((came) {
+      if (came && mounted) _tickOf(row).value++;
+    });
+  }
+
   Future<String?> Function() _otherBackdrop(ArchiveRow row, int i) {
-    final service = context.read<ArchiveService>();
     final meta = row.items[i];
+    if (widget.source case final source?) {
+      return () => HubBackdrops.fromMeta(meta, () => source.details(row, i));
+    }
+    final service = context.read<ArchiveService>();
     final source = row.sourceAt(i);
     return () => HubBackdrops.fromMeta(
         meta, () => service.meta(source, meta, registerIdentities: false));
@@ -319,6 +498,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
 
   void _fill(ArchiveRow row, int i, Duration after) {
     final meta = row.items[i];
+    final card = widget.source?.cardOf(row, i);
     _show.show(
         context,
         HubFullTitle(
@@ -331,6 +511,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
               if (meta.year case final year?) year,
               if (meta.runtime case final runtime?) runtime,
               if (meta.genres.isNotEmpty) meta.genres.first,
+              if (card?.actionLabel case final action?) action,
             ],
             text: meta.description,
             poster: meta.posterUrl),
@@ -413,8 +594,10 @@ class _HubFolderLookState extends State<HubFolderLook> {
         place: row.key,
         id: meta.id,
         stillHere: () => _still(row, i),
-        find: () => CardTrailer.findIn(context, meta, row.sourceAt(i),
-            large: widget.full),
+        find: () =>
+            widget.source?.trailer(context, row, i, large: widget.full) ??
+            CardTrailer.findIn(context, meta, row.sourceAt(i),
+                large: widget.full),
         onPlaying: () {
           if (_still(row, i)) _trailerOn.value = true;
         });
@@ -452,7 +635,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
           right: false,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _name(),
+            widget.top ?? _name(widget.folder!),
             Expanded(
               child: rows.isEmpty
                   ? widget.empty
@@ -472,8 +655,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
 
   /// The tile's logo or name and its collection, as tall as the Media Hub's
   /// top bar: the rows stand where they stood there.
-  Widget _name() {
-    final folder = widget.folder;
+  Widget _name(HubFolder folder) {
     final collection = widget.collection;
     final name = Text(folder.title,
         maxLines: 1,
@@ -551,7 +733,7 @@ class _HubFolderLookState extends State<HubFolderLook> {
       : DesktopRowScroller(
           controller: _scrollOf(row),
           arrowHeight: height,
-          onNearEnd: () => context.read<ArchiveService>().loadMore(row),
+          onNearEnd: () => _more(row),
           child: list);
 
   Widget _slices() => LayoutBuilder(builder: (context, box) {
@@ -632,9 +814,21 @@ class _HubFolderLookState extends State<HubFolderLook> {
   bool get _selectFirst =>
       hubSliceSelectFirst(context, television: _television);
 
+  HubLookCard _cardOf(ArchiveRow row, int i) {
+    if (widget.source case final source?) return source.cardOf(row, i);
+    final meta = row.items[i];
+    final tag = meta.releaseTag;
+    return HubLookCard(
+        tag: tag?.label,
+        tagStrong: tag == HubReleaseTag.isNew,
+        favorite:
+            context.read<ArchiveService>().isFavorite(row.sourceAt(i), meta));
+  }
+
   Widget _slice(ArchiveRow row, int i, HubSliceMetrics metrics,
       {required bool open}) {
     final meta = row.items[i];
+    final card = _cardOf(row, i);
     return HubSliceCard(
       metrics: metrics,
       meta: meta,
@@ -647,11 +841,12 @@ class _HubFolderLookState extends State<HubFolderLook> {
           ? _trailer.video(row.key, meta.id)
           : null,
       trailerPlaying: open ? _trailerOn : null,
-      closedLabel: meta.year,
-      tag: meta.releaseTag?.label,
-      tagStrong: meta.releaseTag == HubReleaseTag.isNew,
-      favorite:
-          context.read<ArchiveService>().isFavorite(row.sourceAt(i), meta),
+      progress: card.progress,
+      closedLabel: card.closedLabel ?? meta.year,
+      actionLabel: card.actionLabel,
+      tag: card.tag,
+      tagStrong: card.tagStrong,
+      favorite: card.favorite,
       onTap: () => widget.onOpen(row, i),
       onHold: () => widget.onHold(row, i),
       onFocusGained: () => _onFocus(row, i),
@@ -685,9 +880,9 @@ class _HubFolderLookState extends State<HubFolderLook> {
               metrics.revealOpen(0, _lastOf(row), row.items.length));
     }
     final selectFirst = _selectFirst;
-    final service = context.read<ArchiveService>();
     Widget card(BuildContext _, int i) {
       final meta = row.items[i];
+      final says = _cardOf(row, i);
       return HubFullCard(
         metrics: metrics,
         label: meta.name,
@@ -695,9 +890,10 @@ class _HubFolderLookState extends State<HubFolderLook> {
         selectFirst: selectFirst,
         onSelect: () => _clicked = (row.key, i),
         picture: HubFullCardPicture(meta: meta, width: metrics.open),
-        tag: meta.releaseTag?.label,
-        tagStrong: meta.releaseTag == HubReleaseTag.isNew,
-        favorite: service.isFavorite(row.sourceAt(i), meta),
+        progress: says.progress,
+        tag: says.tag,
+        tagStrong: says.tagStrong,
+        favorite: says.favorite,
         onTap: () => widget.onOpen(row, i),
         onHold: () => widget.onHold(row, i),
         onFocusGained: () => _onFocus(row, i),

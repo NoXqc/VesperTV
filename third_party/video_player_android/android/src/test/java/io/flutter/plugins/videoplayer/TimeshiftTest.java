@@ -541,6 +541,39 @@ public class TimeshiftTest {
     assertTrue("group " + group, group >= 25 * 88);
   }
 
+  // Fire TV Cube, LOG-HJ9DVR, 2026-12-29: the picture froze at a spot, a jump of 0 went back to
+  // the keyframe before it, and the same 7 s played 259 times.
+  @Test
+  public void frozenAgain_onToTheKeyframeAfterThePicture() throws Exception {
+    limit = PER_GROUP * 25 * 90; // 90 s arrived, a keyframe every second
+    Timeshift t = newTimeshift(10L << 30);
+    TimeshiftDataSource ds = new TimeshiftDataSource(network(), t);
+    ds.open(spec(0));
+    readFully(ds, 1000);
+    t.arm(30);
+    readFully(ds, 1000);
+    waitForHead(t, (long) limit * TS - 1000);
+    // 78.4 s on screen: read up to 80 s, 1.6 s held ahead of the picture.
+    readFully(ds, (int) (80L * 25 * PER_GROUP * TS) - 2000);
+    t.jump(0, 1_600);
+    ds.close();
+    ds.open(spec(0));
+    assertEquals(78 * 25 * PER_GROUP, counterAt(readFully(ds, TS), 12));
+    // The same picture again, now past it.
+    readFully(ds, 80 * 25 * PER_GROUP * TS - 78 * 25 * PER_GROUP * TS - TS);
+    long behind = t.jumpPast(1_600);
+    assertTrue("behind " + behind, behind >= 10_000 && behind <= 12_000);
+    ds.close();
+    ds.open(spec(0));
+    assertEquals(79 * 25 * PER_GROUP, counterAt(readFully(ds, TS), 12));
+    // At the newest keyframe: none after it yet, the copy stays where it is.
+    t.jump(3_600_000, 0);
+    ds.close();
+    ds.open(spec(0));
+    readFully(ds, 40 * PER_GROUP * TS);
+    assertEquals(-1, t.jumpPast(0));
+  }
+
   @Test
   public void aDroppedConnectionReopensUnderThePlayer() throws Exception {
     endAfter = 2000;

@@ -51,6 +51,21 @@ class ArchiveStreamSession extends ChangeNotifier {
   bool get active => !_disposed && isCurrent();
   bool get loading => statuses.values.contains(ArchiveSourceStatus.loading);
   bool get complete => completedAt != null;
+
+  /// [done], or sooner: as soon as [enough] says so (asked again each time a
+  /// source answers). The others go on answering for the Sources list.
+  Future<void> until(bool Function() enough) async {
+    if (complete || enough()) return;
+    final ready = Completer<void>();
+    void check() {
+      if (!ready.isCompleted && enough()) ready.complete();
+    }
+
+    addListener(check);
+    await Future.any([ready.future, done]);
+    removeListener(check);
+  }
+
   List<ArchiveStreamOption> get options {
     if (!active) return const [];
     final seen = <String>{};

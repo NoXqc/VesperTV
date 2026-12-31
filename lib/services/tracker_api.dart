@@ -534,7 +534,9 @@ class TrackerApi {
     }
     final Uri uri;
     if (login.kind == TrackerKind.trakt) {
-      final page = '${skip ~/ _pageSize + 1}';
+      // Rounded up: titles without an IMDb id are left out, so a full page
+      // can count 97 here, and 97 asked for page 1 again (the list ended).
+      final page = '${(skip / _pageSize).ceil() + 1}';
       final path = switch (catalog.id) {
         'trakt.trending' => movies ? '/movies/trending' : '/shows/trending',
         _ => movies ? '/sync/watchlist/movies' : '/sync/watchlist/shows',
@@ -552,7 +554,10 @@ class TrackerApi {
         .get(uri, headers: _headers(login.kind, login.accessToken))
         .timeout(_timeout);
     if (r.statusCode == 401) throw TrackerAuthException('401');
-    if (r.statusCode != 200) return const [];
+    // Not an empty list: the row keeps what it had.
+    if (r.statusCode != 200) {
+      throw http.ClientException('HTTP ${r.statusCode}');
+    }
     final j = _decode(r);
     // Trakt: a list of {movie|show: {...}}; Simkl: {movies|shows: [...]}.
     final items = j is List

@@ -509,11 +509,15 @@ class FrostBackdrop extends StatefulWidget {
     Color hsl(double hue, double sat, double light) => ThemeLight.on(
         ThemeLight.frost,
         HSLColor.fromAHSL(1, hue % 360, sat.clamp(0.0, 1.0), light).toColor());
+    // How much colour it has. HSL calls a white with a breath of yellow
+    // (Ivory) two thirds yellow: its glow came out mustard.
+    double own(Color c, HSLColor hsl) => math.min(
+        math.min(hsl.saturation, HSVColor.fromColor(c).saturation * 2), 0.55);
     final base = hsl(p.hue, 0.14, 0.075);
-    final c1 = hsl(p.hue, math.min(p.saturation, 0.55), 0.36);
+    final c1 = hsl(p.hue, own(primary, p), 0.36);
     // A violet companion: every palette's glow gets the same depth.
     final c2 = hsl(272, 0.28, 0.27);
-    final c3 = hsl(s.hue, math.min(s.saturation, 0.55), 0.30);
+    final c3 = hsl(s.hue, own(secondary, s), 0.30);
     final c4 = hsl(p.hue + 180, 0.25, 0.21);
     BoxDecoration blob(Alignment at, double radius, Color c, double a) =>
         BoxDecoration(

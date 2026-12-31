@@ -277,10 +277,11 @@ class BackupService {
   /// reinstall on Android 11+, where [list] can't see the old files). Null
   /// when cancelled; a [PlatformException] `NO_PICKER` when the device has
   /// no picker (Fire TV).
-  /// macOS: the open panel (the only way past the sandbox to a file).
+  /// macOS: the open panel (the only way past the sandbox to a file); Linux:
+  /// the desktop's (past a Flatpak's walls too).
   /// iOS: the Files picker (iCloud Drive, another app's folder…).
   Future<Map<String, Object?>?> pickAndLoad() async {
-    if (Platform.isMacOS || Platform.isIOS) {
+    if (Platform.isMacOS || Platform.isIOS || Platform.isLinux) {
       final file = await openFile(acceptedTypeGroups: const [_jsonFiles]);
       return file == null ? null : decode(await file.readAsString());
     }

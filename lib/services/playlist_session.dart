@@ -3,10 +3,12 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../models/channel.dart';
 import '../models/m3u_group.dart';
@@ -30,6 +32,7 @@ import 'startup_jobs.dart';
 import 'storage_service.dart';
 import 'xtream_api_service.dart';
 import 'xtream_bulk_list.dart';
+import 'xtream_list_delta.dart';
 import '../l10n/l10n.dart';
 import 'perf_diagnostics.dart';
 import 'playlist_edits.dart';
@@ -1794,13 +1797,15 @@ class PlaylistSession {
 
   /// True when written; false = [sig] says nothing changed.
   Future<bool> _persistVodCategory(String categoryName, List<Channel> items,
-          {String? sig}) =>
-      catalogDb.upsertVodCategory(profile.id, categoryName, items, sig: sig);
+          {String? sig, CategoryListMark? mark}) =>
+      catalogDb.upsertVodCategory(profile.id, categoryName, items,
+          sig: sig, mark: mark);
 
   Future<bool> _persistSeriesCategory(
           String categoryName, List<XtreamSeries> items,
-          {String? sig}) =>
-      catalogDb.upsertSeriesCategory(profile.id, categoryName, items, sig: sig);
+          {String? sig, CategoryListMark? mark}) =>
+      catalogDb.upsertSeriesCategory(profile.id, categoryName, items,
+          sig: sig, mark: mark);
 
   /// What a category's rows are made from: the provider's answer
   /// ([source]: its MD5) plus what else a row holds (the stream links'
@@ -1824,6 +1829,34 @@ class PlaylistSession {
           ...favs,
         ].join('\u0000')))
         .toString();
+  }
+
+  /// Kept with a list's tag: the tag is only sent again for the same server
+  /// and account, by the same version of the app (another one may read more
+  /// from a list), in the same week. So every list is read whole once a week
+  /// and after an update, whatever a server left out of its changes.
+  Future<String> _tagKey(XtreamApiService api,
+          [List<XtreamCategory> categories = const []]) async =>
+      '${md5.convert(utf8.encode([
+            _rowsSigVersion,
+            await (_appBuild ??= _readAppBuild()),
+            '${clock().millisecondsSinceEpoch ~/ _wholeEvery.inMilliseconds}',
+            api.server,
+            api.username,
+            api.password,
+            for (final c in categories) '${c.id}\u0001${c.name}',
+          ].join('\u0000')))} ';
+
+  static const _wholeEvery = Duration(days: 7);
+
+  static Future<String>? _appBuild;
+  static Future<String> _readAppBuild() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return '${info.version}+${info.buildNumber}';
+    } catch (_) {
+      return '';
+    }
   }
 
   Future<bool> _restoreXtreamCache() async {
@@ -2012,15 +2045,15 @@ class PlaylistSession {
         final api = xtreamApi;
         if (api == null) return;
         final categoryNames = {for (final c in liveCategories) c.id: c.name};
-        loaded = await api.getLiveStreams(categoryNames: categoryNames);
+        final answer =
+            await api.getLiveStreamsSince(categoryNames: categoryNames);
+        loaded = answer.channels!;
         isolate.stop();
         _noteFetch(null);
         liveListFetchedAt = DateTime.now();
-        await storage.writeCacheFile(
-          _cacheName(AppConstants.cacheFileLiveChannels),
-          await compute(
-              _encodeJsonList, loaded.map((c) => c.toJson()).toList()),
-        );
+        await _saveLiveList(
+            compute(_encodeJsonList, loaded.map((c) => c.toJson()).toList()),
+            _liveVersionOf(api, liveCategories, answer.tag, loaded.length));
       }
       isolate.stop();
       liveLoads++;
@@ -2111,8 +2144,9 @@ class PlaylistSession {
   /// Streamer user, 2026-11-07). Ids stay the same, so
   /// favourites, edits and guide ids carry over. False when nothing
   /// changed hands (no list yet, a full update running, server down,
-  /// error, empty answer).
-  Future<bool> refreshLiveList() async {
+  /// error, empty answer, still the same list on a server that says so).
+  /// [whole]: fetched even then.
+  Future<bool> refreshLiveList({bool whole = false}) async {
     final api = xtreamApi;
     if (!isXtream ||
         api == null ||
@@ -2126,8 +2160,17 @@ class PlaylistSession {
     try {
       final categories = await api.getLiveCategories();
       final names = {for (final c in categories) c.id: c.name};
-      final fresh = await api.getLiveStreams(categoryNames: names);
+      final saved = whole ? null : await _savedLiveVersion(api, categories);
+      final answer =
+          await api.getLiveStreamsSince(categoryNames: names, tag: saved?.tag);
       _noteFetch(null);
+      final fresh = answer.channels;
+      if (fresh == null) {
+        await _liveListStillCurrent();
+        debugPrint('LiveRefresh: playlist=${profile.id} same in '
+            '${watch.elapsedMilliseconds} ms');
+        return false;
+      }
       // A full update started meanwhile has the newer word.
       if (fresh.isEmpty || _listLoading) return false;
       // The UI thread's share (Send log): the swap below, the listeners, and
@@ -2153,11 +2196,9 @@ class PlaylistSession {
           await _encodeTimed(
               main, () => categories.map((c) => c.toJson()).toList()),
         );
-        await storage.writeCacheFile(
-          _cacheName(AppConstants.cacheFileLiveChannels),
-          await _encodeTimed(
-              main, () => unique.map((c) => c.toJson()).toList()),
-        );
+        await _saveLiveList(
+            _encodeTimed(main, () => unique.map((c) => c.toJson()).toList()),
+            _liveVersionOf(api, categories, answer.tag, unique.length));
       } catch (e) {
         debugPrint('LiveRefresh: playlist=${profile.id} not saved: $e');
       }
@@ -2169,6 +2210,69 @@ class PlaylistSession {
       _noteFetch(e);
       debugPrint('LiveRefresh: playlist=${profile.id} failed: $e');
       return false;
+    }
+  }
+
+  /// The saved live channels, and their version ([named]) beside them when
+  /// the server gave one. It goes first and comes back last: a box switched off in
+  /// between has a list without a version, never one with the wrong one.
+  Future<void> _saveLiveList(
+      Future<String> channels, Future<Map<String, Object>?> named) async {
+    final (text, version) = await (channels, named).wait;
+    final name = _cacheName(AppConstants.cacheFileLiveVersion);
+    await storage.deleteCacheFile(name);
+    await storage.writeCacheFile(
+        _cacheName(AppConstants.cacheFileLiveChannels), text);
+    if (version != null) await storage.writeCacheFile(name, jsonEncode(version));
+  }
+
+  /// What is saved beside the live list: its [tag], for these [categories]
+  /// (their names are the channels' groups).
+  Future<Map<String, Object>?> _liveVersionOf(
+          XtreamApiService api,
+          List<XtreamCategory> categories,
+          String? tag,
+          int channels) async =>
+      tag == null
+          ? null
+          : {
+              'key': await _tagKey(api, categories),
+              'tag': tag,
+              'n': channels
+            };
+
+  /// The version of the live list saved here, when that is still what
+  /// [api] and [categories] would give; null = read it whole.
+  Future<({String tag, int channels})?> _savedLiveVersion(
+      XtreamApiService api, List<XtreamCategory> categories) async {
+    if (!api.listChanges) return null;
+    try {
+      final text = await storage
+          .readCacheFile(_cacheName(AppConstants.cacheFileLiveVersion));
+      if (text == null) return null;
+      final saved = jsonDecode(text) as Map<String, dynamic>;
+      if (saved['key'] != await _tagKey(api, categories)) return null;
+      final file = await storage
+          .cacheFilePath(_cacheName(AppConstants.cacheFileLiveChannels));
+      if (file == null) return null;
+      return (tag: saved['tag'] as String, channels: saved['n'] as int);
+    } catch (e) {
+      debugPrint('LiveRefresh: saved version not read: ${e.runtimeType}');
+      return null;
+    }
+  }
+
+  /// The server says the saved live list is its list: as fresh as if it had
+  /// been fetched now.
+  Future<void> _liveListStillCurrent() async {
+    final now = DateTime.now();
+    liveListFetchedAt = now;
+    try {
+      final path = await storage
+          .cacheFilePath(_cacheName(AppConstants.cacheFileLiveChannels));
+      if (path != null) await File(path).setLastModified(now);
+    } catch (_) {
+      // Looks older at the next start: asked a little earlier.
     }
   }
 
@@ -2349,24 +2453,35 @@ class PlaylistSession {
 
         loadingPhase = tr('Finding live channels...');
         onNotify();
-        final loadedLive = Channel.withUniqueIds(
-            await api.getLiveStreams(categoryNames: liveCategoryNames));
-        for (final channel in loadedLive) {
-          channel.isFavorite = favoriteIds().contains(channel.id);
-          channel.epgIdOverride = epgIdOverrides[channel.rawId];
+        final savedLive = await _savedLiveVersion(api, liveCategories);
+        final answer = await api.getLiveStreamsSince(
+            categoryNames: liveCategoryNames, tag: savedLive?.tag);
+        if (answer.channels case final fresh?) {
+          final loadedLive = Channel.withUniqueIds(fresh);
+          for (final channel in loadedLive) {
+            channel.isFavorite = favoriteIds().contains(channel.id);
+            channel.epgIdOverride = epgIdOverrides[channel.rawId];
+          }
+          liveChannels = loadedLive;
+          liveListFetchedAt = DateTime.now();
+          unawaited(storage.bumpLiveListGen(profile.id));
+          applyEdits();
+          await _saveLiveList(
+              compute(_encodeJsonList,
+                  loadedLive.map((c) => c.toJson()).toList()),
+              _liveVersionOf(
+                  api, liveCategories, answer.tag, loadedLive.length));
+          liveCount = loadedLive.length;
+        } else {
+          // The list saved here is the server's: what is loaded stays, and
+          // a list not loaded yet comes from the file when it's needed.
+          await _liveListStillCurrent();
+          liveCount = savedLive!.channels;
+          debugPrint('PlaylistSession[${profile.id}]: live list same, '
+              'n=$liveCount');
         }
-        liveChannels = loadedLive;
-        liveListFetchedAt = DateTime.now();
-        unawaited(storage.bumpLiveListGen(profile.id));
-        applyEdits();
-        await storage.writeCacheFile(
-          _cacheName(AppConstants.cacheFileLiveChannels),
-          await compute(
-              _encodeJsonList, loadedLive.map((c) => c.toJson()).toList()),
-        );
-        liveCount = loadedLive.length;
         loadingPhase = tr('Finding live channels... ({loadedLive} found)',
-            {'loadedLive': loadedLive.length});
+            {'loadedLive': liveCount});
         onNotify();
         await Future.delayed(const Duration(milliseconds: 400));
       }
@@ -2672,9 +2787,10 @@ class PlaylistSession {
   int _gentleLoads = 0;
 
   /// [list]: Update Content's whole movie list, when it came; a category
-  /// it has is read from it, any other is asked for on its own.
+  /// it has is read from it, any other is asked for on its own. [tag]: the
+  /// version of the server's whole list ([CategoryListMark]).
   Future<void> _loadOneVodCategory(XtreamApiService api, XtreamCategory cat,
-      {bool force = false, XtreamBulkList? list}) async {
+      {bool force = false, XtreamBulkList? list, String? tag}) async {
     final key = _loadKey('vod', cat.name);
     final fromList = list != null && list.countOf(cat.id) > 0;
     if ((!force && vodByCategoryName.containsKey(cat.name)) ||
@@ -2708,7 +2824,14 @@ class PlaylistSession {
           sig: _rowsSig(api, source, cat.name, [
             for (final c in items)
               if (c.isFavorite) c.id
-          ]));
+          ]),
+          mark: _markOf(
+              tag,
+              cat.id,
+              fromList
+                  ? list.idsOf(cat.id)
+                  : _idsOf(items.map((c) => c.rawId.substring(7))),
+              items.length));
       if (!written) _syncUnchanged++;
       _syncSaveMs += save.elapsedMilliseconds;
       vodByCategoryName[cat.name] = sortCatalogChannels(items, _rowSort('vod'))
@@ -2727,7 +2850,7 @@ class PlaylistSession {
 
   /// [list]: as in [_loadOneVodCategory], the whole show list.
   Future<void> _loadOneSeriesCategory(XtreamApiService api, XtreamCategory cat,
-      {bool force = false, XtreamBulkList? list}) async {
+      {bool force = false, XtreamBulkList? list, String? tag}) async {
     final key = _loadKey('series', cat.name);
     final fromList = list != null && list.countOf(cat.id) > 0;
     if ((!force && seriesByCategoryName.containsKey(cat.name)) ||
@@ -2760,7 +2883,14 @@ class PlaylistSession {
           sig: _rowsSig(api, source, cat.name, [
             for (final s in items)
               if (s.isFavorite) s.id
-          ]));
+          ]),
+          mark: _markOf(
+              tag,
+              cat.id,
+              fromList
+                  ? list.idsOf(cat.id)
+                  : _idsOf(items.map((s) => '${s.seriesId}')),
+              items.length));
       if (!written) _syncUnchanged++;
       _syncSaveMs += save.elapsedMilliseconds;
       seriesByCategoryName[cat.name] =
@@ -2775,6 +2905,83 @@ class PlaylistSession {
       _noteFetch(e);
     } finally {
       loadingCategoryNames.remove(key);
+    }
+  }
+
+  /// A saved category's [CategoryListMark], or none: the list has no [tag],
+  /// or its titles can't be followed one by one.
+  static CategoryListMark? _markOf(
+          String? tag, String categoryId, Uint32List? ids, int items) =>
+      tag == null || ids == null || ids.length != items
+          ? null
+          : CategoryListMark(tag: tag, categoryId: categoryId, ids: ids);
+
+  static Uint32List? _idsOf(Iterable<String> ids) {
+    final out = <int>[];
+    for (final id in ids) {
+      final n = int.tryParse(id);
+      if (n == null) return null;
+      out.add(n);
+    }
+    return CategoryListMark.fromInts(out);
+  }
+
+  /// Writes the server's changes to one saved category ([update].touched).
+  /// False = its rows aren't what the changes start from: ask it whole.
+  Future<bool> _applyCategoryChanges(XtreamApiService api, XtreamCategory cat,
+      _ListUpdate update, String kind) async {
+    final changed = update.changed!;
+    final mark = CategoryListMark(
+        tag: update.tag!,
+        categoryId: cat.id,
+        ids: update.touched[cat.name]!);
+    final fetch = Stopwatch()..start();
+    try {
+      final bool written;
+      if (kind == 'vod') {
+        final items = changed.countOf(cat.id) == 0
+            ? const <Channel>[]
+            : await api.vodFromList(changed, cat.id, cat.name);
+        for (final channel in items) {
+          channel.isFavorite = favoriteIds().contains(channel.id);
+        }
+        _syncItems += items.length;
+        _syncFetchMs += fetch.elapsedMilliseconds;
+        fetch.reset();
+        written = await catalogDb.applyVodChanges(profile.id, cat.name,
+            base: update.base!, mark: mark, changed: items);
+        // Rows on screen: read again from what was just written.
+        if (written && vodByCategoryName.containsKey(cat.name)) {
+          vodByCategoryName[cat.name] = await catalogDb.getVodCategory(
+              profile.id, cat.name,
+              limit: _maxItemsPerCategory, orderBy: _rowSort('vod').orderBy);
+          vodCategoryTotalCount[cat.name] = mark.ids.length;
+        }
+      } else {
+        final items = changed.countOf(cat.id) == 0
+            ? const <XtreamSeries>[]
+            : await api.seriesFromList(changed, cat.id);
+        for (final series in items) {
+          series.isFavorite = favoriteSeriesIds().contains(series.id);
+        }
+        _syncItems += items.length;
+        _syncFetchMs += fetch.elapsedMilliseconds;
+        fetch.reset();
+        written = await catalogDb.applySeriesChanges(profile.id, cat.name,
+            base: update.base!, mark: mark, changed: items);
+        if (written && seriesByCategoryName.containsKey(cat.name)) {
+          seriesByCategoryName[cat.name] = await catalogDb.getSeriesCategory(
+              profile.id, cat.name,
+              limit: _maxItemsPerCategory, orderBy: _rowSort('series').orderBy);
+          seriesCategoryTotalCount[cat.name] = mark.ids.length;
+        }
+      }
+      _syncSaveMs += fetch.elapsedMilliseconds;
+      return written;
+    } catch (e) {
+      debugPrint('PlaylistSession[${profile.id}]: changes to $kind '
+          '"${cat.name}" not written, asked whole: $e');
+      return false;
     }
   }
 
@@ -2959,8 +3166,11 @@ class PlaylistSession {
   /// `get_series`) in one request, or null: lists off here for now (one
   /// failed lately), stopped, or it didn't work (an error status, not a
   /// list, empty, timed out). Null = one request per category, as before.
-  Future<XtreamBulkList?> _downloadList(
-      XtreamApiService api, String action, bool Function() stopped) async {
+  ///
+  /// A server that can send only what changed since the version saved here
+  /// ([XtreamApiService.listChanges]) is asked for that: see [_ListUpdate].
+  Future<_ListUpdate?> _downloadList(XtreamApiService api, String action,
+      List<XtreamCategory> todo, bool Function() stopped) async {
     final failed = storage.getXtreamListFailedAt(profile.id);
     if (failed != null && DateTime.now().difference(failed) < _listOffFor) {
       _syncLists += ' $action=off';
@@ -2968,22 +3178,90 @@ class PlaylistSession {
     }
     if (stopped()) return null;
     final watch = Stopwatch()..start();
+    String took() => '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s';
     var shownMb = -1;
+    void progress(int bytes) {
+      final mb = bytes >> 20;
+      if (mb == shownMb) return;
+      shownMb = mb;
+      loadingPhase = tr('Downloading playlist... {mb} MB', {'mb': mb});
+      onNotify();
+    }
+
+    final kind = action == 'get_series' ? 'series' : 'vod';
+    final key = await _tagKey(api);
     try {
-      final list =
-          await api.downloadList(action, stop: stopped, progress: (bytes) {
-        final mb = bytes >> 20;
-        if (mb == shownMb) return;
-        shownMb = mb;
-        loadingPhase = tr('Downloading playlist... {mb} MB', {'mb': mb});
-        onNotify();
-      });
+      var saved = api.listChanges
+          ? await _savedVersion(kind, key, todo)
+          : null;
+      XtreamListAnswer answer;
+      ListChangesPlan? plan;
+      try {
+        answer = await api.downloadList(action,
+            tag: saved?.tag.substring(key.length),
+            stop: stopped,
+            progress: progress);
+        if (answer.changes case final changes?) {
+          try {
+            plan = await compute(
+                planListChanges,
+                ListChangesPlanArgs(
+                    saved: {
+                      for (final m in saved!.marks.values) m.categoryId: m.ids
+                    },
+                    changed: changes.changed.ids!,
+                    removed: changes.removed,
+                    order: changes.order));
+          } catch (e) {
+            await answer.dispose();
+            throw XtreamChangesUnusable('${e.runtimeType}');
+          }
+        }
+      } on XtreamChangesUnusable catch (e) {
+        _syncLists += ' $action=changes not used (${e.reason})';
+        saved = null;
+        answer = await api.downloadList(action,
+            stop: stopped, progress: progress);
+      }
       _noteFetch(null);
-      _syncLists += ' $action=${list.entries} in '
-          '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s '
-          '(${list.bytes >> 20} MB, ${list.categories} categories)';
       if (failed != null) await storage.setXtreamListFailedAt(profile.id, null);
-      return list;
+      final tag = answer.tag == null ? null : '$key${answer.tag}';
+      if (answer.same) {
+        _syncLists += ' $action=same in ${took()}';
+        return _ListUpdate(
+            tag: tag, untouched: saved!.marks.keys.toSet());
+      }
+      if (answer.changes case final changes?) {
+        final nameOf = {
+          for (final e in saved!.marks.entries) e.value.categoryId: e.key
+        };
+        final touched = {
+          for (final e in plan!.touched.entries) nameOf[e.key]!: e.value
+        };
+        final unsure = {for (final id in plan.unsure) nameOf[id]!};
+        _syncLists += ' $action=changes in ${took()} '
+            '(${changes.changed.entries} new or changed, '
+            '${changes.removed.length} removed: ${touched.length} of '
+            '${saved.marks.length} categories)';
+        return _ListUpdate(
+            tag: tag,
+            base: saved.tag,
+            changed: changes.changed,
+            touched: touched,
+            untouched: {
+              for (final name in saved.marks.keys)
+                if (!touched.containsKey(name) && !unsure.contains(name)) name
+            },
+            hidden: saved.hidden);
+      }
+      final list = answer.list!;
+      _syncLists += ' $action=${list.entries} in ${took()} '
+          '(${list.bytes >> 20} MB, ${list.categories} categories)';
+      // One category too big to keep the ids of: no marks for this list, or
+      // that one would be asked for on its own at each update.
+      final followed = list.ids != null &&
+          list.ids!.values.every((ids) => ids.length <= CategoryListMark.maxIds);
+      return _ListUpdate(whole: list, tag: followed ? tag : null);
     } on XtreamListStopped {
       return null;
     } on XtreamListUnavailable catch (e) {
@@ -3002,6 +3280,32 @@ class PlaylistSession {
       loadingPhase = null;
       onNotify();
     }
+  }
+
+  /// The version of a list most of [todo]'s categories are saved from, with
+  /// their marks; null = ask the whole list (nothing saved from one, or
+  /// [_listMinCategories] and more aren't from it).
+  Future<_SavedVersion?> _savedVersion(
+      String kind, String key, List<XtreamCategory> todo) async {
+    final marks = await catalogDb.listMarks(kind, profile.id);
+    if (marks.isEmpty) return null;
+    final wanted = {for (final c in todo) c.name: c.id};
+    final byTag = <String, Map<String, CategoryListMark>>{};
+    for (final e in marks.entries) {
+      if (wanted[e.key] != e.value.categoryId ||
+          !e.value.tag.startsWith(key)) {
+        continue;
+      }
+      (byTag[e.value.tag] ??= {})[e.key] = e.value;
+    }
+    if (byTag.isEmpty) return null;
+    final best = byTag.entries
+        .reduce((a, b) => b.value.length > a.value.length ? b : a);
+    if (wanted.length - best.value.length >= _listMinCategories) return null;
+    return _SavedVersion(best.key, best.value, {
+      for (final e in marks.entries)
+        if (e.value.tag == best.key && !best.value.containsKey(e.key)) e.key
+    });
   }
 
   Future<bool> _warmCategories(
@@ -3068,10 +3372,10 @@ class PlaylistSession {
         // with a list = one request per category, as before; a category a
         // list doesn't have is asked on its own.
         final vodList = vodTodo.length >= _listMinCategories
-            ? await _downloadList(api, 'get_vod_streams', stopped)
+            ? await _downloadList(api, 'get_vod_streams', vodTodo, stopped)
             : null;
         final seriesList = seriesTodo.length >= _listMinCategories
-            ? await _downloadList(api, 'get_series', stopped)
+            ? await _downloadList(api, 'get_series', seriesTodo, stopped)
             : null;
         // A pass that writes a lot goes without Search's indexes.
         await catalogDb.beginBulkWrite();
@@ -3084,13 +3388,27 @@ class PlaylistSession {
               vodList != null ? math.max(2, maxConcurrent) : maxConcurrent;
           final seriesWorkers =
               seriesList != null ? math.max(2, maxConcurrent) : maxConcurrent;
+          // Read before the loops, not inside behind a null check
+          // (dev-notes/aot-null-check.md).
+          final vodSame = vodList?.untouched ?? const <String>{};
+          final vodTouched = vodList?.touched;
+          final seriesSame = seriesList?.untouched ?? const <String>{};
+          final seriesTouched = seriesList?.touched;
           var vodIndex = 0;
           Future<void> vodWorker() async {
             while ((vodList != null || !serverDown) &&
                 !stopped() &&
                 vodIndex < vodTodo.length) {
               final cat = vodTodo[vodIndex++];
-              await _loadOneVodCategory(api, cat, force: force, list: vodList);
+              if (vodSame.contains(cat.name)) {
+                _syncUnchanged++;
+              } else if (vodList == null ||
+                  vodTouched == null ||
+                  !vodTouched.containsKey(cat.name) ||
+                  !await _applyCategoryChanges(api, cat, vodList, 'vod')) {
+                await _loadOneVodCategory(api, cat,
+                    force: force, list: vodList?.whole, tag: vodList?.tag);
+              }
               vodCatalogDone++;
               warmCatalogDone++;
               _notifyWarmupProgress();
@@ -3103,8 +3421,16 @@ class PlaylistSession {
                 !stopped() &&
                 seriesIndex < seriesTodo.length) {
               final cat = seriesTodo[seriesIndex++];
-              await _loadOneSeriesCategory(api, cat,
-                  force: force, list: seriesList);
+              if (seriesSame.contains(cat.name)) {
+                _syncUnchanged++;
+              } else if (seriesList == null ||
+                  seriesTouched == null ||
+                  !seriesTouched.containsKey(cat.name) ||
+                  !await _applyCategoryChanges(
+                      api, cat, seriesList, 'series')) {
+                await _loadOneSeriesCategory(api, cat,
+                    force: force, list: seriesList?.whole, tag: seriesList?.tag);
+              }
               seriesCatalogDone++;
               warmCatalogDone++;
               _notifyWarmupProgress();
@@ -3121,6 +3447,26 @@ class PlaylistSession {
                     : seriesWorkers.clamp(1, seriesTodo.length),
                 (_) => seriesWorker()),
           ]);
+          // The categories the changes left alone are the new version too.
+          // Not when the pass was cut short: they stay the old one, and the
+          // next update asks what changed since that.
+          if (!stopped()) {
+            for (final (kind, update) in [
+              ('vod', vodList),
+              ('series', seriesList)
+            ]) {
+              if (update?.base case final base?) {
+                await catalogDb.moveListMarks(kind, profile.id,
+                    base: base,
+                    tag: update!.tag!,
+                    drop: {
+                      ...update.hidden,
+                      for (final c in kind == 'vod' ? vodTodo : seriesTodo)
+                        if (!update.untouched.contains(c.name)) c.name
+                    });
+              }
+            }
+          }
           debugPrint('CatalogSync: $warmCatalogDone/$total categories, '
               '$_syncItems titles in ${(pass.elapsedMilliseconds / 1000).toStringAsFixed(1)} s '
               '(${vodWorkers.clamp(1, 3)} at a time; downloads '
@@ -4233,4 +4579,56 @@ class _KidsHiddenGroups extends SetBase<String> {
 
   @override
   Set<String> toSet() => {..._hidden};
+}
+
+/// What one request for a whole movie or show list brought
+/// ([PlaylistSession._downloadList]).
+class _ListUpdate {
+  const _ListUpdate(
+      {this.whole,
+      this.changed,
+      this.tag,
+      this.base,
+      this.touched = const {},
+      this.untouched = const {},
+      this.hidden = const {}});
+
+  /// The whole list: each category is read from it.
+  final XtreamBulkList? whole;
+
+  /// The new and changed titles since [base].
+  final XtreamBulkList? changed;
+
+  /// The list's version now, as saved with each category; null = the server
+  /// didn't name one.
+  final String? tag;
+
+  /// The version the changes start from.
+  final String? base;
+
+  /// Category name -> its titles' ids after the changes.
+  final Map<String, Uint32List> touched;
+
+  /// Categories that are saved here as the list has them now.
+  final Set<String> untouched;
+
+  /// Categories saved at [base] that this update leaves out.
+  final Set<String> hidden;
+
+  Future<void> dispose() async {
+    await whole?.dispose();
+    await changed?.dispose();
+  }
+}
+
+/// [PlaylistSession._savedVersion].
+class _SavedVersion {
+  const _SavedVersion(this.tag, this.marks, this.hidden);
+  final String tag;
+
+  /// By category name.
+  final Map<String, CategoryListMark> marks;
+
+  /// Saved from the same version but not updated now.
+  final Set<String> hidden;
 }

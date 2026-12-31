@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'desktop_recorder.dart';
+import 'disk_space.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -39,7 +40,7 @@ class RecordingService extends ChangeNotifier {
       Future<Directory> Function()? supportDirectory,
       DateTime Function()? now})
       : _platformSupported = platformSupported,
-        _desktop = platformSupported == null && Platform.isWindows,
+        _desktop = platformSupported == null && DesktopRecorder.supported,
         _supportDirectory = supportDirectory ?? getApplicationSupportDirectory,
         _now = now ?? DateTime.now;
   static RecordingService get instance => debugInstance ?? _instance;
@@ -66,7 +67,8 @@ class RecordingService extends ChangeNotifier {
   /// Recording works here (the programme Record button): Android.
   bool get available => _platformSupported ?? supported;
 
-  /// The service runs: downloads too (Windows has those, not recording).
+  /// The service runs: downloads too (Windows and Linux have those, not
+  /// recording).
   bool get _running => _platformSupported ?? downloadsSupported;
 
   /// Apple TV / iPhone: only the network folder, through [NetworkShare].
@@ -82,10 +84,12 @@ class RecordingService extends ChangeNotifier {
   /// Recording (sports games, channels, programmes): Android only.
   static bool get supported => Platform.isAndroid;
 
-  /// Downloads and the network folder: Android, and Windows through
-  /// [DesktopRecorder] (owner, 2026-11-10: Windows up to par).
+  /// Downloads and the network folder: Android, and Windows and Linux
+  /// through [DesktopRecorder] (owner, 2026-11-10: Windows up to par;
+  /// 2026-12-29: Linux too).
   static bool get downloadsSupported =>
-      debugDownloadsSupported ?? (Platform.isAndroid || Platform.isWindows);
+      debugDownloadsSupported ??
+      (Platform.isAndroid || DesktopRecorder.supported);
 
   /// Apple TV, iPhone and iPad (`Platform.isIOS` is true on all three):
   /// the network folder is read from here ([NetworkShare]) to browse and
@@ -100,7 +104,7 @@ class RecordingService extends ChangeNotifier {
   @visibleForTesting
   static bool? debugNetworkBrowseOnly;
 
-  /// Neither recording nor downloads here (Apple TV, iPhone, Mac, Linux):
+  /// Neither recording nor downloads here (Apple TV, iPhone, Mac):
   /// the Recordings page lists only what a Tuliprox server records for the
   /// playlists ("Record on the server" in the hold menu), and is offered
   /// only while a server says its DVR is on (`Tuliprox.serverDvr`).
@@ -112,7 +116,7 @@ class RecordingService extends ChangeNotifier {
   static bool? debugDownloadsSupported;
 
   /// The recorder: Android's native side, or [DesktopRecorder] on
-  /// Windows (same methods and replies, downloads only).
+  /// Windows and Linux (same methods and replies, downloads only).
   Future<T?> _invoke<T>(String method, [Object? args]) async {
     if (_desktop) {
       return await DesktopRecorder.instance.invoke(method, _args(args)) as T?;
@@ -186,41 +190,44 @@ class RecordingService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Home's Recent recordings row: recordings (not downloads) with
-  /// something to play, plus one still recording (its REC cue), newest
-  /// first, at most [limit]. Scheduled ones, missed ones and failures with
-  /// nothing recorded never show, nor a past programme still being saved.
+  /// Home's Recordings & downloads row: recordings with something to play,
+  /// one still recording (its REC cue), and downloads once they are all
+  /// here (owner, 2026-12-29: it "only shows recordings and not
+  /// downloads"), newest first, at most [limit]. Scheduled ones, missed
+  /// ones and failures with nothing recorded never show, nor a download or
+  /// a past programme still being saved.
   static List<RecordingEntry> recentForHome(Iterable<RecordingEntry> items,
       {int limit = 20}) {
     final list = [
       for (final r in items)
-        if (!r.isDownload &&
-            ((r.state == RecState.recording && !r.isCatchup) ||
-                (r.state.finished && r.playable)))
+        if (r.isDownload
+            ? r.complete && r.playable
+            : (r.state == RecState.recording && !r.isCatchup) ||
+                (r.state.finished && r.playable))
           r,
     ]..sort((a, b) => b.startAt.compareTo(a.startAt));
     return list.take(limit).toList();
   }
 
-  /// Apple TV / iPhone: VesperTV records nothing there, so Home's Recent
-  /// recordings row lists what another device recorded into the network
+  /// Apple TV / iPhone: VesperTV saves nothing there, so Home's Recordings
+  /// & downloads row lists what another device saved into the network
   /// folder (owner: "record from my Homatic and watch on Apple box"), once
   /// one is saved ([networkFolderSet]).
   static bool get homeFromNetwork => !supported && networkBrowseOnly;
 
-  /// Home's Recent recordings row on Apple ([homeFromNetwork]): the
-  /// folder's recordings (a channel's or a game's, never a download or a
-  /// file put there by hand), ready to play, newest first, at most [limit].
+  /// Home's Recordings & downloads row on Apple ([homeFromNetwork]): what
+  /// VesperTV saved in the folder (never a file put there by hand), ready
+  /// to play, newest first, at most [limit].
   static List<NetworkFile> recentNetworkForHome(Iterable<NetworkFile> files,
       {int limit = 20}) {
     final list = [
       for (final f in files)
-        if (f.ready && f.isRecording) f,
+        if (f.ready && (f.isRecording || f.isDownload)) f,
     ]..sort((a, b) => b.date.compareTo(a.date));
     return list.take(limit).toList();
   }
 
-  /// The network folder's recordings for Home ([recentNetworkForHome]),
+  /// The network folder's files for Home ([recentNetworkForHome]),
   /// listed at most every 2 minutes (each read lists the share, and Home
   /// loads again on every return to it). A share that doesn't answer within
   /// [homeListCap] (an iPhone away from home, the NAS asleep: the listing
@@ -262,12 +269,13 @@ class RecordingService extends ChangeNotifier {
   @visibleForTesting
   void debugForgetHomeNetwork() => _homeNet = null;
 
-  /// A network folder recording drawn as a Recent recordings card: the
-  /// channel's logo and the programme (its details carry no teams).
+  /// A network folder file drawn as a Home card: a recording's channel logo
+  /// and programme (its details carry no teams), a download's poster.
   static RecordingEntry networkCardEntry(NetworkFile f) => RecordingEntry(
         id: f.path,
         title: f.title,
-        league: '',
+        league: f.isDownload ? f.group : '',
+        poster: f.isDownload ? f.poster : null,
         gameKey: '',
         leagueId: '',
         gameStart: f.date,
@@ -280,7 +288,7 @@ class RecordingService extends ChangeNotifier {
         playlistId: '',
         url: '',
         path: f.path,
-        kind: 'channel',
+        kind: f.isDownload ? 'download' : 'channel',
         state: RecState.done,
         bytes: f.size,
         totalBytes: f.size,
@@ -462,8 +470,8 @@ class RecordingService extends ChangeNotifier {
       debugPrint('RecordingService: storage failed: $e');
     }
     if (vols.isNotEmpty) _devicePath = vols.first.path;
-    // Windows: a folder the viewer picked (Choose a folder…) is a place of
-    // its own, as long as it's still there (an unplugged drive = the
+    // A computer: a folder the viewer picked (Choose a folder…) is a place
+    // of its own, as long as it's still there (an unplugged drive = the
     // default folder, as a USB drive does on Android).
     final chosen = settings.folder;
     if (_desktop &&
@@ -472,7 +480,7 @@ class RecordingService extends ChangeNotifier {
         !isNetworkPath(chosen) &&
         !vols.any((v) => samePlace(v.path, chosen)) &&
         Directory(chosen).existsSync()) {
-      final (free, total) = DesktopRecorder.diskSpace(chosen);
+      final (free, total) = diskSpaceOf(chosen);
       vols.add(RecordingVolume(
           path: chosen,
           free: free,
@@ -496,10 +504,12 @@ class RecordingService extends ChangeNotifier {
   static bool isNetworkPath(String path) =>
       path.startsWith('smb://') || path.startsWith(r'\\');
 
-  /// Two spellings of one folder on Windows (case, a trailing slash, / or \).
-  static bool samePlace(String a, String b) {
-    String norm(String p) =>
-        p.replaceAll('/', r'\').replaceAll(RegExp(r'\\+$'), '').toLowerCase();
+  /// Two spellings of one folder: a trailing slash, and on Windows case and
+  /// / or \ (Linux has `Films` and `films` side by side).
+  static bool samePlace(String a, String b, {bool? windows}) {
+    String norm(String p) => windows ?? Platform.isWindows
+        ? p.replaceAll('/', r'\').replaceAll(RegExp(r'\\+$'), '').toLowerCase()
+        : p.replaceAll(RegExp(r'/+$'), '');
     return norm(a) == norm(b);
   }
 
@@ -582,7 +592,7 @@ class RecordingService extends ChangeNotifier {
   /// in app storage for one in the network folder (Dart can't read a
   /// network share).
   String statusPathOf(RecordingEntry r) {
-    // Windows keeps them in app storage too: downloads land in the
+    // A computer keeps them in app storage too: downloads land in the
     // user's own Videos folder.
     if (!r.onNetwork && !_desktop) return '${r.path}.status';
     final dir = _file?.parent.path ?? '';
@@ -856,6 +866,13 @@ class RecordingService extends ChangeNotifier {
 
   /// Also asked by every Timeline block to come (its red dot): the key is
   /// built once, and nothing at all without programme recordings.
+  /// Anything that [entryForProgramme] could find: asked for every programme
+  /// of the guide.
+  bool get hasPlanned => _items.any((r) =>
+      r.state == RecState.scheduled ||
+      r.state == RecState.recording ||
+      r.state == RecState.waiting);
+
   RecordingEntry? entryForProgramme(Channel channel, EpgProgram programme) {
     if (_items.isEmpty) return null;
     final key = programmeKey(channel, programme);

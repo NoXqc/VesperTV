@@ -32,8 +32,11 @@ class MusicThemeGround extends StatelessWidget {
     final prefs = context.watch<AppPreferences?>();
     final ground = RepaintBoundary(
       child: switch (prefs?.look ?? AppLook.standard) {
-        AppLook.vesper =>
-          VesperBackdrop(prefs!.vesperOn!, shootingStars: alive),
+        AppLook.vesper ||
+        AppLook.cosmos ||
+        AppLook.hero =>
+          VesperBackdrop(prefs!.vesperOn!,
+              shootingStars: alive, dim: alive ? 0.35 : 0.5),
         AppLook.frost => FrostBackdrop(
             primary: prefs!.palette.primary,
             secondary: prefs.palette.secondary),

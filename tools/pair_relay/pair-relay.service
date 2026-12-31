@@ -22,7 +22,9 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
-MemoryMax=128M
+# 84 MB at its peak on 2026-12-28; photos (32 MB) and Manage on the web
+# (16 MB) may come on top.
+MemoryMax=256M
 
 [Install]
 WantedBy=multi-user.target

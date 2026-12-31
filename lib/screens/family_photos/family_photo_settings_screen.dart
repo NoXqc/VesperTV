@@ -76,7 +76,7 @@ class _FamilyPhotoSettingsScreenState extends State<FamilyPhotoSettingsScreen> {
             onChanged: (v) => unawaited(photos.setOn(v))),
       ]),
       if (photos.takes) ...[
-        // The same rows as Settings > Appearance > Screen saver.
+        // The same rows as Settings > Appearance > Size, language & clock > Screen saver.
         screenSaverSection(_refresh),
         SettingsSection(title: tr('New photos'), [
           if (photos.door != null)

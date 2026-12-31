@@ -18,19 +18,25 @@ import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_api.dart';
 import '../services/tracker_sync.dart';
+import '../services/vesper_ai/watch_list.dart';
 import 'glass_menu.dart';
 import 'hold_to_activate.dart';
 import 'play_on_tv_sheet.dart';
 import 'tv_dialog_option.dart';
 
 /// Hold OK on a movie / show poster (Movies, TV Shows, Expand catalog,
-/// Search, Media Hub): favourite plus watched / unwatched. Holding used to
-/// toggle the favourite at once, and only episodes (on the show page) could
-/// be marked watched (owner, 2026-11-13). [external]: Open in external
+/// Search, Media Hub): the watch list plus watched / unwatched. Holding used
+/// to toggle the favourite at once, and only episodes (on the show page) could
+/// be marked watched (owner, 2026-11-13). The watch list took Add to
+/// Favourites' place (owner, 2026-12-30: "Watchlist and favorites are
+/// redondant"): a title that is a favourite can still be taken off
+/// ([TitleHoldAction.favorite]). [external]: Open in external
 /// player (a movie on Android, owner 2026-12-03). [playOnTv]: Play on TV
 /// (phones, 2026-12-07): handled here, the caller gets null.
 enum TitleHoldAction {
   favorite,
+  watchList,
+  done,
   watched,
   unwatched,
   external,
@@ -39,7 +45,9 @@ enum TitleHoldAction {
   removeFromHistory,
   searchLayout,
   removeFromGroup,
-  addToGroup
+  addToGroup,
+  expandCatalog,
+  customizeRows
 }
 
 /// [watched] is the movie's state; null for a show, which offers both
@@ -54,10 +62,19 @@ enum TitleHoldAction {
 /// [searchGrid]: a result of Movies' / TV Shows' own search, shown in a grid
 /// (true) or in rows (false): offers the other one
 /// ([TitleHoldAction.searchLayout]).
+/// [expandCatalog]: a title of a row that opens as a grid (Movies / TV Shows
+/// like the Media Hub: All, an own group), first.
+/// [customizeRows]: that page's rows can be moved and hidden, last.
+/// [watchItem]: the title as the watch list keeps it. Added or removed here,
+/// with a message ([WatchList.changes] tells the rows), and null comes back.
+/// [watchListRow]: a card of the Watch list row, which offers Mark as done
+/// first, handled here too.
 Future<TitleHoldAction?> showTitleHoldMenu(
   BuildContext context, {
   required String title,
   required bool isFavorite,
+  required WatchListItem watchItem,
+  bool watchListRow = false,
   bool? watched,
   bool external = false,
   PlayOnTvItem? playOnTv,
@@ -66,20 +83,43 @@ Future<TitleHoldAction?> showTitleHoldMenu(
   bool? searchGrid,
   String? removeFromGroup,
   bool addToGroup = false,
+  bool expandCatalog = false,
+  bool customizeRows = false,
 }) async {
   final show = watched == null;
+  final storage = context.read<StorageService>();
+  final viewer = storage.getActiveViewerId();
+  final listed = WatchList.instance
+      .load(storage)
+      .where((i) => i.id == watchItem.id)
+      .firstOrNull;
+  final done = watchListRow && listed != null;
   final action = await showGlassMenu<TitleHoldAction>(
     context: context,
     builder: (ctx) => SwallowHeldActivate(
       child: GlassMenuDialog(
         title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
         children: [
+          if (done)
+            TvDialogOption(
+              autofocus: true,
+              onPressed: () => Navigator.pop(ctx, TitleHoldAction.done),
+              child: Text(
+                  listed.isDone ? tr('Mark as not done') : tr('Mark as done')),
+            ),
+          if (expandCatalog)
+            TvDialogOption(
+              autofocus: !done,
+              onPressed: () =>
+                  Navigator.pop(ctx, TitleHoldAction.expandCatalog),
+              child: Text(tr('Expand catalog')),
+            ),
           // A title in one of the viewer's own Movies / TV Shows groups
           // (`UserVodGroups`): out of that group, first. It stays in its
           // category.
           if (removeFromGroup != null)
             TvDialogOption(
-              autofocus: true,
+              autofocus: !expandCatalog && !done,
               onPressed: () =>
                   Navigator.pop(ctx, TitleHoldAction.removeFromGroup),
               child:
@@ -89,14 +129,16 @@ Future<TitleHoldAction?> showTitleHoldMenu(
           // Watching): first, as on Home's cards (owner, 2026-12-11).
           if (removeFromHistory)
             TvDialogOption(
-              autofocus: removeFromGroup == null,
+              autofocus: removeFromGroup == null && !expandCatalog,
               onPressed: () =>
                   Navigator.pop(ctx, TitleHoldAction.removeFromHistory),
               child: Text(tr('Remove from watch history')),
             ),
           if (details)
             TvDialogOption(
-              autofocus: !removeFromHistory && removeFromGroup == null,
+              autofocus: !removeFromHistory &&
+                  removeFromGroup == null &&
+                  !expandCatalog,
               onPressed: () => Navigator.pop(ctx, TitleHoldAction.details),
               child: Text(tr('Details')),
             ),
@@ -104,13 +146,21 @@ Future<TitleHoldAction?> showTitleHoldMenu(
               case final option?)
             option,
           TvDialogOption(
-            autofocus:
-                !details && !removeFromHistory && removeFromGroup == null,
-            onPressed: () => Navigator.pop(ctx, TitleHoldAction.favorite),
-            child: Text(isFavorite
-                ? tr('Remove from Favourites')
-                : tr('Add to Favourites')),
+            autofocus: !done &&
+                !details &&
+                !removeFromHistory &&
+                removeFromGroup == null &&
+                !expandCatalog,
+            onPressed: () => Navigator.pop(ctx, TitleHoldAction.watchList),
+            child: Text(listed == null
+                ? tr('Add to watch list')
+                : tr('Remove from watch list')),
           ),
+          if (isFavorite)
+            TvDialogOption(
+              onPressed: () => Navigator.pop(ctx, TitleHoldAction.favorite),
+              child: Text(tr('Remove from Favourites')),
+            ),
           // Own Movies / TV Shows groups by hand (owner, 2026-12-19): copied
           // in, it stays in its category (vod_group_pick.dart).
           if (addToGroup)
@@ -140,6 +190,12 @@ Future<TitleHoldAction?> showTitleHoldMenu(
                   ? tr('Show results in rows')
                   : tr('Show results in a grid')),
             ),
+          if (customizeRows)
+            TvDialogOption(
+              onPressed: () =>
+                  Navigator.pop(ctx, TitleHoldAction.customizeRows),
+              child: Text(tr('Customize rows')),
+            ),
           TvDialogOption(
             onPressed: () => Navigator.pop(ctx),
             child: Text(tr('Cancel')),
@@ -151,6 +207,21 @@ Future<TitleHoldAction?> showTitleHoldMenu(
   if (action == TitleHoldAction.playOnTv) {
     if (playOnTv != null && context.mounted) {
       await showPlayOnTvSheet(context, playOnTv);
+    }
+    return null;
+  }
+  if (action == TitleHoldAction.watchList || action == TitleHoldAction.done) {
+    // Another profile by now (a sync): not its list.
+    if (storage.getActiveViewerId() != viewer) return null;
+    if (action == TitleHoldAction.done) {
+      await WatchList.instance
+          .setDone(storage, watchItem.id, !(listed?.isDone ?? false));
+      return null;
+    }
+    final on = await WatchList.instance.toggle(storage, watchItem);
+    if (context.mounted) {
+      _toast(context,
+          on ? tr('Added to watch list') : tr('Removed from watch list'));
     }
     return null;
   }
@@ -271,8 +342,8 @@ void _episodesToast(BuildContext context, int n, bool watched) => _toast(
             : '{count} episodes marked as unwatched',
         {'count': n}));
 
-/// The whole hold for a Media Hub poster: the menu, then the favourite
-/// toggle or the watched mark.
+/// The whole hold for a Media Hub poster: the menu, then the watched mark (or
+/// the favourite taken off).
 Future<void> holdHubTitleMenu(
     BuildContext context, ArchiveSource source, ArchiveMeta meta) async {
   final service = context.read<ArchiveService>();
@@ -281,6 +352,7 @@ Future<void> holdHubTitleMenu(
   final action = await showTitleHoldMenu(context,
       title: meta.name,
       isFavorite: service.isFavorite(source, meta),
+      watchItem: WatchListItem(hub: HubTitle(source.manifestUrl, meta)),
       watched: movie
           ? storage.isFullyWatched(
               ArchiveService.channelId(source, meta.id, episode: false))

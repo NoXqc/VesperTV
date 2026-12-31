@@ -313,7 +313,7 @@ class EpgDatabase {
       // New titles only (all of them the first time), folded off the UI
       // isolate when there are many.
       final rows = await db.rawQuery(
-          'SELECT p.title, MAX(p.stop) AS s FROM programme p '
+          'SELECT p.title AS title, MAX(p.stop) AS s FROM programme p '
           'WHERE NOT EXISTS (SELECT 1 FROM title_list t WHERE t.title = p.title) '
           'GROUP BY p.title');
       final titles = [for (final r in rows) r['title'] as String];
@@ -407,7 +407,8 @@ class EpgDatabase {
     if (titles.isEmpty || toMs <= fromMs) return const [];
     final marks = List.filled(titles.length, '?').join(',');
     final rows = await _read(
-        'SELECT p.channel_id, p.start, p.stop, p.title, p.descr FROM '
+        'SELECT $_joined, p.stop AS stop, p.title AS title, '
+        'p.descr AS descr FROM '
         '(SELECT channel_id, start FROM programme INDEXED BY $_titleIndex '
         'WHERE title IN ($marks) AND stop > ? AND start < ? '
         'ORDER BY start, channel_id LIMIT ?) k '
@@ -429,6 +430,13 @@ class EpgDatabase {
   /// The longest programme a window query expects (its stop bound past the
   /// window's end): 2 days.
   static const _longest = 2 * Duration.millisecondsPerDay;
+
+  /// The key columns of a joined query, named. Every `p.x` in a SELECT gets
+  /// an AS: Android 7 and 8's SQLite (3.9.2 to 3.19) calls the column `p.x`
+  /// when it folds a subquery into the join, and `row['x']` is null
+  /// (cillfog, 2018 Fire TV Stick 4K, LOG-7LABXE, 2026-12-29: no "on now",
+  /// and the whole guide downloaded again at every start).
+  static const _joined = 'p.channel_id AS channel_id, p.start AS start';
 
   // ---- Search's index ---------------------------------------------------------
 
@@ -584,7 +592,7 @@ class EpgDatabase {
     }
     final described = <String, String>{};
     for (final r in await _read(
-        'SELECT p.channel_id, p.start, p.descr FROM '
+        'SELECT $_joined, p.descr AS descr FROM '
         '(SELECT channel_id, start FROM programme '
         'WHERE stop > ? AND stop < ? AND start <= ? '
         'ORDER BY channel_id, start) k '
@@ -681,7 +689,8 @@ class EpgDatabase {
     // query read every row of the window first (~330 ms for a 154k guide on
     // a PC, 2026-12-08).
     final rows = await _read(
-        'SELECT p.channel_id, p.start, p.stop, p.title, p.descr FROM '
+        'SELECT $_joined, p.stop AS stop, p.title AS title, '
+        'p.descr AS descr FROM '
         '(SELECT channel_id, start FROM programme '
         'WHERE stop > ? AND stop < ? AND start < ? AND title IN ($marks) '
         'ORDER BY start, channel_id LIMIT ?) k '
@@ -792,7 +801,7 @@ class EpgDatabase {
       (String, int)? after;
       while (true) {
         final next = await _read(
-            'SELECT p.channel_id, p.start, substr(p.descr, 1, 300) AS descr '
+            'SELECT $_joined, substr(p.descr, 1, 300) AS descr '
             'FROM (SELECT channel_id, start FROM programme '
             'INDEXED BY $_searchIndex '
             'WHERE stop > ? AND stop < ? AND start >= ? AND start < ? '
@@ -1058,7 +1067,7 @@ class EpgDatabase {
   Future<String?> imageAt(String channelId, int startMs) async {
     try {
       final rows = await _read(
-          'SELECT i.url FROM programme p JOIN programme_image i '
+          'SELECT i.url AS url FROM programme p JOIN programme_image i '
           'ON i.id = p.img WHERE p.channel_id = ? AND p.start = ?',
           [channelId, startMs]);
       return rows.isEmpty ? null : rows.first['url'] as String?;

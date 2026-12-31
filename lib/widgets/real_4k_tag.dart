@@ -22,6 +22,7 @@ class Real4kTag extends StatelessWidget {
         return GoldTag(
           label: '4K',
           compact: compact,
+          lineHeight: compact ? 1.0 : 1.1,
           margin: compact ? null : const EdgeInsets.symmetric(horizontal: 4),
         );
       },

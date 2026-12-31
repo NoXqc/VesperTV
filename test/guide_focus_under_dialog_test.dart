@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
+import 'dart:ui' show ViewFocusDirection, ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -228,4 +229,91 @@ void main() {
     expect(focusedRow(), 'b.ca');
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  // Alt+Tab with the remote in the guide: back in the app it was on the TV tab
+  // (2026-12-28, every computer). The app rebuilds while it's away (clock,
+  // guide), and its focus recovery took the parked focus for a lost one.
+  group('the keyboard goes to another window', () {
+    void windowFocus(WidgetTester tester, bool here) =>
+        tester.binding.handleViewFocusChanged(ViewFocusEvent(
+            viewId: tester.view.viewId,
+            state: here ? ViewFocusState.focused : ViewFocusState.unfocused,
+            direction: ViewFocusDirection.undefined));
+
+    Future<void> onBravo(WidgetTester tester) async {
+      await pumpHome(tester);
+      windowFocus(tester, true);
+      await tester.tap(find.text('News'));
+      await tester.pumpAndSettle();
+      await guideRestore(tester);
+      expect(focusedRow(), 'b.ca');
+    }
+
+    testWidgets('and back: the remote is where it was', (tester) async {
+      await onBravo(tester);
+      windowFocus(tester, false);
+      for (var i = 0; i < 5; i++) {
+        tester.element(find.byType(TvHomeScreen)).markNeedsBuild();
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(
+          FocusManager.instance.primaryFocus, FocusManager.instance.rootScope,
+          reason: 'parked while away');
+      windowFocus(tester, true);
+      await tester.pumpAndSettle();
+      expect(focusedRow(), 'b.ca');
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets('for one frame (a graphics overlay)', (tester) async {
+      await onBravo(tester);
+      windowFocus(tester, false);
+      await tester.pump();
+      windowFocus(tester, true);
+      await tester.pumpAndSettle();
+      expect(focusedRow(), 'b.ca');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('by its lifecycle alone, and back', (tester) async {
+      await onBravo(tester);
+      final row = FocusManager.instance.primaryFocus!;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      FocusManager.instance.rootScope.requestScopeFocus();
+      await tester.pump();
+      await tester.pump();
+      expect(
+          FocusManager.instance.primaryFocus, FocusManager.instance.rootScope);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      row.requestFocus();
+      await tester.pumpAndSettle();
+      expect(focusedRow(), 'b.ca');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('nothing focused in the app\'s own window: still rescued',
+        (tester) async {
+      await onBravo(tester);
+      FocusManager.instance.rootScope.requestScopeFocus();
+      await tester.pumpAndSettle();
+      final now = FocusManager.instance.primaryFocus;
+      expect(now, isNotNull);
+      expect(now, isNot(isA<FocusScopeNode>()));
+      // Lost while away: rescued once the window is back.
+      windowFocus(tester, false);
+      await tester.pumpAndSettle();
+      final scope = now!.enclosingScope!;
+      now.canRequestFocus = false;
+      addTearDown(() => now.canRequestFocus = true);
+      windowFocus(tester, true);
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus, isNot(isA<FocusScopeNode>()),
+          reason: '$scope');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('a TV box: nothing changes', (tester) async {
+      await onBravo(tester);
+      FocusManager.instance.rootScope.requestScopeFocus();
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus, isNot(isA<FocusScopeNode>()));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  });
 }

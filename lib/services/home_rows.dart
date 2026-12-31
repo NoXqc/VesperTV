@@ -23,7 +23,7 @@ enum HomeRowKind {
   /// "an option in the Home settings to show recent recordings"). Off by
   /// default for everyone, and only where VesperTV records (Android:
   /// [HomeRows.recordingsHere]).
-  recordings('recordings', 'Recent recordings'),
+  recordings('recordings', 'Recordings & downloads'),
 
   /// The photos family sent to this TV, newest first (owner, 2026-12-23:
   /// "have a row in home if wanted"): off to start, and only where an album
@@ -60,7 +60,7 @@ enum HomeRowKind {
 /// New episodes row (`new_episodes`) is dropped: a new episode is a NEW tag
 /// on Continue Watching now (owner, 2026-11-25). The Media Hub's Continue
 /// Watching, part of Continue Watching until 2026-12-06, comes in right under
-/// it, hidden when Continue Watching was. Recent recordings comes in hidden
+/// it, hidden when Continue Watching was. Recordings & downloads comes in hidden
 /// (off by default), after Recent channels; Family photos too, after it.
 class HomeRows {
   HomeRows(this.order, this.hidden);
@@ -73,13 +73,13 @@ class HomeRows {
   /// instead of keeping, and later saving, its old list.
   static final editedElsewhere = ValueNotifier<int>(0);
 
-  /// Recordings are made here (Android), or Apple TV / iPhone has a network
-  /// folder saved to watch another device's recordings from
-  /// ([RecordingService.homeFromNetwork]): else the Recent recordings row is
-  /// never shown nor offered (its saved choice is kept).
+  /// Recordings or downloads are made here (Android, Windows), or Apple TV /
+  /// iPhone has a network folder saved to watch another device's from
+  /// ([RecordingService.homeFromNetwork]): else the Recordings & downloads
+  /// row is never shown nor offered (its saved choice is kept).
   static bool get recordingsHere =>
       debugRecordingsHere ??
-      (RecordingService.supported ||
+      (RecordingService.downloadsSupported ||
           (RecordingService.homeFromNetwork &&
               RecordingService.instance.networkFolderSet.value));
 
@@ -125,7 +125,7 @@ class HomeRows {
         rc >= 0 ? order.insert(rc + 1, k) : order.add(k);
         hidden.add(k);
       } else if (k == HomeRowKind.familyPhotos) {
-        // Off to start: in, hidden, after Recent recordings (always there,
+        // Off to start: in, hidden, after the recordings (always there,
         // added just before).
         order.insert(order.indexOf(HomeRowKind.recordings) + 1, k);
         hidden.add(k);

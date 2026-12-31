@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:video_player_hdr/video_player_hdr.dart';
 
 import '../models/channel.dart';
+import 'archive_playback_preferences.dart';
+import 'archive_service.dart';
 import 'storage_service.dart';
 import 'subtitle_tracks.dart';
 
@@ -46,7 +48,13 @@ class AudioTrackPreferences {
     if (saved is Map) return Map<String, dynamic>.from(saved);
     // A live channel without its own choice: the preferred language, as
     // before (the key used to be null for live channels).
-    final lang = storage.getPreferredAudioLanguage();
+    // A Media Hub title: the language of its own playback settings first.
+    // It chose the stream but not the track: a file with English and German
+    // started in English for a viewer who asked for German (2026-12-31).
+    final hub = !channel.isLive && channel.playlistId == ArchiveService.playlistId
+        ? ArchivePlaybackPreferences.read(storage).language
+        : '';
+    final lang = hub.isNotEmpty ? hub : storage.getPreferredAudioLanguage();
     return lang.isEmpty ? null : {'lang': lang};
   }
 

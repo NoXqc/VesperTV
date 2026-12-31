@@ -11,6 +11,7 @@ import '../../../l10n/l10n.dart';
 import '../../../services/app_preferences.dart';
 import '../../../services/music/music_player.dart';
 import '../../../utils/app_store.dart';
+import '../../../utils/touch_device.dart';
 import '../../music/music_personalize_screen.dart';
 import '../../music/music_settings_screen.dart';
 import '../../music/spotify_import_screen.dart';
@@ -65,7 +66,9 @@ class MusicStep extends WalkthroughStep {
       builder: (_) => const MusicPersonalizeScreen(),
       settings: const RouteSettings(name: 'music-personalize'));
 
-  static String coach() => tr('When you are done here, press Back to go on.');
+  static String coach({bool touch = false}) => touch
+      ? tr('Tap Next when you are done here.')
+      : tr('When you are done here, press Back to go on.');
 
   /// Android: the page says the sign-in is the viewer's YouTube Music
   /// account. Every other build keeps "Sign in" and the plain text.
@@ -91,7 +94,8 @@ class _MusicPageState extends State<_MusicPage> {
   bool _visited = false;
 
   Future<void> _open(Route<void> route) async {
-    await widget.host.openScreen<void>(route, coach: MusicStep.coach());
+    await widget.host.openScreen<void>(route,
+        coach: MusicStep.coach(touch: isTouchDevice(context)));
     if (mounted) setState(() => _visited = true);
   }
 

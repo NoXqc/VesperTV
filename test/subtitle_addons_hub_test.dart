@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/models/channel.dart';
+import 'package:nox_iptv/models/media_subtitle.dart';
 import 'package:nox_iptv/services/addon_service.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
@@ -89,6 +90,31 @@ void main() {
         stream);
     expect(AddonService.supports(noId), isFalse);
     service.dispose();
+  });
+
+  test("a title's own files come before an add-on's in their language",
+      () async {
+    final storage = await _storage(preferred: 'fr');
+    final movie = ArchiveService(storage).channelFor(
+        _source,
+        const ArchiveMeta(
+            id: 'tt0145487', type: ArchiveType.movie, name: 'Spider-Man'),
+        const ArchiveStream(url: 'https://nas/v.mkv', subtitles: [
+          MediaSubtitle(url: 'https://nas/fr.srt', language: 'fra'),
+          MediaSubtitle(url: 'https://nas/en.srt', language: 'eng'),
+        ]));
+    await http.runWithClient(() async {
+      final list = await AddonService(storage).search(movie);
+      expect([for (final s in list) s.url], [
+        'https://nas/en.srt',
+        'https://subs.example/1.srt',
+        'https://nas/fr.srt',
+        'https://subs.example/2.srt',
+      ]);
+      final picked =
+          await SubtitleTracks.preferredOnline(storage, movie, 'fr');
+      expect(picked?.url, 'https://nas/fr.srt');
+    }, () => _subtitles([]));
   });
 
   test('add-ons are asked with the IMDb id (movie, episode)', () async {

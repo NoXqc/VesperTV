@@ -5,14 +5,19 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
+import '../../services/supporters_lounge.dart';
 import '../../widgets/settings_scaffold.dart';
+import 'supporters_lounge_screen.dart';
 
 /// Settings > General > Support VesperTV: a QR code to the site's support
 /// page (`docs/support.html`), which holds the donation links so they can
 /// change without an app update. Optional and quiet: no popups, nothing
 /// locked (owner, 2026-10-30).
 class SupportScreen extends StatelessWidget {
-  const SupportScreen({super.key});
+  const SupportScreen({super.key, this.lounge = true});
+
+  /// The way to the Supporters' lounge (off when it was opened from there).
+  final bool lounge;
 
   static const url = 'https://vespertv.app/support.html';
 
@@ -64,9 +69,22 @@ class SupportScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            tr('Supporting is a thank-you, never a paywall: everyone gets the same app.'),
+            tr('Supporting is a thank-you, never a paywall: every feature is free for everyone.'),
             style: const TextStyle(color: Colors.white70),
           ),
+          if (lounge && SupportersLounge.available) ...[
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                autofocus: tv,
+                onPressed: () => openSettingsPage<void>(
+                    context, (_) => const SupportersLoungeScreen()),
+                icon: const Icon(Icons.workspace_premium_outlined),
+                label: Text(tr("Supporters' lounge")),
+              ),
+            ),
+          ],
         ],
       ),
     );

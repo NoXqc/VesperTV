@@ -121,7 +121,7 @@ class _TitleRoutes extends NavigatorObserver {
   }
 }
 
-/// Settings > Appearance > Tabs > Favourites (owner, 2026-12-05: "add a
+/// Settings > Appearance > Menu & tabs > Which tabs show > Favourites (owner, 2026-12-05: "add a
 /// toggle to put movies and tv shows favorites to the main tab along that
 /// feature"): off by default; on, a tab after TV Shows with a row of
 /// favourite movies and a row of favourite shows.
@@ -523,7 +523,7 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
   });
 
-  testWidgets('Settings > Appearance > Tabs has the switch, off by default',
+  testWidgets('Settings > Appearance: Which tabs show has it, off by default',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final storage = StorageService();
@@ -564,7 +564,7 @@ void main() {
             .sections
             .firstWhere((s) => s.items.contains(row))
             .title,
-        'Tabs');
+        'Which tabs show');
     row.onChanged(true);
     expect(prefs.showFavouritesTab, isTrue);
     expect(storage.getShowFavouritesTab(), isTrue);

@@ -91,8 +91,9 @@ def smoke(base):
     if request("GET")[0] != 404:
         raise RuntimeError("deleted test blob did not return 404")
     smoke_photo(base)
+    smoke_web(base)
     print("Sync smoke passed: >8 KB, 304/412, device limit/leave, devices list/remove, "
-          "Play on TV poll/send/answer, Family photos 1.5 MB, reset/410, cleanup/404.")
+          "Play on TV poll/send/answer, Family photos 1.5 MB, Manage on the web, reset/410, cleanup/404.")
 
 
 def smoke_play(request, *, tv, phone):
@@ -189,6 +190,71 @@ def smoke_photo(base):
     sender.join(60)
     if sent.get("send", (0, None, b""))[0] != 200 or sent["send"][2] != answer:
         raise RuntimeError("Family photos: the phone did not get the answer")
+
+
+def smoke_web(base):
+    """Manage on the web (web_link.py): the page is there, a code finds a
+    made-up mother ship, one question and a 300 KB answer go through."""
+    base = base.rstrip("/")
+    secret = secrets.token_urlsafe(32)
+    question = secrets.token_urlsafe(9000)
+    answer = secrets.token_urlsafe(225 * 1024)
+
+    def call(method, path, data=None, host=False):
+        headers = {"X-VesperTV-App": "VesperTV", "Content-Type": "application/json"}
+        if host:
+            headers["X-Web-Room"] = secret
+        req = urllib.request.Request(
+            base + path, method=method, headers=headers,
+            data=None if data is None else json.dumps(data).encode())
+        try:
+            response = urllib.request.urlopen(req, timeout=60)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            body = response.read()
+            return response.code, response.headers, body
+
+    status, headers, body = call("GET", "/manage")
+    if status != 200 or b"<html" not in body[:400].lower():
+        raise RuntimeError(f"Manage on the web: the page answered {status}")
+    if "default-src 'none'" not in headers.get("Content-Security-Policy", ""):
+        raise RuntimeError("Manage on the web: the page has no CSP")
+    status, _, body = call("POST", "/api/web/host/code", {}, host=True)
+    if status != 200:
+        raise RuntimeError(f"Manage on the web: no code ({status})")
+    code = json.loads(body)["code"]
+    got = {}
+
+    def ship():
+        for _ in range(3):
+            status, _, body = call("GET", "/api/web/host/poll", host=True)
+            if status == 200:
+                got["question"] = json.loads(body)
+                got["reply"] = call("POST", "/api/web/host/reply",
+                                    {"id": got["question"]["id"], "m": answer}, host=True)[0]
+                return
+
+    ship_thread = threading.Thread(target=ship)
+    ship_thread.start()
+    for _ in range(20):
+        status, _, body = call("POST", "/api/web/join", {"code": code})
+        if status == 200:
+            break
+        threading.Event().wait(0.5)
+    else:
+        raise RuntimeError(f"Manage on the web: the code was refused ({status})")
+    room = json.loads(body)["room"]
+    if not json.loads(call("GET", f"/api/web/{room}/state")[2]).get("open"):
+        raise RuntimeError("Manage on the web: the mother ship isn't open")
+    status, _, body = call("POST", f"/api/web/{room}/ask", {"m": question})
+    if status != 200 or json.loads(body)["m"] != answer:
+        raise RuntimeError(f"Manage on the web: the page got {status}, not the answer")
+    ship_thread.join(60)
+    if got.get("question", {}).get("m") != question or got.get("reply") != 204:
+        raise RuntimeError("Manage on the web: the mother ship got something else")
+    if call("POST", "/api/web/host/nocode", {}, host=True)[0] != 204:
+        raise RuntimeError("Manage on the web: the code could not be dropped")
 
 
 if __name__ == "__main__":

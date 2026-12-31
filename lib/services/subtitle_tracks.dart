@@ -99,6 +99,23 @@ String languageName(String? code) {
     'zhe': '中文',
     'may': 'Bahasa Melayu',
     'msa': 'Bahasa Melayu',
+    'sk': 'Slovenčina',
+    'sl': 'Slovenščina',
+    'sr': 'Српски',
+    'lt': 'Lietuvių',
+    'lv': 'Latviešu',
+    'et': 'Eesti',
+    'fa': 'فارسی',
+    'te': 'తెలుగు',
+    'tel': 'తెలుగు',
+    'ml': 'മലയാളം',
+    'mal': 'മലയാളം',
+    'kn': 'ಕನ್ನಡ',
+    'kan': 'ಕನ್ನಡ',
+    'bn': 'বাংলা',
+    'ben': 'বাংলা',
+    'ca': 'Català',
+    'cat': 'Català',
   };
   final base = names[parts.first.toLowerCase()] ?? parts.first.toUpperCase();
   return parts.length > 1 ? '$base (${parts.sublist(1).join('-')})' : base;
@@ -330,10 +347,17 @@ class SubtitleTracks {
   /// the controller's caption.
   static final ValueNotifier<int?> externalFor = ValueNotifier(null);
 
+  /// The link of the file [externalFor] shows, by player id: the Subtitles
+  /// menu marks the title's own file by it ([AddonService.ownFiles]).
+  static final Map<int, String> externalUrl = {};
+
   /// Shows [text] (SRT or WebVTT) on [controller], embedded tracks off.
+  /// [url]: where it came from.
   static Future<void> useExternal(
-      VideoPlayerHdrController controller, String text) async {
+      VideoPlayerHdrController controller, String text,
+      {required String url}) async {
     final id = playerIdOf(controller);
+    externalUrl[id] = url;
     await select(id, null);
     final file = text.trimLeft().startsWith('WEBVTT')
         ? WebVTTCaptionFile(text)
@@ -508,14 +532,16 @@ class SubtitleTracks {
     final id = playerIdOf(controller);
     if (choice['kind'] == 'online') {
       final addons = AddonService(storage);
-      if (lang == null || !addons.anyEnabled) return false;
+      if (lang == null || (channel.subtitles.isEmpty && !addons.anyEnabled)) {
+        return false;
+      }
       final match = (await addons.search(channel, sureOnly: true))
           .where((s) => s.lang == lang)
           .firstOrNull;
       if (match == null) return false;
       final text = await AddonService.download(match);
       if (!current()) return false;
-      await useExternal(controller, text);
+      await useExternal(controller, text, url: match.url);
       externalLabel[id] =
           languageName(lang).isEmpty ? lang : languageName(lang);
       return true;
@@ -554,7 +580,7 @@ class SubtitleTracks {
     if (match == null || !current()) return false;
     final text = await AddonService.download(match);
     if (!current()) return false;
-    await useExternal(controller, text);
+    await useExternal(controller, text, url: match.url);
     externalLabel[id] = languageName(match.lang).isEmpty
         ? match.lang
         : languageName(match.lang);

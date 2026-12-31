@@ -14,6 +14,7 @@ import '../../services/news/news_story.dart';
 import '../../services/perf_diagnostics.dart';
 import '../../utils/desktop_platform.dart';
 import '../../utils/focus_look.dart';
+import '../../utils/phone_layout.dart';
 import '../../utils/tv_theme.dart';
 import '../../utils/refined_finish.dart';
 import '../../widgets/settings_scaffold.dart';
@@ -50,7 +51,7 @@ String newsAge(DateTime? at, {DateTime? now}) {
       '${l.day.toString().padLeft(2, '0')}';
 }
 
-/// The News tab (Settings > Appearance > Tabs > News, owner 2026-12-15):
+/// The News tab (Settings > Appearance > Menu & tabs > Which tabs show > News, owner 2026-12-15):
 /// outlet chips, topic chips, the stories on the left, the one the remote is
 /// on big on the right. OK = the story page (summary, a code to read it on
 /// the phone, Watch live); hold OK = hide its outlet. Up / Down walk the
@@ -335,7 +336,7 @@ class _NewsScreenState extends State<NewsScreen> {
   /// The TV's list + preview squeezed every title to a word (GitHub #58,
   /// Samsung Fold 7 folded).
   static bool _narrow(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < 600;
+      PhoneLayout.slim(MediaQuery.sizeOf(context));
 
   /// Timed for the Send log (`Frames: ... parts(...)`).
   @override
@@ -644,6 +645,8 @@ class _Chip extends StatelessWidget {
     final quiet = FocusLook.of(context);
     final text =
         focused ? FocusLook.focusedText(context, scheme.primary) : Colors.white;
+    final box = _newsFocusDecoration(scheme, quiet,
+        radius: 18, focused: focused, selected: selected);
     if (iconOnly && icon != null) {
       return Tooltip(
         message: label,
@@ -651,9 +654,8 @@ class _Chip extends StatelessWidget {
           onTap: onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
-            padding: const EdgeInsets.all(8),
-            decoration: _newsFocusDecoration(scheme, quiet,
-                radius: 18, focused: focused, selected: selected),
+            padding: FocusLook.inside(box, const EdgeInsets.all(8)),
+            decoration: box,
             child: Icon(icon, size: 20, color: text),
           ),
         ),
@@ -663,9 +665,9 @@ class _Chip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: _newsFocusDecoration(scheme, quiet,
-            radius: 18, focused: focused, selected: selected),
+        padding: FocusLook.inside(
+            box, const EdgeInsets.symmetric(horizontal: 14, vertical: 7)),
+        decoration: box,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (icon != null) ...[
             Icon(icon, size: 16, color: text),
@@ -762,21 +764,22 @@ class _StoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final box = _newsFocusDecoration(
+        Theme.of(context).colorScheme, FocusLook.of(context),
+        radius: 12,
+        focused: focused,
+        selected: false,
+        rest: selected
+            ? Colors.white.withValues(alpha: 0.10)
+            : Colors.white.withValues(alpha: 0.04),
+        restBorder: Colors.transparent);
     return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.all(8),
-        decoration: _newsFocusDecoration(
-            Theme.of(context).colorScheme, FocusLook.of(context),
-            radius: 12,
-            focused: focused,
-            selected: false,
-            rest: selected
-                ? Colors.white.withValues(alpha: 0.10)
-                : Colors.white.withValues(alpha: 0.04),
-            restBorder: Colors.transparent),
+        padding: FocusLook.inside(box, const EdgeInsets.all(8)),
+        decoration: box,
         child: Row(children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),

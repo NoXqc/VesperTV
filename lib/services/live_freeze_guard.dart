@@ -40,6 +40,12 @@ typedef LiveFreezeTarget = ({
 /// [starvedBytes] arrived and under a second is buffered = a reload (same
 /// limit). Android only.
 ///
+/// Frozen again within [againWithin] of the last Pause/Play, with Live pause
+/// & rewind on: the copy started at the keyframe before the bad spot and
+/// plays it again (Fire TV Cube, LOG-HJ9DVR: the same 7 s for 30 minutes).
+/// [skipAhead] goes on past it instead; frozen [reloadAfter] times in a row,
+/// a reload (same limit).
+///
 /// A picture that freezes again and again at even steps is the provider
 /// playing the same part over: [onLoop] once ([LiveLoopWatch]), then a nudge
 /// that opens a new connection ([nudgeReconnects]) waits longer each time.
@@ -51,6 +57,7 @@ class LiveFreezeGuard {
     required this.reload,
     this.onLoop,
     this.nudgeReconnects,
+    this.skipAhead,
     DateTime Function()? clock,
     this.interval = const Duration(seconds: 1),
     this.stuckFor = 3,
@@ -58,6 +65,8 @@ class LiveFreezeGuard {
     this.starvedBytes = 2 * 1024 * 1024,
     this.maxReloads = 2,
     this.reloadWindow = const Duration(minutes: 5),
+    this.againWithin = const Duration(seconds: 15),
+    this.reloadAfter = 5,
   }) : _clock = clock ?? DateTime.now;
 
   /// The live player to watch, null when nothing should be watched.
@@ -80,6 +89,10 @@ class LiveFreezeGuard {
   /// waits.
   final bool Function()? nudgeReconnects;
 
+  /// Past the spot where the picture froze, in the device's own copy. False
+  /// = not possible (now): [nudge] as before.
+  final Future<bool> Function()? skipAhead;
+
   final LiveLoopWatch loop = LiveLoopWatch();
   bool _counted = false;
 
@@ -97,6 +110,11 @@ class LiveFreezeGuard {
   final int maxReloads;
   final Duration reloadWindow;
 
+  /// A replay from the copy starts at most 8 s back and takes [stuckFor] to
+  /// be seen frozen.
+  final Duration againWithin;
+  final int reloadAfter;
+
   Timer? _timer;
   String? _key;
   int? _lastFrames;
@@ -106,6 +124,10 @@ class LiveFreezeGuard {
   int _starved = 0;
   int? _starvedFromBytes;
   bool _busy = false;
+  DateTime? _nudgedAt;
+
+  /// Freezes in a row, each within [againWithin] of the one before.
+  int _again = 0;
   final List<DateTime> _reloads = [];
 
   void start() {
@@ -128,6 +150,8 @@ class LiveFreezeGuard {
     _starved = 0;
     _starvedFromBytes = null;
     _counted = false;
+    _nudgedAt = null;
+    _again = 0;
   }
 
   /// A reload unless [maxReloads] happened within [reloadWindow].
@@ -245,11 +269,25 @@ class LiveFreezeGuard {
       final secs = (buffered / 1000).toStringAsFixed(1);
       if (_step == 0) {
         _step = 1;
-        debugPrint('LiveFreeze: picture stuck ${stuckFor}s, $secs s buffered, '
-            'Pause/Play');
-        StreamDashboard.instance.note(StreamEventKind.freeze,
-            'picture stuck ${stuckFor}s, $secs s buffered, Pause/Play');
-        await nudge();
+        final now = _clock();
+        final before = _nudgedAt;
+        _nudgedAt = now;
+        final again = before != null &&
+            now.difference(before) <= againWithin &&
+            !(nudgeReconnects?.call() ?? false);
+        _again = again ? _again + 1 : 0;
+        if (_again >= reloadAfter &&
+            await _reload('frozen ${_again + 1} times in a row')) {
+          _again = 0;
+          _step = 2;
+          return;
+        }
+        final skipped = again && (await skipAhead?.call() ?? false);
+        final what = 'picture stuck ${stuckFor}s, $secs s buffered, '
+            '${skipped ? 'again: on past it' : 'Pause/Play'}';
+        debugPrint('LiveFreeze: $what');
+        StreamDashboard.instance.note(StreamEventKind.freeze, what);
+        if (!skipped) await nudge();
       } else if (_step == 1) {
         _step = await _reload('still stuck after Pause/Play') ? 2 : 3;
       }

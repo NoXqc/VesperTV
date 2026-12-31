@@ -18,6 +18,7 @@ import '../services/archive_playback_sources.dart';
 import '../services/live_sources.dart';
 import '../widgets/bottom_taken.dart';
 import '../widgets/live_buffer_picker.dart';
+import '../widgets/player_brightness.dart';
 import '../widgets/player_swipes.dart';
 import '../widgets/live_source_drawer.dart';
 import '../widgets/episode_drawer.dart';
@@ -748,6 +749,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           _isLive && !_inCatchup && !_panelOpen ? () => _openPanel() : null,
       onPanelClose: _closePanel,
       panelOpen: _panelOpen,
+      volumeTop: PlayerBrightness.noteTop(context,
+          usual: 24, visible: _controlsVisible),
       child: child,
     );
   }
@@ -1941,8 +1944,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _progressReady = false;
     DesktopLiveRecovery.of(_player).stop();
     await _player.stop();
+    final openUrl = await IosPip.openUrlFor(channel, url);
     final error = await IosPip.start(
-      url: url,
+      url: openUrl,
       live: live,
       position: position.inMilliseconds / 1000,
       // A source's own headers (Media Hub), else the playlist's User-Agent
@@ -2052,6 +2056,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _touchHide = Timer(const Duration(seconds: 4), () {
       if (!mounted || !_player.state.playing || _sourceDrawerOpen) return;
       if (_dragMs != null) return;
+      // Audio's or Subtitles' menu is open: its button is in this bar and
+      // has to be there to take the pick.
+      if (ModalRoute.isCurrentOf(context) == false) return _armTouchHide();
       setState(() => _controlsVisible = false);
     });
   }
@@ -4572,6 +4579,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// back, title, Sources and Rotate on top; big play/pause and +-10 s in
   /// the middle; seek bar, badges and the other buttons at full touch size
   /// along the bottom. No volume slider: the phone has its own buttons.
+  /// The brightness slider is [PlayerBrightness], beside this list.
   List<Widget> _touchControls(PlaylistManager playlist) {
     final seekable = !_isLive || _inCatchup || _liveShift;
     final prefs = context.watch<AppPreferences>();
@@ -5394,7 +5402,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                     child: _video(context.watch<AppPreferences>())),
                 if (!_inPip && !_pipStarting)
                   Positioned(
-                    top: 64,
+                    top: PlayerBrightness.noteTop(context,
+                        usual: 64, visible: _touch && _controlsVisible),
                     left: 0,
                     right: 0,
                     child: IgnorePointer(
@@ -5467,6 +5476,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 // would do nothing ([_pipNotice] has Back and Watch here).
                 if (_controlsVisible && _touch && !_inPip && !_pipStarting)
                   ..._touchControls(playlist),
+                // The brightness slider, with the controls (Android's
+                // player too). There while the player is: it holds the
+                // viewer's level.
+                if (_touch && !_inPip && !_pipStarting)
+                  PlayerBrightness(
+                    key: const ValueKey('player-brightness'),
+                    visible: _controlsVisible,
+                    onActivity: _armTouchHide,
+                  ),
                 if (_controlsVisible && !_touch && !_tvRemote) ...[
                   // Not on a TV: the remote's Back (Menu) does it, and
                   // Up from the bar landed on it.
@@ -5643,10 +5661,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       info: info,
                       requests: _fileInfoRequests,
                       // Touch: below the top bar's Sources / Rotate.
-                      top: (_touch ? 64 : 16) +
-                          (playerClock && !_touch
-                              ? PlayerClockPill.height
-                              : 0)),
+                      top: _touch
+                          ? PlayerBrightness.noteTop(context,
+                              usual: 64, visible: true)
+                          : 16 + (playerClock ? PlayerClockPill.height : 0)),
                 // Touch: the top bar already names the title.
                 if (_currentChannel.mediaFileInfo != null && !_touch)
                   MediaTitleCue.forChannel(

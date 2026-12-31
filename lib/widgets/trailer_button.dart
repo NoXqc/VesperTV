@@ -23,6 +23,7 @@ class TrailerButton extends StatefulWidget {
       this.scale = 1,
       this.onFocused,
       this.beforeOpen,
+      this.hold = false,
       this.service,
       this.available,
       this.open});
@@ -31,6 +32,9 @@ class TrailerButton extends StatefulWidget {
   final double scale;
   final VoidCallback? onFocused;
   final Future<void> Function()? beforeOpen;
+
+  /// A better trailer may come in a moment: nothing yet.
+  final bool hold;
   final TrailerService? service;
   final Future<bool> Function(Uri)? available;
   final Future<bool> Function(Uri)? open;
@@ -52,14 +56,17 @@ class _TrailerButtonState extends State<TrailerButton> {
   @override
   void didUpdateWidget(TrailerButton old) {
     super.didUpdateWidget(old);
-    if (old.request.cacheKey != widget.request.cacheKey) {
-      _url = null;
+    if (old.request.cacheKey != widget.request.cacheKey ||
+        old.hold != widget.hold) {
+      // More is known about the same title: the button stays in the row.
+      if (old.request.title != widget.request.title) _url = null;
       _resolve();
     }
   }
 
   Future<void> _resolve() async {
     final generation = ++_generation;
+    if (widget.hold) return;
     try {
       final url = await (widget.service ?? TrailerService.instance).resolve(
           widget.request,
@@ -71,7 +78,8 @@ class _TrailerButtonState extends State<TrailerButton> {
           !(isAppleTv && TrailerLinks.videoId(url.toString()) != null) &&
           (widget.available != null
               ? await widget.available!(url)
-              : (Platform.isAndroid || usesMediaKit) || await canLaunchUrl(url));
+              : (Platform.isAndroid || usesMediaKit) ||
+                  await canLaunchUrl(url));
       if (mounted && generation == _generation) {
         setState(() => _url = canOpen ? url : null);
       }

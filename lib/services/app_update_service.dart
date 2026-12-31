@@ -99,7 +99,8 @@ class AppUpdateService {
       : _downloadClient = downloadClient,
         _cacheDirectory = cacheDirectory ?? getTemporaryDirectory,
         _apiClient = apiClient,
-        _os = operatingSystem ?? Platform.operatingSystem,
+        _os = operatingSystem ??
+            (inFlatpak ? 'flatpak' : Platform.operatingSystem),
         _installedVersion = installedVersion ??
             (() async => (await PackageInfo.fromPlatform()).version);
   final http.Client? _downloadClient;
@@ -108,6 +109,10 @@ class AppUpdateService {
   final Future<String> Function() _installedVersion;
   final Future<Directory> Function() _cacheDirectory;
   bool get downloadInBrowser => isDesktop;
+
+  /// Linux, installed as a Flatpak (its release file is another one than the
+  /// tarball's).
+  bool get flatpak => _os == 'flatpak';
   static const _channel = MethodChannel('com.nox.nox_iptv/app_update');
 
   /// Public, unauthenticated GitHub API — fine for a public repo at this
@@ -177,10 +182,10 @@ class AppUpdateService {
     // The alpha build installs beside VesperTV: a release's APK is the other
     // app. New alpha builds come through the alpha group.
     if (kAlphaBuild) return null;
-    // Linux: the release has its files, but nothing here tells a Flatpak
-    // from a tarball install yet. macOS takes the DMG every Sunday release
-    // carries since 1.0.73 (opened in the browser, like Windows' zip).
-    if (_os == 'linux') return null;
+    // A computer opens its release file in the browser: Windows the zip, macOS
+    // the DMG (every Sunday release since 1.0.73), Linux the Flatpak or the
+    // tarball, whichever this one is. A release without it yet (Linux files
+    // come some minutes after the others) = up to date.
     final latest = await _getJson(_apiUrl);
     final candidates = <Map<String, dynamic>>[
       if (latest is Map<String, dynamic>) latest,
@@ -317,7 +322,8 @@ class AppUpdateService {
   /// opened in the browser too) or a `-macos.zip`, and Windows never takes
   /// either, so a Mac build attached to a release can't be offered to a PC
   /// (older Windows builds take the first `.zip`: never attach a Mac zip
-  /// until they've updated; the `.dmg` is safe).
+  /// until they've updated; the `.dmg` is safe). Linux: `flatpak` = the
+  /// `.flatpak`, `linux` = the `-linux-x64.tar.gz`.
   @visibleForTesting
   static Map<String, dynamic> pickAsset(
       List<Map<String, dynamic>> assets, String os) {
@@ -325,6 +331,8 @@ class AppUpdateService {
           'android' => name.endsWith('.apk'),
           'macos' => name.endsWith('.dmg') || name.endsWith('-macos.zip'),
           'windows' => name.endsWith('.zip') && !name.endsWith('-macos.zip'),
+          'flatpak' => name.endsWith('.flatpak'),
+          'linux' => name.contains('linux') && name.endsWith('.tar.gz'),
           _ => false,
         };
     return assets.firstWhere(

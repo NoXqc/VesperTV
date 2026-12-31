@@ -6,6 +6,8 @@ import '../utils/phone_layout.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:video_player_android/video_player_android.dart'
+    show AndroidVideoPlayer;
 
 import '../l10n/l10n.dart';
 import '../models/cyberpunk_palette.dart';
@@ -14,10 +16,13 @@ import '../utils/build_safe_notifier.dart';
 import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/guide_font.dart';
+import '../utils/home_page_look.dart';
 import '../utils/hub_look.dart';
+import '../utils/on_demand_look.dart';
 import '../utils/looks.dart';
 import '../utils/page_opening.dart';
 import '../utils/poster_look.dart';
+import '../utils/theme_own.dart';
 import 'sync_map.dart' show SyncMapLook, SyncMapStart;
 import '../utils/live_group_sort.dart';
 import '../utils/time_format.dart';
@@ -30,9 +35,11 @@ import 'aether/player_engine.dart';
 import 'apple_tv_display.dart';
 import 'display_match.dart';
 import 'device_defaults.dart';
+import 'device_memory_service.dart';
 import 'perf_diagnostics.dart';
 import 'playback_service.dart';
 import 'storage_service.dart';
+import 'supporters_lounge.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/subtitle_style.dart';
 import '../utils/theme_light.dart';
@@ -107,7 +114,29 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// The Timeline's channel column: 'normal', 'wide' (1.3x) or 'wider'
   /// (1.6x), for long channel names.
   late String guideNameWidth;
+
+  /// Compact guide: the shorter Timeline rows on a phone or a tablet
+  /// ([guideTouched]), where the taller ones are the standard, for the finger.
   late bool guideCompact;
+
+  /// Larger guide: taller Timeline rows with bigger text and logos on a TV or
+  /// a computer, where the shorter rows are the standard (owner, 2026-12-29:
+  /// "the compact guide should probably be the standard, the standard is now
+  /// the toggle - larger with bigger font"). At every Interface size: the
+  /// owner's own box is on Compact and could not find it.
+  late bool guideLarger;
+
+  /// [guideLarger] where it does something.
+  bool get largerGuideOn =>
+      guideLarger && !guideTouched && guideViewMode == 'timeline';
+
+  /// A phone or a tablet.
+  bool get guideTouched => !isTelevision && !isDesktopTarget && !isAppleTv;
+
+  /// The shorter rows, whichever switch this device has.
+  bool get guideShortRows => guideTouched ? guideCompact : !guideLarger;
+  void setGuideShortRows(bool value) =>
+      guideTouched ? setGuideCompact(value) : setGuideLarger(!value);
 
   /// Interface size in the TV home (per viewer): 'compact' (smaller tabs,
   /// groups and channel rows), 'normal' or 'large' (bigger text and rows,
@@ -143,14 +172,15 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   bool filamentNumbers = true;
 
   /// Filament's ground as it shows; null = off, or another look is on.
-  FilamentGround? get filamentOn =>
-      frostTheme || oledBlack || vesper.isNotEmpty
+  FilamentGround? get filamentOn => frostTheme || oledBlack || vesper.isNotEmpty
       ? null
       : FilamentGround.of(filament);
 
   /// Filament on turns Frost, OLED black and the Vesper theme off and remembers
   /// which was on; off ('') puts it back. Another ground only changes it.
-  void setFilament(String value) {
+  void setFilament(String value) => _changeLook(() => _setFilament(value));
+
+  void _setFilament(String value) {
     final was = filament.isNotEmpty;
     if (value.isNotEmpty) _dunesOff();
     filament = value;
@@ -217,7 +247,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
 
   /// Dunes on turns the look that was on off and remembers it; off ('')
   /// puts it back. Another of its four only changes it.
-  void setDunes(String value) {
+  void setDunes(String value) => _changeLook(() => _setDunes(value));
+
+  void _setDunes(String value) {
     final was = dunes.isNotEmpty;
     dunes = DunesLook.of(value)?.id ?? '';
     _storage.setDunes(dunes);
@@ -271,7 +303,11 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
 
   /// The look as it shows ([AppLook]); OLED black counts as the standard one.
   AppLook get look => vesperOn != null
-      ? AppLook.vesper
+      ? (vesperOn!.cosmos
+          ? AppLook.cosmos
+          : vesperOn!.hero != null
+              ? AppLook.hero
+              : AppLook.vesper)
       : frostTheme && !oledBlack
           ? AppLook.frost
           : filamentOn != null
@@ -280,9 +316,140 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
                   ? AppLook.dunes
                   : AppLook.standard;
 
+  /// The theme in use as Settings > Appearance > Theme names it: the
+  /// standard look is two there, with and without its boxes (OLED black).
+  String get themeId => switch (look) {
+        AppLook.standard => oledBlack ? 'oled' : 'dark',
+        final look => look.id,
+      };
+
+  /// Settings > Appearance > Theme: a [themeId], in one change (OLED black on
+  /// the way to Standard dark isn't a theme the viewer used).
+  void setTheme(String id) => _changeLook(() {
+        final look = AppLook.of(id);
+        if (look != null && look != AppLook.standard) {
+          setLook(look);
+          return;
+        }
+        // Another look going off puts OLED black back when it was on before.
+        setLook(AppLook.standard);
+        final oled = id == 'oled';
+        if (oledBlack != oled) setOledBlack(oled);
+      });
+
+  Map<String, ThemeOwn> get _themesOwn =>
+      ThemeOwn.decode(_storage.getThemesOwn());
+
+  /// The shade theme [id] has or comes back with; '' = its first.
+  String themeShade(String id) =>
+      id == themeId ? lookVersion : _themesOwn[id]?.shade ?? '';
+
+  /// The colour theme [id] has or comes back with (one never used takes the
+  /// one in use along, or the viewer's when that one came with its theme).
+  CyberpunkPalette themePalette(String id) => id == themeId
+      ? palette
+      : _paletteOf(_themesOwn[id]?.palette, filament: id == 'filament') ??
+          (_accentsOf(id).isEmpty
+              ? _paletteOf(_usualFor(themeId, palette.id)?.palette,
+                      filament: id == 'filament') ??
+                  palette
+              : _accentOf(id, themeShade(id)));
+
+  /// In [_themesOwn], no theme's: what the viewer had last that didn't come
+  /// with a theme ([_accentsOf]). Trying the Hero theme once shouldn't make
+  /// the next theme green.
+  static const _usual = 'usual';
+
+  /// [_usual], when theme [from] has [colour] of its own; else null.
+  ThemeOwn? _usualFor(String from, String colour) =>
+      _accentsOf(from).any((p) => p.id == colour) ? _themesOwn[_usual] : null;
+
+  /// The accents that come with a theme's shades, by the same ids (Cosmos'
+  /// skies, the Hero theme's four); none for the others.
+  static List<CyberpunkPalette> _accentsOf(String theme) => switch (theme) {
+        'cosmos' => AppConstants.supporterPalettes,
+        'hero' => AppConstants.heroPalettes,
+        _ => const [],
+      };
+
+  static CyberpunkPalette _accentOf(String theme, String shade) =>
+      _accentsOf(theme).firstWhere((p) => p.id == shade,
+          orElse: () => _accentsOf(theme).first);
+
+  /// The colours Theme color offers: the supporters' three with a code.
+  static List<CyberpunkPalette> get palettes => [
+        ...AppConstants.cyberpunkPalettes,
+        ...AppConstants.heroPalettes,
+        if (SupportersLounge.instance.unlocked)
+          ...AppConstants.supporterPalettes,
+      ];
+
+  bool _changingLook = false;
+
+  /// Runs [change]; when another theme is on after it, the one that was left
+  /// keeps its shade, Theme color, Focus style and Column lines, and the new
+  /// one gets back its own ([ThemeOwn]). A theme used for the first time
+  /// takes them along. The setters call each other: only the outer one counts.
+  void _changeLook(void Function() change) {
+    if (_changingLook) return change();
+    final from = themeId;
+    final left = ThemeOwn(
+        shade: lookVersion,
+        palette: palette.id,
+        quiet: quietFocus,
+        lines: columnLines);
+    _changingLook = true;
+    try {
+      change();
+    } finally {
+      _changingLook = false;
+    }
+    final to = themeId;
+    if (to != from) _dress(from, left, to);
+    // Another Cosmos sky or hero brings its accent along, unless the viewer
+    // took a colour that isn't one of theirs.
+    if (_accentsOf(to).any((p) => p.id == palette.id) &&
+        palette.id != lookVersion) {
+      setPalette(_accentOf(to, lookVersion));
+    }
+  }
+
+  /// Theme [to] is on in place of [from]: what each one keeps for itself.
+  void _dress(String from, ThemeOwn left, String to) {
+    final usual = _usualFor(from, left.palette);
+    final all = _themesOwn..[from] = left;
+    if (!_accentsOf(from).any((p) => p.id == left.palette)) all[_usual] = left;
+    _storage.setThemesOwn(ThemeOwn.encode(all));
+    // Platinum's old id reads by theme ([_paletteOf]): the colour that comes
+    // along is saved as the one it is.
+    if (_storage.getPaletteId() != palette.id) {
+      _storage.setPaletteId(palette.id);
+    }
+    final own = all[to];
+    if (own == null) {
+      if (_accentsOf(to).isNotEmpty) {
+        // Cosmos comes with the accent of its sky, a hero with its own. And
+        // with its lines: they are its boxes' edges, and a new install has
+        // Column lines on Transparent.
+        setPalette(_accentOf(to, lookVersion));
+        if (to == 'hero' && columnLines.isNotEmpty) setColumnLines('');
+      } else if (usual != null) {
+        final colour = _paletteOf(usual.palette, filament: to == 'filament');
+        if (colour != null && colour.id != palette.id) setPalette(colour);
+        if (usual.lines != columnLines) setColumnLines(usual.lines);
+      }
+      return;
+    }
+    final colour = _paletteOf(own.palette, filament: to == 'filament');
+    if (colour != null && colour.id != palette.id) setPalette(colour);
+    if (own.quiet != quietFocus) setQuietFocus(own.quiet);
+    if (own.lines != columnLines) setColumnLines(own.lines);
+  }
+
   /// Which of its colours is on; '' for a look without any.
   String get lookVersion => switch (look) {
-        AppLook.vesper => vesper,
+        // As it shows: without a code Cosmos is Deep blue.
+        AppLook.vesper || AppLook.cosmos || AppLook.hero => vesperOn!.id,
         AppLook.filament => filament,
         AppLook.dunes => dunes,
         _ => '',
@@ -291,7 +458,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// Theme brightness's key for the look that's on; null = it has nothing to
   /// darken or lighten (the standard look and pure black).
   String? get themeLightKey => switch (look) {
-        AppLook.vesper =>
+        AppLook.vesper ||
+        AppLook.cosmos ||
+        AppLook.hero =>
           vesperOn == VesperGround.black ? null : vesperOn!.lightKey,
         AppLook.frost => ThemeLight.frost,
         AppLook.filament => filamentOn!.lightKey,
@@ -319,11 +488,17 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// setters. Each look puts back the one before it when it goes off: here
   /// they are taken off down to the standard one first (OLED black as the
   /// viewer had it), so trying them all in a row leaves nothing behind.
-  void setLook(AppLook value, [String version = '']) {
+  void setLook(AppLook value, [String version = '']) =>
+      _changeLook(() => _setLook(value, version));
+
+  void _setLook(AppLook value, String version) {
+    if (value == AppLook.cosmos && !SupportersLounge.instance.unlocked) return;
+    // Come back to without a colour: the one it had.
+    if (version.isEmpty && look != value) version = themeShade(value.id);
     if (look != value) {
       for (var i = 0; i < 6 && look != AppLook.standard; i++) {
         switch (look) {
-          case AppLook.vesper:
+          case AppLook.vesper || AppLook.cosmos || AppLook.hero:
             setVesper('');
           case AppLook.frost:
             setFrostTheme(false);
@@ -337,14 +512,14 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
       }
     }
     // The look in use, picked again without a colour: it keeps its own.
-    final pick = value
-        .known(version.isEmpty && look == value ? lookVersion : version);
+    final pick =
+        value.known(version.isEmpty && look == value ? lookVersion : version);
     switch (value) {
       case AppLook.standard:
         break;
       case AppLook.frost:
         if (look != value) setFrostTheme(true);
-      case AppLook.vesper:
+      case AppLook.vesper || AppLook.cosmos || AppLook.hero:
         setVesper(pick);
       case AppLook.filament:
         setFilament(pick);
@@ -372,8 +547,18 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   }
 
   /// The Vesper theme as it shows; null = off, or Frost / OLED black is on.
-  VesperGround? get vesperOn =>
-      frostTheme || oledBlack ? null : VesperGround.of(vesper);
+  /// Cosmos on a device without a supporter's code (it came through sync, or
+  /// the code was turned off) is Deep blue, as on a VesperTV that doesn't
+  /// know it; it stays saved.
+  VesperGround? get vesperOn {
+    if (frostTheme || oledBlack) return null;
+    final ground = VesperGround.of(vesper);
+    return ground != null &&
+            ground.cosmos &&
+            !SupportersLounge.instance.unlocked
+        ? VesperGround.blue
+        : ground;
+  }
 
   /// What [vesper] is from the saved switch and colour: a switch without a
   /// colour (saved while this was Deep blue) is blue, so is a colour this
@@ -385,8 +570,15 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// The Vesper theme on turns Frost / OLED black / Filament off and
   /// remembers which of the first two; off ('') puts it back (like Frost
   /// over OLED black). Another colour only changes the colour.
-  void setVesper(String value) {
+  void setVesper(String value) => _changeLook(() => _setVesper(value));
+
+  void _setVesper(String value) {
     final ground = VesperGround.of(value);
+    if (ground != null &&
+        ground.cosmos &&
+        !SupportersLounge.instance.unlocked) {
+      return;
+    }
     final was = vesper.isNotEmpty;
     vesper = ground?.id ?? '';
     _storage.setDeepBlue(ground != null);
@@ -434,7 +626,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// Frost and OLED black never show together (OLED black hid Frost: the
   /// owner turned Frost on and saw nothing, 2026-12-15). Frost on turns OLED
   /// black off and remembers it was on; Frost off puts it back.
-  void setFrostTheme(bool value) {
+  void setFrostTheme(bool value) => _changeLook(() => _setFrostTheme(value));
+
+  void _setFrostTheme(bool value) {
     frostTheme = value;
     _storage.setFrostTheme(value);
     if (value) _vesperOff();
@@ -529,7 +723,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   bool get sportsTabHidden => hideSportsTrak || sportsOff;
 
   /// Movies / TV Shows without their What's New carousel and row: they open
-  /// on All (Settings > Appearance > Tabs, owner 2026-11-17).
+  /// on All (Settings > Appearance > Menu & tabs > Which tabs show, owner 2026-11-17).
   late bool hideWhatsNew;
 
   /// The Extras row (the Archive tab; tabs column / phone "More" page)
@@ -570,7 +764,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   late bool hideHome;
   bool get homeHidden => hideHome && fallbackTab != 'Home';
 
-  /// Settings > Appearance > Tabs > Favourites (owner, 2026-12-05: "a
+  /// Settings > Appearance > Menu & tabs > Which tabs show > Favourites (owner, 2026-12-05: "a
   /// toggle to put movies and tv shows favorites to the main tab"): a tab
   /// after TV Shows with a row of favourite movies and one of favourite
   /// shows. Off by default, per viewer like the other Tabs switches.
@@ -639,6 +833,31 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
+  /// Home's look (Settings > Appearance > Home, utils/home_page_look.dart).
+  /// Per viewer.
+  HomeLayout get homeLayout =>
+      HomeLayout.decode(_storage.getHomeLook(AppConstants.keyHomeLayout));
+  HomeDown get homeDown =>
+      HomeDown.decode(_storage.getHomeLook(AppConstants.keyHomeDown));
+  HomeBackground get homeBackground => HomeBackground.decode(
+      _storage.getHomeLook(AppConstants.keyHomeBackground));
+  HomeRowSizes get homeRowSizes =>
+      HomeRowSizes.decode(_storage.getHomeLook(AppConstants.keyHomeRowSizes));
+
+  void setHomeLayout(HomeLayout value) =>
+      _setHomeLook(AppConstants.keyHomeLayout, value.name);
+  void setHomeDown(HomeDown value) =>
+      _setHomeLook(AppConstants.keyHomeDown, value.name);
+  void setHomeBackground(HomeBackground value) =>
+      _setHomeLook(AppConstants.keyHomeBackground, value.name);
+  void setHomeRowSizes(HomeRowSizes value) =>
+      _setHomeLook(AppConstants.keyHomeRowSizes, value.encode());
+
+  void _setHomeLook(String key, String value) {
+    _storage.setHomeLook(key, value);
+    notifyListeners();
+  }
+
   /// Media Hub's What's New slideshow at the top of Movies / TV Shows, on
   /// every device (phones since 2026-12-01). Per viewer, on by default.
   bool get hubWhatsNew => _storage.getHubWhatsNew();
@@ -657,6 +876,25 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
+  /// How Movies / TV Shows are drawn on a TV, computer or tablet (owner,
+  /// 2026-12-27). Per viewer.
+  OnDemandLook get onDemandLook =>
+      OnDemandLook.decode(_storage.getOnDemandLook());
+
+  void setOnDemandLook(OnDemandLook value) {
+    _storage.setOnDemandLook(value.name);
+    notifyListeners();
+  }
+
+  /// That page's rows the viewer moved or hid ([OnDemandRows]), [kind] 'vod'
+  /// or 'series'.
+  List<String> onDemandRows(String kind) => _storage.getOnDemandRows(kind);
+
+  void setOnDemandRows(String kind, List<String> rows) {
+    _storage.setOnDemandRows(kind, rows);
+    notifyListeners();
+  }
+
   /// How the full-screen player sizes the picture (the options row's
   /// cycling button; device-only).
   late VideoFit videoFit;
@@ -669,10 +907,14 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// instead of one block per playlist (Settings > General > Favourites).
   late bool mixFavoritePlaylists;
 
-  /// Settings > Appearance > Live TV > Mix playlists in groups (per viewer):
+  /// Settings > Appearance > Live TV > Groups and lists > Mix playlists in groups (per viewer):
   /// `PlaylistManager.mixGroupPlaylists`. Read from storage each time: the
   /// playlist editor's All playlists turns it on too.
   bool get mixGroupPlaylists => _storage.getMixGroupPlaylists();
+
+  /// Settings > Appearance > Live TV > Groups and lists > Playlists menu with one playlist (per
+  /// viewer, off).
+  bool get playlistsMenuAlone => _storage.getPlaylistsMenuAlone();
 
   /// Settings > Interface > Tabs > Show group counts: how many channels,
   /// movies or shows each group holds, beside its name (off by default).
@@ -853,14 +1095,30 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// phone or tablet: there the surface moved under each scrolled frame made
   /// the page jump back to the top (Sports Trak with a game in the small
   /// player, 2026-12-05). MainActivity decides the same way at launch; read
-  /// after [isTelevision] is set (main.dart).
-  bool get nativeVideoSurface =>
-      _storage.getNativeVideoSurface(onByDefault: isTelevision);
+  /// after [isTelevision] is set (main.dart). Layout > TV on a device that
+  /// says it's no TV leaves the picture as it was drawn before.
+  bool get nativeVideoSurface => _storage.getNativeVideoSurface(
+      onByDefault: isTelevision && !DeviceTypeService.byChoice);
 
   void setNativeVideoSurface(bool value) {
     _storage.setNativeVideoSurface(value);
     debugPrint('NativeSurface: setting turned ${value ? 'on' : 'off'} '
         '(applies after a restart)');
+    notifyListeners();
+  }
+
+  /// Fix blue or purple faces (Android, device-only, off): the box's
+  /// graphics chip swaps the colours of every video it draws or copies
+  /// (Multiview, trailers, the last picture during a channel change).
+  /// Andrew12345's Fire TV Stick 4K Max, 2026-12-30. A switch and not a rule
+  /// for the model: another AFTKA, on the firmware before his, never said
+  /// anything about colours, and correcting a good picture makes it blue.
+  bool get swappedColours => _storage.getSwappedColours();
+
+  void setSwappedColours(bool value) {
+    _storage.setSwappedColours(value);
+    AndroidVideoPlayer.swappedColours = value;
+    debugPrint('SwappedColours: turned ${value ? 'on' : 'off'}');
     notifyListeners();
   }
 
@@ -1222,14 +1480,17 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   }
 
   Future<void> init() async {
+    _supporter = SupportersLounge.instance.unlocked;
+    SupportersLounge.instance
+      ..removeListener(_supporterChanged)
+      ..addListener(_supporterChanged);
     ThemeLight.load(_storage.getThemeLight());
     refinedFinish = _storage.getRefinedFinish();
     quietFocus = _storage.getQuietFocus();
     showClock = _storage.getShowClock();
     playerClock = _storage.getPlayerClock();
-    palette = _paletteById(_storage.getPaletteId());
     layoutMode = _storage.getLayoutMode();
-    PhoneLayout.forced = layoutMode == PhoneLayout.mode;
+    PhoneLayout.follow(layoutMode);
     guideViewMode = _storage.getGuideViewMode();
     guideFullVideo = _storage.getGuideFullVideo();
     guideExpanded = _storage.getGuideExpanded();
@@ -1242,6 +1503,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     programmeArt = _storage.getProgrammeArt();
     guideNameWidth = _storage.getGuideNameWidth();
     guideCompact = _storage.getGuideCompact();
+    guideLarger = _storage.getGuideLarger();
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
     pageOpening = PageOpening.byId(_storage.getPageOpening());
@@ -1255,6 +1517,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     filamentBorderless = _storage.getFilamentBorderless();
     filamentNumbers = _storage.getFilamentNumbers();
     dunes = _storage.getDunes();
+    palette = _savedPalette();
     guideTextColor = _storage.getGuideTextColor();
     guideFont = GuideFont.decode(_storage.getGuideFont());
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
@@ -1306,9 +1569,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     TimeFormat.use24h = _storage.getTime24h();
   }
 
-  /// Eclipse's light on what the remote is on (utils/eclipse_glow.dart);
-  /// Focus style Quiet keeps its own look.
-  bool get rimLight => palette.rimLight && !quietFocus;
+  /// Eclipse's or Ivory's light on what the remote is on
+  /// (utils/eclipse_glow.dart); Focus style Quiet keeps its own look.
+  RimLight? get rimLight => quietFocus ? null : palette.rimLight;
 
   /// 24-hour vs 12-hour times (see TimeFormat).
   bool get use24h => TimeFormat.use24h;
@@ -1319,13 +1582,51 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
-  CyberpunkPalette _paletteById(String id) {
-    // Blue replaces Habs and its older Green / Orange alias. Resolve on
-    // read so existing viewer-scoped keys and backups stay untouched.
-    final resolved = id == 'green_orange' || id == 'habs' ? 'blue' : id;
-    return AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == resolved,
-        orElse: () => AppConstants.cyberpunkPalettes.first);
+  /// null = a colour this version doesn't have. Retired ids are read as what
+  /// took their place, so saved choices, backups and other devices on the
+  /// sync stay as they are:
+  /// - Blue replaced Habs and its older Green / Orange alias.
+  /// - Ivory replaced Platinum ('minimal', 2026-12-29), except on Filament
+  ///   ([filament]), whose light was the gold with it: it stays gold.
+  static CyberpunkPalette? _paletteOf(String? id, {required bool filament}) {
+    final now = switch (id) {
+      'green_orange' || 'habs' => 'blue',
+      platinumId => filament ? 'dark_gold' : 'ivory',
+      _ => id,
+    };
+    final open = SupportersLounge.instance.unlocked;
+    return palettes.where((p) => p.id == now).firstOrNull ??
+        // A sky's accent without a code: the nearest of everyone's.
+        switch (now) {
+          'gold_dust' when !open => _paletteOf('dark_gold', filament: false),
+          'nebula' when !open => _paletteOf('purple_magenta', filament: false),
+          'aurora' when !open => _paletteOf('aqua', filament: false),
+          'black_hole' when !open => _paletteOf('ivory', filament: false),
+          _ => null,
+        };
   }
+
+  bool _supporter = false;
+
+  /// A supporter's code came in or went: Cosmos and its colours with it.
+  void _supporterChanged() {
+    final open = SupportersLounge.instance.unlocked;
+    if (open == _supporter) return;
+    _supporter = open;
+    palette = _savedPalette();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    SupportersLounge.instance.removeListener(_supporterChanged);
+    super.dispose();
+  }
+
+  /// The saved colour, once the look is read.
+  CyberpunkPalette _savedPalette() =>
+      _paletteOf(_storage.getPaletteId(), filament: filamentOn != null) ??
+      AppConstants.cyberpunkPalettes.first;
 
   void setShowClock(bool value) {
     showClock = value;
@@ -1343,7 +1644,6 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// guide layout and the Tabs switches. Device settings (layout, video
   /// compatibility, clock, etc.) stay as they are.
   void reloadPaletteForViewer() {
-    palette = _paletteById(_storage.getPaletteId());
     refinedFinish = _storage.getRefinedFinish();
     quietFocus = _storage.getQuietFocus();
     guideViewMode = _storage.getGuideViewMode();
@@ -1358,6 +1658,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     programmeArt = _storage.getProgrammeArt();
     guideNameWidth = _storage.getGuideNameWidth();
     guideCompact = _storage.getGuideCompact();
+    guideLarger = _storage.getGuideLarger();
     uiSize = _storage.getUiSize();
     mainTabs = _storage.getMainTabs();
     pageOpening = PageOpening.byId(_storage.getPageOpening());
@@ -1371,6 +1672,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     filamentBorderless = _storage.getFilamentBorderless();
     filamentNumbers = _storage.getFilamentNumbers();
     dunes = _storage.getDunes();
+    palette = _savedPalette();
     guideTextColor = _storage.getGuideTextColor();
     guideFont = GuideFont.decode(_storage.getGuideFont());
     nowPlayingTagColor = _storage.getNowPlayingTagColor();
@@ -1427,9 +1729,23 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     notifyListeners();
   }
 
+  /// Layout > [mode] turns this device into a TV box or back: Android says
+  /// it's no TV, and the viewer picks TV (or leaves it). Asked with a
+  /// restart: what makes a TV a TV is decided at launch.
+  bool layoutNeedsRestart(String mode) =>
+      DeviceTypeService.canChoose && (mode == 'tv') != _storage.getTvBox();
+
+  /// TV picked before it meant a TV box (until 1.0.79: larger text and the
+  /// TV player's look only): it stays that until TV is picked again. A
+  /// tablet's viewer keeps the touch controls through the update.
+  bool get layoutIsOldTv =>
+      layoutMode == 'tv' && DeviceTypeService.canChoose && !_storage.getTvBox();
+
+  Future<void> setTvBox(bool value) => _storage.setTvBox(value);
+
   void setLayoutMode(String mode) {
     layoutMode = mode;
-    PhoneLayout.forced = mode == PhoneLayout.mode;
+    PhoneLayout.follow(mode);
     _storage.setLayoutMode(mode);
     notifyListeners();
   }
@@ -1551,7 +1867,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   }
 
   /// OLED black on while Frost is on: Frost goes off (it would draw nothing).
-  void setOledBlack(bool value) {
+  void setOledBlack(bool value) => _changeLook(() => _setOledBlack(value));
+
+  void _setOledBlack(bool value) {
     oledBlack = value;
     _storage.setOledBlack(value);
     _storage.setOledBeforeFrost(false);
@@ -1602,6 +1920,12 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   void setGuideCompact(bool value) {
     guideCompact = value;
     _storage.setGuideCompact(value);
+    notifyListeners();
+  }
+
+  void setGuideLarger(bool value) {
+    guideLarger = value;
+    _storage.setGuideLarger(value);
     notifyListeners();
   }
 
@@ -1772,6 +2096,11 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
 
   void setMixGroupPlaylists(bool value) {
     _storage.setMixGroupPlaylists(value);
+    notifyListeners();
+  }
+
+  void setPlaylistsMenuAlone(bool value) {
+    _storage.setPlaylistsMenuAlone(value);
     notifyListeners();
   }
 
@@ -2090,7 +2419,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// Reset tab order in the column: 1.0.75's order.
   void resetColumnTabOrder() => setColumnTabOrder(columnTabIds);
 
-  /// The On Demand tab's choices still shown (Settings > Appearance > Tabs):
+  /// The On Demand tab's choices still shown (Settings > Appearance > Menu & tabs > Which tabs show):
   /// Movies, Series (id 'TV Shows'), the opt-in Favourites tab. TV is its
   /// own tab.
   List<String> get onDemandTabs => [
@@ -2106,7 +2435,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     return tabs.contains(onDemandDefault) ? onDemandDefault : tabs.firstOrNull;
   }
 
-  /// Settings > Appearance > Minimalist (owner, 2026-11-14): a plain IPTV
+  /// Settings > Appearance > Menu & tabs > Minimalist (owner, 2026-11-14): a plain IPTV
   /// player like TiviMate in one switch. No Refined finish; the classic
   /// Timeline guide (preview at the top), compact; groups fold away; no
   /// Home, profiles, Sports Trak or Media Hub; the app opens on TV. Each
@@ -2134,6 +2463,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
         'guideViewMode': guideViewMode,
         _fullVideoBefore: guideFullVideo,
         'guideCompact': guideCompact,
+        'guideLarger': guideLarger,
         if (device) 'keepGroupsOpen': keepGroupsOpen,
         'hideHome': hideHome,
         'hideProfiles': hideProfiles,
@@ -2153,6 +2483,8 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
       await _storage.setGuideFullVideo(false);
       guideCompact = true;
       await _storage.setGuideCompact(true);
+      guideLarger = false;
+      await _storage.setGuideLarger(false);
       if (device) {
         keepGroupsOpen = false;
         await _storage.setKeepGroupsOpen(false);
@@ -2191,6 +2523,8 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     await _storage.setGuideFullVideo(guideFullVideo);
     guideCompact = was('guideCompact', guideCompact);
     await _storage.setGuideCompact(guideCompact);
+    guideLarger = was('guideLarger', guideLarger);
+    await _storage.setGuideLarger(guideLarger);
     if (before.containsKey('keepGroupsOpen')) {
       keepGroupsOpen = was('keepGroupsOpen', keepGroupsOpen);
       await _storage.setKeepGroupsOpen(keepGroupsOpen);

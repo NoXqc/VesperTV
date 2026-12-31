@@ -293,12 +293,19 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              // macOS gets the release's .dmg (since 1.0.73), Windows a zip.
-              defaultTargetPlatform == TargetPlatform.macOS
-                  ? tr(
-                      'Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.')
-                  : tr(
-                      'Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.'),
+              // macOS gets the release's .dmg (since 1.0.73), Windows a zip,
+              // Linux the Flatpak or the tarball.
+              switch (defaultTargetPlatform) {
+                TargetPlatform.macOS => tr(
+                    'Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.'),
+                TargetPlatform.linux => _updateService.flatpak
+                    ? tr(
+                        'Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.')
+                    : tr(
+                        'Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.'),
+                _ => tr(
+                    'Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.'),
+              },
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ] else

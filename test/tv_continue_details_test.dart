@@ -140,7 +140,7 @@ void main() {
     }
     expect(find.text('Details'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Details')).dy,
-        lessThan(tester.getTopLeft(find.text('Add to Favourites')).dy));
+        lessThan(tester.getTopLeft(find.text('Add to watch list')).dy));
     await tester.tap(find.text('Details'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(routes.opened, ['Heat']);

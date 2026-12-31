@@ -11,9 +11,11 @@ import '../../widgets/sleep_timer_picker.dart';
 import '../settings/settings_catalog.dart';
 import 'screen_saver_open.dart';
 
-/// The screen saver's settings: Settings > Appearance > Screen saver, and the
-/// same rows on the Family photos page.
-SettingsSection screenSaverSection(VoidCallback refresh) {
+/// The screen saver's settings: Settings > Appearance > Size, language &
+/// clock, and the same rows on the Family photos page. [amongOthers]: no
+/// title of its own over them, so the first row carries the name.
+SettingsSection screenSaverSection(VoidCallback refresh,
+    {bool amongOthers = false}) {
   final saver = ScreenSaverSettings.instance;
   final photos = FamilyPhotos.instance.takes;
   String off(int minutes, String Function(int) on) =>
@@ -22,7 +24,7 @@ SettingsSection screenSaverSection(VoidCallback refresh) {
     SettingsChoice(
         id: 'screen_saver',
         icon: Icons.wallpaper,
-        title: tr('What it shows'),
+        title: amongOthers ? tr('Screen saver') : tr('What it shows'),
         help: tr(
             'Pictures over the whole screen while VesperTV is open and nothing plays: movie and show art from your Media Hub, or your family\'s photos. OK opens the title on screen, any other button closes it.'),
         options: [
@@ -43,6 +45,7 @@ SettingsSection screenSaverSection(VoidCallback refresh) {
     if (saver.on) ...[
       SettingsChoice(
           id: 'screen_saver_idle',
+          indent: amongOthers,
           icon: Icons.slideshow_outlined,
           title: tr('When nothing plays'),
           help: tr(
@@ -63,6 +66,7 @@ SettingsSection screenSaverSection(VoidCallback refresh) {
           }),
       SettingsChoice(
           id: 'screen_saver_after_sleep',
+          indent: amongOthers,
           icon: Icons.bedtime_outlined,
           title: tr('After the Sleep timer'),
           help: tr(
@@ -78,6 +82,7 @@ SettingsSection screenSaverSection(VoidCallback refresh) {
           }),
       SettingsAction(
           id: 'screen_saver_now',
+          indent: amongOthers,
           icon: Icons.play_arrow_outlined,
           title: tr('Start it now'),
           help: tr('See how it looks. Any button ends it.'),

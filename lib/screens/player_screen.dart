@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/system_bars.dart';
 import '../utils/phone_layout.dart';
 import 'dart:math' as math;
 
@@ -64,6 +65,7 @@ import '../widgets/skip_segment_button.dart';
 import '../widgets/watch_game_button.dart';
 import '../widgets/subtitle_overlay.dart';
 import '../widgets/player_side_panel.dart';
+import '../widgets/player_brightness.dart';
 import '../widgets/player_swipes.dart';
 import 'multiview_screen.dart';
 import 'remote_button_actions.dart';
@@ -2015,6 +2017,8 @@ class _PlayerScreenState extends State<PlayerScreen>
           channel.isLive && !_scheduleOpen && !_panelOpen ? _openPanel : null,
       onPanelClose: _closePanel,
       panelOpen: _panelOpen,
+      volumeTop:
+          PlayerBrightness.noteTop(context, usual: 24, visible: _bottomVisible),
       child: child,
     );
   }
@@ -2448,7 +2452,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       // the sensor/app defaults decide instead.
       await SystemChrome.setPreferredOrientations([]);
     }
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    await SystemChrome.setEnabledSystemUIMode(SystemBars.usual);
   }
 
   @override
@@ -2773,7 +2777,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                             ),
                             if (!inPip)
                               Positioned(
-                                top: 56,
+                                top: PlayerBrightness.noteTop(context,
+                                    usual: 56,
+                                    visible: _touch && _bottomVisible),
                                 left: 0,
                                 right: 0,
                                 child: IgnorePointer(
@@ -2999,10 +3005,13 @@ class _PlayerScreenState extends State<PlayerScreen>
                               if (channel.mediaFileInfo case final info?)
                                 MediaFileInfoOverlay(
                                   key: ValueKey('file-info-${channel.id}'),
-                                  top: (_touch ? 72 : 16) +
-                                      (prefs.playerClock && !_touch
-                                          ? PlayerClockPill.height
-                                          : 0),
+                                  top: _touch
+                                      ? PlayerBrightness.noteTop(context,
+                                          usual: 72, visible: true)
+                                      : 16 +
+                                          (prefs.playerClock
+                                              ? PlayerClockPill.height
+                                              : 0),
                                   info: info,
                                   requests: _fileInfoRequests,
                                 ),
@@ -3228,6 +3237,20 @@ class _PlayerScreenState extends State<PlayerScreen>
                                       ),
                                     ),
                                   ),
+                                ),
+
+                              // Touch: the brightness slider, with the bars
+                              // (owner, 2026-12-31). There while the player
+                              // is, channel changes included: it holds the
+                              // viewer's level, picture-in-picture lets go.
+                              if (_touch)
+                                PlayerBrightness(
+                                  key: const ValueKey('player-brightness'),
+                                  visible: _bottomVisible &&
+                                      controller != null &&
+                                      !touchLocked &&
+                                      !_zapInfoVisible,
+                                  onActivity: _resetHideTimer,
                                 ),
 
                               // Remote: the options row (Down from the bar),

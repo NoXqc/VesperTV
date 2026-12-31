@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'steady_text.dart';
+
 /// A row label that never breaks inside a word: a word wider than the row
 /// (bold "Recordings" at a large font size broke into "Recording / s" on a
 /// user's Homatics, 2026-11-16) shrinks the label until it fits instead.
@@ -14,12 +16,17 @@ class WholeWordsText extends StatelessWidget {
       {super.key,
       required this.maxLines,
       required this.overflow,
-      required this.style});
+      required this.style,
+      this.plain});
 
   final String text;
   final int maxLines;
   final TextOverflow overflow;
   final TextStyle style;
+
+  /// [style] is the bold one of a row the remote is on: how it is without
+  /// ([SteadyText]).
+  final TextStyle? plain;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +53,9 @@ class WholeWordsText extends StatelessWidget {
         // A pixel to spare: a word exactly as wide as the row can still
         // wrap after rounding.
         if (widest > box.maxWidth - 1) scale = (box.maxWidth - 1) / widest;
+      }
+      if (plain case final plain? when scale == 1) {
+        return SteadyText(text, plain: plain, style: style, maxLines: maxLines);
       }
       return Text(
         text,

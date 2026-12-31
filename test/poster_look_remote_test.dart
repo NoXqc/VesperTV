@@ -136,7 +136,7 @@ void main() {
       await tester.pump();
       // No cap on a TV: the hero makes room.
       expect(PosterLook.current.scale, look.sizePercent / 100);
-      await _press(tester, LogicalKeyboardKey.arrowRight);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       final first = _focusedTitle(tester)!;
       final row = first.substring(0, first.lastIndexOf('-') + 1);

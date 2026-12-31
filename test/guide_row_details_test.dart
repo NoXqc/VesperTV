@@ -20,6 +20,7 @@ import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nox_iptv/widgets/game_poster.dart';
+import 'package:nox_iptv/widgets/tv_top_pill.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 /// Full-video Timeline guide: resting 1 s on a programme opens its
@@ -106,19 +107,24 @@ void main() {
   late AppPreferences prefs;
 
   Future<void> pumpHome(WidgetTester tester,
-      {bool expanded = false, bool details = true}) async {
-    tester.view.physicalSize = const Size(1280, 720);
+      {bool expanded = false,
+      bool details = true,
+      bool television = true,
+      Size size = const Size(1280, 720),
+      Map<String, Object> saved = const {}}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({
       AppConstants.keyShowClock: false,
       AppConstants.keyHideCatchupGroup: true,
+      ...saved,
     });
     final storage = StorageService();
     await storage.init();
     prefs = AppPreferences(storage);
     await prefs.init();
-    prefs.isTelevision = true;
+    prefs.isTelevision = television;
     prefs.guideViewMode = 'timeline';
     prefs.guideFullVideo = true;
     prefs.guideExpanded = expanded;
@@ -163,11 +169,10 @@ void main() {
       .byWidgetPredicate((w) => w.runtimeType.toString() == '_GuideRowDetails');
   Finder guide() => find
       .byWidgetPredicate((w) => w.runtimeType.toString() == '_TimelineGuide');
-  // The guide's channel column (the corner card names a channel too).
+  // The guide's channel column.
   Finder label(int i) => find.byWidgetPredicate((w) =>
       w.runtimeType.toString() == '_ChannelLabel' &&
       (w as dynamic).channel.name == 'Channel $i');
-  // The corner card shows the focused programme's description too.
   Finder detailsText(String text) =>
       find.descendant(of: details(), matching: find.text(text));
 
@@ -359,6 +364,68 @@ void main() {
       expect(tester.takeException(), isNull);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
+
+  // A user's photo (2026-12-29): the description in the screen's corner ran
+  // through the top pill. Owner: only under the programme, nowhere else.
+  for (final tabs in ['column', 'pill', 'pill_auto']) {
+    testWidgets('the description is only ever in the guide (tabs: $tabs)',
+        (tester) async {
+      await pumpHome(tester, saved: {AppConstants.keyMainTabs: tabs});
+      expect(find.byType(TvTopPill),
+          tabs == 'column' ? findsNothing : findsOneWidget);
+      final about = find.textContaining('About ');
+      // On the groups, then on a programme for less than a second.
+      expect(about, findsNothing);
+      await focusNow(tester, 0);
+      expect(about, findsNothing);
+      await rest(tester, 1600);
+      expect(about, findsOneWidget);
+      expect(detailsText('About ${_nowTitle('ch0.ca')}'), findsOneWidget);
+      if (tabs != 'column') {
+        expect(tester.getRect(details()).top,
+            greaterThan(tester.getRect(find.byType(TvTopPill)).bottom));
+      }
+      // Back on the groups.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(about, findsNothing);
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
+
+  testWidgets('a short screen (a phone on its side): they open inside the rows',
+      (tester) async {
+    await pumpHome(tester, television: false, size: const Size(800, 360));
+    // The smallest one the layout holds: no exception of its own.
+    expect(tester.takeException(), isNull);
+    await focusNow(tester, 2);
+    final closed = tester.getRect(guide());
+    final rowGap =
+        tester.getTopLeft(label(2)).dy - tester.getTopLeft(label(1)).dy;
+    await rest(tester, 1600);
+    expect(details(), findsOneWidget);
+    final about = detailsText('About ${_nowTitle('ch2.ca')}');
+    expect(about, findsOneWidget);
+    // Its row and the whole card are in the guide's view.
+    final view = tester.getRect(guide());
+    expect(view.bottom, closed.bottom);
+    expect(view.height, lessThan(closed.height + 80), reason: 'no room above');
+    final card = tester.getRect(details());
+    expect(card.height, greaterThan(80));
+    expect(card.bottom, lessThanOrEqualTo(view.bottom + 0.5));
+    expect(tester.getTopLeft(label(2)).dy, greaterThanOrEqualTo(view.top));
+    // The next row: closed, the rows together again, that row in view.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(details(), findsNothing);
+    expect(tester.getRect(guide()), closed);
+    expect(
+        tester.getTopLeft(label(3)).dy - tester.getTopLeft(label(2)).dy, rowGap);
+    expect(tester.getRect(label(3)).bottom,
+        lessThanOrEqualTo(closed.bottom + 0.5));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('focus leaving the guide closes them', (tester) async {
     await pumpHome(tester);

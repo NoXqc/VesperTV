@@ -15,6 +15,8 @@ import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/remote_buttons.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/services/screen_brightness.dart';
+import 'package:nox_iptv/widgets/player_brightness.dart';
 import 'package:nox_iptv/widgets/player_side_panel.dart';
 import 'package:nox_iptv/widgets/player_touch_lock.dart';
 
@@ -155,6 +157,120 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('player-touch-unlock')), findsOneWidget);
   }
+
+  // The brightness slider (owner, 2026-12-31).
+  group('brightness', () {
+    const channel = MethodChannel('vespertv/brightness');
+    const volume = MethodChannel('vespertv/media_volume');
+    late List<String> calls;
+    late List<String> volumeCalls;
+    setUp(() {
+      calls = [];
+      volumeCalls = [];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return call.method == 'get' ? 0.4 : null;
+      });
+      messenger.setMockMethodCallHandler(volume, (call) async {
+        volumeCalls.add(call.method);
+        return call.method == 'get' ? 0.5 : null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        messenger.setMockMethodCallHandler(volume, null);
+        ScreenBrightness.instance.reset();
+      });
+    });
+    final slider = find.descendant(
+        of: find.byType(PlayerBrightness), matching: find.byType(Slider));
+
+    testWidgets('comes with the bars, its drag is its own, leaving gives back',
+        (tester) async {
+      await open(tester, live: true);
+      await tester.tapAt(const Offset(250, 300));
+      await tester.pumpAndSettle();
+      // With the bars, at the phone's own level.
+      expect(tester.widget<Slider>(slider).value, 0.4);
+      expect(calls, isNot(contains('set')));
+      await tester.drag(slider, const Offset(60, 0));
+      await tester.pumpAndSettle();
+      expect(calls, contains('set'));
+      expect(volumeCalls, isEmpty);
+      expect(ScreenBrightness.instance.level, greaterThan(0.5));
+      // The way back to the phone's own.
+      calls.clear();
+      await tester.tap(find.byTooltip('Back to normal brightness'));
+      await tester.pumpAndSettle();
+      expect(calls, ['release', 'get']);
+      expect(tester.widget<Slider>(slider).value, 0.4);
+      expect(find.byTooltip('Back to normal brightness'), findsNothing);
+
+      await tester.drag(slider, const Offset(-60, 0));
+      await tester.pumpAndSettle();
+      calls.clear();
+      // Elsewhere on the picture: the volume, as before.
+      await tester.dragFrom(const Offset(250, 620), const Offset(80, 0));
+      await tester.pumpAndSettle();
+      expect(volumeCalls, contains('set'));
+      expect(calls, isEmpty);
+
+      // Hidden with the bars (6 s): the level stays, a drag there is not its.
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      final level = ScreenBrightness.instance.level;
+      await tester.drag(slider, const Offset(60, 0), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(ScreenBrightness.instance.level, level);
+      expect(calls, isEmpty);
+
+      Navigator.of(tester.element(find.byType(PlayerScreen))).pop();
+      await tester.pumpAndSettle();
+      expect(calls, ['release']);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('locked: no slider; picture-in-picture lets go, then back',
+        (tester) async {
+      await open(tester);
+      await tester.tapAt(const Offset(250, 300));
+      await tester.pumpAndSettle();
+      await tester.drag(slider, const Offset(-60, 0));
+      await tester.pumpAndSettle();
+      final level = ScreenBrightness.instance.level!;
+      calls.clear();
+      Future<void> pip(bool on) async {
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            'vespertv/phone_pip',
+            const StandardMethodCodec()
+                .encodeMethodCall(MethodCall('modeChanged', on)),
+            (_) {});
+        await tester.pumpAndSettle();
+      }
+
+      await pip(true);
+      expect(find.byType(PlayerBrightness), findsNothing);
+      expect(calls, ['release']);
+      await pip(false);
+      expect(calls, ['release', 'set']);
+      expect(ScreenBrightness.instance.level, level);
+
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+      await lock(tester);
+      expect(
+          tester
+              .widget<PlayerBrightness>(find.byType(PlayerBrightness))
+              .visible,
+          isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('a TV box has none and asks nothing', (tester) async {
+      await open(tester, tv: true);
+      expect(find.byType(PlayerBrightness), findsNothing);
+      expect(calls, isEmpty);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  });
 
   // Settings > Remote buttons > Back / Ahead 1 or 10 minutes.
   testWidgets('a button set to a jump: gathered, then one seek',

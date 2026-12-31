@@ -44,7 +44,8 @@ class FakeWalkthroughHost implements WalkthroughHost {
   void finish() => calls.add('finish');
 
   @override
-  Future<T?> openScreen<T>(Route<T> route, {required String coach}) async {
+  Future<T?> openScreen<T>(Route<T> route,
+      {required String coach, bool nextButton = true}) async {
     opened.add(route);
     coaches.add(coach);
     final nav = navigator;

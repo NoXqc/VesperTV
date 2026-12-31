@@ -97,7 +97,7 @@ class GameReminders extends ChangeNotifier with BuildSafeNotifier {
       {DateTime Function()? now,
       Future<SportsTeamSchedule?> Function(SportsLeague, String)? loadSchedule})
       : now = now ?? DateTime.now,
-        _loadSchedule = loadSchedule ?? SportsService.instance.teamSchedule {
+        _loadSchedule = loadSchedule ?? SportsService.instance.teamSeason {
     loadViewer();
   }
 
@@ -118,19 +118,31 @@ class GameReminders extends ChangeNotifier with BuildSafeNotifier {
           if (FollowedTeam.parse(raw) case final t?) t
       ];
 
+  /// Whether [team] plays [game]: in the league it is followed in, and for a
+  /// football club in any other competition too (a cup, Europe, a state
+  /// championship).
+  static bool _plays(FollowedTeam team, SportsGame game) {
+    if (team.teamId != game.home.id && team.teamId != game.away.id) {
+      return false;
+    }
+    if (team.leagueId == game.league.id) return true;
+    return game.league.espnFootball &&
+        (sportsLeagueById(team.leagueId)?.espnFootball ?? false);
+  }
+
+  List<FollowedTeam> get _reminded =>
+      _teams.map(FollowedTeam.parse).whereType<FollowedTeam>().toList();
+
   Set<String> _owners(SportsGame game) => {
-        for (final id in [game.home.id, game.away.id])
-          if (_teams.contains('${game.league.id}|$id')) '${game.league.id}|$id'
+        for (final team in _reminded)
+          if (_plays(team, game)) team.key
       };
   String? _logo(SportsGame game) {
-    for (final side in [game.home, game.away]) {
-      if (teamEnabled(FollowedTeam(game.league.id, side.id))) {
-        return side.logoUrl;
-      }
-    }
-    for (final side in [game.home, game.away]) {
-      if (followedTeams.contains(FollowedTeam(game.league.id, side.id))) {
-        return side.logoUrl;
+    for (final teams in [_reminded, followedTeams]) {
+      for (final side in [game.home, game.away]) {
+        if (teams.any((t) => t.teamId == side.id && _plays(t, game))) {
+          return side.logoUrl;
+        }
       }
     }
     return game.home.logoUrl;

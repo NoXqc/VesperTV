@@ -164,6 +164,23 @@ class AndroidVideoPlayer extends VideoPlayerPlatform {
   /// (`PlayerUserAgent`), so servers like Tuliprox show which app plays.
   static String defaultUserAgent = 'ExoPlayer';
 
+  /// VesperTV patch ("Fix blue or purple faces", set at startup and by the
+  /// switch): this box's graphics chip reads a video's two colour channels
+  /// in the wrong order, so every video drawn as a texture had blue people
+  /// (a Fire TV Stick 4K Max, 2026-12-30). A video on its own surface never
+  /// goes through that chip.
+  static bool swappedColours = false;
+
+  /// Puts them back in order: RGB to YUV (BT.709), U and V swapped, back to
+  /// RGB. The swap is its own inverse. Only colours it pushed out of range
+  /// (a pure red or blue) come back a little weaker.
+  static const ColorFilter unswapColours = ColorFilter.matrix(<double>[
+    0.03217, 0.10823, 0.85960, 0, 0, //
+    0.17257, 0.98070, -0.15327, 0, 0, //
+    1.14040, -0.12753, -0.01287, 0, 0, //
+    0, 0, 0, 1, 0, //
+  ]);
+
   /// Returns the player instance for [playerId], creating it if it doesn't
   /// already exist.
   @visibleForTesting
@@ -230,9 +247,13 @@ class AndroidVideoPlayer extends VideoPlayerPlatform {
     final VideoPlayerViewState viewState = _playerWith(id: playerId).viewState;
 
     return switch (viewState) {
-      VideoPlayerTextureViewState(:final int textureId) => Texture(
-        textureId: textureId,
-      ),
+      VideoPlayerTextureViewState(:final int textureId) =>
+        swappedColours
+            ? ColorFiltered(
+                colorFilter: unswapColours,
+                child: Texture(textureId: textureId),
+              )
+            : Texture(textureId: textureId),
       VideoPlayerPlatformViewState() => PlatformViewPlayer(playerId: playerId),
     };
   }

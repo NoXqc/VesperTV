@@ -452,6 +452,7 @@ class _ArchiveDiscoveryPanelState extends State<ArchiveDiscoveryPanel> {
 
   @override
   Widget build(BuildContext context) {
+    PosterLook.followText(context);
     final related = _shownRelated = _related;
     _rows = [
       for (final id in _order)
@@ -646,7 +647,9 @@ class _ArchiveCreditsScreenState extends State<_ArchiveCreditsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: Text(widget.name)),
-      body: FutureBuilder<List<ArchiveMeta>>(
+      body: SafeArea(
+// Beside the clock strip of a closed iPhone Duo, a notch on its side.
+top: false, bottom: false, child: FutureBuilder<List<ArchiveMeta>>(
           future: _future,
           builder: (ctx, snap) {
             if (snap.connectionState != ConnectionState.done) {
@@ -659,6 +662,7 @@ class _ArchiveCreditsScreenState extends State<_ArchiveCreditsScreen> {
                       ? tr('Could not load credits.')
                       : tr('No credits found.')));
             }
+            PosterLook.followText(ctx);
             return GridView.builder(
                 padding: const EdgeInsets.all(24),
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
@@ -695,5 +699,5 @@ class _ArchiveCreditsScreenState extends State<_ArchiveCreditsScreen> {
                         }
                       }));
                 });
-          }));
+          })));
 }

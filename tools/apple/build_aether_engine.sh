@@ -10,9 +10,9 @@
 # embed the engine and play with mpv.
 #
 # macOS + Xcode only (the iOS / tvOS GitHub workflows). AetherEngine 7.x is
-# built with Xcode 27 upstream (Xcode 26.3 checked best effort): an
-# installed Xcode 27 is used for this build when the runner has one
-# (DEVELOPER_DIR), the app itself keeps the default Xcode.
+# built with Xcode 27 upstream (Xcode 26.3 checked best effort): where the
+# default Xcode is older, an installed Xcode 27 is used for this build when
+# the runner has one (DEVELOPER_DIR); the app itself keeps the default one.
 set -euo pipefail
 
 platform="${1:?ios or tvos}"
@@ -26,9 +26,14 @@ case "$platform" in
   *) echo "platform: ios or tvos" >&2; exit 2 ;;
 esac
 
-xcode27="$(ls -d /Applications/Xcode_27*.app /Applications/Xcode-27*.app 2>/dev/null | sort -V | tail -1 || true)"
-if [ -n "$xcode27" ]; then
-  export DEVELOPER_DIR="$xcode27/Contents/Developer"
+# Never another 27 than the default one: the newest on GitHub's machine can be
+# a release candidate.
+xcode_major() { xcodebuild -version | sed -n 's/^Xcode \([0-9]*\).*/\1/p'; }
+if [ "$(xcode_major)" -lt 27 ]; then
+  xcode27="$(ls -d /Applications/Xcode_27*.app /Applications/Xcode-27*.app 2>/dev/null | sort -V | tail -1 || true)"
+  if [ -n "$xcode27" ]; then
+    export DEVELOPER_DIR="$xcode27/Contents/Developer"
+  fi
 fi
 echo "Xcode for the engine: $(xcodebuild -version | tr '\n' ' ')"
 
@@ -45,7 +50,9 @@ mkdir -p "$out"
     -derivedDataPath "$derived" \
     -skipPackagePluginValidation \
     -skipMacroValidation
-  python3 "$here/tools/apple/aether_xcode26_fixes.py" "$derived/SourcePackages/checkouts/AetherEngine"
+  if [ "$(xcode_major)" -lt 27 ]; then
+    python3 "$here/tools/apple/aether_xcode26_fixes.py" "$derived/SourcePackages/checkouts/AetherEngine"
+  fi
   xcodebuild build \
     -scheme VesperAetherEngine \
     -destination "$destination" \

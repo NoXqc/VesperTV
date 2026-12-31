@@ -12,6 +12,7 @@ import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/archive_stream_session.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/widgets/archive_source_panel.dart';
+import 'package:nox_iptv/widgets/glass_filter_chip.dart';
 import 'package:nox_iptv/widgets/tv_menu_tile.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,12 +58,15 @@ Future<void> _open(WidgetTester tester, ArchiveStreamSession session,
     double ratio = 2,
     ArchiveMeta? meta = _grinch,
     ArchiveVideo? episode,
-    void Function(ArchiveStreamOption?)? picked}) async {
+    void Function(ArchiveStreamOption?)? picked,
+    Map<String, Object> saved = const {},
+    Future<ArchiveStreamOption?> Function(List<ArchiveStreamOption>)?
+        autoSelect}) async {
   tester.view.physicalSize = size * ratio;
   tester.view.devicePixelRatio = ratio;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(saved);
   final storage = StorageService();
   await storage.init();
   final hub = ArchiveService(storage);
@@ -90,7 +94,10 @@ Future<void> _open(WidgetTester tester, ArchiveStreamSession session,
                           onPressed: () async {
                             final o = await pickArchiveStream(
                                 ctx, session.options,
-                                session: session, meta: meta, episode: episode);
+                                session: session,
+                                meta: meta,
+                                episode: episode,
+                                autoSelect: autoSelect);
                             picked?.call(o);
                           },
                           child: const Text('Open'))))))));
@@ -117,10 +124,48 @@ Future<void> _press(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.pump();
 }
 
+/// While a source is still asked its bar never settles.
+Future<void> _wait(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 BuildContext? get _focus => FocusManager.instance.primaryFocus?.context;
 
 /// The stream the remote is on.
 String? _stream_() => _focus?.findAncestorWidgetOfExactType<TvMenuTile>()?.title;
+
+/// The chip over the list the remote is on.
+String? _chip() =>
+    _focus?.findAncestorWidgetOfExactType<GlassFilterChip>()?.label;
+
+/// The streams on screen, top to bottom.
+List<String> _listedNames(WidgetTester tester) => [
+      for (final t in tester.widgetList<TvMenuTile>(find.byType(TvMenuTile)))
+        t.title
+    ];
+
+/// Six files as add-ons label them, with their languages and sizes.
+List<ArchiveStreamOption> _languageStreams(ArchiveSource source,
+        [String tag = '']) =>
+    [
+      for (final (i, (name, languages, gb)) in [
+        ('1080p English$tag', '🌎 English📝 English | German', 30),
+        ('4K Russian$tag', '🌎 Russian', 80),
+        ('1080p German$tag', '🌎 German', 10),
+        ('4K untagged$tag', '', 60),
+        ('4K German$tag', '🌎 English | German', 50),
+        ('4K Multi$tag', '🌎 Multi', 70),
+      ].indexed)
+        ArchiveStreamOption(
+            source: source,
+            stream: ArchiveStream(
+                url: 'https://media.example/${source.name}/$i.mkv',
+                name: name,
+                title: '$languages\n📁 movie.mkv',
+                sizeBytes: gb * 1000000000)),
+    ];
 
 /// The source row the remote is on ('' = All sources), null elsewhere.
 String? _source() {
@@ -263,7 +308,7 @@ void main() {
     expect(picked?.source.name, 'IPTV');
   });
 
-  testWidgets('Down through every stream, and Up to the preferences',
+  testWidgets('Down through every stream, and Up to the chips over it',
       (tester) async {
     final session = _session([_aio]);
     session.finish(_aio.key, _aioStreams());
@@ -291,6 +336,16 @@ void main() {
     }
     bool prefs() =>
         _focus?.findAncestorWidgetOfExactType<IconButton>() != null;
+    expect(_chip(), 'Language');
+    await _press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(_chip(), 'Language', reason: 'nothing further left');
+    await _press(tester, LogicalKeyboardKey.arrowRight);
+    expect(_chip(), 'Sort');
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_stream_(), '4K · UHD Blu-ray · Dolby Vision');
+    await _press(tester, LogicalKeyboardKey.arrowUp);
+    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowRight);
     expect(prefs(), isTrue);
     await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(_stream_(), '4K · UHD Blu-ray · Dolby Vision');
@@ -374,6 +429,200 @@ void main() {
     expect(find.text('4K 2  ·  1080p 10  ·  Other 1'), findsOneWidget);
     expect(find.text('Total found'), findsNothing);
     await _capture(tester, 'media-hub-stream-panel-phone');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Language: only the German ones, kept for the next title',
+      (tester) async {
+    final session = _session([_aio]);
+    session.finish(_aio.key, _languageStreams(_aio));
+    await _open(tester, session);
+    await tester.pumpAndSettle();
+    expect(_count(tester, 'Total found'), '6');
+    await _press(tester, LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    // Each language with its number; the subtitles' German isn't counted.
+    for (final (label, n) in [
+      ('Any language', '6'),
+      ('English', '3'),
+      ('Deutsch', '2'),
+      ('Русский', '1'),
+      ('Several languages', '1')
+    ]) {
+      final row =
+          find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
+      expect(find.descendant(of: row, matching: find.text(n)), findsOneWidget,
+          reason: label);
+    }
+    await _capture(tester, 'media-hub-stream-language-menu');
+    await tester.tap(find.text('Deutsch'));
+    await tester.pumpAndSettle();
+    expect(_listedNames(tester), ['1080p German', '4K German']);
+    expect(_chip(), 'Deutsch  ·  2');
+    expect(_count(tester, 'Total found'), '2');
+    await _capture(tester, 'media-hub-stream-language');
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_stream_(), '1080p German');
+
+    // The next title opens on German; one without any shows them all.
+    final storage = StorageService();
+    await storage.init();
+    final saved = {
+      'vesper_archive_stream_list':
+          storage.getArchiveOptionsJson('stream_list')!
+    };
+    await tester.pumpWidget(const SizedBox());
+    final next = _session([_aio]);
+    next.finish(_aio.key, _languageStreams(_aio));
+    await _open(tester, next, saved: saved);
+    await tester.pumpAndSettle();
+    expect(_stream_(), '1080p German');
+    expect(_listedNames(tester), ['1080p German', '4K German']);
+    await tester.pumpWidget(const SizedBox());
+    final none = _session([_aio]);
+    none.finish(_aio.key, _aioStreams());
+    await _open(tester, none, saved: saved);
+    await tester.pumpAndSettle();
+    expect(_stream_(), '4K · UHD Blu-ray · Dolby Vision');
+    expect(find.text('Language'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Sort: largest, smallest and best quality first',
+      (tester) async {
+    final session = _session([_aio]);
+    session.finish(_aio.key, _languageStreams(_aio));
+    await _open(tester, session, size: const Size(960, 900));
+    await tester.pumpAndSettle();
+    Future<void> sort(String label) async {
+      await tester.tap(find.byKey(const ValueKey('archive-stream-sort')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await sort('Largest first');
+    expect(_listedNames(tester), [
+      '4K Russian', '4K Multi', '4K untagged', '4K German', //
+      '1080p English', '1080p German'
+    ]);
+    await sort('Smallest first');
+    expect(_listedNames(tester).first, '1080p German');
+    await sort('Best quality first');
+    expect(_listedNames(tester), [
+      '4K Russian', '4K untagged', '4K German', '4K Multi', //
+      '1080p English', '1080p German'
+    ]);
+    await sort('Default');
+    expect(_listedNames(tester).first, '1080p English');
+  });
+
+  testWidgets('the playback language opens the list on it', (tester) async {
+    final session = _session([_aio, _comet]);
+    const saved = {'vesper_archive_playback': '{"language":"de"}'};
+    await _open(tester, session, saved: saved);
+    session.finish(_comet.key, [_stream(_comet, 0, '4K · Comet')]);
+    await _wait(tester);
+    expect(_stream_(), '4K · Comet', reason: 'no German yet: what there is');
+    session.finish(_aio.key, _languageStreams(_aio));
+    await _wait(tester);
+    expect(_listedNames(tester), ['1080p German', '4K German']);
+    expect(_stream_(), '1080p German', reason: 'the remote had not moved');
+
+    // Once it has, the list doesn't change under it.
+    await tester.pumpWidget(const SizedBox());
+    final late = _session([_aio, _comet]);
+    await _open(tester, late, saved: saved);
+    late.finish(_comet.key,
+        [for (var i = 0; i < 4; i++) _stream(_comet, i, '4K · Comet $i')]);
+    await _wait(tester);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    late.finish(_aio.key, _languageStreams(_aio));
+    await _wait(tester);
+    expect(_stream_(), '4K · Comet 1');
+    expect(find.text('Language'), findsOneWidget);
+  });
+
+  testWidgets('streams coming in between the others: the remote stays on its',
+      (tester) async {
+    final session = _session([_aio, _comet, _iptv]);
+    await _open(tester, session,
+        saved: {'vesper_archive_stream_list': '{"sort":"largest"}'});
+    session.finish(_aio.key, _languageStreams(_aio));
+    await _wait(tester);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    expect(_stream_(), '4K untagged');
+    // Fifty bigger ones land over it.
+    session.finish(_comet.key, [
+      for (var i = 0; i < 50; i++)
+        ArchiveStreamOption(
+            source: _comet,
+            stream: ArchiveStream(
+                url: 'https://media.example/c/$i.mkv',
+                name: '4K · Comet $i',
+                sizeBytes: 90000000000 + i)),
+    ]);
+    await _wait(tester);
+    expect(_stream_(), '4K untagged');
+    final row = tester.getRect(find.ancestor(
+        of: find.text('4K untagged'), matching: find.byType(TvMenuTile)));
+    final view = tester.getRect(find.byType(ListView));
+    expect(row.top, greaterThanOrEqualTo(view.top));
+    expect(row.bottom, lessThanOrEqualTo(view.bottom));
+    await _press(tester, LogicalKeyboardKey.arrowUp);
+    expect(_stream_(), '4K Multi');
+  });
+
+  testWidgets('walking the list keeps a stream from starting by itself',
+      (tester) async {
+    final session = _session([_aio, _comet]);
+    ArchiveStreamOption? picked;
+    await _open(tester, session,
+        picked: (o) => picked = o, autoSelect: (options) async => options.last);
+    session.finish(_aio.key, _languageStreams(_aio));
+    await _wait(tester);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
+    session.finish(_comet.key, [_stream(_comet, 0, '4K · Comet')]);
+    await _wait(tester);
+    expect(picked, isNull);
+    expect(_stream_(), '4K Russian');
+  });
+
+  testWidgets('opening a menu keeps a stream from starting by itself',
+      (tester) async {
+    final session = _session([_aio, _comet]);
+    ArchiveStreamOption? picked;
+    var asked = 0;
+    await _open(tester, session, picked: (o) => picked = o,
+        autoSelect: (options) async {
+      asked++;
+      return options.first;
+    });
+    session.finish(_aio.key, _languageStreams(_aio));
+    await _wait(tester);
+    await tester.tap(find.byKey(const ValueKey('archive-stream-language')));
+    await _wait(tester);
+    session.finish(_comet.key, [_stream(_comet, 0, '4K · Comet')]);
+    await _wait(tester);
+    expect(asked, 0);
+    expect(picked, isNull);
+    expect(find.text('Any language'), findsOneWidget);
+  });
+
+  testWidgets('a phone: Language and Sort over the sources', (tester) async {
+    final session = _session([_aio]);
+    session.finish(_aio.key, _languageStreams(_aio));
+    await _open(tester, session, size: const Size(360, 780));
+    await tester.pumpAndSettle();
+    await _capture(tester, 'media-hub-stream-phone');
+    await tester.tap(find.byKey(const ValueKey('archive-stream-language')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deutsch'));
+    await tester.pumpAndSettle();
+    expect(_listedNames(tester), ['1080p German', '4K German']);
+    expect(find.text('AIOStreams · Ready'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

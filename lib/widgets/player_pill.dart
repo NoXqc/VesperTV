@@ -104,7 +104,9 @@ class _PlayerPillState extends State<PlayerPill> {
   @override
   void didUpdateWidget(PlayerPill oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.visible) _page = null;
+    // Not when they hide: a track menu opened from the page can still be up
+    // over them, and its button has to be there to take the pick.
+    if (widget.visible && !oldWidget.visible) _page = null;
   }
 
   void _open(String? id) => setState(() => _page = id);

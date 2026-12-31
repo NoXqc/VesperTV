@@ -30,7 +30,10 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Xcode 27.1 (the machine's default) since 2026-12-30: an app built with an
+    # older SDK is only scaled up on the iPhone Duo's inner screen
+    # (dev-notes/ios.md, "iPhone Duo"). macos-latest has Xcode 26.6.
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +42,7 @@ jobs:
           channel: stable
           flutter-version: 3.47.9
           cache: true
-      - run: flutter --version
+      - run: xcodebuild -version && flutter --version
       - run: flutter pub get
 
       # The AetherEngine player (third_party/vesper_aether, dev-notes/aether-engine.md):
@@ -50,7 +53,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: third_party/vesper_aether/ios/Frameworks/*.xcframework
-          key: ios-aether-${{ hashFiles('third_party/vesper_aether/engine/**', 'tools/apple/build_aether_engine.sh', 'tools/apple/aether_xcode26_fixes.py') }}
+          key: ios-aether-xcode27-${{ hashFiles('third_party/vesper_aether/engine/**', 'tools/apple/build_aether_engine.sh', 'tools/apple/aether_xcode26_fixes.py') }}
       - name: Build the AetherEngine player (iOS 18+)
         if: steps.aether-cache.outputs.cache-hit != 'true'
         continue-on-error: true
@@ -89,6 +92,7 @@ jobs:
             echo "::endgroup::"
           else
             grep -E "Xcode build done|Built build/" build-ios.log
+            echo "Built with $(/usr/libexec/PlistBuddy -c 'Print DTSDKName' build/ios/iphoneos/Runner.app/Info.plist)"
           fi
           exit $code
         shell: bash

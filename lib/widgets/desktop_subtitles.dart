@@ -68,9 +68,17 @@ class DesktopSubtitles {
         : null;
   }
 
-  static Future<void> useOnline(mk.Player player, String text, String lang) =>
-      player.setSubtitleTrack(mk.SubtitleTrack.data(text,
-          title: '$_onlinePrefix$lang', language: lang));
+  /// The link of the downloaded subtitle showing now, or null.
+  static String? onlineUrl(mk.Player player) =>
+      onlineLang(player) == null ? null : _onlineUrl[player];
+  static final Expando<String> _onlineUrl = Expando();
+
+  static Future<void> useOnline(mk.Player player, String text, String lang,
+      {required String url}) {
+    _onlineUrl[player] = url;
+    return player.setSubtitleTrack(mk.SubtitleTrack.data(text,
+        title: '$_onlinePrefix$lang', language: lang));
+  }
 
   /// Same as `SubtitleTracks.applyForSeries`, for this player: a new
   /// episode gets the series' remembered subtitles (same language + label
@@ -95,14 +103,16 @@ class DesktopSubtitles {
     final lang = choice['lang'] as String?;
     if (choice['kind'] == 'online') {
       final addons = AddonService(storage);
-      if (lang == null || !addons.anyEnabled) return false;
+      if (lang == null || (channel.subtitles.isEmpty && !addons.anyEnabled)) {
+        return false;
+      }
       final match = (await addons.search(channel, sureOnly: true))
           .where((s) => s.lang == lang)
           .firstOrNull;
       if (match == null) return false;
       final text = await AddonService.download(match);
       if (!current()) return false;
-      await useOnline(player, text, lang);
+      await useOnline(player, text, lang, url: match.url);
       return true;
     }
     // A track of the file: the list exists once the file's header is read.
@@ -129,7 +139,7 @@ class DesktopSubtitles {
     if (match == null || !current()) return false;
     final text = await AddonService.download(match);
     if (!current()) return false;
-    await useOnline(player, text, match.lang);
+    await useOnline(player, text, match.lang, url: match.url);
     return true;
   }
 }
@@ -158,8 +168,7 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
   AddonService get _addons => AddonService(context.read<StorageService>());
 
   bool get _canSearchOnline =>
-      widget.channel.subtitles.isNotEmpty ||
-      (AddonService.supports(widget.channel) && _addons.anyEnabled);
+      AddonService.supports(widget.channel) && _addons.anyEnabled;
 
   @override
   void initState() {
@@ -247,6 +256,9 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
     final online = _canSearchOnline;
     final current = _player.state.track.subtitle;
     final onlineLang = DesktopSubtitles.onlineLang(_player);
+    final own = AddonService.ownFiles(widget.channel);
+    final onlineUrl = DesktopSubtitles.onlineUrl(_player);
+    final shownOwn = own.where((s) => s.url == onlineUrl).firstOrNull;
     final selectedTrack = onlineLang != null
         ? null
         : tracks.where((t) => t.id == current.id).firstOrNull;
@@ -254,7 +266,8 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
     final remembered = online
         ? context.read<StorageService>().getOnlineSubtitleLangs()
         : const <String>[];
-    // 'off', 'keep', 'online', (lang:), or an mk.SubtitleTrack.
+    // 'off', 'keep', 'online', (lang:), an mk.SubtitleTrack or one of the
+    // title's own files.
     final chosen = await _sheet<Object>(
       tr('Subtitles'),
       (sheet) => [
@@ -265,7 +278,7 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
             subtitle: _preferredName(),
             result: 'preferred'),
         _option(sheet, selected: !anySelected, title: tr('Off'), result: 'off'),
-        if (onlineLang != null)
+        if (onlineLang != null && shownOwn == null)
           _option(sheet,
               selected: true,
               title: DesktopSubtitles.langLabel(onlineLang),
@@ -276,9 +289,19 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
               selected: t == selectedTrack,
               title: _trackLabel(t, i),
               result: t),
+        // The files the title brings along, as if they were in it.
+        for (final s in own)
+          _option(sheet,
+              selected: identical(s, shownOwn),
+              title: languageName(s.lang).isEmpty
+                  ? s.fileName ?? s.lang
+                  : languageName(s.lang),
+              subtitle: languageName(s.lang).isEmpty ? null : s.fileName,
+              result: identical(s, shownOwn) ? 'keep' : s),
         if (online)
           for (final lang in remembered)
-            if (lang != onlineLang)
+            if (lang != onlineLang &&
+                !own.any((s) => sameTrackLanguage(s.lang, lang)))
               _option(sheet,
                   selected: false,
                   icon: Icons.cloud_outlined,
@@ -328,6 +351,9 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
     if (chosen == 'preferred') return _pickPreferred();
     if (chosen == 'online') return _searchOnline();
     if (chosen is ({String lang})) return _applyOnlineLang(chosen.lang);
+    if (chosen is OnlineSubtitle) {
+      return _applyOnline(chosen, ScaffoldMessenger.of(context));
+    }
     final track = chosen is mk.SubtitleTrack ? chosen : null;
     // An episode: the choice carries on to the rest of the series; Off
     // is remembered.
@@ -495,8 +521,9 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
     final storage = context.read<StorageService>();
     try {
       final text = await AddonService.download(chosen, automatic: automatic);
-      await DesktopSubtitles.useOnline(_player, text, chosen.lang);
-      await storage.addOnlineSubtitleLang(chosen.lang);
+      await DesktopSubtitles.useOnline(_player, text, chosen.lang,
+          url: chosen.url);
+      if (!chosen.own) await storage.addOnlineSubtitleLang(chosen.lang);
       await SubtitleTracks.rememberForSeries(storage, widget.channel,
           kind: 'online', lang: chosen.lang);
     } catch (_) {
@@ -528,7 +555,9 @@ class _DesktopSubtitleButtonState extends State<DesktopSubtitleButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (DesktopSubtitles.embedded(_player).isEmpty && !_canSearchOnline) {
+    if (DesktopSubtitles.embedded(_player).isEmpty &&
+        widget.channel.subtitles.isEmpty &&
+        !_canSearchOnline) {
       return const SizedBox.shrink();
     }
     if (widget.tile case final tile?) return tile(_openPicker);

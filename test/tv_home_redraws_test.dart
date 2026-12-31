@@ -503,7 +503,8 @@ void main() {
   // With the check on: a kept picture that should have been drawn also fails
   // there, whatever the expectation looks at.
   group('what the screen shows still follows', () {
-    /// In the now card (beside the preview, or in the corner).
+    /// In the now card beside the preview (none over the full video: its
+    /// guide has the description under the programme).
     Finder card(String text) => find.descendant(
         of: find.byWidgetPredicate((w) =>
             '${w.runtimeType}' == '_GuideNowPanel' ||
@@ -533,10 +534,11 @@ void main() {
         Key? pane() =>
             tester.widget<VideoPlayerPane>(find.byType(VideoPlayerPane)).key;
         expect(pane(), ValueKey(_a.id));
-        expect(card('First show a'), findsOneWidget);
+        final cards = full ? findsNothing : findsOneWidget;
+        expect(card('First show a'), cards);
         await play(tester, home, _b);
         expect(pane(), ValueKey(_b.id));
-        expect(card('First show b'), findsOneWidget);
+        expect(card('First show b'), cards);
         if (view == 'timeline') {
           expect(find.text(tr('Now playing').toUpperCase()), findsOneWidget);
         }
@@ -589,9 +591,14 @@ void main() {
     testHome('the launch channel waiting to resume', (tester) async {
       final home = await pumpHome(tester, fullVideo: true);
       await followGroup(tester);
+      home.playback.setPendingResumeChannel(_a);
+      await tester.pumpAndSettle();
+      expect(find.text(_a.name), findsWidgets);
+      expect(find.text(_n.name), findsNothing);
       home.playback.setPendingResumeChannel(_n);
       await tester.pumpAndSettle();
-      expect(card('First show n'), findsOneWidget);
+      expect(find.text(_n.name), findsWidgets);
+      expect(find.text(_a.name), findsNothing);
     });
 
     testHome('an error in the preview: its buttons get the taps',

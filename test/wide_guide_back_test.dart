@@ -17,6 +17,7 @@ import 'package:nox_iptv/utils/refined_finish.dart';
 import 'package:provider/provider.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/phone_pill_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class GuidePlaylist extends PlaylistManager {
@@ -153,6 +154,11 @@ void main() {
     final groupState = tester.state(groups);
     final context = tester.element(find.byType(TvHomeScreen));
     final prefs = context.read<AppPreferences>();
+    // Ivory and Eclipse light the row the remote is on instead: dark, not
+    // the finish.
+    prefs.setPalette(
+        AppConstants.cyberpunkPalettes.firstWhere((p) => p.rimLight == null));
+    await tester.pumpAndSettle();
     final focus = FocusManager.instance.primaryFocus;
 
     void verify(Finder row, bool translucent) {
@@ -383,6 +389,46 @@ void main() {
     expect(find.text('Test group').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  // An iPhone Duo: closed, open upright (626 x 890 got the TV layout squeezed
+  // into it, 2026-12-30), turned, closed again.
+  testWidgets('an iPhone Duo opened, turned and closed keeps its place',
+      (tester) async {
+    await pumpHome(tester, const Size(466, 678));
+    void phone(bool yes, String when) {
+      expect(find.byType(PhonePillShell), yes ? findsWidgets : findsNothing,
+          reason: when);
+      expect(find.byIcon(Icons.arrow_back), yes ? findsOneWidget : findsNothing,
+          reason: when);
+      expect(find.text('Test channel').hitTestable(), findsWidgets,
+          reason: when);
+      expect(tester.takeException(), isNull, reason: when);
+    }
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test group'));
+    await tester.pumpAndSettle();
+    phone(true, 'closed');
+    for (final (size, asPhone, step) in const [
+      (Size(626, 890), true, 'open'),
+      (Size(890, 626), false, 'turned'),
+      (Size(626, 890), true, 'turned back'),
+      (Size(440, 626), true, 'beside another app'),
+      (Size(466, 678), true, 'closed again'),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      phone(asPhone, step);
+    }
+    // Back still walks to the groups.
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.text('Test group').hitTestable(), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back), findsNothing);
+  },
+      variant: const TargetPlatformVariant(
+          {TargetPlatform.android, TargetPlatform.iOS}));
 
   testWidgets(
       'expanded Timeline uses full height, persists and keeps guide state and Back',

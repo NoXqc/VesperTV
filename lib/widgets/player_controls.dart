@@ -1928,6 +1928,7 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
     final focused = _focused;
     // Focus style Quiet (FocusLook): tint + off-white outline.
     final quiet = FocusLook.of(context);
+    final ring = focused ? 2.0 : 1.2;
     return Focus(
       focusNode: widget.focusNode,
       onKeyEvent: _onKey,
@@ -1941,9 +1942,10 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
           child: Container(
             width: widget.round ? 38 : null,
             height: widget.round ? 38 : 34,
+            // The thicker ring takes its room from here, not from the bar.
             padding: widget.round
                 ? null
-                : const EdgeInsets.symmetric(horizontal: 14),
+                : EdgeInsets.symmetric(horizontal: 14 + 1.2 - ring),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: widget.round ? BoxShape.circle : BoxShape.rectangle,
@@ -1959,7 +1961,7 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
                       : widget.round
                           ? Colors.transparent
                           : Colors.white38,
-                  width: focused ? 2 : 1.2),
+                  width: ring),
             ),
             child: widget.child,
           ),
@@ -2582,9 +2584,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
   /// Movies/episodes can get subtitles from an add-on (Settings > Add-ons).
   bool get _canSearchOnline {
     final c = _channel;
-    return c != null &&
-        (c.subtitles.isNotEmpty ||
-            (AddonService.supports(c) && _addons.anyEnabled));
+    return c != null && AddonService.supports(c) && _addons.anyEnabled;
   }
 
   @override
@@ -2695,15 +2695,21 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     if (!mounted) return;
     setState(() => _tracks = tracks);
     final online = _canSearchOnline;
-    if (tracks.isEmpty && !online) return;
+    final own = AddonService.ownFiles(_channel);
+    if (tracks.isEmpty && own.isEmpty && !online) return;
     final external = SubtitleTracks.externalFor.value == id
         ? SubtitleTracks.externalLabel[id]
         : null;
+    final shownOwn = external == null
+        ? null
+        : own
+            .where((s) => s.url == SubtitleTracks.externalUrl[id])
+            .firstOrNull;
     final anySelected = external != null || tracks.any((t) => t.selected);
     final remembered = online
         ? context.read<StorageService>().getOnlineSubtitleLangs()
         : const <String>[];
-    // 'off', 'online', or a SubtitleTrack.
+    // 'off', 'online', a SubtitleTrack or one of the title's own files.
     final chosen = await _sheet<Object>(
       tr('Subtitles'),
       (sheet) => [
@@ -2714,7 +2720,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
             subtitle: _preferredName(),
             result: 'preferred'),
         _option(sheet, selected: !anySelected, title: tr('Off'), result: 'off'),
-        if (external != null)
+        if (external != null && shownOwn == null)
           _option(sheet,
               selected: true,
               title: external,
@@ -2725,11 +2731,21 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
               selected: external == null && t.selected,
               title: _trackLabel(t),
               result: t),
+        // The files the title brings along, as if they were in it.
+        for (final s in own)
+          _option(sheet,
+              selected: identical(s, shownOwn),
+              title: languageName(s.lang).isEmpty
+                  ? s.fileName ?? s.lang
+                  : languageName(s.lang),
+              subtitle: languageName(s.lang).isEmpty ? null : s.fileName,
+              result: identical(s, shownOwn) ? 'keep' : s),
         // Languages picked online before, one press each (owner,
         // 2026-10-18): the first match in that language for this title.
         if (online)
           for (final lang in remembered)
-            if (external != _langLabel(lang))
+            if (external != _langLabel(lang) &&
+                !own.any((s) => sameTrackLanguage(s.lang, lang)))
               _option(sheet,
                   selected: false,
                   icon: Icons.cloud_outlined,
@@ -2779,6 +2795,9 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     if (chosen == 'preferred') return _pickPreferred();
     if (chosen == 'online') return _searchOnline();
     if (chosen is ({String lang})) return _applyOnlineLang(chosen.lang);
+    if (chosen is OnlineSubtitle) {
+      return _applyOnline(chosen, ScaffoldMessenger.of(context));
+    }
     final track = chosen is SubtitleTrack ? chosen : null;
     // An episode: the choice carries on to the rest of the series; Off
     // forgets it (SubtitleTracks.rememberForSeries).
@@ -2960,9 +2979,10 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     try {
       final text =
           await AddonService.download(chosen, automatic: automatic);
-      await SubtitleTracks.useExternal(widget.controller, text);
+      await SubtitleTracks.useExternal(widget.controller, text,
+          url: chosen.url);
       SubtitleTracks.externalLabel[_playerId] = _langLabel(chosen.lang);
-      await storage.addOnlineSubtitleLang(chosen.lang);
+      if (!chosen.own) await storage.addOnlineSubtitleLang(chosen.lang);
       await SubtitleTracks.rememberForSeries(storage, _channel,
           kind: 'online', lang: chosen.lang);
     } catch (_) {
@@ -2995,7 +3015,11 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (_tracks.isEmpty && !_canSearchOnline) return const SizedBox.shrink();
+    if (_tracks.isEmpty &&
+        !_canSearchOnline &&
+        (_channel?.subtitles.isEmpty ?? true)) {
+      return const SizedBox.shrink();
+    }
     return LabeledIconButton(
       icon: Icons.subtitles,
       label: tr('Subtitles'),
@@ -4505,7 +4529,7 @@ class _SkipButtonState extends State<SkipHoldButton> {
         onTapUp: (_) => _endHold(),
         onTapCancel: _endHold,
         child: Container(
-          padding: const EdgeInsets.all(8),
+          padding: _ringPadding(context, _focused),
           decoration: _ringDecoration(context, _focused),
           // `scheme.tertiary` — a dedicated icon/symbol-glyph accent,
           // separate from the border/gradient accent (`scheme.primary`)
@@ -4522,6 +4546,14 @@ class _SkipButtonState extends State<SkipHoldButton> {
     );
   }
 }
+
+/// The ring's room comes out of the button's padding: added to it, the whole
+/// bar grew 4 px with the remote on -10 / +10 (its biggest icons) and fell
+/// back beside them (Etherune's video, 2026-12-28).
+EdgeInsets _ringPadding(BuildContext context, bool focused) =>
+    FocusLook.inside(
+        _ringDecoration(context, focused), const EdgeInsets.all(8),
+        idle: 0);
 
 /// The bar's round-button focus look: accent ring, dark sheen and glow, on
 /// at once (no fade). [SkipHoldButton] and [RingIconButton] share it, so the
@@ -4622,7 +4654,7 @@ class _RingIconButtonState extends State<RingIconButton> {
             behavior: HitTestBehavior.opaque,
             onTap: widget.onPressed,
             child: Container(
-              padding: const EdgeInsets.all(8),
+              padding: _ringPadding(context, _focused),
               decoration: _ringDecoration(context, _focused),
               child: Icon(widget.icon,
                   color: _focused && rest == Colors.white

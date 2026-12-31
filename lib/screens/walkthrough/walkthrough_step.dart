@@ -55,7 +55,12 @@ abstract class WalkthroughHost {
   /// Push an existing screen with [coach] shown over it (a short line at
   /// the top that never takes focus: the D-pad stays on the screen).
   /// Completes when the viewer leaves that screen.
-  Future<T?> openScreen<T>(Route<T> route, {required String coach});
+  ///
+  /// On a phone or tablet the line is a bar under the screen with Back (this
+  /// page again) and Next (the page after it). [nextButton] off = Back only,
+  /// for a form where Next would drop what was typed.
+  Future<T?> openScreen<T>(Route<T> route,
+      {required String coach, bool nextButton = true});
 }
 
 /// Choices made in the walkthrough that later steps read. Kept with the

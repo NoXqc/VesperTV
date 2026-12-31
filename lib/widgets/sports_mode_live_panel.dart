@@ -9,7 +9,9 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
+import '../services/archive_service.dart';
 import '../services/epg_service.dart';
+import '../services/hub_live_channels.dart';
 import '../services/playback_service.dart';
 import '../services/playlist_manager.dart';
 import '../services/storage_service.dart';
@@ -48,7 +50,14 @@ class SportsModeLivePanel extends StatefulWidget {
     this.liveGames,
     this.onHighlight,
     this.showConnections = false,
+    this.hub,
   });
+
+  /// Multiview: the viewer's TV add-ons' channels too, under a Media Hub row
+  /// that opens onto their groups ([HubLiveChannels]; Andrew12345, Discord
+  /// 2026-12-27). Such a channel has no address yet
+  /// ([HubLiveChannels.needsLink]). Null, or no TV add-on = no such row.
+  final ArchiveService? hub;
 
   /// Multiview's picker: each channel row shows its playlist (2+ shown) and
   /// that account's connections in use ([ConnectionSourceTag]), like the
@@ -93,23 +102,45 @@ class SportsModeLivePanel extends StatefulWidget {
 /// a playlist's group.
 class _Group {
   const _Group(this.key, this.title, this.icon,
-      {this.playlistId, this.playlistName});
+      {this.playlistId, this.playlistName, this.indent = false});
   final String key;
   final String title;
   final IconData icon;
   final String? playlistId;
   final String? playlistName;
+
+  /// Under the Media Hub row.
+  final bool indent;
 }
 
 const _fullKey = 'full';
 const _favoritesKey = 'favorites';
 const _liveKey = 'livegames';
 const _playlistsKey = 'playlists';
+const _hubKey = 'hub';
 
 class SportsModeLivePanelState extends State<SportsModeLivePanel> {
   // Remembered for the app session, like the TV home's last group.
   static String? _lastGroupKey;
   static int _lastChannelIndex = 0;
+
+  /// The Media Hub row's groups show, kept like the last group.
+  static bool _hubOpen = false;
+
+  /// The guide opens on this group of [HubLiveChannels] next (Multiview
+  /// started from Media Hub > Live TV).
+  static void startOnHub(String groupKey) {
+    _hubOpen = true;
+    _lastGroupKey = groupKey;
+    _lastChannelIndex = 0;
+  }
+
+  @visibleForTesting
+  static void debugReset() {
+    _hubOpen = false;
+    _lastGroupKey = null;
+    _lastChannelIndex = 0;
+  }
 
   final _groupsNode = FocusNode(debugLabel: 'sports-live-groups');
   final _guideNode = FocusNode(debugLabel: 'sports-live-guide');
@@ -137,6 +168,11 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
   List<Channel> _channels = const [];
   List<LivePanelGame> _games = const [];
 
+  /// The TV add-ons' groups; null until they are read (the Media Hub row
+  /// asks for them, so nothing is asked of an add-on nobody opens).
+  List<HubLiveGroup>? _hub;
+  bool _hubLoading = false;
+
   /// Live now's guide: each row's game ("A vs B · 16' · 3 sources").
   final Map<String, String> _liveLabels = {};
 
@@ -163,6 +199,59 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     // Sports Mode can be the root: the live lists load after launch.
     context.read<PlaylistManager>().ensureLiveChannelsLoaded();
     _loadGames();
+    final hub = widget.hub;
+    if (hub != null && hub.hasLiveTv) {
+      _hub = HubLiveChannels.instance.cachedGroups(hub);
+      if (_hub == null && _hubOpen) unawaited(_loadHub());
+    }
+  }
+
+  /// [change] adds or takes rows away: the cursor stays on its group.
+  void _changeGroups(VoidCallback change) {
+    final key = _groups.isEmpty
+        ? null
+        : _groups[_groupIndex.clamp(0, _groups.length - 1)].key;
+    setState(() {
+      change();
+      _groups = _buildGroups(context.read<PlaylistManager>());
+      final i = key == null ? -1 : _groups.indexWhere((g) => g.key == key);
+      if (i >= 0) _groupIndex = i;
+    });
+    _keepVisible(_groupsScroll, _groupIndex, _groupExtent);
+  }
+
+  Future<void> _loadHub({bool again = false}) async {
+    final hub = widget.hub;
+    if (hub == null || _hubLoading) return;
+    setState(() => _hubLoading = true);
+    final groups = await HubLiveChannels.instance.groups(hub, again: again);
+    if (!mounted) return;
+    _changeGroups(() {
+      _hub = groups;
+      _hubLoading = false;
+    });
+  }
+
+  /// OK on the Media Hub row: its groups show under it, or go again.
+  Future<void> _toggleHub() async {
+    if (_hubLoading) return;
+    if (_hub?.isNotEmpty ?? false) {
+      _changeGroups(() => _hubOpen = !_hubOpen);
+      return;
+    }
+    final again = _hub != null;
+    _hubOpen = true;
+    await _loadHub(again: again);
+    if (!mounted) return;
+    final groups = _hub ?? const [];
+    // The viewer went on meanwhile: only the rows show.
+    if (_groups.isEmpty || _groups[_groupIndex].key != _hubKey) return;
+    if (groups.isEmpty) {
+      // Says so in the guide's place.
+      setState(() => _openKey = _hubKey);
+    } else if (groups.length == 1) {
+      _openGroup(_groups.indexWhere((g) => g.key == groups.first.key));
+    }
   }
 
   Future<void> _loadGames() async {
@@ -176,16 +265,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     }
     if (!mounted || games.isEmpty) return;
     // Keep the highlighted group where it is (the rows above it move).
-    final key = _groups.isEmpty
-        ? null
-        : _groups[_groupIndex.clamp(0, _groups.length - 1)].key;
-    setState(() => _games = games);
-    if (key == null) return;
-    final i = _groups.indexWhere((g) => g.key == key);
-    if (i >= 0) {
-      setState(() => _groupIndex = i);
-      _keepVisible(_groupsScroll, i, _groupExtent);
-    }
+    _changeGroups(() => _games = games);
   }
 
   void _repaint() {
@@ -209,7 +289,12 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       if (!mounted || !_groupsNode.hasFocus || _groupIndex != index) return;
       if (index >= _groups.length) return;
       final key = _groups[index].key;
-      if (key == _fullKey || key == _playlistsKey || key == _openKey) return;
+      if (key == _fullKey ||
+          key == _playlistsKey ||
+          key == _hubKey ||
+          key == _openKey) {
+        return;
+      }
       _openGroup(index, focus: false);
     });
   }
@@ -261,10 +346,20 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
   void openGuide() {
     if (_groups.isEmpty) return;
     final playing = _current;
+    // An add-on's channel: its own group shows under the Media Hub row.
+    final hubGroup = playing == null || !Channel.isHubLiveId(playing.rawId)
+        ? null
+        : _hub
+            ?.where((g) =>
+                g.title == playing.group &&
+                g.channels.any((c) => c.id == playing.id))
+            .firstOrNull;
+    if (hubGroup != null && !_hubOpen) _changeGroups(() => _hubOpen = true);
     var index = playing == null
         ? -1
-        : _groups.indexWhere(
-            (g) => g.key == '${playing.playlistId}::${playing.group}');
+        : _groups.indexWhere((g) =>
+            g.key ==
+            (hubGroup?.key ?? '${playing.playlistId}::${playing.group}'));
     if (index < 0 && _lastGroupKey != null) {
       index = _groups.indexWhere((g) => g.key == _lastGroupKey);
     }
@@ -316,6 +411,15 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       if (_games.isNotEmpty)
         _Group(_liveKey, tr('Live now'), Icons.sensors,
             playlistName: '${_games.length}'),
+      if (widget.hub?.hasLiveTv ?? false) ...[
+        _Group(_hubKey, tr('Media Hub'), Icons.local_movies_outlined),
+        if (_hubOpen)
+          for (final g in _hub ?? const <HubLiveGroup>[])
+            _Group(g.key, g.title, Icons.live_tv,
+                indent: true,
+                playlistName:
+                    _hub!.any((o) => o.source != g.source) ? g.source : null),
+      ],
       for (final title in sort.sorted(playlist.userGroups, (t) => t))
         _Group('my::$title', title, Icons.folder_special_outlined),
       // The TV tab's order: a run per playlist, or one list across
@@ -368,6 +472,10 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
       }
       return out;
     }
+    if (key == _hubKey) return const [];
+    if (key.startsWith(HubLiveGroup.prefix)) {
+      return _hub?.where((g) => g.key == key).firstOrNull?.channels ?? const [];
+    }
     final group = _groups.where((g) => g.key == key).firstOrNull;
     if (group == null) return const [];
     return playlist.visibleChannels(
@@ -401,6 +509,11 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
     if (group.key == _playlistsKey) {
       setState(() => _groupIndex = index);
       _showPlaylistJump();
+      return;
+    }
+    if (group.key == _hubKey) {
+      setState(() => _groupIndex = index);
+      unawaited(_toggleHub());
       return;
     }
     final reopen = group.key == _lastGroupKey;
@@ -724,6 +837,7 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
                 child: Row(
                     key: g.key == _playlistsKey ? _playlistsRowKey : null,
                     children: [
+                      if (g.indent) const SizedBox(width: 14),
                       Icon(g.icon,
                           size: 18,
                           color: g.key == _favoritesKey
@@ -737,9 +851,20 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 14))),
-                      if (g.key == _playlistsKey)
-                        const Icon(Icons.expand_more,
-                            color: Colors.white54, size: 18),
+                      if (g.key == _hubKey && _hubLoading)
+                        const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                      else if (g.key == _playlistsKey || g.key == _hubKey)
+                        Icon(
+                            g.key == _hubKey &&
+                                    _hubOpen &&
+                                    (_hub?.isNotEmpty ?? false)
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                            color: Colors.white54,
+                            size: 18),
                       if (g.playlistName != null)
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 64),
@@ -831,7 +956,14 @@ class SportsModeLivePanelState extends State<SportsModeLivePanel> {
                           game: _openKey == _liveKey
                               ? _liveLabels[channel.id]
                               : null,
-                          source: widget.showConnections
+                          addon: _openKey!.startsWith(HubLiveGroup.prefix)
+                              ? _hub
+                                  ?.where((g) => g.key == _openKey)
+                                  .firstOrNull
+                                  ?.source
+                              : null,
+                          source: widget.showConnections &&
+                                  !Channel.isHubLiveId(channel.rawId)
                               ? ConnectionSourceTag(
                                   playlistId: channel.playlistId,
                                   name: names?[channel.playlistId])
@@ -880,12 +1012,19 @@ class _Row extends StatelessWidget {
 
 class _ChannelRow extends StatelessWidget {
   const _ChannelRow(
-      {required this.channel, required this.playing, this.game, this.source});
+      {required this.channel,
+      required this.playing,
+      this.game,
+      this.source,
+      this.addon});
   final Channel channel;
   final bool playing;
 
   /// Multiview: the playlist + connections in use, after the name.
   final Widget? source;
+
+  /// The add-on this channel comes from (it has no guide).
+  final String? addon;
 
   /// Live now: the game on this channel, shown instead of the programme.
   final String? game;
@@ -945,7 +1084,7 @@ class _ChannelRow extends StatelessWidget {
             Text(
                 game ??
                     (now == null
-                        ? tr('No program data')
+                        ? addon ?? tr('No program data')
                         : '${TimeFormat.hm.format(now.start.toLocal())}  ${now.title}'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

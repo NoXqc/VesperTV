@@ -19,6 +19,7 @@ import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/live_search.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
+import 'package:nox_iptv/widgets/tv_top_pill.dart';
 import 'package:nox_iptv/widgets/hold_to_activate.dart';
 import 'package:nox_iptv/widgets/live_resume_hint.dart';
 import 'package:nox_iptv/widgets/vesper_keyboard.dart';
@@ -66,7 +67,9 @@ final _hidden = Channel(
 class _FakePlaylist extends PlaylistManager {
   _FakePlaylist(StorageService storage) : super(storage, CatalogDatabase());
 
-  final List<Channel> visible = [_sports1, _sports2, _news];
+  /// Every channel of a big provider beside them (hidden groups searched).
+  static List<Channel> others = const [];
+  late final List<Channel> visible = [_sports1, _sports2, _news, ...others];
 
   static List<Channel> favourites = const [];
   @override
@@ -232,8 +235,7 @@ void main() {
       expect(ranked.any((c) => c.id == 'p::a'), isTrue);
     });
 
-    test('matchProgrammes maps only to searchable channels and respects limit', () {
-      final matcher = LiveSearchMatcher();
+    test('matchProgrammes maps only to searchable channels and respects limit', () async {
       final visible = [ch('tsn1', 'TSN 1'), ch('cbc', 'CBC')];
       final now = DateTime.now();
       final found = [
@@ -253,7 +255,8 @@ void main() {
             start: now,
             stop: now.add(const Duration(hours: 1))),
       ];
-      final matched = matcher.matchProgrammes(found, visible, limit: 1);
+      final matched = (await LiveSearchMatcher.matchProgrammes(found, visible,
+          limit: 1))!;
       expect(matched.length, 1);
       expect(matched.first.$1.title, 'Visible Game');
       expect(matched.first.$2.id, 'p::tsn1');
@@ -267,6 +270,7 @@ void main() {
     setUp(() {
       opened.clear();
       _FakePlaylist.favourites = const [];
+      _FakePlaylist.others = const [];
       final previousPlatform = VideoPlayerPlatform.instance;
       VideoPlayerPlatform.instance = _Platform();
       addTearDown(() => VideoPlayerPlatform.instance = previousPlatform);
@@ -283,6 +287,8 @@ void main() {
       WidgetTester tester, {
       required bool isTv,
       String viewMode = 'timeline',
+      bool fullVideo = false,
+      String tabs = 'column',
     }) async {
       tester.view.physicalSize = const Size(1280, 720);
       tester.view.devicePixelRatio = 1;
@@ -296,6 +302,8 @@ void main() {
       await prefs.init();
       prefs.isTelevision = isTv;
       prefs.guideViewMode = viewMode;
+      prefs.guideFullVideo = fullVideo;
+      prefs.mainTabs = tabs;
       final playlist = _FakePlaylist(storage);
       playback = PlaybackService(storage, playlist)
         ..createController = (url, {closedCaptionFile, httpHeaders = const {}}) {
@@ -429,6 +437,155 @@ void main() {
 
       await finishPlayback(tester);
     });
+
+    // Owner's Homatics, 2026-12-29: the app stopped answering at the first
+    // search with hidden groups searched too.
+    for (final mode in ['timeline', 'list']) {
+      testWidgets('thousands of channels: found off the remote\'s thread ($mode)',
+          (tester) async {
+        _FakePlaylist.others = [
+          for (var i = 0; i < 5000; i++)
+            Channel(
+              id: 'p::o$i',
+              rawId: 'o$i',
+              playlistId: 'p',
+              name: 'Channel ${i % 7 == 0 ? 'Zeta' : 'Other'} $i',
+              group: 'Hidden $i',
+              url: 'http://host:80/live/u/pw/o$i.ts',
+            )
+        ];
+        await pumpHome(tester, isTv: false, viewMode: mode);
+        await tester.tap(find.byKey(const ValueKey('live-search-group')));
+        await tester.pumpAndSettle();
+        final field = find.byKey(const ValueKey('live-search-field'));
+        await tester.enterText(field, 'cbc');
+        await tester.pump(const Duration(milliseconds: 1600));
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(find.byType(CircularProgressIndicator), findsWidgets,
+            reason: 'looking, not "No channels found."');
+        expect(find.text('No channels found.'), findsNothing);
+        Future<void> wait(Finder until) async {
+          for (var i = 0; i < 200 && until.evaluate().isEmpty; i++) {
+            await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 20)));
+            await tester.pump(const Duration(milliseconds: 20));
+          }
+          expect(until, findsOneWidget);
+        }
+
+        await wait(find.text('Channels (1)'));
+        expect(find.text('CBC News Network'), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        // Typed on before the last word was looked through: the newest wins.
+        await tester.enterText(field, 'zeta');
+        await tester.pump(const Duration(milliseconds: 1600));
+        await tester.enterText(field, 'tsn');
+        await tester.pump(const Duration(milliseconds: 1600));
+        await wait(find.text('Channels (2)'));
+        expect(find.text('TSN 1'), findsOneWidget);
+        // The guide's hits on the same long list.
+        await tester.enterText(field, 'hockey');
+        await tester.pump(const Duration(milliseconds: 1600));
+        await tester
+            .tap(find.byKey(const ValueKey('live-search-mode-programmes')));
+        await wait(find.text('Programmes (2)'));
+        expect(tester.takeException(), isNull);
+        await finishPlayback(tester);
+      });
+    }
+
+    for (final mode in ['timeline', 'list']) {
+      testWidgets(
+          'thousands of channels: the Search key, then the remote on the '
+          'channel found ($mode)', (tester) async {
+        _FakePlaylist.others = [
+          for (var i = 0; i < 5000; i++)
+            Channel(
+              id: 'p::o$i',
+              rawId: 'o$i',
+              playlistId: 'p',
+              name: 'Other $i',
+              group: 'Hidden $i',
+              url: 'http://host:80/live/u/pw/o$i.ts',
+            )
+        ];
+        await pumpHome(tester, isTv: true, viewMode: mode);
+        await tester.tap(find.byKey(const ValueKey('live-search-group')));
+        await tester.pumpAndSettle();
+        final kb = VesperKeyboard.current!;
+        for (final ch in ['c', 'b', 'c']) {
+          expect(kb.debugFocus(ch), isTrue);
+          await tester.sendKeyEvent(LogicalKeyboardKey.select);
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(kb.debugFocus('done'), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(VesperKeyboard.isOpen, isFalse);
+        expect(find.text('Channels (1)'), findsNothing,
+            reason: 'the key press itself looks through nothing');
+        for (var i = 0;
+            i < 200 && find.text('Channels (1)').evaluate().isEmpty;
+            i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('CBC News Network'), findsWidgets);
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pumpAndSettle();
+        expect(playback.currentChannel?.id, _news.id,
+            reason: 'OK plays the channel the remote is on');
+        await finishPlayback(tester);
+      });
+    }
+
+    // Its rows have no room for a description: over the full video it stands
+    // above the list, never up in the tabs (a user's photo, 2026-12-29).
+    for (final tabs in ['column', 'pill']) {
+      testWidgets(
+          'video behind the guide: a found programme\'s description is above '
+          'the list, clear of the tabs ($tabs)', (tester) async {
+        await pumpHome(tester, isTv: false, fullVideo: true, tabs: tabs);
+        await tester.tap(find.byKey(const ValueKey('live-search-group')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+            find.byKey(const ValueKey('live-search-field')), 'hockey');
+        await tester.pump(const Duration(milliseconds: 1600));
+        await tester
+            .tap(find.byKey(const ValueKey('live-search-mode-programmes')));
+        await tester.pumpAndSettle();
+        final about = find.text('Live hockey coverage.');
+        final later = find.text('Post-game highlights and analysis.');
+        expect(about, findsNothing);
+        // The remote on the one that is on later: its own.
+        Focus.of(tester.element(find.text('Hockey Tonight Special'))).requestFocus();
+        await tester.pumpAndSettle();
+        expect(later, findsOneWidget);
+        Focus.of(tester.element(find.text('Hockey Night Live')))
+            .requestFocus();
+        await tester.pumpAndSettle();
+        expect(about, findsOneWidget);
+        expect(later, findsNothing);
+        final bar = tabs == 'pill'
+            ? find.byType(TvTopPill)
+            : find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_TvTopBar');
+        final card = tester.getRect(find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_GuideNowPanel'));
+        expect(card.top, greaterThanOrEqualTo(tester.getRect(bar).bottom));
+        expect(
+            card.bottom,
+            lessThan(tester
+                .getRect(find
+                    .byKey(const ValueKey('live-search-programmes-list')))
+                .top));
+        expect(tester.takeException(), isNull);
+        await finishPlayback(tester);
+      });
+    }
 
     testWidgets(
         'Plain Live List mode: Search shows Channels & Programmes toggle and previews on tap',

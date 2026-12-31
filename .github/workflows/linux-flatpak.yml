@@ -13,6 +13,10 @@ on:
         description: Attach the .flatpak to this release (its tag must be the commit built); empty = artifact only
         type: string
         default: ''
+      build_name:
+        description: Version name of a test build, e.g. 1.0.81-dev.1540 (the number stays pubspec's); empty = pubspec's
+        type: string
+        default: ''
       gnome50:
         description: Also build a test Flatpak on the GNOME 50 runtime (Mesa 26.2.7 GL), never attached to a release
         type: boolean
@@ -51,13 +55,20 @@ jobs:
           sed -i 's/^set(APPLICATION_ID "com.nox.nox_iptv")/set(APPLICATION_ID "app.vespertv.VesperTV")/' linux/CMakeLists.txt
           grep -n 'APPLICATION_ID "app.vespertv.VesperTV"' linux/CMakeLists.txt
       - name: Build Linux (release)
-        run: flutter build linux --release 2>&1 | tee build-linux.log; exit ${PIPESTATUS[0]}
+        # A test build must say so in its version: plain "1.0.80" would be
+        # offered 1.0.79 and never Sunday's 1.0.80 (AppUpdateService.shouldOffer).
+        env:
+          BUILD_NAME: ${{ inputs.build_name }}
+        run: flutter build linux --release ${BUILD_NAME:+--build-name="$BUILD_NAME"} 2>&1 | tee build-linux.log; exit ${PIPESTATUS[0]}
         shell: bash
       - name: Bundle
         id: bundle
+        env:
+          BUILD_NAME: ${{ inputs.build_name }}
         run: |
           version="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
-          echo "version=${version/+/-}" >> "$GITHUB_OUTPUT"
+          echo "version=${BUILD_NAME:-${version/+/-}}" >> "$GITHUB_OUTPUT"
+          cat build/linux/x64/release/bundle/data/flutter_assets/version.json; echo
           tar -C build/linux/x64/release -czf vespertv-bundle.tar.gz bundle
           ls -l vespertv-bundle.tar.gz
           # What the runtime has to provide (libmpv comes from the manifest).
@@ -110,8 +121,10 @@ jobs:
           df -h /var/lib | tail -1
           flatpak list --columns=application,branch
       - name: Release in the metainfo
+        env:
+          BUILD_NAME: ${{ inputs.build_name }}
         run: |
-          v="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
+          v="${BUILD_NAME:-$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)}"
           sed -i "s/@VERSION@/$v/; s/@DATE@/$(date -u +%F)/" linux/flatpak/app.vespertv.VesperTV.metainfo.xml
           grep -n '<release ' linux/flatpak/app.vespertv.VesperTV.metainfo.xml
       - name: Runtime version

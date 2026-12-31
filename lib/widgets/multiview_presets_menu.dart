@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/channel.dart';
+import '../services/archive_service.dart';
 import '../services/multiview_presets.dart';
 import '../services/storage_service.dart';
 import 'glass_menu.dart';
@@ -40,7 +41,8 @@ Future<MultiviewPreset?> showMultiviewPresets(BuildContext context,
           main: now.main,
           pip: now.pip,
           nine: nine,
-          audio: now.audio);
+          audio: now.audio,
+          hubRef: context.read<ArchiveService?>()?.liveChannelRef);
   String? focusId;
   while (true) {
     if (!context.mounted) return null;

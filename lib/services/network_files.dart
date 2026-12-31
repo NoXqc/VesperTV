@@ -65,6 +65,9 @@ class NetworkFile {
   /// A recording (a channel's or a game's), not a download.
   bool get isRecording => kind == 'channel' || kind == 'game';
 
+  /// A download VesperTV saved there.
+  bool get isDownload => kind == 'download';
+
   /// When it was recorded (the details' date), else the file's own time.
   DateTime get date => switch (details?['date']) {
         final num ms when ms > 0 =>

@@ -496,14 +496,14 @@ void main() {
               reason: 'compact=$compact: $r over the logo $l');
         }
         // GitHub #46: a row without a playlist name centres its logo, so
-        // the 4K tag may touch the logo's top-right corner, 4 px high at
+        // the 4K tag may touch the logo's top-right corner, 4.5 px high at
         // most. The logo never moves for it.
         for (final t in corner) {
           final r = tester.getRect(find.byWidget(t.widget));
           if (!l.overlaps(r)) continue;
           final over = l.intersect(r);
           final reason = 'compact=$compact: $r over the logo $l';
-          expect(over.height, lessThanOrEqualTo(4), reason: reason);
+          expect(over.height, lessThanOrEqualTo(4.5), reason: reason);
           expect(over.top, l.top, reason: reason);
           expect(over.left, greaterThan(l.center.dx), reason: reason);
           expect(l.right - r.right, lessThanOrEqualTo(4), reason: reason);

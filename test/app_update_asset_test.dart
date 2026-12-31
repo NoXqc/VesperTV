@@ -47,7 +47,9 @@ void main() {
     expect(pick(names, 'windows'), 'VesperTV-windows-x64.zip',
         reason: 'a .dmg is never a Windows download');
     expect(pick(names, 'android'), 'app-release.apk');
-    expect(pick(names, 'linux'), isNull);
+    // Linux: the file this one was installed from.
+    expect(pick(names, 'linux'), 'VesperTV-linux-x64.tar.gz');
+    expect(pick(names, 'flatpak'), 'VesperTV-linux-x86_64.flatpak');
   });
 
   test('names are matched case-insensitively; unknown OS gets nothing', () {

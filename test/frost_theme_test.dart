@@ -101,6 +101,22 @@ void main() {
         const MethodChannel('vespertv/stats'), (_) async => null);
   });
 
+  // Drawn mustard yellow at first: HSL calls Ivory's white 64 % yellow.
+  test("the glow has as much colour as the palette: Ivory's is a pale one", () {
+    double glow(String id) {
+      final p = AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == id);
+      final blob = FrostBackdrop.glowLayers(p.primary, p.secondary)[1]
+          as BoxDecoration;
+      return HSLColor.fromColor(blob.gradient!.colors.first).saturation;
+    }
+
+    expect(glow('ivory'), lessThan(0.2));
+    for (final id in ['dark_gold', 'eclipse', 'blue', 'aqua', 'red']) {
+      expect(glow(id), closeTo(0.55, 0.02), reason: id);
+    }
+    expect(glow('graphite'), closeTo(0.325, 0.02));
+  });
+
   Future<AppPreferences> pumpHome(WidgetTester tester,
       {required bool frost,
       bool fullVideo = false,
@@ -482,7 +498,10 @@ void main() {
 
     testWidgets('once made, nothing stays scheduled (no frames, no timer)',
         (tester) async {
-      await pumpHome(tester, frost: true);
+      // Ivory's and Eclipse's sign in the empty preview flares now and then.
+      (await pumpHome(tester, frost: true)).setPalette(AppConstants
+          .cyberpunkPalettes
+          .firstWhere((p) => p.rimLight == null));
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await settle(tester);
@@ -750,6 +769,9 @@ void main() {
     testWidgets('at rest nothing ticks between shooting stars',
         (tester) async {
       final prefs = await pumpHome(tester, frost: false);
+      // Ivory's sign in the empty preview has a pace of its own.
+      prefs.setPalette(AppConstants.cyberpunkPalettes
+          .firstWhere((p) => p.rimLight == null));
       prefs.setVesper('blue');
       await tester.pumpAndSettle();
       // The shortest gap is 10 s: the first 9 s are quiet.

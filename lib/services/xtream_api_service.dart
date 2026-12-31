@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' show Response;
 
 import '../models/catchup.dart';
 import '../models/channel.dart';
@@ -17,6 +18,7 @@ import 'plain_reply.dart';
 import 'playlist_user_agent.dart';
 import 'tuliprox.dart';
 import 'xtream_bulk_list.dart';
+import 'xtream_list_delta.dart';
 import 'tuliprox_session_id.dart';
 
 /// Talks to a real Xtream Codes ("XC API") panel via `player_api.php`.
@@ -89,6 +91,10 @@ class XtreamApiService {
   /// 15 minutes. Null = the login answer didn't say. Set by [authenticate].
   Duration? serverTimeOffset;
 
+  /// The server can send only what changed in a list ([offersListChanges]).
+  /// Set by every answer read whole, the sign-in first.
+  bool listChanges = false;
+
   /// `server_info.timezone` as the provider reports it (log only).
   String? serverTimeZone;
 
@@ -110,6 +116,11 @@ class XtreamApiService {
       [Map<String, String>? extra]) async {
     final response = await PlainReply.get(
         _apiUri(action, extra), _headers, const Duration(seconds: 30));
+    return _jsonOf(action, response);
+  }
+
+  Future<({dynamic body, Map<String, String> headers})> _jsonOf(
+      String action, Response response) async {
     if (response.statusCode != 200) {
       throw XtreamHttpError(
           response.statusCode,
@@ -120,6 +131,7 @@ class XtreamApiService {
           }));
     }
     XtreamWebPageError.check(response.body);
+    listChanges = offersListChanges(response.headers);
     // Off the UI thread — this is the shared decode path for every single
     // API call, including the per-category VOD/series fetches that fire
     // every time scrolling opens a newly-visible category. Confirmed via a
@@ -254,8 +266,47 @@ class XtreamApiService {
   /// filtering ("channels where c.group == selected group title") working
   /// identically to M3U mode.
   Future<List<Channel>> getLiveStreams(
-      {required Map<String, String> categoryNames}) async {
-    final raw = await _getList('get_live_streams');
+      {required Map<String, String> categoryNames}) async =>
+      _liveFrom(await _getList('get_live_streams'), categoryNames);
+
+  /// [getLiveStreams], unless the list still is the version [tag] saved
+  /// here: `channels` null. For a server that can send what changed
+  /// ([listChanges]); `tag` is the new version. When something changed the
+  /// list is read whole: it is shown and saved as one.
+  Future<({List<Channel>? channels, String? tag})> getLiveStreamsSince(
+      {required Map<String, String> categoryNames, String? tag}) async {
+    if (!listChanges) {
+      return (
+        channels: await getLiveStreams(categoryNames: categoryNames),
+        tag: null
+      );
+    }
+    const action = 'get_live_streams';
+    Future<Response> ask(String? tag) => PlainReply.get(
+        _apiUri(action),
+        {
+          ..._headers,
+          'A-IM': 'item-delta',
+          if (tag != null) 'If-None-Match': tag,
+        },
+        const Duration(seconds: 30));
+    var response = await ask(tag);
+    if (tag != null && response.statusCode == 304) {
+      return (channels: null, tag: tag);
+    }
+    if (tag != null && response.statusCode == 226) response = await ask(null);
+    final reply = await _jsonOf(action, response);
+    final body = reply.body;
+    return (
+      channels: await _liveFrom(
+          body is List ? body.cast<Map<String, dynamic>>() : const [],
+          categoryNames),
+      tag: reply.headers['etag']
+    );
+  }
+
+  Future<List<Channel>> _liveFrom(
+      List<Map<String, dynamic>> raw, Map<String, String> categoryNames) {
     // Building a Channel per item is cheap in isolation, but a provider with
     // hundreds of live categories can mean tens of thousands of channels —
     // enough synchronous Dart work on the main isolate (no `await` inside
@@ -279,17 +330,31 @@ class XtreamApiService {
 
   /// Update Content's one-request list ([XtreamBulkList]): [action] is
   /// `get_vod_streams` or `get_series`, asked without a category.
-  Future<XtreamBulkList> downloadList(String action,
-          {bool Function()? stop, void Function(int bytes)? progress}) =>
-      XtreamBulkList.download(_apiUri(action),
-          name: action,
-          // A server whose compressed replies broke (PlainReply) is asked
-          // for this one uncompressed too.
-          headers: PlainReply.isPlain(_apiUri(action))
-              ? {..._headers, ...PlainReply.identity}
-              : _headers,
-          stop: stop,
-          progress: progress);
+  /// [tag]: the version of the list saved here; a server that can
+  /// ([listChanges]) then sends only what changed since.
+  Future<XtreamListAnswer> downloadList(String action,
+      {String? tag,
+      bool Function()? stop,
+      void Function(int bytes)? progress}) async {
+    final uri = _apiUri(action);
+    // A server whose compressed replies broke (PlainReply) is asked for
+    // this one uncompressed too.
+    final headers = PlainReply.isPlain(uri)
+        ? {..._headers, ...PlainReply.identity}
+        : _headers;
+    if (!listChanges) {
+      return XtreamListAnswer.whole(
+          await XtreamBulkList.download(uri,
+              name: action, headers: headers, stop: stop, progress: progress),
+          null);
+    }
+    return XtreamBulkList.ask(uri,
+        name: action,
+        tag: tag,
+        headers: headers,
+        stop: stop,
+        progress: progress);
+  }
 
   /// A category's movies out of [list], as [getVodStreams] gives them.
   Future<List<Channel>> vodFromList(

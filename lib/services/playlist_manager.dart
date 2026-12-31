@@ -9,6 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:crypto/crypto.dart' show sha1;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import '../l10n/l10n.dart' show L10n;
 import '../models/channel.dart';
 import '../models/m3u_group.dart';
 import '../models/playlist_profile.dart';
@@ -26,6 +27,7 @@ import '../utils/group_colors.dart';
 import '../utils/group_hides.dart';
 import '../utils/group_icon.dart';
 import 'catalog_database.dart';
+import '../models/archive_models.dart' show ArchiveType;
 import 'gone_series.dart';
 import 'home_categories.dart';
 import 'xtream_api_service.dart' show XtreamHttpError;
@@ -52,6 +54,9 @@ import 'channel_numbers.dart';
 import 'connection_check.dart';
 import 'playlist_edits.dart';
 import 'playlist_like.dart';
+import 'on_demand_lists.dart';
+import 'on_demand_match.dart' show newestOncePerTitle;
+import 'on_demand_rows.dart';
 import 'perf_diagnostics.dart';
 import 'trending_match.dart';
 import '../utils/like_key.dart';
@@ -59,6 +64,7 @@ import '../utils/like_slot.dart';
 import '../utils/title_search.dart';
 
 part 'playlist_like_apply.dart';
+part 'playlist_on_demand.dart';
 
 /// Holds every playlist's parsed catalog, group visibility, and the
 /// (per-viewer — see [applyActiveViewer]) favorites — a thin merge/dispatch
@@ -246,7 +252,7 @@ class PlaylistManager extends ChangeNotifier {
           s.liveChannels.any((c) => c.sourceNumber != null)) {
         continue;
       }
-      final done = await s.refreshLiveList();
+      final done = await s.refreshLiveList(whole: true);
       debugPrint('ChannelNumbers: live list of ${s.profile.id} fetched '
           'again for its numbers: $done');
     }
@@ -1177,10 +1183,18 @@ class PlaylistManager extends ChangeNotifier {
   /// by both a brand-new playlist's first add and re-saving an existing
   /// one's edited login details. Sets [_foregroundSession] so
   /// `CatalogSyncBody`'s progress fields reflect this specific playlist.
-  Future<void> loadPlaylist(String playlistId) async {
+  Future<void> loadPlaylist(String playlistId) => _loadPlaylist(playlistId);
+
+  /// [loadPlaylist] for a playlist changed from somewhere else (Manage on
+  /// the web) while somebody may be watching here: this screen shows no
+  /// "Updating Content" and no error of it. Its error stays on its session.
+  Future<void> loadPlaylistQuietly(String playlistId) =>
+      _loadPlaylist(playlistId, quiet: true);
+
+  Future<void> _loadPlaylist(String playlistId, {bool quiet = false}) async {
     final session = _sessionFor(playlistId);
     if (session == null) return;
-    _foregroundSession = session;
+    if (!quiet) _foregroundSession = session;
     if (session.isXtream) {
       await session.loadFromXtream();
     } else {
@@ -1189,7 +1203,7 @@ class PlaylistManager extends ChangeNotifier {
         // Nothing to load.
       } else if (await _switchToXtream(session)) {
         // Read through its Xtream login now: loaded as an Xtream playlist.
-        return loadPlaylist(playlistId);
+        return _loadPlaylist(playlistId, quiet: quiet);
       } else {
         await session.loadFromUrl(url);
       }
@@ -3404,8 +3418,9 @@ class PlaylistManager extends ChangeNotifier {
     // real low-memory kill on real hardware.
     return live
         .where((c) =>
-            !session.hiddenGroups.contains(session.liveGroupOf(c)) &&
-            !session.isLiveHidden(c.rawId))
+            !session.isLiveHidden(c.rawId) &&
+            (!session.hiddenGroups.contains(session.liveGroupOf(c)) ||
+                _shownByCopy(c)))
         .map((c) => c.epgId)
         .toSet();
   }
@@ -3455,8 +3470,9 @@ class PlaylistManager extends ChangeNotifier {
       for (final c
           in (session.isXtream ? session.liveChannels : session.channels)) {
         if (!c.hasCatchup ||
-            session.hiddenGroups.contains(session.liveGroupOf(c)) ||
-            session.isLiveHidden(c.rawId)) {
+            session.isLiveHidden(c.rawId) ||
+            (session.hiddenGroups.contains(session.liveGroupOf(c)) &&
+                !_shownByCopy(c))) {
           continue;
         }
         final days = c.catchupDays.clamp(1, AppConstants.catchupEpgMaxDays);
@@ -3555,8 +3571,9 @@ class PlaylistManager extends ChangeNotifier {
     final hasAt = name.contains('@');
     if (!hasAt && !mayBeIdleEventChannelName(name)) return;
     if (!c.isLive ||
-        session.hiddenGroups.contains(session.liveGroupOf(c)) ||
-        session.isLiveHidden(c.rawId)) {
+        session.isLiveHidden(c.rawId) ||
+        (session.hiddenGroups.contains(session.liveGroupOf(c)) &&
+            !_shownByCopy(c))) {
       return;
     }
     final event = hasAt ? parseChannelNameEvent(name, now: now) : null;
@@ -3729,7 +3746,8 @@ class PlaylistManager extends ChangeNotifier {
       for (final c in live)
         if (c.isFavorite &&
             !s.mergedAway.contains(c.rawId) &&
-            !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)))
+            (!_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)) ||
+                _shownByCopy(c)))
           c,
     ];
     final groups = [
@@ -3755,7 +3773,8 @@ class PlaylistManager extends ChangeNotifier {
     final visible = live
         .where((c) =>
             !s.mergedAway.contains(c.rawId) &&
-            !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)))
+            (!_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)) ||
+                (c.isFavorite && _shownByCopy(c))))
         .toList();
     final starred = visible.where((c) => c.isFavorite).toList();
     final starredIds = {for (final c in starred) c.id};
@@ -3904,7 +3923,8 @@ class PlaylistManager extends ChangeNotifier {
           .expand((s) => s.allLiveChannels.where((c) =>
               c.isFavorite &&
               !s.mergedAway.contains(c.rawId) &&
-              !_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c))))
+              (!_isHiddenForActiveViewer(c.playlistId, s.liveGroupOf(c)) ||
+                  _shownByCopy(c))))
           .toList());
 
   /// Resolve saved ids, never the database's legacy Main-only favourite bit.
@@ -4339,7 +4359,7 @@ class PlaylistManager extends ChangeNotifier {
 
   // --- Mix playlists in groups ---------------------------------------------
 
-  /// Settings > Appearance > Live TV > Mix playlists in groups (per viewer,
+  /// Settings > Appearance > Live TV > Groups and lists > Mix playlists in groups (per viewer,
   /// Discord, Ruben2020): the TV tab's live groups are one list across
   /// playlists, in [mixedTvGroups]' order, instead of a run per playlist.
   bool get mixGroupPlaylists => _storage.getMixGroupPlaylists();
@@ -4962,8 +4982,11 @@ class PlaylistManager extends ChangeNotifier {
   /// Records [channels]' identities as they are saved (starred, put in a
   /// group), so a new id at the next list load already finds them. A line
   /// id's goes into its own key too ([_checkSavedLive] decides with it).
-  void _rememberSavedLive(Iterable<Channel> channels) {
-    final viewer = _favoritesViewer;
+  void _rememberSavedLive(Iterable<Channel> channels) =>
+      rememberSavedLiveOf(_favoritesViewer, channels);
+
+  /// The same for profile [viewer], in use here or not (Manage on the web).
+  void rememberSavedLiveOf(String viewer, Iterable<Channel> channels) {
     final keys = SavedLiveChannels.decode(_storage.getSavedLiveKeys(viewer));
     final lineKeys =
         SavedLiveChannels.decode(_storage.getSavedLineKeys(viewer));
@@ -5051,6 +5074,16 @@ class PlaylistManager extends ChangeNotifier {
     if (s.isChannelNativeLockedNow(c)) return false;
     return !_activeViewerRestricted || !_nativeHidden(c);
   }
+
+  /// Whether live [c], whose own group is hidden, is still on the TV: copied
+  /// into a group that is shown ([_withPlaced] lists it there). Its guide,
+  /// its catch-up days and its star count like any shown channel's
+  /// (Several_Arrival_7174 on Reddit, LOG-Y9H3FR: 56 of 66 copies without a
+  /// guide once the provider's group was hidden).
+  bool _shownByCopy(Channel c) =>
+      _myGroups.copies.containsKey(c.id) &&
+      _placedVisible(c) &&
+      _myGroups.copiesOf(c.id).any(_groupShown);
 
   /// Whether destination [r] shows its channels: an own group that exists
   /// or a provider group of an enabled playlist that isn't hidden.
@@ -5726,8 +5759,24 @@ class PlaylistManager extends ChangeNotifier {
       _editVodGroups((g) => g.of(kind).named(title)?.removeAll(kind, ids) ?? 0);
 
   /// Null when [to] is another group's name.
-  Future<String?> renameVodGroup(String kind, String from, String to) =>
-      _editVodGroups((g) => g.of(kind).rename(from, to));
+  Future<String?> renameVodGroup(String kind, String from, String to) async {
+    String? old;
+    final name = await _editVodGroups((g) {
+      old = g.of(kind).named(from)?.title;
+      return g.of(kind).rename(from, to);
+    });
+    if (old == null || name == null) return name;
+    // Its row in the Full picture / Slices page keeps its place.
+    final was = '${OnDemandRows.ownId}$old', now = '${OnDemandRows.ownId}$name';
+    final rows = _storage.getOnDemandRows(kind);
+    if (rows.contains(was) || rows.contains('-$was')) {
+      await _storage.setOnDemandRows(kind, [
+        for (final row in rows)
+          row == was ? now : (row == '-$was' ? '-$now' : row)
+      ]);
+    }
+    return name;
+  }
 
   /// Hold OK > Icon… ([GroupIcon]); null = automatic. False when the group
   /// is gone.
@@ -5844,6 +5893,9 @@ class PlaylistManager extends ChangeNotifier {
                   (_sessionFor(g.playlistId)?.catalogInDb ?? false)) &&
               catalogCategoryVisible(kind, g.playlistId, g.title))
           .toList();
+
+  /// Movies / TV Shows' rows from public lists (Slices / Full picture).
+  late final OnDemandLists onDemandLists = OnDemandLists(_catalogDb);
 
   /// Every own group's first titles, by `kind` NUL `title`: what the rows
   /// show ([vodGroupItems]), read on demand ([ensureVodGroupRows]).
@@ -6001,6 +6053,15 @@ class PlaylistManager extends ChangeNotifier {
     // playing channel's group wasn't found (Discord, 2026-11-19).
     return _sessionFor(channel.playlistId)?.edits.groupTitle(channel.group) ??
         channel.group;
+  }
+
+  /// The playlist whose groups list [channel] ([liveGroupOf]): the one the
+  /// editor moved it to, else its own.
+  String liveGroupPlaylistOf(Channel channel) {
+    final to = _myGroups.groupOf(channel.id) == null
+        ? _myGroups.providerMoveOf(channel.id)?.playlistId
+        : null;
+    return to != null && isPlaylistEnabled(to) ? to : channel.playlistId;
   }
 
   /// Into the viewer's own group [title] (created if new), or back to its

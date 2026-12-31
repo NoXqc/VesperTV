@@ -103,7 +103,7 @@ void main() {
     'dark_gold',
     'blue',
     'red',
-    'minimal',
+    'ivory',
     'neon_green',
     'aqua',
     'graphite',

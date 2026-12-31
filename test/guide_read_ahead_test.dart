@@ -146,8 +146,9 @@ void main() {
       epg.preloadRows([for (var i = 0; i < 19; i++) 'C$i']);
       await settle();
       expect(counting.asked.map((q) => q.length), [6, 6, 6]);
-      expect(counting.asked.expand((q) => q),
-          [for (var i = 1; i < 19; i++) 'c$i'], reason: 'nearest first');
+      expect(
+          counting.asked.expand((q) => q), [for (var i = 1; i < 19; i++) 'c$i'],
+          reason: 'nearest first');
       expect(epg.lastRowsLoaded, {for (var i = 13; i < 19; i++) 'c$i'});
       // Shown at once, no query of its own.
       counting.asked.clear();
@@ -167,7 +168,7 @@ void main() {
     });
   });
 
-  testWidgets('rows read ahead never redraw the guide, a waiting one does',
+  testWidgets('rows read ahead redraw nothing, a waiting one only itself',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
@@ -220,16 +221,24 @@ void main() {
     expect(find.text('On now c0'), findsOneWidget);
     expect(find.text('Later c0'), findsNothing);
     // The rows past the view are asked for before they show.
-    expect(epg.ahead, contains('c18'));
-    expect(find.text('Channel 18'), findsNothing);
+    expect(epg.ahead, contains('c24'));
+    expect(find.text('Channel 20'), findsNothing);
 
     epg.asked = 0;
-    epg.arrive({for (var i = 14; i < 19; i++) 'c$i'});
+    epg.arrive({for (var i = 20; i < 25; i++) 'c$i'});
     await tester.pump();
     expect(epg.asked, 0, reason: 'nothing on screen waited for these');
 
+    // The whole guide was drawn again for it, every channel name and logo: a
+    // small skip in a long held Down (owner, 2026-12-29).
+    final drawn = <String>[];
+    debugOnRebuildDirtyWidget =
+        (e, _) => drawn.add(e.widget.runtimeType.toString());
     epg.arrive({'c0', 'c1'});
     await tester.pump();
+    debugOnRebuildDirtyWidget = null;
+    expect(drawn.where((w) => w == '_GuideRowSlot'), hasLength(2));
+    expect(drawn, isNot(contains('_ChannelLabel')));
     expect(epg.asked, greaterThan(0));
     expect(find.text('Later c0'), findsOneWidget);
     expect(find.text('Later c2'), findsNothing);

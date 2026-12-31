@@ -8,6 +8,7 @@ import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
 import '../../services/music/music_look.dart';
 import '../../services/music/music_player.dart';
+import '../../utils/phone_layout.dart';
 import '../../widgets/phone_pill_bar.dart';
 import 'music_settings_parts.dart';
 
@@ -21,7 +22,7 @@ class MusicLookScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = context.watch<AppPreferences?>()?.isTelevision ?? false;
-    final phone = !tv && MediaQuery.sizeOf(context).width < 600;
+    final phone = !tv && PhoneLayout.slim(MediaQuery.sizeOf(context));
     final look = MusicLook.instance;
     final player = MusicPlayer.instance;
     return ListenableBuilder(

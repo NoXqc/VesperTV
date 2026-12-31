@@ -153,8 +153,9 @@ class LiveTimeshift {
 
   /// Switches the copy on for [c]'s live channel: it starts as soon as the
   /// box's storage is ready ([state] says when). Null = accepted, else why not
-  /// (for Send log). [tile]: a Multiview screen in full screen (the native
-  /// player keeps the copy to the main player otherwise).
+  /// (for Send log). [tile]: a texture player that is the one in front: a
+  /// Multiview screen in full screen, or the main player in Compatibility
+  /// video (the native side keeps the copy to the main player otherwise).
   static Future<String?> arm(VideoPlayerHdrController c,
       {bool tile = false}) async {
     if (!supported) return 'not on this device';
@@ -205,13 +206,23 @@ class LiveTimeshift {
 
   /// Moves the picture by [delta] (negative = back; far ahead = live).
   static Future<TimeshiftState?> jump(
-      VideoPlayerHdrController c, Duration delta) async {
+          VideoPlayerHdrController c, Duration delta) =>
+      _jump(c, {'deltaMs': delta.inMilliseconds});
+
+  /// On to the next keyframe after the picture: it froze again right after a
+  /// [jump] by 0, which starts at the keyframe before it. Null = none has
+  /// arrived yet.
+  static Future<TimeshiftState?> jumpPast(VideoPlayerHdrController c) =>
+      _jump(c, {'past': true});
+
+  static Future<TimeshiftState?> _jump(
+      VideoPlayerHdrController c, Map<String, Object> how) async {
     if (!supported) return null;
     try {
       final r =
           await _stats.invokeMapMethod<Object?, Object?>('timeshiftJump', {
         'playerId': SubtitleTracks.playerIdOf(c),
-        'deltaMs': delta.inMilliseconds,
+        ...how,
       });
       return r == null ? null : TimeshiftState.fromMap(r);
     } on MissingPluginException {

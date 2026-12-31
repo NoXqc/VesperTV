@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../utils/focus_look.dart';
+
 /// Rows for a Settings page that shows what it changes beside them (Posters >
 /// Make it your own, Guide font). The focus look: the gold outline of
 /// Settings' rows.
@@ -105,7 +107,8 @@ class _SettingsStepRowState extends State<SettingsStepRow> {
           }
         },
         child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          padding: FocusLook.inside(_rowDecoration(context, _focused),
+              const EdgeInsets.fromLTRB(14, 10, 14, 12)),
           decoration: _rowDecoration(context, _focused),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,7 +237,8 @@ class _SettingsSwitchRowState extends State<SettingsSwitchRow> {
         child: GestureDetector(
           onTap: () => widget.onChanged(!widget.value),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+            padding: FocusLook.inside(_rowDecoration(context, _focused),
+                const EdgeInsets.fromLTRB(14, 6, 6, 6)),
             decoration: _rowDecoration(context, _focused),
             child: Row(
               children: [

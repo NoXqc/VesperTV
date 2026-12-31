@@ -224,6 +224,7 @@ class _PanelButton extends StatelessWidget {
       listenable: node,
       builder: (context, _) {
         final focused = node.hasFocus;
+        final ring = focused || selected ? 2.0 : 1.0;
         return Material(
           type: MaterialType.transparency,
           child: InkWell(
@@ -233,7 +234,9 @@ class _PanelButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 120),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              // Less by what the ring takes: the button keeps its size.
+              padding: EdgeInsets.symmetric(
+                  horizontal: 15 - ring, vertical: 9 - ring),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
                 color: focused
@@ -245,7 +248,7 @@ class _PanelButton extends StatelessWidget {
                         : selected
                             ? accent
                             : Colors.white24,
-                    width: focused || selected ? 2 : 1),
+                    width: ring),
               ),
               child: DefaultTextStyle.merge(
                 style: TextStyle(color: focused ? Colors.black : Colors.white),

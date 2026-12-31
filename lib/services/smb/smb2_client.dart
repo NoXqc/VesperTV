@@ -11,9 +11,10 @@ import 'package:crypto/crypto.dart';
 import 'ntlm.dart';
 
 /// A small SMB2 client in Dart for the network folder on Apple TV and
-/// iPhone (Android uses smbj in NetworkFolder.kt, Windows its own share
-/// support): sign in (NTLMv2, guest, anonymous), open a share, list a
-/// folder, read any byte range of a file, delete a file, free space.
+/// iPhone, and Linux (Android uses smbj in NetworkFolder.kt, Windows its own
+/// share support): sign in (NTLMv2, guest, anonymous), open a share, list a
+/// folder, read any byte range of a file, write one (Linux saves downloads
+/// there), make folders, delete a file, free space.
 ///
 /// Dialects 2.0.2 and 2.1: every Windows since Vista, Samba and NAS take
 /// them. Messages are signed (HMAC-SHA256) when the server asks for it.
@@ -30,7 +31,8 @@ class Smb2Client {
 
   static const _negotiate = 0, _sessionSetup = 1, _logoff = 2;
   static const _treeConnect = 3, _treeDisconnect = 4, _create = 5;
-  static const _close = 6, _read = 8, _queryDirectory = 14, _queryInfo = 16;
+  static const _close = 6, _read = 8, _write = 9;
+  static const _queryDirectory = 14, _queryInfo = 16;
 
   static const statusOk = 0;
   static const statusPending = 0x00000103;
@@ -49,7 +51,7 @@ class Smb2Client {
   bool _signRequired = false;
   int dialect = 0;
   bool _largeMtu = false;
-  int _maxRead = 65536;
+  int _maxRead = 65536, _maxWrite = 65536;
   bool _closed = false;
 
   final _pending = <int, Completer<_Reply>>{};
@@ -66,6 +68,10 @@ class Smb2Client {
 
   /// Biggest read this connection asks for in one request.
   int get readChunk => _largeMtu ? min(_maxRead, 1024 * 1024) : 65536;
+
+  /// Biggest write it sends in one request.
+  int get writeChunk =>
+      _largeMtu ? min(_maxWrite, 1024 * 1024) : min(_maxWrite, 65536);
 
   /// Connects to [host] (port 445), signs in and opens [share].
   /// [user] empty = guest, then anonymous.
@@ -285,6 +291,7 @@ class Smb2Client {
     final caps = d.getUint32(24, Endian.little);
     _largeMtu = dialect == 0x0210 && caps & 0x4 != 0;
     _maxRead = d.getUint32(32, Endian.little);
+    _maxWrite = d.getUint32(36, Endian.little);
     _signRequired = securityMode & 0x2 != 0;
   }
 
@@ -358,15 +365,17 @@ class Smb2Client {
   }
 
   /// Opens [path] (backslashes, inside the share; '' = its root).
+  /// [disposition]: 1 = what is there, 3 = made when it isn't, 5 = emptied
+  /// or made.
   Future<SmbHandle> _open(String path,
-      {required int access, required int options}) async {
+      {required int access, required int options, int disposition = 1}) async {
     final name = Ntlm.utf16(path);
     final b = ByteData(56);
     b.setUint16(0, 57, Endian.little);
     b.setUint32(4, 2, Endian.little); // impersonation
     b.setUint32(24, access, Endian.little);
     b.setUint32(32, 0x7, Endian.little); // share read / write / delete
-    b.setUint32(36, 1, Endian.little); // FILE_OPEN
+    b.setUint32(36, disposition, Endian.little);
     b.setUint32(40, options, Endian.little);
     b.setUint16(44, 64 + 56, Endian.little);
     b.setUint16(46, name.length, Endian.little);
@@ -422,6 +431,49 @@ class Smb2Client {
       throw SmbException('short read', status: 0);
     }
     return Uint8List.sublistView(r.raw, off, off + len);
+  }
+
+  /// Opens file [path] to [write] to, made when it isn't there; [append]
+  /// keeps what it holds ([SmbHandle.size] = where it ends), else it starts
+  /// empty.
+  Future<SmbHandle> openToWrite(String path, {bool append = false}) =>
+      _open(path,
+          access: 0x00120196, options: 0x40, disposition: append ? 3 : 5);
+
+  /// Writes all of [data] at [offset] of [h], in as many requests as it
+  /// takes.
+  Future<void> write(SmbHandle h, int offset, List<int> data) async {
+    final bytes = data is Uint8List ? data : Uint8List.fromList(data);
+    var at = 0;
+    while (at < bytes.length) {
+      // No bigger than the credits in hand, as [read].
+      final n =
+          min(min(bytes.length - at, writeChunk), max(1, _credits) * 65536);
+      final b = ByteData(48);
+      b.setUint16(0, 49, Endian.little);
+      b.setUint16(2, 64 + 48, Endian.little);
+      b.setUint32(4, n, Endian.little);
+      b.setUint64(8, offset + at, Endian.little);
+      b.buffer.asUint8List().setRange(16, 32, h._id);
+      final body = Uint8List(48 + n)
+        ..setRange(0, 48, b.buffer.asUint8List())
+        ..setRange(48, 48 + n, bytes, at);
+      final r = await _send(_write, body, charge: (n + 65535) ~/ 65536);
+      if (r.status != statusOk) throw SmbException('write', status: r.status);
+      final wrote = r.body.getUint32(4, Endian.little);
+      if (wrote <= 0) throw SmbException('short write', status: 0);
+      at += wrote;
+    }
+  }
+
+  /// Makes folder [path] and the ones it is in; what is there stays.
+  Future<void> makeFolders(String path) async {
+    var made = '';
+    for (final part in path.split('\\').where((p) => p.isNotEmpty)) {
+      made = made.isEmpty ? part : '$made\\$part';
+      await _closeHandle(
+          await _open(made, access: 0x00100081, options: 0x1, disposition: 3));
+    }
   }
 
   /// The entries of folder [path] ('' = the share's root), without `.`
@@ -607,6 +659,7 @@ class SmbException implements Exception {
   static const accessDenied = 0xC0000022;
   static const badNetworkName = 0xC00000CC;
   static const notSupported = 0xC00000BB;
+  static const diskFull = 0xC000007F;
 
   bool get notFound =>
       status == 0xC0000034 || // OBJECT_NAME_NOT_FOUND

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/catalog_database.dart';
+import '../../services/cloud_sync_service.dart';
 import '../../services/epg_service.dart';
 import '../../services/playback_service.dart';
 import '../../services/storage_service.dart';
@@ -23,12 +24,14 @@ Future<void> replaceSetupAndExit(
   final storage = context.read<StorageService>();
   final catalogDb = context.read<CatalogDatabase>();
   final epg = context.read<EpgService>();
+  final sync = context.read<CloudSyncService?>();
   // Nothing playing may write its history / position over the new setup
   // while the dialog below waits for OK.
   await context.read<PlaybackService>().stop();
   await storage.clearCache();
   await epg.clearAll();
   await catalogDb.clearAll();
+  await sync?.forgetLeft();
   await importer(storage);
   if (!context.mounted) return;
   await showDialog<void>(

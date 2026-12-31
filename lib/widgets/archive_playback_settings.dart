@@ -13,6 +13,8 @@ Future<void> showArchivePlaybackSettings(BuildContext context) async {
   var auto = prefs.autoPlay, hdr = prefs.avoidHdr;
   var lang = prefs.language, source = prefs.sourceKey;
   var height = prefs.maxHeight;
+  // A dropdown keeps the value it was made with: Reset makes them again.
+  var resets = 0;
   final sources = context
       .read<ArchiveService>()
       .enabledSources
@@ -35,6 +37,7 @@ Future<void> showArchivePlaybackSettings(BuildContext context) async {
                           value: auto,
                           onChanged: (v) => update(() => auto = v))),
                       DropdownButtonFormField<String>(
+                          key: ValueKey('source-$resets'),
                           initialValue: source,
                           isExpanded: true,
                           decoration: InputDecoration(
@@ -50,6 +53,7 @@ Future<void> showArchivePlaybackSettings(BuildContext context) async {
                           ],
                           onChanged: (v) => update(() => source = v ?? '')),
                       DropdownButtonFormField<String>(
+                          key: ValueKey('language-$resets'),
                           initialValue: lang,
                           decoration: InputDecoration(
                               labelText: tr('Preferred audio language')),
@@ -68,6 +72,7 @@ Future<void> showArchivePlaybackSettings(BuildContext context) async {
                           ],
                           onChanged: (v) => update(() => lang = v ?? '')),
                       DropdownButtonFormField<int>(
+                          key: ValueKey('height-$resets'),
                           initialValue: height,
                           decoration:
                               InputDecoration(labelText: tr('Maximum quality')),
@@ -91,6 +96,18 @@ Future<void> showArchivePlaybackSettings(BuildContext context) async {
                           style: Theme.of(ctx).textTheme.bodySmall),
                     ]))),
                 actions: [
+                  // Back to asking every time, with any stream; Save keeps it.
+                  TextButton(
+                      onPressed: () => update(() {
+                            const none = ArchivePlaybackPreferences();
+                            auto = none.autoPlay;
+                            source = none.sourceKey;
+                            lang = none.language;
+                            height = none.maxHeight;
+                            hdr = none.avoidHdr;
+                            resets++;
+                          }),
+                      child: Text(tr('Reset'))),
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
                       child: Text(tr('Cancel'))),

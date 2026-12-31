@@ -60,6 +60,9 @@ const Map<String, String> kEl = {
   "Movies and TV Shows groups open the full poster grid instead of the rows.":
       "Οι ομάδες Ταινιών και Σειρών ανοίγουν το πλήρες πλέγμα αφισών αντί για σειρές.",
   "Compact guide": "Συμπαγής οδηγός",
+  "Larger guide": "Μεγαλύτερος οδηγός",
+  "Bigger text and logos in the Timeline guide, easier to read from the couch. Fewer channels fit. Just for this profile.":
+      "Μεγαλύτερο κείμενο και λογότυπα στο χρονοδιάγραμμα, πιο ευανάγνωστα από τον καναπέ. Χωρούν λιγότερα κανάλια. Μόνο για αυτό το προφίλ.",
   "Shorter Timeline rows so more channels fit in the same space.":
       "Πιο χαμηλές γραμμές στο χρονοδιάγραμμα για περισσότερα κανάλια.",
   // The Live guide over the player (2026-12-24).
@@ -85,6 +88,8 @@ const Map<String, String> kEl = {
   "On by default. Your saved channel choices still come first. Turn this off to keep the usual match order. Saved for this viewer.":
       "Ενεργό από προεπιλογή. Οι αποθηκευμένες επιλογές καναλιών σας παραμένουν πρώτες. Απενεργοποιήστε το για να διατηρήσετε τη συνήθη σειρά αντιστοίχισης. Αποθηκεύεται για αυτό το προφίλ.",
   // Android phone player touch lock.
+  "Brightness": "Φωτεινότητα",
+  "Back to normal brightness": "Επιστροφή στην κανονική φωτεινότητα",
   "Lock touch controls": "Κλείδωμα χειριστηρίων αφής",
   "Unlock touch controls": "Ξεκλείδωμα χειριστηρίων αφής",
   "Touch controls locked": "Τα χειριστήρια αφής είναι κλειδωμένα",
@@ -264,9 +269,8 @@ const Map<String, String> kEl = {
   "Home": "Αρχική",
   "Today's games": "Σημερινοί αγώνες",
   "Recent channels": "Πρόσφατα κανάλια",
-  "Recent recordings": "Πρόσφατες εγγραφές",
-  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
-      "Οι πιο πρόσφατες εγγραφές σας σε μια σειρά στην Αρχική. Το OK παίζει μία, κρατήστε πατημένο το OK για αναπαραγωγή ή διαγραφή. Μόνο για αυτό το προφίλ.",
+  "Your latest recordings and finished downloads in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Οι πιο πρόσφατες εγγραφές και οι ολοκληρωμένες λήψεις σας σε μια σειρά στην Αρχική. Το OK παίζει μία, κρατήστε πατημένο το OK για αναπαραγωγή ή διαγραφή. Μόνο για αυτό το προφίλ.",
   "Favourite channels": "Αγαπημένα κανάλια",
   "New movies": "Νέες ταινίες",
   "New TV shows": "Νέες σειρές",
@@ -555,6 +559,9 @@ const Map<String, String> kEl = {
   "Season {season}": "Σεζόν {season}",
   "Expand catalog": "Επέκταση καταλόγου",
   "Expand collection": "Επέκταση συλλογής",
+  "Fix blue or purple faces": "Διόρθωση για μπλε ή μωβ πρόσωπα",
+  "For a box that shows people blue or purple in Multiview or trailers, or flashes blue when you change channels (seen on a Fire TV Stick 4K Max). Applies from the next video. Leave it off if the colours look right.":
+      "Για συσκευή που δείχνει τους ανθρώπους μπλε ή μωβ στο Multiview ή στα τρέιλερ, ή αναβοσβήνει μπλε όταν αλλάζετε κανάλι (έχει εμφανιστεί σε Fire TV Stick 4K Max). Ισχύει από το επόμενο βίντεο. Αφήστε το απενεργοποιημένο αν τα χρώματα είναι σωστά.",
   "Draw the menus inside the app window":
       "Σχεδίαση των μενού μέσα στο παράθυρο της εφαρμογής",
   "On by default. Off gives the menus their own layer, which some boxes draw more smoothly, but others then show half-drawn frames (a black lower part with a jagged edge) while a channel plays in the guide or on Home. Restart the app after changing it.":
@@ -566,6 +573,8 @@ const Map<String, String> kEl = {
       "Εμφάνιση καναλιών καθώς περνάτε από τις ομάδες",
   "The channels of the group you move onto show right away, without pressing OK.":
       "Τα κανάλια της ομάδας στην οποία φτάνετε εμφανίζονται αμέσως, χωρίς να πατήσετε OK.",
+  'For your TVs and computers: Sync takes it there. It changes nothing on this touch screen.':
+      'Για τις τηλεοράσεις και τους υπολογιστές σας: ο συγχρονισμός το μεταφέρει εκεί. Δεν αλλάζει τίποτα σε αυτή την οθόνη αφής.',
   "Quality on the preview": "Ποιότητα στην προεπισκόπηση",
   "HD, FHD or 4K and the frame rate in a corner of the guide's preview.":
       "HD, FHD ή 4K και ο ρυθμός καρέ σε μια γωνία της προεπισκόπησης του οδηγού.",
@@ -806,6 +815,8 @@ const Map<String, String> kEl = {
   "Hide": "Απόκρυψη",
   "Hidden here · {n} groups": "Κρυμμένες εδώ · {n} ομάδες",
   "At least one playlist stays shown.": "Τουλάχιστον μία λίστα μένει ορατή.",
+  "Playlists menu with one playlist": "Μενού Λίστες με μία μόνο λίστα",
+  "The TV tab's Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.": "Το μενού Λίστες της καρτέλας TV, και με μία μόνο λίστα. Εκεί, το Δεξιά πάνω στη λίστα κρύβει όλες τις ομάδες της· τα κανάλια της μένουν στα Αγαπημένα και στην Αναζήτηση. Κάθε προφίλ έχει τη δική του ρύθμιση.",
   "{name} hidden in {tab}": "Η {name} κρύφτηκε στο {tab}",
   "{name} shown in {tab}": "Η {name} εμφανίζεται στο {tab}",
   "Playlists": "Λίστες",
@@ -891,6 +902,8 @@ const Map<String, String> kEl = {
   "Move to Top": "Μετακίνηση στην κορυφή",
   "Unhide this channel": "Επανεμφάνιση αυτού του καναλιού",
   "Hide this channel": "Απόκρυψη αυτού του καναλιού",
+  "Show this group": "Εμφάνιση αυτής της ομάδας",
+  "{group} is back in Live TV": "Η ομάδα {group} είναι ξανά στη Ζωντανή TV",
   "Double": "Διπλό",
   "for groups": "για ομάδες",
   "Exit": "Έξοδος",
@@ -1062,6 +1075,10 @@ const Map<String, String> kEl = {
   "Check Again": "Έλεγχος ξανά",
   "Version {version} is available": "Η έκδοση {version} είναι διαθέσιμη",
   "Open Download Page": "Άνοιγμα σελίδας λήψης",
+  "Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.":
+      "Ανοίγει στον περιηγητή σας: κλείστε το VesperTV, μετά ανοίξτε το ληφθέν αρχείο με την εφαρμογή λογισμικού σας και εγκαταστήστε το. Οι ρυθμίσεις σας μένουν.",
+  "Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.":
+      "Ανοίγει στον περιηγητή σας: αποσυμπιέστε τη λήψη και εκτελέστε το vespertv μέσα της, στη θέση του παλιού φακέλου.",
   "Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.":
       "Ανοίγει στον browser — αποσυμπιέστε τη λήψη και εκτελέστε το VesperTV.exe για ενημέρωση, αντικαθιστώντας τον παλιό φάκελο.",
   "Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.":
@@ -1126,7 +1143,6 @@ const Map<String, String> kEl = {
       "Παίζει το τελευταίο ζωντανό κανάλι στη μικρή προεπισκόπηση, με τη λίστα καναλιών.",
   "Both off: nothing plays at startup (a \"Hold > to resume\" reminder instead).":
       "Και τα δύο ανενεργά: τίποτα δεν παίζει στην εκκίνηση (αντί γι' αυτό, υπενθύμιση «Κρατήστε > για συνέχεια»).",
-  "Tabs": "Καρτέλες",
   "Hide Movies and TV Shows": "Απόκρυψη Ταινιών και Σειρών",
   "Removes both tabs and their search results, e.g. if you watch movies and shows elsewhere.":
       "Αφαιρεί και τις δύο καρτέλες και τα αποτελέσματα αναζήτησής τους, π.χ. αν βλέπετε ταινίες και σειρές αλλού.",
@@ -1306,8 +1322,6 @@ const Map<String, String> kEl = {
   "Auto-refresh, channel matching & pairing, clear cache":
       "Αυτόματη ανανέωση, αντιστοίχιση και ζεύξη καναλιών, καθαρισμός προσωρινής μνήμης",
   "TMDB (Release Dates)": "TMDB (ημερομηνίες κυκλοφορίας)",
-  "Optional key for sorting by real release date":
-      "Προαιρετικό κλειδί για ταξινόμηση κατά πραγματική ημερομηνία κυκλοφορίας",
   "Download and install the latest release":
       "Λήψη και εγκατάσταση της τελευταίας έκδοσης",
   "Version —": "Έκδοση —",
@@ -1328,12 +1342,12 @@ const Map<String, String> kEl = {
       "Το Χρονολόγιο δείχνει όλα τα κανάλια μαζί, σε ένα πλέγμα προγράμματος με κύλιση, αντί για το τώρα/επόμενο ενός καναλιού κάθε φορά.",
   "Full-screen video behind the guide":
       "Βίντεο πλήρους οθόνης πίσω από τον οδηγό",
-  "The live channel fills the screen behind a see-through guide showing 3 rows":
-      "Το ζωντανό κανάλι γεμίζει την οθόνη πίσω από έναν διάφανο οδηγό με 3 σειρές",
+  "The live channel fills the screen behind a see-through guide at the bottom":
+      "Το ζωντανό κανάλι γεμίζει την οθόνη πίσω από έναν διαφανή οδηγό στο κάτω μέρος",
   "Auto": "Αυτόματα",
   "Phone": "Κινητό",
   "Timeline": "Χρονολόγιο",
-  "Platinum": "Πλατινένιο",
+  "Ivory": "Ιβουάρ",
   "Rosé": "Ροζέ",
   "Neon Purple": "Νέον μωβ",
   "Neon Green": "Νέον πράσινο",
@@ -1418,6 +1432,7 @@ const Map<String, String> kEl = {
   "League manager": "Διαχείριση πρωταθλημάτων",
   "Your leagues": "Τα πρωταθλήματά σας",
   "League bank": "Τράπεζα πρωταθλημάτων",
+  "Search leagues": "Αναζήτηση πρωταθλημάτων",
   "Every league is added.": "Όλα τα πρωταθλήματα έχουν προστεθεί.",
   "Added · hold to send back": "Προστέθηκε · κρατήστε για επιστροφή",
   "{name} is back in the league bank":
@@ -1479,8 +1494,8 @@ const Map<String, String> kEl = {
   "Times show as 21:30": "Οι ώρες εμφανίζονται ως 21:30",
   "Times show as 9:30 PM": "Οι ώρες εμφανίζονται ως 9:30 μ.μ.",
   "Welcome back, legend": "Καλώς ήρθες ξανά, θρύλε",
-  "No favourites yet. Hold Select on a poster or a group to add one.":
-      "Δεν υπάρχουν ακόμη αγαπημένα. Κρατήστε το OK σε μια αφίσα ή ομάδα για να προσθέσετε.",
+  "No favourites yet. Hold Select on a group to add one.":
+      "Δεν υπάρχουν ακόμη αγαπημένα. Κρατήστε το OK σε μια ομάδα για να προσθέσετε.",
   "Rotate": "Περιστροφή",
   "You have great taste": "Έχεις εξαιρετικό γούστο",
   "Looking sharp today": "Είσαι εντυπωσιακός σήμερα",
@@ -1917,8 +1932,8 @@ const Map<String, String> kEl = {
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Ανοίγει την εφαρμογή χωρίς να περιμένει να φορτώσουν οι Ταινίες και οι Σειρές· συμπληρώνονται λίγα δευτερόλεπτα αργότερα. Για γρήγορες συσκευές — αφήστε το κλειστό σε παλιότερο αποκωδικοποιητή αν η εφαρμογή κλείνει μόνη της αμέσως μετά την εκκίνηση. Ισχύει από την επόμενη εκκίνηση.",
   // Group hold menu: New group
-  "{group} created. Hold OK on a channel > Move to group… to add channels.":
-      "Η ομάδα {group} δημιουργήθηκε. Κρατήστε OK σε ένα κανάλι > Μετακίνηση σε ομάδα… για να προσθέσετε κανάλια.",
+  "{group} created. Hold OK on a channel > Edit > Move to group… to add channels.":
+      "Η ομάδα {group} δημιουργήθηκε. Κρατήστε OK σε ένα κανάλι > Επεξεργασία > Μετακίνηση σε ομάδα… για να προσθέσετε κανάλια.",
   // Channel menu: Remove from group
   "Remove from {group}": "Αφαίρεση από το {group}",
   // Settings > Device & data > Send log
@@ -2044,8 +2059,8 @@ const Map<String, String> kEl = {
   "How you can help": "Πώς μπορείτε να βοηθήσετε",
   "VesperTV is free and always will be: no ads, no tracking, no paid features. The support page shows how you can help pay for the server, the website and development.":
       "Το VesperTV είναι δωρεάν και θα είναι πάντα: χωρίς διαφημίσεις, χωρίς παρακολούθηση, χωρίς επί πληρωμή λειτουργίες. Η σελίδα υποστήριξης δείχνει πώς μπορείτε να βοηθήσετε να καλυφθούν ο διακομιστής, ο ιστότοπος και η ανάπτυξη.",
-  "Supporting is a thank-you, never a paywall: everyone gets the same app.":
-      "Η υποστήριξη είναι ένα ευχαριστώ, ποτέ πληρωμή για πρόσβαση: όλοι έχουν την ίδια εφαρμογή.",
+  "Supporting is a thank-you, never a paywall: every feature is free for everyone.":
+      "Η υποστήριξη είναι ένα ευχαριστώ, ποτέ πληρωμή για πρόσβαση: κάθε λειτουργία είναι δωρεάν για όλους.",
   // Settings > General > Remote tips
   "Language and clock, what plays when the app starts, Fast startup, your Home wallpaper, clearing your history, and remote tips.":
       "Γλώσσα και ρολόι, τι παίζει στην εκκίνηση, Γρήγορη εκκίνηση, η ταπετσαρία της αρχικής σας, διαγραφή ιστορικού και συμβουλές τηλεχειριστηρίου.",
@@ -2251,6 +2266,9 @@ const Map<String, String> kEl = {
   "Choose a folder": "Επιλογή φακέλου",
   "Choose a folder…": "Επιλογή φακέλου…",
   "On a tall screen, like a car's": "Σε κάθετη οθόνη, όπως ενός αυτοκινήτου",
+  "For a TV box that shows the phone version": "Για TV box που δείχνει την έκδοση κινητού",
+  "VesperTV restarts as the TV version, made for a remote.": "Το VesperTV κάνει επανεκκίνηση στην έκδοση τηλεόρασης, φτιαγμένη για τηλεχειριστήριο.",
+  "VesperTV restarts as the phone version.": "Το VesperTV κάνει επανεκκίνηση στην έκδοση κινητού.",
   "Resume the last channel": "Συνέχεια του τελευταίου καναλιού",
   "Full screen on the channel playing in the background": "Πλήρης οθόνη στο κανάλι που παίζει στο παρασκήνιο",
   "Nothing to resume.": "Δεν υπάρχει κάτι για συνέχεια.",
@@ -3129,6 +3147,7 @@ const Map<String, String> kEl = {
       "Με τη δική σου AI ή από το Claude / ChatGPT:",
   "\"make me a movie night list for Friday\" (it goes on your watch list on Home) · \"hide every Turkish group\" · \"what crime shows do I have?\" · \"is the Leafs game on, and on which channel?\" · \"play the newest episode of something like Severance\" · \"pause the TV\" · \"tell the TV dinner is ready\"":
       "«κάνε μου λίστα ταινιών για την Παρασκευή» (μπαίνει στη λίστα σου στην Αρχική) · «κρύψε όλες τις τουρκικές ομάδες» · «τι αστυνομικές σειρές έχω;» · «παίζει ο Ολυμπιακός, και σε ποιο κανάλι;» · «βάλε κάτι σαν το Severance» · «κάνε παύση στην τηλεόραση» · «πες στην τηλεόραση ότι το φαγητό είναι έτοιμο»",
+  "Add to watch list": "Προσθήκη στη λίστα παρακολούθησης",
   "Added to watch list": "Προστέθηκε στη λίστα παρακολούθησης",
   "Removed from watch list": "Αφαιρέθηκε από τη λίστα παρακολούθησης",
   "This title's Media Hub source is not available.":
@@ -3143,6 +3162,7 @@ const Map<String, String> kEl = {
   "Hold OK on a title to mark it done or take it off the list.":
       "Κρατήστε πατημένο το OK σε έναν τίτλο για να τον επισημάνετε ως ολοκληρωμένο ή να τον αφαιρέσετε από τη λίστα.",
   "Watch list": "Λίστα παρακολούθησης",
+  "Watch List": "Λίστα παρακολούθησης",
   "Remove from watch list": "Αφαίρεση από τη λίστα",
   "turn on": "ενεργοποίηση",
   "turn off": "απενεργοποίηση",
@@ -3312,6 +3332,10 @@ const Map<String, String> kEl = {
   "Interrupted · {pct}": "Διακόπηκε · {pct}",
   "Stopped · {pct}": "Σταμάτησε · {pct}",
   "This episode: {code}": "Αυτό το επεισόδιο: {code}",
+  "Choose episodes…": "Επιλογή επεισοδίων…",
+  "OK: tick · Right: download · Back: cancel":
+      "OK: επιλογή · Δεξιά: λήψη · Πίσω: ακύρωση",
+  "Tick the episodes to download": "Επιλέξτε τα επεισόδια για λήψη",
   "{season}: all {n} episodes": "{season}: και τα {n} επεισόδια",
   "{season}: the {n} not downloaded yet":
       "{season}: τα {n} που δεν έχουν ληφθεί",
@@ -3428,7 +3452,6 @@ const Map<String, String> kEl = {
   "Look": "Στυλ",
   "The colour of the focus outline, the selected tab and badges. Each profile has its own.":
       "Το χρώμα του περιγράμματος επιλογής, της επιλεγμένης καρτέλας και των σημάτων. Κάθε προφίλ έχει το δικό του.",
-  "Language and clock": "Γλώσσα και ώρα",
   "A picture of your own behind Home and Settings, just for this profile.":
       "Μια δική σας εικόνα πίσω από την Αρχική και τις Ρυθμίσεις, μόνο για αυτό το προφίλ.",
   "Profiles row on Home": "Σειρά προφίλ στην Αρχική",
@@ -4329,8 +4352,8 @@ const Map<String, String> kEl = {
       "Αντιγράφηκε",
   "Copy code":
       "Αντιγραφή κωδικού",
-  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
-      "Τίποτα ακόμα στον διακομιστή Tuliprox. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή στον διακομιστή.",
+  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "Τίποτα ακόμα στον διακομιστή Tuliprox. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή > Εγγραφή στον διακομιστή.",
   // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
   "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
       "Τα ζωντανά κανάλια κρατούν τα τελευταία τους λεπτά σε αυτή τη συσκευή όσο βλέπετε σε πλήρη οθόνη, με την ίδια σύνδεση: η Παύση σταματά την εικόνα, όχι τη ροή, και η Αναπαραγωγή συνεχίζει από εκεί που σταματήσατε. Τα κουμπιά πίσω / μπροστά κινούνται μέσα σε αυτά, το ΖΩΝΤΑΝΑ πηγαίνει στο τώρα· με τηλεχειριστήριο, το Πάνω από τα κουμπιά φτάνει στη γραμμή χρόνου (Αριστερά / Δεξιά, μετά OK). Χρησιμοποιεί αποθηκευτικό χώρο όσο βλέπετε: το αντίγραφο μεγαλώνει όσο παίζει το κανάλι (περίπου 3 GB την ώρα για ένα κανάλι HD) έως {gb} GB σε αυτή τη συσκευή, και μετά το κανάλι ανοίγει ξανά στο ζωντανό για μια στιγμή. Διαγράφεται όταν αλλάζετε κανάλι ή σταματάτε. Ισχύει από το επόμενο κανάλι.",
@@ -4576,8 +4599,6 @@ const Map<String, String> kEl = {
       "Νέα σεζόν {n}",
   "More info":
       "Περισσότερα",
-  "What's New on Home":
-      "Τι νέο υπάρχει στην Αρχική",
   "A slideshow of new movies and shows":
       "Παρουσίαση με νέες ταινίες και σειρές",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
@@ -4744,10 +4765,8 @@ const Map<String, String> kEl = {
   "Settings & Sources": "Ρυθμίσεις & Πηγές",
   "How the Media Hub looks and plays.":
       "Πώς δείχνει και παίζει το Media Hub.",
-  "What's New slideshow":
-      "Παρουσίαση «Τι νέο υπάρχει»",
-  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
-      "Η παρουσίαση με νέες ταινίες και σειρές στην κορυφή των Ταινιών και Σειρών στο Media Hub. Ανενεργή: ανοίγουν στις γραμμές τους.",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
+      "Η παρουσίαση με νέες ταινίες και σειρές στην κορυφή των Ταινιών και Σειρών στο Media Hub. Ανενεργή: ανοίγουν στις γραμμές τους. Στα τηλέφωνα, και αυτή στην κορυφή των καρτελών Ταινίες και Σειρές.",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Δεν ήταν δυνατή η σύνδεση με τον διακομιστή Tuliprox σας ({host}). Ελέγξτε τη σύνδεση στο διαδίκτυο αυτής της συσκευής και δοκιμάστε ξανά.",
@@ -4790,8 +4809,8 @@ const Map<String, String> kEl = {
       "Αυτός ο υπολογιστής δέχεται μόνο SMB 3, που το VesperTV δεν μπορεί ακόμη να χρησιμοποιήσει σε αυτή τη συσκευή",
   "Saved. Its videos show in Recordings.":
       "Αποθηκεύτηκε. Τα βίντεό του εμφανίζονται στις Εγγραφές.",
-  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
-      "Δείτε ό,τι εγγράφει ή κατεβάζει άλλη συσκευή VesperTV (ένα κουτί Android) σε κοινόχρηστο φάκελο σε υπολογιστή ή NAS. Χρησιμοποιήστε τον ίδιο φάκελο, όνομα χρήστη και κωδικό με εκείνη τη συσκευή.",
+  "Watch what another VesperTV device records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Δείτε ό,τι εγγράφει ή κατεβάζει άλλη συσκευή VesperTV σε κοινόχρηστο φάκελο σε υπολογιστή ή NAS. Χρησιμοποιήστε τον ίδιο φάκελο, όνομα χρήστη και κωδικό με εκείνη τη συσκευή.",
   "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
       "Το όνομα χρήστη και ο κωδικός μένουν σε αυτή τη συσκευή. Τα βίντεο εμφανίζονται στις Εγγραφές > Στον φάκελο δικτύου.",
   "Folder inside it":
@@ -5167,8 +5186,8 @@ const Map<String, String> kEl = {
   "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
       "Τι δηλώνουν στον πάροχο η λίστα, ο οδηγός και τα κανάλια αυτής της λίστας. Ορισμένοι πάροχοι παίζουν, ή παίζουν χωρίς διαφημίσεις, μόνο σε εφαρμογές που γνωρίζουν. Ο δικός πράκτορας χρήστη ενός καναλιού στη λίστα εξακολουθεί να υπερισχύει. Ισχύει από το επόμενο κανάλι.",
   "Logos only": "Μόνο λογότυπα",
-  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
-      "Ο οδηγός δείχνει το λογότυπο κάθε καναλιού χωρίς το όνομά του, μεγαλύτερο, σε μια στενότερη στήλη που αφήνει περισσότερο χώρο στα προγράμματα. Ένα κανάλι χωρίς λογότυπο κρατά το όνομά του.",
+  "The guide shows each channel's logo without its name, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
+      "Ο οδηγός δείχνει το λογότυπο κάθε καναλιού χωρίς το όνομά του, σε μια στενότερη στήλη που αφήνει περισσότερο χώρο στα προγράμματα. Ένα κανάλι χωρίς λογότυπο κρατά το όνομά του.",
   // Settings > Appearance > Live TV > Channel name width; Release notes.
   "Channel name width": "Πλάτος ονομάτων καναλιών",
   "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
@@ -5693,8 +5712,8 @@ const Map<String, String> kEl = {
       "Το Dispatcharr δεν έχει οδηγό για αυτό το κανάλι, οπότε δεν μπορεί να βρει τα επεισόδια.",
   "On the Dispatcharr server":
       "Στον διακομιστή Dispatcharr",
-  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
-      "Τίποτα ακόμα στον διακομιστή Dispatcharr. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή στον διακομιστή.",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "Τίποτα ακόμα στον διακομιστή Dispatcharr. Κρατήστε OK σε ένα ζωντανό κανάλι και επιλέξτε Εγγραφή > Εγγραφή στον διακομιστή.",
   "A recording on the Dispatcharr server is ready.":
       "Μια εγγραφή στον διακομιστή Dispatcharr είναι έτοιμη.",
   "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
@@ -5782,6 +5801,26 @@ const Map<String, String> kEl = {
   '{phone} wants to play something. Pick a profile first.':
       'Το {phone} θέλει να παίξει κάτι. Διαλέξτε πρώτα ένα προφίλ.',
   // Programme pictures from TMDB (2026-12-07).
+  "Title info":
+      "Πληροφορίες τίτλων",
+  "Fill in what's missing":
+      "Συμπλήρωση όσων λείπουν",
+  "TMDB first":
+      "Πρώτα το TMDB",
+  "Your provider only":
+      "Μόνο ο πάροχός σας",
+  "On the page of a movie or show from your playlists: description, pictures, genre, episode names and trailer. Fill in what's missing: your provider's stay, TMDB adds what it doesn't send. TMDB first: TMDB's in the language you pick, your provider's where TMDB has none.":
+      "Στη σελίδα μιας ταινίας ή σειράς από τις λίστες σας: περιγραφή, εικόνες, είδος, ονόματα επεισοδίων και τρέιλερ. Συμπλήρωση όσων λείπουν: μένουν τα στοιχεία του παρόχου σας και το TMDB προσθέτει όσα δεν στέλνει. Πρώτα το TMDB: τα στοιχεία του TMDB στη γλώσσα που επιλέγετε, του παρόχου σας όπου το TMDB δεν έχει.",
+  "Title info language":
+      "Γλώσσα πληροφοριών",
+  "Same as the app":
+      "Όπως η εφαρμογή",
+  "The language of TMDB's descriptions, episode names and trailers. When TMDB has none in it, you get your provider's or English.":
+      "Η γλώσσα για τις περιγραφές, τα ονόματα επεισοδίων και τα τρέιλερ του TMDB. Όταν το TMDB δεν έχει κάτι σε αυτή, βλέπετε του παρόχου σας ή τα αγγλικά.",
+  "Optional key for release dates, descriptions and pictures":
+      "Προαιρετικό κλειδί για ημερομηνίες κυκλοφορίας, περιγραφές και εικόνες",
+  "It also completes the pages of your movies and shows: description, pictures, episode names and trailer, in the language you pick. See Title info under this row in Settings.":
+      "Συμπληρώνει επίσης τις σελίδες των ταινιών και των σειρών σας: περιγραφή, εικόνες, ονόματα επεισοδίων και τρέιλερ, στη γλώσσα που επιλέγετε. Δείτε Πληροφορίες τίτλων κάτω από αυτή τη γραμμή στις Ρυθμίσεις.",
   "Programme pictures from TMDB": "Εικόνες προγραμμάτων από το TMDB",
   "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
       "Το πλαίσιο προεπισκόπησης δείχνει την εικόνα του προγράμματος αντί για το λογότυπο του καναλιού όταν δεν παίζει τίποτα, όπως και οι εγγραφές στον διακομιστή Dispatcharr. Βρίσκονται με το κλειδί σας TMDB, από τον ακριβή τίτλο του προγράμματος.",
@@ -5890,8 +5929,6 @@ const Map<String, String> kEl = {
   "{name} is helping you · Stop it in Settings > Help": "Σε βοηθά: {name} · Διακοπή από Ρυθμίσεις > Βοήθεια",
   // Settings > Appearance > Theme > OLED black (2026-12-09).
   "OLED black": "Μαύρο OLED",
-  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
-      "Καθαρό μαύρο φόντο, χωρίς πλαίσια πίσω από τις γραμμές: μόνο το εικονίδιο και το κείμενο, μέχρι το τηλεχειριστήριο να βρεθεί σε μια γραμμή. Μόνο για αυτό το προφίλ.",
   // Sports Trak: open on All leagues instead of the favourite league.
   "Open on my favourite league": "Άνοιγμα στο αγαπημένο μου πρωτάθλημα",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
@@ -6153,8 +6190,8 @@ const Map<String, String> kEl = {
       "Ο οδηγός και οι λίστες σας ανανεώνονται τη νύχτα, έτοιμα όταν ανοίξετε την εφαρμογή.",
   "Your own media server: Jellyfin, Emby, Plex or Silo.":
       "Ο δικός σας διακομιστής πολυμέσων: Jellyfin, Emby, Plex ή Silo.",
-  "A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
-      "Ένας διακομιστής V-Musik: ένα box Android ή υπολογιστής με VesperTV μοιράζεται το V-Musik του. Προσθέστε τη διεύθυνσή του όπως έναν διακομιστή Jellyfin.",
+  "A V-Musik server: a box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
+      "Ένας διακομιστής V-Musik: ένα box ή υπολογιστής με VesperTV μοιράζεται το V-Musik του. Προσθέστε τη διεύθυνσή του όπως έναν διακομιστή Jellyfin.",
   "Trakt or Simkl: your watch list and what you watched, as rows.":
       "Trakt ή Simkl: η λίστα παρακολούθησης και ό,τι έχετε δει, σε σειρές.",
   "Media Hub plays films and shows from sources you add yourself. VesperTV comes with no content of its own. You can add them now or later in Settings > Media Hub sources.":
@@ -6222,8 +6259,8 @@ const Map<String, String> kEl = {
       "Ενημέρωση όταν το VesperTV δεν χρησιμοποιείται",
   "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
       "Όταν το VesperTV μένει στην οθόνη χωρίς να το χρησιμοποιεί κανείς, ο οδηγός και οι λίστες σας ενημερώνονται με το συνηθισμένο πρόγραμμα, έτοιμα για όταν επιστρέψετε. Ποτέ ενώ κάτι παίζει, εγγράφεται ή παίζει το V-Musik, ούτε για 30 λεπτά μετά το τηλεχειριστήριο.",
-  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
-      "Οι πιο πρόσφατες εγγραφές του φακέλου δικτύου σας, σε μια σειρά στην Αρχική. Το OK παίζει μία. Μόνο για αυτό το προφίλ.",
+  "The latest recordings and downloads in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "Οι πιο πρόσφατες εγγραφές και λήψεις του φακέλου δικτύου σας, σε μια σειρά στην Αρχική. Το OK παίζει μία. Μόνο για αυτό το προφίλ.",
   // Posters > Make it your own (2026-12-12).
   "Posters":
       "Αφίσες",
@@ -6378,8 +6415,6 @@ const Map<String, String> kEl = {
       "Γράμματα, αριθμοί και σύμβολα. Το Fire TV δεν δίνει φωνητική πληκτρολόγηση στις εφαρμογές: για το μικρόφωνο του τηλεχειριστηρίου, κρατήστε το πληκτρολόγιο της τηλεόρασης",
   // Frost theme (2026-12-14).
   "Frost theme": "Θέμα παγωμένου γυαλιού",
-  "Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.":
-      "Πάνελ από θαμπό γυαλί πάνω σε μια απαλή λάμψη στα χρώματα του θέματός σας ή πάνω στην ταπετσαρία της αρχικής. Μόνο για αυτό το προφίλ.",
   "Remote: {phone}":
       "Τηλεχειριστήριο: {phone}",
   "Allow {phone} to control VesperTV on this TV?":
@@ -7360,14 +7395,8 @@ const Map<String, String> kEl = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Νήμα φωτός",
-  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Λεπτές γραμμές και μεγάλα γράμματα αντί για πλαίσια, σε μαύρο, πολύ σκούρο κόκκινο, πράσινο ή μπλε. Όταν το τηλεχειριστήριο μένει ακίνητο, μια σπίθα τρέχει στις γραμμές ως εκεί που βρίσκεστε. Για τηλεοράσεις και υπολογιστές. Απενεργοποιεί τις άλλες εμφανίσεις. Μόνο για αυτό το προφίλ.",
   "Dunes":
       "Αμμόλοφοι",
-  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Μια έρημος τη νύχτα: το επιλεγμένο στοιχείο είναι μια λωρίδα κυματιστής άμμου και, όταν το τηλεχειριστήριο μένει ακίνητο, ο άνεμος παίρνει την άκρη της. Διαλέξτε το χρώμα της άμμου. Για τηλεοράσεις και υπολογιστές. Απενεργοποιεί τις άλλες εμφανίσεις. Μόνο για αυτό το προφίλ.",
-  "Dunes off":
-      "Ανενεργό",
   "Night, tan sand":
       "Νύχτα, ξανθή άμμος",
   "Night, blue sand":
@@ -7376,8 +7405,6 @@ const Map<String, String> kEl = {
       "Νύχτα, λευκή άμμος",
   "Black sun, white sand":
       "Μαύρος ήλιος, λευκή άμμος",
-  "Filament off":
-      "Ανενεργό",
   "Oxblood (very dark red)":
       "Μπορντό (πολύ σκούρο κόκκινο)",
   "Forest (very dark green)":
@@ -7394,14 +7421,10 @@ const Map<String, String> kEl = {
       "Οι αριθμοί δίπλα στις ομάδες στο Νήμα φωτός. Ανενεργό: μόνο τα ονόματα. Μόνο για αυτό το προφίλ.",
   // Settings > Appearance > Theme > Vesper theme (2026-12-23; its blue was
   // "Deep blue").
-  "Vesper theme off":
-      "Ανενεργό",
   "Vesper theme":
       "Θέμα Vesper",
   "Deep blue":
       "Βαθύ μπλε",
-  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.":
-      "Η αρχική εμφάνιση κάτω από έναν νυχτερινό ουρανό με χρυσά αστέρια και, πού και πού, ένα πεφταστέρι: απόλυτο μαύρο, πολύ σκούρο κόκκινο, πολύ σκούρο πράσινο ή βαθύ μπλε. Απενεργοποιεί τις άλλες εμφανίσεις. Μόνο για αυτό το προφίλ.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "Το ESPN απέρριψε και τον βοηθό VPN: στην εφαρμογή VPN, αφήστε το VesperTV VPN helper εκτός VPN (split tunneling).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
@@ -7794,12 +7817,12 @@ const Map<String, String> kEl = {
       "Μια έρημος τη νύχτα: το επιλεγμένο στοιχείο είναι μια λωρίδα άμμου και ο άνεμος παίρνει την άκρη της.",
   "How should the guide look?":
       "Πώς θέλετε τον οδηγό;",
-  "Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
-      "Οι συμπαγείς γραμμές χωρούν περισσότερα κανάλια. Αυτό που βλέπετε μπορεί να παίζει σε μικρή εικόνα πάνω από τον οδηγό ή να γεμίζει την οθόνη πίσω του.",
+  "Larger rows have bigger text and fit fewer channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
+      "Οι μεγαλύτερες γραμμές έχουν μεγαλύτερο κείμενο και χωρούν λιγότερα κανάλια. Αυτό που βλέπετε μπορεί να παίζει σε μικρή εικόνα πάνω από τον οδηγό ή να γεμίζει την οθόνη πίσω του.",
   "Normal rows":
       "Κανονικές γραμμές",
-  "Compact rows":
-      "Συμπαγείς γραμμές",
+  "Larger rows":
+      "Μεγαλύτερες γραμμές",
   "A desert at night, behind every page.":
       "Μια έρημος τη νύχτα, πίσω από κάθε σελίδα.",
   "Small picture":
@@ -8108,6 +8131,268 @@ const Map<String, String> kEl = {
       "{count} στο {channel}. Επιλέξτε την κύρια στις Πηγές ενώ το παρακολουθείτε.",
   "Which one stays in the list?":
       "Ποιο μένει στη λίστα;",
+  // Movies / TV Shows like the Media Hub (2026-12-27).
+  "Movies & TV Shows look":
+      "Εμφάνιση Ταινιών και Σειρών",
+  "Categories: the groups your provider made. Full picture and Slices: a page like the Media Hub, with rows such as Newest, Trending now, Popular, New releases, one per genre and All, holding only titles your playlists have. Your categories stay one press away. Phones: big pictures on top, then posters. Just for this profile.":
+      "Κατηγορίες: οι ομάδες του παρόχου σας. Πλήρης εικόνα και Λωρίδες: μια σελίδα όπως το Media Hub, με σειρές όπως Νέες κυκλοφορίες, Τάσεις τώρα, Δημοφιλή, Πρόσφατες κυκλοφορίες, μία ανά είδος και Όλα, μόνο με τίτλους που έχουν οι λίστες σας. Οι κατηγορίες σας μένουν ένα πάτημα μακριά. Τηλέφωνα: μεγάλες εικόνες επάνω, μετά αφίσες. Μόνο για αυτό το προφίλ.",
+  "Categories":
+      "Κατηγορίες",
+  "Trending now":
+      "Τάσεις τώρα",
+  "New releases":
+      "Πρόσφατες κυκλοφορίες",
+  "All categories":
+      "Όλες οι κατηγορίες",
+  "Looking for titles in your playlists…":
+      "Αναζήτηση τίτλων στις λίστες σας…",
+  "No titles here yet.":
+      "Δεν υπάρχουν ακόμη τίτλοι εδώ.",
+  "This title is no longer in your playlists.":
+      "Αυτός ο τίτλος δεν υπάρχει πια στις λίστες σας.",
+  "Hold OK: Expand catalog":
+      "Κράτημα OK: επέκταση καταλόγου",
+  // Settings > Appearance in six places (2026-12-28).
+  'A plain dark colour. Its thin lines and big type are for TVs and computers.': "Ένα απλό σκούρο χρώμα. Οι λεπτές γραμμές και τα μεγάλα γράμματα είναι για τηλεοράσεις και υπολογιστές.",
+  "This kind of device can't be controlled from here.": "Αυτός ο τύπος συσκευής δεν ελέγχεται από εδώ.",
+  "It needs this version of VesperTV there.": "Χρειάζεται αυτή την έκδοση του VesperTV εκεί.",
+  "{device} can't be controlled from here, or needs this version of VesperTV.": "Η συσκευή {device} δεν ελέγχεται από εδώ ή χρειάζεται αυτή την έκδοση του VesperTV.",
+  'What would you like to change?': "Τι θέλετε να αλλάξετε;",
+  'Menu & tabs': "Μενού και καρτέλες",
+  'Size, language & clock': "Μέγεθος, γλώσσα και ρολόι",
+  'More options': "Περισσότερες επιλογές",
+  'More for the guide': "Περισσότερα για τον οδηγό",
+  'Groups and lists': "Ομάδες και λίστες",
+  'Which tabs show': "Ποιες καρτέλες φαίνονται",
+  'Which tabs show, and where they sit.': "Ποιες καρτέλες φαίνονται και πού βρίσκονται.",
+  'Turn each tab on or off.': "Ενεργοποιήστε ή απενεργοποιήστε κάθε καρτέλα.",
+  'Standard dark': "Τυπικό σκούρο",
+  'Shade': "Απόχρωση",
+  'How VesperTV looks. Just for this profile.': "Η εμφάνιση του VesperTV. Μόνο για αυτό το προφίλ.",
+  "How VesperTV looks, just for this profile. Each theme remembers its own colors and focus.":
+      "Η εμφάνιση του VesperTV, μόνο για αυτό το προφίλ. Κάθε θέμα θυμάται τα χρώματα και την εστίασή του.",
+  'Soft dark boxes behind the lists.': "Απαλά σκούρα πλαίσια πίσω από τις λίστες.",
+  'Pure black: no boxes, just the icon and the text.': "Απόλυτο μαύρο: χωρίς πλαίσια, μόνο το εικονίδιο και το κείμενο.",
+  "The theme's own colour. Just for this profile.": "Το χρώμα του ίδιου του θέματος. Μόνο για αυτό το προφίλ.",
+  'The guide, its channels and your groups.': "Ο οδηγός, τα κανάλια του και οι ομάδες σας.",
+  'How the movie and show pages look.': "Η εμφάνιση των σελίδων ταινιών και σειρών.",
+  'Reading size, language, times and the screen saver.': "Μέγεθος ανάγνωσης, γλώσσα, ώρες και προφύλαξη οθόνης.",
+  'Every place new movies and shows can appear.': "Κάθε σημείο όπου μπορούν να εμφανίζονται νέες ταινίες και σειρές.",
+  'In Movies and TV Shows': "Στις Ταινίες και τις Σειρές",
+  'Row in the Media Hub': "Σειρά στο Media Hub",
+  'Slideshow in the Media Hub': "Παρουσίαση στο Media Hub",
+  '{count} of {total}': "{count} από {total}",
+  "On the web": "Στον ιστό",
+  "Manage on the web": "Διαχείριση στον ιστό",
+  "Change playlists, channels, profiles and devices from any browser. This device saves every change.": "Αλλάξτε λίστες, κανάλια, προφίλ και συσκευές από οποιονδήποτε περιηγητή. Αυτή η συσκευή αποθηκεύει κάθε αλλαγή.",
+  "No browser can manage your devices after this. The password and the browsers you let in are forgotten.": "Μετά από αυτό κανένας περιηγητής δεν μπορεί να διαχειριστεί τις συσκευές σας. Ο κωδικός πρόσβασης και οι περιηγητές με άδεια διαγράφονται.",
+  "Create a password": "Δημιουργία κωδικού πρόσβασης",
+  "Change password": "Αλλαγή κωδικού πρόσβασης",
+  "Password again": "Κωδικός πρόσβασης ξανά",
+  "Show the password": "Εμφάνιση του κωδικού",
+  "Save and show the code": "Αποθήκευση και εμφάνιση του κωδικού",
+  "At least {n} characters.": "Τουλάχιστον {n} χαρακτήρες.",
+  "The two passwords aren't the same.": "Οι δύο κωδικοί δεν είναι ίδιοι.",
+  "You type it on the web page to manage your devices.": "Τον πληκτρολογείτε στην ιστοσελίδα για να διαχειριστείτε τις συσκευές σας.",
+  "It stays on this device and never goes to our server. Forgot it? Make a new one here.": "Μένει σε αυτή τη συσκευή και δεν πηγαίνει ποτέ στον διακομιστή μας. Τον ξεχάσατε; Φτιάξτε νέο εδώ.",
+  "On a computer or phone, open": "Σε υπολογιστή ή κινητό, ανοίξτε",
+  "Type this code": "Πληκτρολογήστε αυτόν τον κωδικό",
+  "Type your password": "Πληκτρολογήστε τον κωδικό πρόσβασης",
+  "Works once, until {time}.": "Ισχύει μία φορά, έως {time}.",
+  "Press New code to let a browser in.": "Πατήστε Νέος κωδικός για να δώσετε άδεια σε έναν περιηγητή.",
+  "Next time, the password is enough.": "Την επόμενη φορά αρκεί ο κωδικός πρόσβασης.",
+  "VesperTV's server doesn't answer. Check this device's internet connection.": "Ο διακομιστής του VesperTV δεν απαντά. Ελέγξτε τη σύνδεση αυτής της συσκευής στο διαδίκτυο.",
+  "Too many wrong passwords: no login until {time}.": "Πάρα πολλοί λάθος κωδικοί: καμία σύνδεση έως {time}.",
+  "For a browser you haven't used before. It works once.": "Για έναν περιηγητή που δεν έχετε χρησιμοποιήσει ακόμα. Ισχύει μία φορά.",
+  "A page that is logged in has to log in again.": "Μια συνδεδεμένη σελίδα πρέπει να συνδεθεί ξανά.",
+  "Browsers you let in": "Περιηγητές με άδεια",
+  "A page is logged in now.": "Μια σελίδα είναι συνδεδεμένη τώρα.",
+  "None yet.": "Κανένας ακόμα.",
+  "Keep VesperTV open here. The screen doesn't change while someone manages from the web, so you can go on watching.": "Αφήστε το VesperTV ανοιχτό εδώ. Η οθόνη δεν αλλάζει όσο κάποιος κάνει διαχείριση στον ιστό, οπότε μπορείτε να συνεχίσετε να βλέπετε.",
+  "Browser": "Περιηγητής",
+  "Used {when}": "Χρήση {when}",
+  "It needs a new code to come back in.": "Θα χρειαστεί νέο κωδικό για να ξαναμπεί.",
+  "A parental PIN was set since. Enter it to open the web page again.": "Στο μεταξύ ορίστηκε γονικό PIN. Εισαγάγετέ το για να ανοίξει ξανά η σελίδα.",
+  // Home: layout, background, row sizes, several wallpapers (2026-12-29).
+  "Home layout": "Διάταξη αρχικής",
+  "All the rows: every row under the words of the card you are on. Full picture: the picture fills the screen, with one row along the bottom. On TVs, computers and tablets. Just for this profile.":
+      "Όλες οι σειρές: κάθε σειρά κάτω από το κείμενο της κάρτας όπου βρίσκεστε. Πλήρης εικόνα: η εικόνα γεμίζει την οθόνη, με μία σειρά στο κάτω μέρος. Σε τηλεοράσεις, υπολογιστές και tablet. Μόνο για αυτό το προφίλ.",
+  "All the rows": "Όλες οι σειρές",
+  "Down from the first row": "Κάτω από την πρώτη σειρά",
+  "Row by row: the next row takes its place. All the rows: the page with every row opens; Up on the first row brings the picture back. Just for this profile.":
+      "Σειρά σειρά: η επόμενη σειρά παίρνει τη θέση της. Όλες οι σειρές: ανοίγει η σελίδα με όλες τις σειρές· το Πάνω στην πρώτη φέρνει πίσω την εικόνα. Μόνο για αυτό το προφίλ.",
+  "Row by row": "Σειρά σειρά",
+  "Home background": "Φόντο αρχικής",
+  "What is behind Home. What you are on: the picture of the card the remote is on. The next ones change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Only the theme: your theme's own background, with no picture over it. Just for this profile.":
+      "Τι υπάρχει πίσω από την Αρχική. Εκεί που βρίσκεστε: η εικόνα της επιλεγμένης κάρτας. Οι άλλες αλλάζουν μόνες τους κάθε 25 δευτερόλεπτα: εικόνες ταινιών και σειρών, οι ταπετσαρίες σας ή οι φωτογραφίες που έστειλε η οικογένεια. Αν δεν υπάρχουν σε αυτή τη συσκευή, η Αρχική δείχνει εκεί που βρίσκεστε. Μόνο το θέμα: το φόντο του θέματός σας, χωρίς εικόνα από πάνω. Μόνο για αυτό το προφίλ.",
+  "Only the theme": "Μόνο το θέμα",
+  "What you are on": "Εκεί που βρίσκεστε",
+  "Movies and shows": "Ταινίες και σειρές",
+  "My wallpapers": "Οι ταπετσαρίες μου",
+  "Row size": "Μέγεθος σειρών",
+  "How big the cards in Home's rows are. A row can have its own size: hold OK on one of its cards > Row size…. Just for this profile.":
+      "Πόσο μεγάλες είναι οι κάρτες στις σειρές της Αρχικής. Μια σειρά μπορεί να έχει το δικό της μέγεθος: κρατήστε OK σε μια κάρτα της > Μέγεθος σειράς…. Μόνο για αυτό το προφίλ.",
+  "Its layout, its background and its rows.":
+      "Η διάταξη, το φόντο και οι σειρές της.",
+  "Layout, background and rows": "Διάταξη, φόντο και σειρές",
+  "Row size…": "Μέγεθος σειράς…",
+  "Like all the rows ({size})": "Όπως όλες οι σειρές ({size})",
+  "Size of all the rows…": "Μέγεθος όλων των σειρών…",
+  "Use as my wallpaper": "Χρήση ως ταπετσαρία μου",
+  "OK on a picture to use it or remove it. {n} at most.":
+      "OK σε μια εικόνα για να τη χρησιμοποιήσετε ή να την αφαιρέσετε. Έως {n}.",
+  "You have {n} pictures, the most there can be. Remove one first.":
+      "Έχετε {n} εικόνες, το μέγιστο. Αφαιρέστε πρώτα μία.",
+  "Show them one after the other": "Εμφάνιση μία μετά την άλλη",
+  "Behind Home, a new one every 25 seconds. The same as Home background > My wallpapers.":
+      "Πίσω από την Αρχική, μια νέα κάθε 25 δευτερόλεπτα. Το ίδιο με Φόντο αρχικής > Οι ταπετσαρίες μου.",
+  // The channel menu: Edit > Select…, Move, groups, Rename…
+  "Edit": "Επεξεργασία",
+  "Search for this show": "Αναζήτηση αυτού του προγράμματος",
+
+  // Supporters' lounge (supporters_lounge_screen.dart, 2026-12-30).
+  "Founder":
+      "Ιδρυτής",
+  "Supporter":
+      "Υποστηρικτής",
+  "That code isn't right. Check it and try again.":
+      "Ο κωδικός δεν είναι σωστός. Έλεγξέ τον και δοκίμασε ξανά.",
+  "This code was turned off. Write to NoX on Discord for a new one.":
+      "Αυτός ο κωδικός απενεργοποιήθηκε. Γράψε στον NoX στο Discord για έναν νέο.",
+  "This code is already used on 8 devices. Write to NoX on Discord.":
+      "Αυτός ο κωδικός χρησιμοποιείται ήδη σε 8 συσκευές. Γράψε στον NoX στο Discord.",
+  "Too many tries for now. Try again later.":
+      "Πάρα πολλές προσπάθειες για τώρα. Δοκίμασε αργότερα.",
+  "Couldn't reach the VesperTV server. Check the internet connection and try again.":
+      "Δεν ήταν δυνατή η σύνδεση με τον διακομιστή του VesperTV. Έλεγξε τη σύνδεση στο διαδίκτυο και δοκίμασε ξανά.",
+  "NoX answered you: Settings > Supporters' lounge":
+      "Ο NoX σου απάντησε: Ρυθμίσεις > Σαλόνι υποστηρικτών",
+  "Open the lounge":
+      "Άνοιγμα του σαλονιού",
+  "Enter your supporter code":
+      "Βάλε τον κωδικό υποστηρικτή σου",
+  "Thank you, {name}. VesperTV is here because of founders like you.":
+      "Ευχαριστούμε, {name}. Το VesperTV υπάρχει χάρη σε ιδρυτές σαν εσένα.",
+  "Thank you for supporting VesperTV, {name}.":
+      "Ευχαριστούμε που υποστηρίζεις το VesperTV, {name}.",
+  "Supporters' lounge":
+      "Σαλόνι υποστηρικτών",
+  "A thank-you for the people who help keep VesperTV running.":
+      "Ένα ευχαριστώ σε όσους βοηθούν να λειτουργεί το VesperTV.",
+  "You're not missing any features: every one of them is free for everyone.":
+      "Δεν σου λείπει καμία λειτουργία: όλες είναι δωρεάν για όλους.",
+  "Your supporter code":
+      "Ο κωδικός υποστηρικτή σου",
+  "Unlock":
+      "Ξεκλείδωμα",
+  "How to support":
+      "Πώς να υποστηρίξεις",
+  "Got an idea? Anyone can send one on Discord with /suggest.":
+      "Έχεις μια ιδέα; Ο καθένας μπορεί να τη στείλει στο Discord με το /suggest.",
+  "No code yet? After supporting, write to NoX on Discord to get yours.":
+      "Δεν έχεις ακόμη κωδικό; Αφού υποστηρίξεις, γράψε στον NoX στο Discord για να πάρεις τον δικό σου.",
+  "Moderator":
+      "Συντονιστής",
+  "Thank you, {name}, for everything you do for VesperTV.":
+      "Ευχαριστούμε, {name}, για όλα όσα κάνεις για το VesperTV.",
+  "For founders and supporters":
+      "Για ιδρυτές και υποστηρικτές",
+  "Write to NoX directly and read the answers here":
+      "Γράψε απευθείας στον NoX και διάβασε εδώ τις απαντήσεις",
+  "A Founder or Supporter tag beside the VesperTV name":
+      "Μια ετικέτα Ιδρυτής ή Υποστηρικτής δίπλα στο όνομα VesperTV",
+  "A thank-you when VesperTV starts":
+      "Ένα ευχαριστώ όταν ξεκινά το VesperTV",
+  "Your name on the founders wall":
+      "Το όνομά σου στον τοίχο των ιδρυτών",
+  "Founders wall":
+      "Τοίχος των ιδρυτών",
+  "No names yet.":
+      "Δεν υπάρχουν ακόμη ονόματα.",
+  "These people help keep VesperTV free for everyone. Thank you!":
+      "Αυτοί οι άνθρωποι βοηθούν το VesperTV να μένει δωρεάν για όλους. Ευχαριστούμε!",
+  "Show my name on the founders wall":
+      "Εμφάνιση του ονόματός μου στον τοίχο των ιδρυτών",
+  "Show my tag beside the VesperTV name":
+      "Εμφάνιση της ετικέτας μου δίπλα στο όνομα VesperTV",
+  "Remove my code from VesperTV":
+      "Αφαίρεση του κωδικού μου από το VesperTV",
+  "An idea, a wish, a question…":
+      "Μια ιδέα, μια επιθυμία, μια ερώτηση…",
+  "Nothing here yet. What would make VesperTV better for you?":
+      "Τίποτα εδώ ακόμη. Τι θα έκανε το VesperTV καλύτερο για σένα;",
+  "Since {month}. Thank you!":
+      "Από: {month}. Ευχαριστούμε!",
+  "Scan it with your phone to write and read the answers there. It signs that phone in with your code.":
+      "Σάρωσέ το με το τηλέφωνό σου για να γράφεις και να διαβάζεις εκεί τις απαντήσεις. Το τηλέφωνο συνδέεται με τον κωδικό σου.",
+  "A thank-you for the people who support VesperTV":
+      "Ένα ευχαριστώ σε όσους υποστηρίζουν το VesperTV",
+  "Every feature of VesperTV is free for everyone. This is only a thank-you: a direct line to the developer, a tag, a theme and a wall of names.":
+      "Όλες οι λειτουργίες του VesperTV είναι δωρεάν για όλους. Αυτό είναι μόνο ένα ευχαριστώ: άμεση επαφή με τον προγραμματιστή, μια ετικέτα, ένα θέμα και ένας τοίχος με ονόματα.",
+  // Cosmos, the supporters' theme (2026-12-30).
+  "Cosmos":
+      "Cosmos",
+  "Gold dust":
+      "Χρυσόσκονη",
+  "Nebula":
+      "Νεφέλωμα",
+  "Aurora":
+      "Σέλας",
+  "Black hole": "Μαύρη τρύπα",
+  "The supporters' own: a galaxy in gold dust, a nebula, northern lights or a black hole that moves.":
+      "Το θέμα των υποστηρικτών: ένας γαλαξίας από χρυσόσκονη, ένα νεφέλωμα, το βόρειο σέλας ή μια μαύρη τρύπα που κινείται.",
+  "The supporters' own: gold dust, a nebula, northern lights or a black hole. Pick it to see how to get it.":
+      "Το θέμα των υποστηρικτών: χρυσόσκονη, νεφέλωμα, βόρειο σέλας ή μαύρη τρύπα. Επίλεξέ το για να δεις πώς θα το αποκτήσεις.",
+  // The Hero theme (utils/hero_look.dart).
+  "Hero": "Ήρωες",
+  "Hero theme": "Θέμα «Ήρωες»",
+  "Ink": "Μελάνι",
+  "Armour": "Πανοπλία",
+  "Thunder": "Κεραυνός",
+  "Rage": "Οργή",
+  "Ink and webs, red and gold armour, a storm or cracked rock, behind every page.":
+      "Μελάνι και ιστοί, κόκκινη και χρυσή πανοπλία, καταιγίδα ή ραγισμένος βράχος, πίσω από κάθε σελίδα.",
+  "Four looks: ink and webs, red and gold armour, thunder, or cracked rock. Each one comes alive when you stop.":
+      "Τέσσερα στιλ: μελάνι και ιστοί, κόκκινη και χρυσή πανοπλία, κεραυνός ή ραγισμένος βράχος. Το καθένα ζωντανεύει όταν σταματάτε.",
+  "Cosmos, a theme of its own: gold dust, a nebula, northern lights or a black hole":
+      "Cosmos, ένα δικό σου θέμα: χρυσόσκονη, νεφέλωμα, βόρειο σέλας ή μαύρη τρύπα",
+  "Tick the countries you want, then tap Add.":
+      "Επιλέξτε τις χώρες που θέλετε και μετά πατήστε Προσθήκη.",
+  "Add a source, then tap Next.":
+      "Προσθέστε μια πηγή και μετά πατήστε Επόμενο.",
+  "Tap Next when you are done here.":
+      "Πατήστε Επόμενο όταν τελειώσετε εδώ.",
+  "Start a sync here, or join one with its link code.":
+      "Ξεκινήστε εδώ έναν συγχρονισμό ή συμμετάσχετε σε έναν με τον κωδικό σύνδεσής του.",
+  "Type your name and save it, then choose a picture.":
+      "Πληκτρολογήστε το όνομά σας και αποθηκεύστε το, μετά επιλέξτε μια εικόνα.",
+  "Name the new profile and create it.":
+      "Δώστε όνομα στο νέο προφίλ και δημιουργήστε το.",
+  "Name the kids profile and pick a colour, then create it.":
+      "Δώστε όνομα στο παιδικό προφίλ, επιλέξτε χρώμα και δημιουργήστε το.",
+  "Switch off the rows you do not want.":
+      "Απενεργοποιήστε τις σειρές που δεν θέλετε.",
+  "Pick a picture to put behind Home.":
+      "Επιλέξτε μια εικόνα για το φόντο της αρχικής.",
+  "Tap a league to show or hide it. Hold it to make it your favourite. Add more from the league bank.":
+      "Πατήστε ένα πρωτάθλημα για να το εμφανίσετε ή να το κρύψετε. Κρατήστε το πατημένο για να το κάνετε αγαπημένο. Προσθέστε κι άλλα από την τράπεζα πρωταθλημάτων.",
+  "Tap Add team, pick a league, then tap a team in the standings to follow it.":
+      "Πατήστε Προσθήκη ομάδας, επιλέξτε πρωτάθλημα και πατήστε μια ομάδα της βαθμολογίας για να την ακολουθήσετε.",
+  "Tap: show/hide or add · Hold: favourite league, or send an added league back to the bank":
+      "Πάτημα: εμφάνιση/απόκρυψη ή προσθήκη · Παρατεταμένο: αγαπημένο πρωτάθλημα ή επιστροφή ενός προστιθέμενου πρωταθλήματος στην τράπεζα",
+  "Pick a league above, then tap a team to follow it.":
+      "Επιλέξτε ένα πρωτάθλημα παραπάνω και πατήστε μια ομάδα για να την ακολουθήσετε.",
+  "Tap a team to follow it (My Teams)":
+      "Πατήστε μια ομάδα για να την ακολουθήσετε (Οι ομάδες μου)",
+  "Hold a team for schedule, preferred channel or unfollow · a game to pick the channel":
+      "Κρατήστε πατημένη μια ομάδα για πρόγραμμα, προτιμώμενο κανάλι ή διακοπή παρακολούθησης · έναν αγώνα για επιλογή καναλιού",
+  "Add team opens Standings: tap a team to follow it.":
+      "Η Προσθήκη ομάδας ανοίγει τις Βαθμολογίες: πατήστε μια ομάδα για να την ακολουθήσετε.",
+  // The Media Hub stream list's language and sort.
+  "Largest first": "Πρώτα τα μεγαλύτερα",
+  "Smallest first": "Πρώτα τα μικρότερα",
+  "Best quality first": "Πρώτα η καλύτερη ποιότητα",
+  "Several languages": "Πολλές γλώσσες",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
@@ -8299,4 +8584,5 @@ const Map<String, String> kElStreams = {
       "Το V-Musik είναι η καρτέλα μουσικής. Συνδέστε τον λογαριασμό σας στο YouTube Music για να φέρετε τις γρήγορες επιλογές, τις λίστες, τα αγαπημένα και τη βιβλιοθήκη σας, ή εισαγάγετε τις λίστες σας από το Spotify. Και τα δύο είναι προαιρετικά και μένουν στις ρυθμίσεις του V-Musik.",
   "Connect YouTube Music":
       "Σύνδεση YouTube Music",
+
 };

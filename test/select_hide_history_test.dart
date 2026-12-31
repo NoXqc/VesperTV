@@ -282,7 +282,16 @@ void main() {
       await settle(tester);
     }
 
+    /// The hold menu's rows beside Edit or More (only a channel's own menu
+    /// has them).
+    Future<void> more(WidgetTester tester, [String label = 'Edit']) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await settle(tester);
+    }
+
     Future<void> tapMenu(WidgetTester tester, String text) async {
+      if (find.text(text).evaluate().isEmpty) await more(tester);
       final f = find.text(text).last;
       await tester.ensureVisible(f);
       await tester.tap(f);
@@ -335,6 +344,7 @@ void main() {
       await press(tester);
       await focus(tester, 'Liga 2');
       await hold(tester);
+      await more(tester, 'More');
       expect(find.text('Merge copies…'), findsOneWidget);
       expect(find.text('Separate copies'), findsNothing);
       await tapMenu(tester, 'Select…');
@@ -360,6 +370,7 @@ void main() {
 
       await focus(tester, 'Liga 2');
       await hold(tester);
+      await more(tester, 'More');
       expect(find.text('Merged copies…'), findsOneWidget);
       await tapMenu(tester, 'Separate copies');
       expect(row('Liga 3'), findsOneWidget);
@@ -411,6 +422,7 @@ void main() {
       await press(tester);
       await focus(tester, 'Liga 2');
       await hold(tester);
+      await more(tester);
       expect(find.text('Move to group…'), findsOneWidget);
       await tapMenu(tester, 'Add to group…');
       expect(find.text('Add Liga 2 to'), findsOneWidget);

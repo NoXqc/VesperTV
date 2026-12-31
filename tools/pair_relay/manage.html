@@ -1,0 +1,1345 @@
+<!doctype html>
+<!-- Copyright (C) 2026 VesperTV contributors / SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#070608">
+<title>VesperTV</title>
+<style>
+  :root { color-scheme: dark; --bg: #070608; --panel: #131114; --line: #26231F; --edge: #3A352E; --text: #F6F1E7;
+    --soft: #B9B1A3; --dim: #A79F92; --gold: #FFA938; --on-gold: #1A1206; --lit: #FFC477; --lit-bg: #241C11;
+    --bad: #FF9C8F; --ok: #6CC48A; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 400 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 20px; line-height: 1.25; font-weight: 600; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--lit); outline-offset: 2px; }
+  ::placeholder { color: #968E82; opacity: 1; }
+  [hidden] { display: none !important; }
+  .sub { margin-top: 6px; color: var(--soft); max-width: 62ch; }
+  .small { font-size: 14px; color: var(--dim); }
+  .bad { color: var(--bad); }
+  .lit { color: var(--lit); }
+  .brand { font-weight: 700; font-size: 21px; color: var(--gold); }
+  .dot { display: inline-block; width: 10px; height: 10px; flex: none; border-radius: 5px; background: #8F887C; }
+  .dot.on { background: var(--ok); }
+
+  .btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--edge); background: transparent;
+    color: var(--text); font-weight: 600; font-size: 15px; }
+  .btn.gold { border-color: var(--gold); background: var(--gold); color: var(--on-gold); font-weight: 700; padding: 0 20px; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.link { border: 0; color: var(--lit); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+  .btn.pick { color: #D8D0C2; }
+  .btn.pick[aria-pressed="true"] { background: var(--lit-bg); border-color: var(--gold); color: var(--lit); }
+  .field { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--edge);
+    background: #0C0B0D; color: var(--text); font-size: 16px; }
+  textarea.field { padding: 12px; resize: vertical; }
+  label.f { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--soft); min-width: 0; }
+  label.tick { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--soft); }
+  label.tick input { width: 20px; height: 20px; accent-color: var(--gold); margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 14px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+  .col { display: flex; flex-direction: column; gap: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid #4A443B; background: transparent;
+    color: #D8D0C2; font-weight: 600; font-size: 14px; max-width: 100%; overflow-wrap: anywhere; }
+  .chip[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+  [aria-disabled="true"] { opacity: .5; }
+
+  .door { min-height: 100vh; min-height: 100dvh; padding: 28px 16px; display: flex; align-items: center; justify-content: center; }
+  .door main { width: 100%; max-width: 460px; padding: 32px 28px; display: flex; flex-direction: column; gap: 20px; }
+  .door form { display: flex; flex-direction: column; gap: 18px; }
+  .door .field { min-height: 52px; font-size: 18px; border-color: #4A443B; border-radius: 12px; }
+  .door .btn.gold { min-height: 52px; font-size: 17px; border-radius: 12px; }
+  .door .code { font-size: 24px; letter-spacing: 3px; font-variant-numeric: tabular-nums; }
+
+  .app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; border-bottom: 1px solid var(--line);
+    padding: 14px max(24px, env(safe-area-inset-right)) 14px max(24px, env(safe-area-inset-left)); }
+  header .where { flex: 1 1 240px; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 15px; overflow-wrap: anywhere; }
+  .body { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 28px 24px 40px; display: grid;
+    grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; align-content: start; }
+  nav { display: flex; flex-direction: column; gap: 8px; }
+  nav button { min-height: 48px; padding: 0 14px; display: flex; align-items: center; gap: 12px; border-radius: 12px;
+    border: 1px solid transparent; background: transparent; color: #D8D0C2; font-weight: 600; text-align: left; }
+  nav button[aria-current="page"] { background: var(--lit-bg); border-color: var(--gold); color: var(--lit); }
+  nav svg { flex: none; }
+  .page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .name { font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
+  .grow { flex: 1 1 220px; min-width: 0; }
+  .form { border-top: 1px solid var(--line); padding-top: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+  .face { width: 14px; height: 14px; border-radius: 7px; flex: none; }
+  .tag { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 12px; border: 1px solid var(--gold); color: var(--lit); white-space: nowrap; }
+
+  .chan { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .groups { display: flex; flex-direction: column; gap: 6px; max-height: 62vh; overflow-y: auto; padding: 3px; margin: -3px; }
+  .groups button { min-height: 44px; flex: none; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--line); background: transparent;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; text-align: left; }
+  .groups button span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .groups button span:last-child { color: var(--dim); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .groups button[aria-pressed="true"] { background: var(--lit-bg); border-color: var(--gold); }
+  .off, .groups .off span:first-child { color: #8F887C; }
+  .star { display: flex; align-items: center; gap: 8px; }
+  .star svg { flex: none; color: var(--gold); fill: currentColor; }
+  .fav { width: 44px; height: 44px; border-radius: 10px; border: 1px solid #4A443B; background: transparent; color: var(--dim); padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; }
+  .fav[aria-pressed="true"] { color: var(--gold); border-color: var(--gold); }
+  .fav[aria-pressed="true"] svg { fill: currentColor; }
+  .ch { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .ch:last-child { border-bottom: 0; }
+  .ch .no { font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .ch .btn { min-width: 92px; padding: 0 10px; }
+  .ch .small { grid-column: 2 / -1; overflow-wrap: anywhere; }
+
+  .scroll { overflow-x: auto; border-radius: 16px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  th, td { padding: 12px 8px; border-bottom: 1px solid var(--line); text-align: center; font-weight: 600; font-size: 14px; }
+  thead th { border-bottom-color: var(--edge); overflow-wrap: anywhere; }
+  th:first-child { text-align: left; padding-left: 16px; min-width: 170px; font-size: 16px; overflow-wrap: anywhere; }
+  thead th:first-child { font-size: 13px; font-weight: 500; color: var(--dim); }
+  th .small { display: block; font-weight: 400; margin-top: 2px; }
+  tbody tr:last-child > * { border-bottom: 0; }
+  .cell { width: 48px; height: 44px; border-radius: 10px; border: 1px solid #4A443B; background: transparent; color: var(--on-gold);
+    display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+  .cell svg { visibility: hidden; }
+  .cell[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); }
+  .cell[aria-pressed="true"] svg { visibility: visible; }
+
+  .bar { position: sticky; bottom: 0; background: #1B1712; border-top: 1px solid var(--gold); display: flex; flex-wrap: wrap;
+    align-items: center; gap: 12px; padding: 14px max(24px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+  .bar p { flex: 1 1 240px; font-weight: 500; }
+
+  @media (max-width: 860px) {
+    .body { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 18px 16px 32px; }
+    nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+    header { padding-left: 16px; padding-right: 16px; }
+    header .brand { flex: 1; }
+    header .where { order: 3; flex-basis: 100%; }
+    h1 { font-size: 27px; }
+  }
+  @media (max-width: 700px) {
+    .chan { grid-template-columns: minmax(0, 1fr); }
+    .groups { max-height: 260px; }
+    .ch { grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 8px; }
+    .ch .no { display: none; }
+    .ch .small { grid-column: 1 / -1; }
+    th, td { padding: 10px 5px; }
+    th:first-child { min-width: 130px; padding-left: 14px; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<noscript><p style="padding: 24px">This page needs JavaScript.</p></noscript>
+<script>
+'use strict';
+/* WEB-CRYPTO-BEGIN */
+// The password's math, as lib/services/web_manage/web_manage_crypto.dart has
+// it (SRP-6a, RFC 5054's 2048-bit group, SHA-256): the password itself never
+// leaves this page, and our server in between can't test a guess on what it
+// passes on. web_vectors.json holds both sides together.
+const WebCrypto = (() => {
+  const LABEL = 'vespertv-web-v1';
+  const N = BigInt('0x' +
+    'AC6BDB41324A9A9BF166DE5E1389582FAF72B6651987EE07FC3192943DB56050' +
+    'A37329CBB4A099ED8193E0757767A13DD52312AB4B03310DCD7F48A9DA04FD50' +
+    'E8083969EDB767B0CF6095179A163AB3661A05FBD5FAAAE82918A9962F0B93B8' +
+    '55F97993EC975EEAA80D740ADBF4FF747359D041D5C33EA71D281E446B14773B' +
+    'CA97B43A23FB801676BD207A436C6481F1D2B9078717461A5B9D32E688F87748' +
+    '544523B524B0D57D5EA77A2775D2ECFA032CFBDBF52FB3786160279004E57AE6' +
+    'AF874E7303CE53299CCC041C7BC308D82A5698F3A8D0C38271AE35F8E9DBFBB6' +
+    '94B5C803D89F7AE435DE236D525F54759B65E372FCD68EF20FA7111F9E4AFF73');
+  const G = BigInt(2), ZERO = BigInt(0), ONE = BigInt(1), WIDTH = 256;
+  const subtle = globalThis.crypto && globalThis.crypto.subtle;
+  const utf8 = (s) => new TextEncoder().encode(s);
+
+  function join(...parts) {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  }
+  function b64(bytes) {
+    let s = '';
+    for (const b of bytes) s += String.fromCharCode(b);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64(text) {
+    const s = atob(String(text).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+  }
+  function toNumber(bytes) {
+    let h = '0x0';
+    for (const b of bytes) h += b.toString(16).padStart(2, '0');
+    return BigInt(h);
+  }
+  function pad(v, width = WIDTH) {
+    const h = v.toString(16).padStart(width * 2, '0');
+    const out = new Uint8Array(width);
+    for (let i = 0; i < width; i++) out[i] = parseInt(h.substr(i * 2, 2), 16);
+    return out;
+  }
+  function modPow(base, exp, mod) {
+    let r = ONE, b = base % mod;
+    if (b < ZERO) b += mod;
+    for (let e = exp; e > ZERO; e >>= ONE) {
+      if (e & ONE) r = r * b % mod;
+      b = b * b % mod;
+    }
+    return r;
+  }
+  const random = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n));
+  const sha = async (...parts) => new Uint8Array(await subtle.digest('SHA-256', join(...parts)));
+  async function hmac(key, ...parts) {
+    const k = await subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return new Uint8Array(await subtle.sign('HMAC', k, join(...parts)));
+  }
+  function same(a, b) {
+    if (a.length !== b.length) return false;
+    let d = 0;
+    for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+    return d === 0;
+  }
+
+  /** The number the password stands for. */
+  async function passwordNumber(password, salt, iterations) {
+    const k = await subtle.importKey('raw', utf8(password), 'PBKDF2', false, ['deriveBits']);
+    return toNumber(new Uint8Array(await subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, k, 256)));
+  }
+
+  /** This page's number for one login: {a, A}. */
+  function start(seed = random(32)) {
+    const a = toNumber(seed);
+    return { a, A: pad(modPow(G, a, N)) };
+  }
+
+  /** What a browser that was let in before shows for its number [A]. */
+  const browserProof = async (secret, A) => hmac(await sha(utf8(secret)), utf8(LABEL + '|hello|'), A);
+
+  /** The session both sides end up with, or null for a number that isn't one. */
+  async function session({ a, A }, { password, room, sid, salt, iterations, B }) {
+    const host = toNumber(B);
+    if (B.length !== WIDTH || host % N === ZERO || host >= N) return null;
+    const k = toNumber(await sha(pad(N), pad(G)));
+    const u = toNumber(await sha(A, B));
+    if (u === ZERO) return null;
+    const x = await passwordNumber(password, salt, iterations);
+    let base = (host - k * modPow(G, x, N)) % N;
+    if (base < ZERO) base += N;
+    const S = pad(modPow(base, a + u * x, N));
+    const transcript = await sha(utf8(`${LABEL}|${room}|${sid}|${iterations}|`), A, B, salt);
+    const ikm = await subtle.importKey('raw', S, 'HKDF', false, ['deriveBits']);
+    const okm = new Uint8Array(await subtle.deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt: transcript, info: utf8(LABEL) }, ikm, 512));
+    const confirm = okm.slice(32);
+    return {
+      sid,
+      key: await subtle.importKey('raw', okm.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']),
+      pageProof: await hmac(confirm, utf8('page'), transcript),
+      hostProof: await hmac(confirm, utf8('ship'), transcript),
+      math: { k, u, x, S },
+    };
+  }
+
+  const aad = (sid, way, n) => utf8(`web|${sid}|${way}|${n}`);
+  /** Sealed for the mother ship ('c2h'), message number [n]. */
+  async function seal(s, obj, n, way = 'c2h') {
+    const iv = random(12);
+    const ct = await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(s.sid, way, n) },
+      s.key, utf8(JSON.stringify(obj)));
+    return b64(join(iv, new Uint8Array(ct)));
+  }
+  /** What the mother ship sealed ('h2c') as its answer to message [n]. */
+  async function open(s, text, n, way = 'h2c') {
+    const box = unb64(text);
+    const plain = await subtle.decrypt({ name: 'AES-GCM', iv: box.slice(0, 12), additionalData: aad(s.sid, way, n) },
+      s.key, box.slice(12));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  return { supported: () => !!subtle, b64, unb64, pad, start, browserProof, session, seal, open, same };
+})();
+/* WEB-CRYPTO-END */
+/* WEB-TEXTS-BEGIN */
+const T = {
+  en: {
+    title: 'Manage your devices', how: 'On your Mother ship, open Settings, Sync, On the web. It shows a code.',
+    code: 'Code', pass: 'Password', login: 'Log in', logout: 'Log out', mother: 'your Mother ship',
+    rules: 'After 5 wrong tries, wait 10 minutes. There is no VesperTV account: only your Mother ship knows this password.',
+    back: 'Welcome back', backSub: 'This browser is already let in, so the password is enough.', isOpen: '{ship} is open', useCode: 'Use a new code',
+    closed: "Your Mother ship isn't open", closedSub: 'This page works through it. Open VesperTV on {ship}, then try again.', lastOpen: '{ship}, last open {when}',
+    retry: 'Try again', checking: 'One moment…',
+    eDigits: 'The code has 8 digits.', eCode: "That code doesn't work. A code works once, for 10 minutes. Press New code on the Mother ship.",
+    ePass: "That password isn't right. Tries left: {n}", eWait: 'Too many wrong tries. Try again in {n} min.', eBrowser: "This browser isn't let in any more. Use a new code.",
+    ePin: 'A parental PIN was set. Enter it on the Mother ship first: Settings > Sync > On the web.', eOff: 'Manage on the web is off on that device now.', eOld: "This page and the VesperTV on your Mother ship don't fit together. Update VesperTV there, then reload this page.",
+    eNet: 'No answer. Check your internet and try again.', eTwo: 'Too many tries from here. Try again in a few minutes.',
+    eSession: "You were logged out. Log in again: what you hadn't saved is still here.", eOldBrowser: 'This browser is too old for this page. Try a newer one.',
+    ship: "{ship} is your Mother ship. It's open.", shipGone: "{ship} doesn't answer. Is VesperTV still open there?",
+    playlists: 'Playlists', channels: 'Channels', profiles: 'Profiles', devices: 'Devices',
+    plSub: 'Add one, change its address or login, and pick who sees it.', add: 'Add a playlist', edit: 'Edit', close: 'Close', cancel: 'Cancel', newPl: 'New playlist',
+    kXtream: 'Xtream login', kM3u: 'M3U link', kMsg: 'Paste a message', file: 'File', name: 'Name', server: 'Server address', user: 'Username', link: 'Playlist link',
+    guide: 'TV guide link (optional)', msg: 'Message from your provider', phName: 'What you want to call it', phKeep: 'Empty = keep the one you have',
+    phGuide: 'Empty = the provider has its own', phNoGuide: 'Empty = none', phLink: 'Paste the new link', phMsg: 'Paste all of it. The address and the login are read from it.',
+    nowGuide: 'Now: {host}. Empty = keep it', ownGuide: "Use the provider's own guide", whoSees: 'Who sees it', checkAdd: 'Check and add', checkSave: 'Check and save',
+    trying: '{ship} is trying it…', noteX: 'New address, same provider: change only the address. Favourites, hidden channels and names stay.',
+    noteM: "Now: {host}. The full link holds your login, so it isn't shown here. Empty = keep it.", noteF: 'A file on {ship}. Only its name and TV guide can be changed here.',
+    works: '{name} works.', added: '{name} works and is added.', others: 'Your other devices get it from the Mother ship.', ends: 'ends {date}', only: 'only for {name}',
+    xLogin: 'The server refused this username or password. Nothing was changed.', xExpired: 'This account has ended or is blocked at the provider. Nothing was changed.',
+    xNoAnswer: "The address didn't answer, so nothing was changed.", xNoPlaylist: "That link answers, but it isn't a playlist. Nothing was changed.", xAddress: "That isn't a complete address.",
+    xGuideLink: "The TV guide link isn't a complete address.", xFields: 'Fill in the address, the username and the password.',
+    xMessage: 'No address and login found in this message. Pick Xtream login and type them.', xCopy: 'You have this one already: {name}.', xNobody: 'Pick who sees it.',
+    xGone: "That isn't there any more. This is how it is now.", xNotRead: '{ship} has no channels of this playlist yet. Try again in a minute.', xSync: "The sync doesn't answer. Try again in a minute.",
+    xFailed: "That didn't work. Try again.",
+    favs: 'Favourites', star: 'Add to Favourites', unstar: 'Remove from Favourites',
+    noFavs: 'No favourites in this playlist yet. Pick a group and press the star next to a channel.',
+    chSub: 'Rename a channel by typing over its name, press its star for Favourites, or hide it. Changes are for the profile you pick, on every device that shows it.', profile: 'Profile', playlist: 'Playlist',
+    noLists: 'This profile has no playlist.', noChannels: 'No live channels here.', findGroup: 'Find a group', groupName: 'Group name', chName: 'Channel name', hide: 'Hide', show: 'Show',
+    hideGroup: 'Hide group', showGroup: 'Show group', was: 'Its own name: {name}', merge: 'Another group has this name: the two become one.', kidsNo: 'Never on a Kids profile.',
+    copies: "This profile also hides lower-quality copies. They aren't marked here.", more: 'Show more ({n})', loading: 'Loading…',
+    prSub: 'What each person watches, all in one place.', kids: 'Kids profile', shownOn: 'Shown on {list}', nowhere: 'Not shown on any device', guest: 'From another home. It is changed there.',
+    dvSub: 'Which profiles each device shows.', places: "This web page doesn't take one of your {n} places.", device: 'Device', you: 'Mother ship, open now', seen: 'Seen {when}',
+    noName: 'Device without a name', unknown: "It hasn't said yet which profiles it shows. Open VesperTV there once.", onDev: '{profile} on {device}',
+    whyLast: 'A device keeps at least one profile.', whyUse: 'That profile is in use on that device now.', whyOwn: 'This playlist belongs to {name}.',
+    dirty: 'Changes not saved yet: {n}', undo: 'Undo', save: 'Save', saving: 'Saving…', saved: 'Saved on the Mother ship. Your other devices get it from there.',
+    partly: 'Not possible: {names}.', maybe: 'The connection dropped. Check whether it was saved.',
+  },
+  fr: {
+    title: 'Gérer vos appareils', how: 'Sur votre vaisseau mère, ouvrez Paramètres, Synchronisation, Sur le web. Un code s\'affiche.',
+    code: 'Code', pass: 'Mot de passe', login: 'Se connecter', logout: 'Se déconnecter', mother: 'votre vaisseau mère',
+    rules: 'Après 5 essais ratés, attendez 10 minutes. Il n\'y a pas de compte VesperTV : seul votre vaisseau mère connaît ce mot de passe.',
+    back: 'Bon retour', backSub: 'Ce navigateur est déjà autorisé, le mot de passe suffit.', isOpen: '{ship} est ouvert', useCode: 'Utiliser un nouveau code',
+    closed: 'Votre vaisseau mère n\'est pas ouvert', closedSub: 'Cette page passe par lui. Ouvrez VesperTV sur {ship}, puis réessayez.', lastOpen: '{ship}, ouvert {when}',
+    retry: 'Réessayer', checking: 'Un instant…',
+    eDigits: 'Le code a 8 chiffres.', eCode: 'Ce code ne marche pas. Un code sert une fois, pendant 10 minutes. Appuyez sur Nouveau code sur le vaisseau mère.',
+    ePass: 'Ce mot de passe n\'est pas le bon. Essais restants : {n}', eWait: 'Trop d\'essais ratés. Réessayez dans {n} min.', eBrowser: 'Ce navigateur n\'est plus autorisé. Utilisez un nouveau code.',
+    ePin: 'Un NIP parental a été défini. Entrez-le d\'abord sur le vaisseau mère : Paramètres > Synchronisation > Sur le web.', eOff: 'La gestion sur le web est désactivée sur cet appareil.', eOld: 'Cette page et le VesperTV de votre vaisseau mère ne vont pas ensemble. Mettez VesperTV à jour là-bas, puis rechargez cette page.',
+    eNet: 'Pas de réponse. Vérifiez votre connexion et réessayez.', eTwo: 'Trop d\'essais d\'ici. Réessayez dans quelques minutes.',
+    eSession: 'Vous avez été déconnecté. Reconnectez-vous : ce qui n\'était pas enregistré est toujours là.', eOldBrowser: 'Ce navigateur est trop ancien pour cette page. Essayez-en un plus récent.',
+    ship: '{ship} est votre vaisseau mère. Il est ouvert.', shipGone: '{ship} ne répond pas. VesperTV y est-il encore ouvert ?',
+    playlists: 'Playlists', channels: 'Chaînes', profiles: 'Profils', devices: 'Appareils',
+    plSub: 'Ajoutez-en une, changez son adresse ou sa connexion, et choisissez qui la voit.', add: 'Ajouter une playlist', edit: 'Modifier', close: 'Fermer', cancel: 'Annuler', newPl: 'Nouvelle playlist',
+    kXtream: 'Connexion Xtream', kM3u: 'Lien M3U', kMsg: 'Coller un message', file: 'Fichier', name: 'Nom', server: 'Adresse du serveur', user: 'Utilisateur', link: 'Lien de la playlist',
+    guide: 'Lien du guide TV (facultatif)', msg: 'Message de votre fournisseur', phName: 'Le nom que vous voulez', phKeep: 'Vide = garder l\'actuel',
+    phGuide: 'Vide = celui du fournisseur', phNoGuide: 'Vide = aucun', phLink: 'Collez le nouveau lien', phMsg: 'Collez tout. L\'adresse et la connexion y sont lues.',
+    nowGuide: 'Actuel : {host}. Vide = le garder', ownGuide: 'Utiliser le guide du fournisseur', whoSees: 'Qui la voit', checkAdd: 'Vérifier et ajouter', checkSave: 'Vérifier et enregistrer',
+    trying: '{ship} essaie…', noteX: 'Nouvelle adresse, même fournisseur : ne changez que l\'adresse. Les favoris, les chaînes masquées et les noms restent.',
+    noteM: 'Actuel : {host}. Le lien complet contient votre connexion, il n\'est donc pas affiché ici. Vide = le garder.', noteF: 'Un fichier sur {ship}. Seuls son nom et son guide TV se changent ici.',
+    works: '{name} fonctionne.', added: '{name} fonctionne et est ajoutée.', others: 'Vos autres appareils la reçoivent du vaisseau mère.', ends: 'jusqu\'au {date}', only: 'seulement pour {name}',
+    xLogin: 'Le serveur a refusé cet utilisateur ou ce mot de passe. Rien n\'a été changé.', xExpired: 'Ce compte est terminé ou bloqué chez le fournisseur. Rien n\'a été changé.',
+    xNoAnswer: 'L\'adresse n\'a pas répondu, rien n\'a été changé.', xNoPlaylist: 'Ce lien répond, mais ce n\'est pas une playlist. Rien n\'a été changé.', xAddress: 'Cette adresse n\'est pas complète.',
+    xGuideLink: 'Le lien du guide TV n\'est pas une adresse complète.', xFields: 'Remplissez l\'adresse, l\'utilisateur et le mot de passe.',
+    xMessage: 'Ni adresse ni connexion dans ce message. Choisissez Connexion Xtream et tapez-les.', xCopy: 'Vous l\'avez déjà : {name}.', xNobody: 'Choisissez qui la voit.',
+    xGone: 'Cela n\'existe plus. Voici l\'état actuel.', xNotRead: '{ship} n\'a pas encore les chaînes de cette playlist. Réessayez dans une minute.', xSync: 'La synchronisation ne répond pas. Réessayez dans une minute.',
+    xFailed: 'Cela n\'a pas marché. Réessayez.',
+    favs: 'Favoris', star: 'Ajouter aux favoris', unstar: 'Retirer des favoris',
+    noFavs: 'Pas encore de favoris dans cette playlist. Choisissez un groupe et touchez l\'étoile à côté d\'une chaîne.',
+    chSub: 'Renommez une chaîne en tapant sur son nom, touchez son étoile pour les favoris, ou masquez-la. Les changements valent pour le profil choisi, sur chaque appareil qui l\'affiche.', profile: 'Profil', playlist: 'Playlist',
+    noLists: 'Ce profil n\'a pas de playlist.', noChannels: 'Aucune chaîne en direct ici.', findGroup: 'Trouver un groupe', groupName: 'Nom du groupe', chName: 'Nom de la chaîne', hide: 'Masquer', show: 'Afficher',
+    hideGroup: 'Masquer le groupe', showGroup: 'Afficher le groupe', was: 'Son propre nom : {name}', merge: 'Un autre groupe porte ce nom : les deux n\'en feront qu\'un.', kidsNo: 'Jamais sur un profil enfant.',
+    copies: 'Ce profil masque aussi les copies de moindre qualité. Elles ne sont pas indiquées ici.', more: 'Afficher plus ({n})', loading: 'Chargement…',
+    prSub: 'Ce que chacun regarde, au même endroit.', kids: 'Profil enfant', shownOn: 'Affiché sur {list}', nowhere: 'Affiché sur aucun appareil', guest: 'D\'un autre foyer. Il se change là-bas.',
+    dvSub: 'Les profils affichés par chaque appareil.', places: 'Cette page web ne prend aucune de vos {n} places.', device: 'Appareil', you: 'Vaisseau mère, ouvert', seen: 'Vu {when}',
+    noName: 'Appareil sans nom', unknown: 'Il n\'a pas encore dit quels profils il affiche. Ouvrez-y VesperTV une fois.', onDev: '{profile} sur {device}',
+    whyLast: 'Un appareil garde au moins un profil.', whyUse: 'Ce profil est utilisé en ce moment sur cet appareil.', whyOwn: 'Cette playlist appartient à {name}.',
+    dirty: 'Changements non enregistrés : {n}', undo: 'Annuler', save: 'Enregistrer', saving: 'Enregistrement…', saved: 'Enregistré sur le vaisseau mère. Vos autres appareils le reçoivent de lui.',
+    partly: 'Impossible : {names}.', maybe: 'La connexion a été coupée. Vérifiez si c\'est enregistré.',
+  },
+  es: {
+    title: 'Gestiona tus dispositivos', how: 'En tu nave nodriza, abre Ajustes, Sincronización, En la web. Muestra un código.',
+    code: 'Código', pass: 'Contraseña', login: 'Entrar', logout: 'Salir', mother: 'tu nave nodriza',
+    rules: 'Tras 5 intentos fallidos, espera 10 minutos. No hay cuenta de VesperTV: solo tu nave nodriza conoce esta contraseña.',
+    back: 'Hola de nuevo', backSub: 'Este navegador ya tiene permiso, basta con la contraseña.', isOpen: '{ship} está abierto', useCode: 'Usar un código nuevo',
+    closed: 'Tu nave nodriza no está abierta', closedSub: 'Esta página funciona a través de ella. Abre VesperTV en {ship} y vuelve a intentarlo.', lastOpen: '{ship}, abierto por última vez {when}',
+    retry: 'Reintentar', checking: 'Un momento…',
+    eDigits: 'El código tiene 8 cifras.', eCode: 'Ese código no sirve. Un código vale una vez, durante 10 minutos. Pulsa Nuevo código en la nave nodriza.',
+    ePass: 'Esa contraseña no es correcta. Intentos que quedan: {n}', eWait: 'Demasiados intentos fallidos. Prueba dentro de {n} min.', eBrowser: 'Este navegador ya no tiene permiso. Usa un código nuevo.',
+    ePin: 'Se ha puesto un PIN parental. Escríbelo antes en la nave nodriza: Ajustes > Sincronización > En la web.', eOff: 'La gestión en la web está desactivada en ese dispositivo.', eOld: 'Esta página y el VesperTV de tu nave nodriza no encajan. Actualiza VesperTV allí y recarga esta página.',
+    eNet: 'Sin respuesta. Revisa tu conexión y reintenta.', eTwo: 'Demasiados intentos desde aquí. Prueba dentro de unos minutos.',
+    eSession: 'Se cerró la sesión. Entra otra vez: lo que no habías guardado sigue aquí.', eOldBrowser: 'Este navegador es demasiado antiguo para esta página. Prueba uno más nuevo.',
+    ship: '{ship} es tu nave nodriza. Está abierta.', shipGone: '{ship} no responde. ¿Sigue VesperTV abierto allí?',
+    playlists: 'Listas', channels: 'Canales', profiles: 'Perfiles', devices: 'Dispositivos',
+    plSub: 'Añade una, cambia su dirección o su cuenta y elige quién la ve.', add: 'Añadir una lista', edit: 'Editar', close: 'Cerrar', cancel: 'Cancelar', newPl: 'Lista nueva',
+    kXtream: 'Cuenta Xtream', kM3u: 'Enlace M3U', kMsg: 'Pegar un mensaje', file: 'Archivo', name: 'Nombre', server: 'Dirección del servidor', user: 'Usuario', link: 'Enlace de la lista',
+    guide: 'Enlace de la guía TV (opcional)', msg: 'Mensaje de tu proveedor', phName: 'Como quieras llamarla', phKeep: 'Vacío = dejar la actual',
+    phGuide: 'Vacío = la del proveedor', phNoGuide: 'Vacío = ninguna', phLink: 'Pega el enlace nuevo', phMsg: 'Pégalo todo. De ahí se leen la dirección y la cuenta.',
+    nowGuide: 'Ahora: {host}. Vacío = dejarla', ownGuide: 'Usar la guía del proveedor', whoSees: 'Quién la ve', checkAdd: 'Comprobar y añadir', checkSave: 'Comprobar y guardar',
+    trying: '{ship} lo está probando…', noteX: 'Dirección nueva, mismo proveedor: cambia solo la dirección. Los favoritos, los canales ocultos y los nombres se quedan.',
+    noteM: 'Ahora: {host}. El enlace completo contiene tu cuenta, por eso no se muestra aquí. Vacío = dejarlo.', noteF: 'Un archivo en {ship}. Aquí solo se cambian su nombre y su guía TV.',
+    works: '{name} funciona.', added: '{name} funciona y está añadida.', others: 'Tus otros dispositivos la reciben de la nave nodriza.', ends: 'hasta el {date}', only: 'solo para {name}',
+    xLogin: 'El servidor rechazó este usuario o esta contraseña. No se cambió nada.', xExpired: 'Esta cuenta terminó o está bloqueada en el proveedor. No se cambió nada.',
+    xNoAnswer: 'La dirección no respondió, así que no se cambió nada.', xNoPlaylist: 'Ese enlace responde, pero no es una lista. No se cambió nada.', xAddress: 'Esa dirección no está completa.',
+    xGuideLink: 'El enlace de la guía TV no es una dirección completa.', xFields: 'Rellena la dirección, el usuario y la contraseña.',
+    xMessage: 'No hay dirección ni cuenta en este mensaje. Elige Cuenta Xtream y escríbelas.', xCopy: 'Esta ya la tienes: {name}.', xNobody: 'Elige quién la ve.',
+    xGone: 'Eso ya no existe. Así está ahora.', xNotRead: '{ship} aún no tiene los canales de esta lista. Prueba dentro de un minuto.', xSync: 'La sincronización no responde. Prueba dentro de un minuto.',
+    xFailed: 'No funcionó. Inténtalo otra vez.',
+    favs: 'Favoritos', star: 'Añadir a favoritos', unstar: 'Quitar de favoritos',
+    noFavs: 'Aún no hay favoritos en esta lista. Elige un grupo y pulsa la estrella junto a un canal.',
+    chSub: 'Cambia el nombre de un canal escribiendo encima, pulsa su estrella para Favoritos u ocúltalo. Los cambios son para el perfil elegido, en cada dispositivo que lo muestra.', profile: 'Perfil', playlist: 'Lista',
+    noLists: 'Este perfil no tiene listas.', noChannels: 'Aquí no hay canales en directo.', findGroup: 'Buscar un grupo', groupName: 'Nombre del grupo', chName: 'Nombre del canal', hide: 'Ocultar', show: 'Mostrar',
+    hideGroup: 'Ocultar grupo', showGroup: 'Mostrar grupo', was: 'Su propio nombre: {name}', merge: 'Otro grupo tiene este nombre: los dos serán uno.', kidsNo: 'Nunca en un perfil infantil.',
+    copies: 'Este perfil también oculta las copias de menor calidad. Aquí no se marcan.', more: 'Mostrar más ({n})', loading: 'Cargando…',
+    prSub: 'Lo que ve cada persona, en un solo sitio.', kids: 'Perfil infantil', shownOn: 'Se muestra en {list}', nowhere: 'No se muestra en ningún dispositivo', guest: 'De otro hogar. Se cambia allí.',
+    dvSub: 'Qué perfiles muestra cada dispositivo.', places: 'Esta página web no ocupa ninguna de tus {n} plazas.', device: 'Dispositivo', you: 'Nave nodriza, abierta ahora', seen: 'Visto {when}',
+    noName: 'Dispositivo sin nombre', unknown: 'Aún no ha dicho qué perfiles muestra. Abre VesperTV allí una vez.', onDev: '{profile} en {device}',
+    whyLast: 'Un dispositivo conserva al menos un perfil.', whyUse: 'Ese perfil está en uso ahora en ese dispositivo.', whyOwn: 'Esta lista es de {name}.',
+    dirty: 'Cambios sin guardar: {n}', undo: 'Deshacer', save: 'Guardar', saving: 'Guardando…', saved: 'Guardado en la nave nodriza. Tus otros dispositivos lo reciben de ella.',
+    partly: 'No es posible: {names}.', maybe: 'Se cortó la conexión. Comprueba si se guardó.',
+  },
+  it: {
+    title: 'Gestisci i tuoi dispositivi', how: 'Sulla tua nave madre apri Impostazioni, Sincronizzazione, Sul web. Mostra un codice.',
+    code: 'Codice', pass: 'Password', login: 'Entra', logout: 'Esci', mother: 'la tua nave madre',
+    rules: 'Dopo 5 tentativi sbagliati aspetta 10 minuti. Non esiste un account VesperTV: solo la tua nave madre conosce questa password.',
+    back: 'Bentornato', backSub: 'Questo browser è già autorizzato, basta la password.', isOpen: '{ship} è aperto', useCode: 'Usa un nuovo codice',
+    closed: 'La tua nave madre non è aperta', closedSub: 'Questa pagina funziona attraverso di lei. Apri VesperTV su {ship}, poi riprova.', lastOpen: '{ship}, aperto l\'ultima volta {when}',
+    retry: 'Riprova', checking: 'Un momento…',
+    eDigits: 'Il codice ha 8 cifre.', eCode: 'Quel codice non funziona. Un codice vale una volta, per 10 minuti. Premi Nuovo codice sulla nave madre.',
+    ePass: 'La password non è giusta. Tentativi rimasti: {n}', eWait: 'Troppi tentativi sbagliati. Riprova tra {n} min.', eBrowser: 'Questo browser non è più autorizzato. Usa un nuovo codice.',
+    ePin: 'È stato impostato un PIN parentale. Inseriscilo prima sulla nave madre: Impostazioni > Sincronizzazione > Sul web.', eOff: 'La gestione sul web è disattivata su quel dispositivo.', eOld: 'Questa pagina e VesperTV sulla tua nave madre non vanno d\'accordo. Aggiorna VesperTV lì, poi ricarica la pagina.',
+    eNet: 'Nessuna risposta. Controlla la connessione e riprova.', eTwo: 'Troppi tentativi da qui. Riprova tra qualche minuto.',
+    eSession: 'La sessione è finita. Entra di nuovo: ciò che non avevi salvato è ancora qui.', eOldBrowser: 'Questo browser è troppo vecchio per questa pagina. Provane uno più recente.',
+    ship: '{ship} è la tua nave madre. È aperta.', shipGone: '{ship} non risponde. VesperTV è ancora aperto lì?',
+    playlists: 'Playlist', channels: 'Canali', profiles: 'Profili', devices: 'Dispositivi',
+    plSub: 'Aggiungine una, cambia il suo indirizzo o account e scegli chi la vede.', add: 'Aggiungi una playlist', edit: 'Modifica', close: 'Chiudi', cancel: 'Annulla', newPl: 'Nuova playlist',
+    kXtream: 'Account Xtream', kM3u: 'Link M3U', kMsg: 'Incolla un messaggio', file: 'File', name: 'Nome', server: 'Indirizzo del server', user: 'Nome utente', link: 'Link della playlist',
+    guide: 'Link della guida TV (facoltativo)', msg: 'Messaggio del tuo fornitore', phName: 'Come vuoi chiamarla', phKeep: 'Vuoto = tieni quella attuale',
+    phGuide: 'Vuoto = quella del fornitore', phNoGuide: 'Vuoto = nessuna', phLink: 'Incolla il nuovo link', phMsg: 'Incolla tutto. Indirizzo e account si leggono da lì.',
+    nowGuide: 'Ora: {host}. Vuoto = tienila', ownGuide: 'Usa la guida del fornitore', whoSees: 'Chi la vede', checkAdd: 'Controlla e aggiungi', checkSave: 'Controlla e salva',
+    trying: '{ship} sta provando…', noteX: 'Nuovo indirizzo, stesso fornitore: cambia solo l\'indirizzo. Preferiti, canali nascosti e nomi restano.',
+    noteM: 'Ora: {host}. Il link completo contiene il tuo account, quindi qui non si mostra. Vuoto = tienilo.', noteF: 'Un file su {ship}. Qui si cambiano solo il nome e la guida TV.',
+    works: '{name} funziona.', added: '{name} funziona ed è aggiunta.', others: 'Gli altri dispositivi la ricevono dalla nave madre.', ends: 'fino al {date}', only: 'solo per {name}',
+    xLogin: 'Il server ha rifiutato questo nome utente o questa password. Non è cambiato nulla.', xExpired: 'Questo account è finito o è bloccato dal fornitore. Non è cambiato nulla.',
+    xNoAnswer: 'L\'indirizzo non ha risposto, quindi non è cambiato nulla.', xNoPlaylist: 'Quel link risponde, ma non è una playlist. Non è cambiato nulla.', xAddress: 'Quell\'indirizzo non è completo.',
+    xGuideLink: 'Il link della guida TV non è un indirizzo completo.', xFields: 'Inserisci indirizzo, nome utente e password.',
+    xMessage: 'In questo messaggio non ci sono indirizzo e account. Scegli Account Xtream e scrivili.', xCopy: 'Questa ce l\'hai già: {name}.', xNobody: 'Scegli chi la vede.',
+    xGone: 'Non c\'è più. Ecco com\'è adesso.', xNotRead: '{ship} non ha ancora i canali di questa playlist. Riprova tra un minuto.', xSync: 'La sincronizzazione non risponde. Riprova tra un minuto.',
+    xFailed: 'Non ha funzionato. Riprova.',
+    favs: 'Preferiti', star: 'Aggiungi ai preferiti', unstar: 'Rimuovi dai preferiti',
+    noFavs: 'Ancora nessun preferito in questa playlist. Scegli un gruppo e premi la stella accanto a un canale.',
+    chSub: 'Rinomina un canale scrivendo sul suo nome, premi la stella per i Preferiti o nascondilo. Le modifiche valgono per il profilo scelto, su ogni dispositivo che lo mostra.', profile: 'Profilo', playlist: 'Playlist',
+    noLists: 'Questo profilo non ha playlist.', noChannels: 'Qui non ci sono canali in diretta.', findGroup: 'Trova un gruppo', groupName: 'Nome del gruppo', chName: 'Nome del canale', hide: 'Nascondi', show: 'Mostra',
+    hideGroup: 'Nascondi gruppo', showGroup: 'Mostra gruppo', was: 'Il suo nome: {name}', merge: 'Un altro gruppo ha questo nome: i due diventano uno.', kidsNo: 'Mai su un profilo bambini.',
+    copies: 'Questo profilo nasconde anche le copie di qualità inferiore. Qui non sono segnate.', more: 'Mostra altri ({n})', loading: 'Caricamento…',
+    prSub: 'Cosa guarda ognuno, tutto in un posto.', kids: 'Profilo bambini', shownOn: 'Mostrato su {list}', nowhere: 'Non mostrato su nessun dispositivo', guest: 'Di un\'altra casa. Si cambia lì.',
+    dvSub: 'Quali profili mostra ogni dispositivo.', places: 'Questa pagina web non occupa nessuno dei tuoi {n} posti.', device: 'Dispositivo', you: 'Nave madre, aperta ora', seen: 'Visto {when}',
+    noName: 'Dispositivo senza nome', unknown: 'Non ha ancora detto quali profili mostra. Apri VesperTV lì una volta.', onDev: '{profile} su {device}',
+    whyLast: 'Un dispositivo tiene almeno un profilo.', whyUse: 'Quel profilo è in uso ora su quel dispositivo.', whyOwn: 'Questa playlist è di {name}.',
+    dirty: 'Modifiche non salvate: {n}', undo: 'Annulla', save: 'Salva', saving: 'Salvataggio…', saved: 'Salvato sulla nave madre. Gli altri dispositivi lo ricevono da lì.',
+    partly: 'Non possibile: {names}.', maybe: 'La connessione è caduta. Controlla se è stato salvato.',
+  },
+  de: {
+    title: 'Deine Geräte verwalten', how: 'Öffne auf deinem Mutterschiff Einstellungen, Synchronisierung, Im Web. Dort steht ein Code.',
+    code: 'Code', pass: 'Passwort', login: 'Anmelden', logout: 'Abmelden', mother: 'dein Mutterschiff',
+    rules: 'Nach 5 falschen Versuchen 10 Minuten warten. Es gibt kein VesperTV-Konto: Nur dein Mutterschiff kennt dieses Passwort.',
+    back: 'Willkommen zurück', backSub: 'Dieser Browser ist schon zugelassen, das Passwort genügt.', isOpen: '{ship} ist offen', useCode: 'Neuen Code verwenden',
+    closed: 'Dein Mutterschiff ist nicht offen', closedSub: 'Diese Seite läuft über das Mutterschiff. Öffne VesperTV auf {ship} und versuche es erneut.', lastOpen: '{ship}, zuletzt offen {when}',
+    retry: 'Erneut versuchen', checking: 'Einen Moment…',
+    eDigits: 'Der Code hat 8 Ziffern.', eCode: 'Dieser Code geht nicht. Ein Code gilt einmal, 10 Minuten lang. Drücke auf dem Mutterschiff Neuer Code.',
+    ePass: 'Das Passwort stimmt nicht. Versuche übrig: {n}', eWait: 'Zu viele falsche Versuche. Versuche es in {n} Min. erneut.', eBrowser: 'Dieser Browser ist nicht mehr zugelassen. Verwende einen neuen Code.',
+    ePin: 'Eine Kindersicherungs-PIN wurde gesetzt. Gib sie zuerst auf dem Mutterschiff ein: Einstellungen > Synchronisierung > Im Web.', eOff: 'Verwalten im Web ist auf diesem Gerät ausgeschaltet.', eOld: 'Diese Seite und das VesperTV auf deinem Mutterschiff passen nicht zusammen. Aktualisiere VesperTV dort und lade diese Seite neu.',
+    eNet: 'Keine Antwort. Prüfe dein Internet und versuche es erneut.', eTwo: 'Zu viele Versuche von hier. Versuche es in ein paar Minuten erneut.',
+    eSession: 'Du wurdest abgemeldet. Melde dich wieder an: Was noch nicht gespeichert war, ist noch da.', eOldBrowser: 'Dieser Browser ist zu alt für diese Seite. Nimm einen neueren.',
+    ship: '{ship} ist dein Mutterschiff. Es ist offen.', shipGone: '{ship} antwortet nicht. Ist VesperTV dort noch offen?',
+    playlists: 'Playlists', channels: 'Sender', profiles: 'Profile', devices: 'Geräte',
+    plSub: 'Füge eine hinzu, ändere Adresse oder Zugang und wähle, wer sie sieht.', add: 'Playlist hinzufügen', edit: 'Bearbeiten', close: 'Schließen', cancel: 'Abbrechen', newPl: 'Neue Playlist',
+    kXtream: 'Xtream-Zugang', kM3u: 'M3U-Link', kMsg: 'Nachricht einfügen', file: 'Datei', name: 'Name', server: 'Serveradresse', user: 'Benutzername', link: 'Playlist-Link',
+    guide: 'Link zum TV-Programm (optional)', msg: 'Nachricht deines Anbieters', phName: 'Wie du sie nennen willst', phKeep: 'Leer = das bisherige behalten',
+    phGuide: 'Leer = der Anbieter hat ein eigenes', phNoGuide: 'Leer = keines', phLink: 'Neuen Link einfügen', phMsg: 'Alles einfügen. Adresse und Zugang werden daraus gelesen.',
+    nowGuide: 'Jetzt: {host}. Leer = behalten', ownGuide: 'Programm des Anbieters verwenden', whoSees: 'Wer sie sieht', checkAdd: 'Prüfen und hinzufügen', checkSave: 'Prüfen und speichern',
+    trying: '{ship} probiert es…', noteX: 'Neue Adresse, gleicher Anbieter: Ändere nur die Adresse. Favoriten, ausgeblendete Sender und Namen bleiben.',
+    noteM: 'Jetzt: {host}. Der ganze Link enthält deinen Zugang und wird hier nicht gezeigt. Leer = behalten.', noteF: 'Eine Datei auf {ship}. Hier lassen sich nur Name und TV-Programm ändern.',
+    works: '{name} funktioniert.', added: '{name} funktioniert und ist hinzugefügt.', others: 'Deine anderen Geräte bekommen sie vom Mutterschiff.', ends: 'bis {date}', only: 'nur für {name}',
+    xLogin: 'Der Server hat Benutzername oder Passwort abgelehnt. Nichts wurde geändert.', xExpired: 'Dieser Zugang ist abgelaufen oder beim Anbieter gesperrt. Nichts wurde geändert.',
+    xNoAnswer: 'Die Adresse hat nicht geantwortet, darum wurde nichts geändert.', xNoPlaylist: 'Dieser Link antwortet, ist aber keine Playlist. Nichts wurde geändert.', xAddress: 'Diese Adresse ist nicht vollständig.',
+    xGuideLink: 'Der Link zum TV-Programm ist keine vollständige Adresse.', xFields: 'Gib Adresse, Benutzername und Passwort ein.',
+    xMessage: 'In dieser Nachricht stehen keine Adresse und kein Zugang. Wähle Xtream-Zugang und tippe sie ein.', xCopy: 'Die hast du schon: {name}.', xNobody: 'Wähle, wer sie sieht.',
+    xGone: 'Das gibt es nicht mehr. So ist es jetzt.', xNotRead: '{ship} hat noch keine Sender dieser Playlist. Versuche es in einer Minute erneut.', xSync: 'Die Synchronisierung antwortet nicht. Versuche es in einer Minute erneut.',
+    xFailed: 'Das hat nicht geklappt. Versuche es erneut.',
+    favs: 'Favoriten', star: 'Zu Favoriten hinzufügen', unstar: 'Aus Favoriten entfernen',
+    noFavs: 'In dieser Playlist gibt es noch keine Favoriten. Wähle eine Gruppe und drücke den Stern neben einem Sender.',
+    chSub: 'Benenne einen Sender um, indem du seinen Namen überschreibst, drücke seinen Stern für die Favoriten oder blende ihn aus. Änderungen gelten für das gewählte Profil, auf jedem Gerät, das es zeigt.', profile: 'Profil', playlist: 'Playlist',
+    noLists: 'Dieses Profil hat keine Playlist.', noChannels: 'Hier gibt es keine Live-Sender.', findGroup: 'Gruppe finden', groupName: 'Name der Gruppe', chName: 'Name des Senders', hide: 'Ausblenden', show: 'Anzeigen',
+    hideGroup: 'Gruppe ausblenden', showGroup: 'Gruppe anzeigen', was: 'Eigener Name: {name}', merge: 'Eine andere Gruppe heißt schon so: Aus beiden wird eine.', kidsNo: 'Nie in einem Kinderprofil.',
+    copies: 'Dieses Profil blendet auch Kopien in schlechterer Qualität aus. Sie sind hier nicht markiert.', more: 'Mehr anzeigen ({n})', loading: 'Lädt…',
+    prSub: 'Was jeder schaut, an einem Ort.', kids: 'Kinderprofil', shownOn: 'Zu sehen auf {list}', nowhere: 'Auf keinem Gerät zu sehen', guest: 'Aus einem anderen Haushalt. Es wird dort geändert.',
+    dvSub: 'Welche Profile jedes Gerät zeigt.', places: 'Diese Webseite belegt keinen deiner {n} Plätze.', device: 'Gerät', you: 'Mutterschiff, jetzt offen', seen: 'Gesehen {when}',
+    noName: 'Gerät ohne Namen', unknown: 'Es hat noch nicht gesagt, welche Profile es zeigt. Öffne dort einmal VesperTV.', onDev: '{profile} auf {device}',
+    whyLast: 'Ein Gerät behält mindestens ein Profil.', whyUse: 'Dieses Profil läuft gerade auf dem Gerät.', whyOwn: 'Diese Playlist gehört {name}.',
+    dirty: 'Noch nicht gespeicherte Änderungen: {n}', undo: 'Rückgängig', save: 'Speichern', saving: 'Speichert…', saved: 'Auf dem Mutterschiff gespeichert. Deine anderen Geräte bekommen es von dort.',
+    partly: 'Nicht möglich: {names}.', maybe: 'Die Verbindung ist abgebrochen. Prüfe, ob es gespeichert wurde.',
+  },
+  el: {
+    title: 'Διαχείριση των συσκευών σας', how: 'Στο μητρικό σκάφος ανοίξτε Ρυθμίσεις, Συγχρονισμός, Στον ιστό. Εμφανίζει έναν κωδικό.',
+    code: 'Κωδικός μίας χρήσης', pass: 'Κωδικός πρόσβασης', login: 'Σύνδεση', logout: 'Αποσύνδεση', mother: 'το μητρικό σκάφος σας',
+    rules: 'Μετά από 5 λάθος προσπάθειες, περιμένετε 10 λεπτά. Δεν υπάρχει λογαριασμός VesperTV: μόνο το μητρικό σκάφος ξέρει αυτόν τον κωδικό.',
+    back: 'Καλώς ήρθατε ξανά', backSub: 'Αυτός ο περιηγητής έχει ήδη άδεια, αρκεί ο κωδικός πρόσβασης.', isOpen: 'Ανοιχτό: {ship}', useCode: 'Χρήση νέου κωδικού',
+    closed: 'Το μητρικό σκάφος δεν είναι ανοιχτό', closedSub: 'Αυτή η σελίδα λειτουργεί μέσα από αυτό. Ανοίξτε το VesperTV εκεί ({ship}) και δοκιμάστε ξανά.', lastOpen: '{ship}, τελευταία φορά ανοιχτό {when}',
+    retry: 'Δοκιμάστε ξανά', checking: 'Μια στιγμή…',
+    eDigits: 'Ο κωδικός έχει 8 ψηφία.', eCode: 'Αυτός ο κωδικός δεν ισχύει. Ισχύει μία φορά, για 10 λεπτά. Πατήστε Νέος κωδικός στο μητρικό σκάφος.',
+    ePass: 'Ο κωδικός πρόσβασης δεν είναι σωστός. Προσπάθειες που απομένουν: {n}', eWait: 'Πάρα πολλές λάθος προσπάθειες. Δοκιμάστε σε {n} λεπτά.', eBrowser: 'Αυτός ο περιηγητής δεν έχει πια άδεια. Χρησιμοποιήστε νέο κωδικό.',
+    ePin: 'Ορίστηκε γονικό PIN. Εισαγάγετέ το πρώτα στο μητρικό σκάφος: Ρυθμίσεις > Συγχρονισμός > Στον ιστό.', eOff: 'Η διαχείριση στον ιστό είναι κλειστή σε εκείνη τη συσκευή.', eOld: 'Αυτή η σελίδα δεν ταιριάζει με το VesperTV στο μητρικό σκάφος. Ενημερώστε το εκεί και φορτώστε ξανά τη σελίδα.',
+    eNet: 'Καμία απάντηση. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.', eTwo: 'Πάρα πολλές προσπάθειες από εδώ. Δοκιμάστε σε λίγα λεπτά.',
+    eSession: 'Αποσυνδεθήκατε. Συνδεθείτε ξανά: ό,τι δεν είχατε αποθηκεύσει είναι ακόμα εδώ.', eOldBrowser: 'Αυτός ο περιηγητής είναι πολύ παλιός για αυτή τη σελίδα. Δοκιμάστε έναν νεότερο.',
+    ship: 'Μητρικό σκάφος: {ship}. Είναι ανοιχτό.', shipGone: 'Δεν απαντά: {ship}. Είναι ακόμα ανοιχτό το VesperTV εκεί;',
+    playlists: 'Λίστες', channels: 'Κανάλια', profiles: 'Προφίλ', devices: 'Συσκευές',
+    plSub: 'Προσθέστε μία, αλλάξτε τη διεύθυνση ή τη σύνδεσή της και διαλέξτε ποιος τη βλέπει.', add: 'Προσθήκη λίστας', edit: 'Επεξεργασία', close: 'Κλείσιμο', cancel: 'Άκυρο', newPl: 'Νέα λίστα',
+    kXtream: 'Σύνδεση Xtream', kM3u: 'Σύνδεσμος M3U', kMsg: 'Επικόλληση μηνύματος', file: 'Αρχείο', name: 'Όνομα', server: 'Διεύθυνση διακομιστή', user: 'Όνομα χρήστη', link: 'Σύνδεσμος λίστας',
+    guide: 'Σύνδεσμος οδηγού TV (προαιρετικά)', msg: 'Μήνυμα από τον πάροχό σας', phName: 'Όπως θέλετε να τη λέτε', phKeep: 'Κενό = μένει ο τωρινός',
+    phGuide: 'Κενό = του παρόχου', phNoGuide: 'Κενό = κανένας', phLink: 'Επικολλήστε τον νέο σύνδεσμο', phMsg: 'Επικολλήστε το όλο. Η διεύθυνση και η σύνδεση διαβάζονται από εκεί.',
+    nowGuide: 'Τώρα: {host}. Κενό = μένει', ownGuide: 'Χρήση του οδηγού του παρόχου', whoSees: 'Ποιος τη βλέπει', checkAdd: 'Έλεγχος και προσθήκη', checkSave: 'Έλεγχος και αποθήκευση',
+    trying: 'Γίνεται δοκιμή ({ship})…', noteX: 'Νέα διεύθυνση, ίδιος πάροχος: αλλάξτε μόνο τη διεύθυνση. Τα αγαπημένα, τα κρυφά κανάλια και τα ονόματα μένουν.',
+    noteM: 'Τώρα: {host}. Ο πλήρης σύνδεσμος περιέχει τη σύνδεσή σας, γι\' αυτό δεν εμφανίζεται εδώ. Κενό = μένει.', noteF: 'Αρχείο στη συσκευή {ship}. Εδώ αλλάζουν μόνο το όνομα και ο οδηγός TV.',
+    works: 'Λειτουργεί: {name}.', added: 'Λειτουργεί και προστέθηκε: {name}.', others: 'Οι άλλες συσκευές την παίρνουν από το μητρικό σκάφος.', ends: 'έως {date}', only: 'μόνο για {name}',
+    xLogin: 'Ο διακομιστής αρνήθηκε το όνομα χρήστη ή τον κωδικό. Δεν άλλαξε τίποτα.', xExpired: 'Αυτός ο λογαριασμός έληξε ή είναι αποκλεισμένος στον πάροχο. Δεν άλλαξε τίποτα.',
+    xNoAnswer: 'Η διεύθυνση δεν απάντησε, οπότε δεν άλλαξε τίποτα.', xNoPlaylist: 'Ο σύνδεσμος απαντά, αλλά δεν είναι λίστα. Δεν άλλαξε τίποτα.', xAddress: 'Αυτή η διεύθυνση δεν είναι πλήρης.',
+    xGuideLink: 'Ο σύνδεσμος του οδηγού TV δεν είναι πλήρης διεύθυνση.', xFields: 'Συμπληρώστε τη διεύθυνση, το όνομα χρήστη και τον κωδικό.',
+    xMessage: 'Δεν βρέθηκε διεύθυνση και σύνδεση στο μήνυμα. Διαλέξτε Σύνδεση Xtream και πληκτρολογήστε τα.', xCopy: 'Αυτήν την έχετε ήδη: {name}.', xNobody: 'Διαλέξτε ποιος τη βλέπει.',
+    xGone: 'Αυτό δεν υπάρχει πια. Έτσι είναι τώρα.', xNotRead: 'Δεν υπάρχουν ακόμα κανάλια αυτής της λίστας ({ship}). Δοκιμάστε σε ένα λεπτό.', xSync: 'Ο συγχρονισμός δεν απαντά. Δοκιμάστε σε ένα λεπτό.',
+    xFailed: 'Δεν πέτυχε. Δοκιμάστε ξανά.',
+    favs: 'Αγαπημένα', star: 'Προσθήκη στα Αγαπημένα', unstar: 'Αφαίρεση από τα Αγαπημένα',
+    noFavs: 'Δεν υπάρχουν ακόμα αγαπημένα σε αυτή τη λίστα. Διαλέξτε μια ομάδα και πατήστε το αστέρι δίπλα σε ένα κανάλι.',
+    chSub: 'Μετονομάστε ένα κανάλι γράφοντας πάνω στο όνομά του, πατήστε το αστέρι του για τα Αγαπημένα ή κρύψτε το. Οι αλλαγές ισχύουν για το προφίλ που διαλέγετε, σε κάθε συσκευή που το δείχνει.', profile: 'Προφίλ', playlist: 'Λίστα',
+    noLists: 'Αυτό το προφίλ δεν έχει λίστα.', noChannels: 'Δεν υπάρχουν ζωντανά κανάλια εδώ.', findGroup: 'Εύρεση ομάδας', groupName: 'Όνομα ομάδας', chName: 'Όνομα καναλιού', hide: 'Απόκρυψη', show: 'Εμφάνιση',
+    hideGroup: 'Απόκρυψη ομάδας', showGroup: 'Εμφάνιση ομάδας', was: 'Το δικό του όνομα: {name}', merge: 'Άλλη ομάδα έχει αυτό το όνομα: οι δύο γίνονται μία.', kidsNo: 'Ποτέ σε παιδικό προφίλ.',
+    copies: 'Αυτό το προφίλ κρύβει και τα αντίγραφα χαμηλότερης ποιότητας. Δεν σημειώνονται εδώ.', more: 'Εμφάνιση περισσότερων ({n})', loading: 'Φόρτωση…',
+    prSub: 'Τι βλέπει ο καθένας, σε ένα μέρος.', kids: 'Παιδικό προφίλ', shownOn: 'Εμφανίζεται σε: {list}', nowhere: 'Δεν εμφανίζεται σε καμία συσκευή', guest: 'Από άλλο σπίτι. Αλλάζει εκεί.',
+    dvSub: 'Ποια προφίλ δείχνει κάθε συσκευή.', places: 'Αυτή η σελίδα δεν πιάνει καμία από τις {n} θέσεις σας.', device: 'Συσκευή', you: 'Μητρικό σκάφος, ανοιχτό τώρα', seen: 'Εμφανίστηκε {when}',
+    noName: 'Συσκευή χωρίς όνομα', unknown: 'Δεν έχει πει ακόμα ποια προφίλ δείχνει. Ανοίξτε εκεί το VesperTV μία φορά.', onDev: '{profile}, {device}',
+    whyLast: 'Μια συσκευή κρατά τουλάχιστον ένα προφίλ.', whyUse: 'Αυτό το προφίλ χρησιμοποιείται τώρα σε εκείνη τη συσκευή.', whyOwn: 'Αυτή η λίστα ανήκει σε: {name}.',
+    dirty: 'Αλλαγές που δεν αποθηκεύτηκαν: {n}', undo: 'Αναίρεση', save: 'Αποθήκευση', saving: 'Αποθήκευση…', saved: 'Αποθηκεύτηκε στο μητρικό σκάφος. Οι άλλες συσκευές το παίρνουν από εκεί.',
+    partly: 'Δεν γίνεται: {names}.', maybe: 'Η σύνδεση διακόπηκε. Ελέγξτε αν αποθηκεύτηκε.',
+  },
+  pl: {
+    title: 'Zarządzaj swoimi urządzeniami', how: 'Na statku matce otwórz Ustawienia, Synchronizacja, W przeglądarce. Pokaże kod.',
+    code: 'Kod', pass: 'Hasło', login: 'Zaloguj', logout: 'Wyloguj', mother: 'twój statek matka',
+    rules: 'Po 5 błędnych próbach odczekaj 10 minut. Nie ma konta VesperTV: to hasło zna tylko twój statek matka.',
+    back: 'Witaj ponownie', backSub: 'Ta przeglądarka ma już dostęp, wystarczy hasło.', isOpen: 'Otwarte: {ship}', useCode: 'Użyj nowego kodu',
+    closed: 'Twój statek matka nie jest otwarty', closedSub: 'Ta strona działa przez niego. Otwórz tam VesperTV ({ship}) i spróbuj ponownie.', lastOpen: '{ship}, ostatnio otwarte {when}',
+    retry: 'Spróbuj ponownie', checking: 'Chwileczkę…',
+    eDigits: 'Kod ma 8 cyfr.', eCode: 'Ten kod nie działa. Kod działa raz, przez 10 minut. Naciśnij Nowy kod na statku matce.',
+    ePass: 'To hasło jest błędne. Pozostałe próby: {n}', eWait: 'Za dużo błędnych prób. Spróbuj za {n} min.', eBrowser: 'Ta przeglądarka nie ma już dostępu. Użyj nowego kodu.',
+    ePin: 'Ustawiono PIN rodzicielski. Najpierw wpisz go na statku matce: Ustawienia > Synchronizacja > W przeglądarce.', eOff: 'Zarządzanie w przeglądarce jest wyłączone na tamtym urządzeniu.', eOld: 'Ta strona nie pasuje do VesperTV na statku matce. Zaktualizuj tam VesperTV i odśwież stronę.',
+    eNet: 'Brak odpowiedzi. Sprawdź internet i spróbuj ponownie.', eTwo: 'Za dużo prób stąd. Spróbuj za kilka minut.',
+    eSession: 'Nastąpiło wylogowanie. Zaloguj się ponownie: niezapisane zmiany nadal tu są.', eOldBrowser: 'Ta przeglądarka jest za stara dla tej strony. Użyj nowszej.',
+    ship: 'Statek matka: {ship}. Jest otwarty.', shipGone: 'Brak odpowiedzi: {ship}. Czy VesperTV jest tam nadal otwarte?',
+    playlists: 'Playlisty', channels: 'Kanały', profiles: 'Profile', devices: 'Urządzenia',
+    plSub: 'Dodaj playlistę, zmień jej adres lub dane logowania i wybierz, kto ją widzi.', add: 'Dodaj playlistę', edit: 'Edytuj', close: 'Zamknij', cancel: 'Anuluj', newPl: 'Nowa playlista',
+    kXtream: 'Logowanie Xtream', kM3u: 'Link M3U', kMsg: 'Wklej wiadomość', file: 'Plik', name: 'Nazwa', server: 'Adres serwera', user: 'Nazwa użytkownika', link: 'Link playlisty',
+    guide: 'Link programu TV (opcjonalnie)', msg: 'Wiadomość od dostawcy', phName: 'Jak chcesz ją nazwać', phKeep: 'Puste = zostaje obecne',
+    phGuide: 'Puste = program dostawcy', phNoGuide: 'Puste = brak', phLink: 'Wklej nowy link', phMsg: 'Wklej całość. Adres i dane logowania zostaną odczytane.',
+    nowGuide: 'Teraz: {host}. Puste = zostaje', ownGuide: 'Użyj programu dostawcy', whoSees: 'Kto ją widzi', checkAdd: 'Sprawdź i dodaj', checkSave: 'Sprawdź i zapisz',
+    trying: 'Sprawdzanie ({ship})…', noteX: 'Nowy adres, ten sam dostawca: zmień tylko adres. Ulubione, ukryte kanały i nazwy zostają.',
+    noteM: 'Teraz: {host}. Pełny link zawiera dane logowania, więc nie jest tu pokazany. Puste = zostaje.', noteF: 'Plik na urządzeniu {ship}. Tutaj można zmienić tylko nazwę i program TV.',
+    works: '{name} działa.', added: '{name} działa i została dodana.', others: 'Inne urządzenia dostaną ją ze statku matki.', ends: 'do {date}', only: 'tylko dla: {name}',
+    xLogin: 'Serwer odrzucił tę nazwę użytkownika lub hasło. Nic nie zmieniono.', xExpired: 'To konto wygasło lub jest zablokowane u dostawcy. Nic nie zmieniono.',
+    xNoAnswer: 'Adres nie odpowiedział, więc nic nie zmieniono.', xNoPlaylist: 'Ten link odpowiada, ale to nie jest playlista. Nic nie zmieniono.', xAddress: 'Ten adres nie jest pełny.',
+    xGuideLink: 'Link programu TV nie jest pełnym adresem.', xFields: 'Wpisz adres, nazwę użytkownika i hasło.',
+    xMessage: 'W tej wiadomości nie ma adresu i danych logowania. Wybierz Logowanie Xtream i wpisz je.', xCopy: 'Tę już masz: {name}.', xNobody: 'Wybierz, kto ją widzi.',
+    xGone: 'Tego już nie ma. Tak jest teraz.', xNotRead: 'Nie ma tam jeszcze kanałów tej playlisty ({ship}). Spróbuj za minutę.', xSync: 'Synchronizacja nie odpowiada. Spróbuj za minutę.',
+    xFailed: 'Nie udało się. Spróbuj ponownie.',
+    favs: 'Ulubione', star: 'Dodaj do Ulubionych', unstar: 'Usuń z Ulubionych',
+    noFavs: 'W tej playliście nie ma jeszcze ulubionych. Wybierz grupę i naciśnij gwiazdkę obok kanału.',
+    chSub: 'Zmień nazwę kanału, wpisując nową, naciśnij jego gwiazdkę, aby dodać do Ulubionych, albo go ukryj. Zmiany dotyczą wybranego profilu na każdym urządzeniu, które go pokazuje.', profile: 'Profil', playlist: 'Playlista',
+    noLists: 'Ten profil nie ma playlisty.', noChannels: 'Nie ma tu kanałów na żywo.', findGroup: 'Znajdź grupę', groupName: 'Nazwa grupy', chName: 'Nazwa kanału', hide: 'Ukryj', show: 'Pokaż',
+    hideGroup: 'Ukryj grupę', showGroup: 'Pokaż grupę', was: 'Własna nazwa: {name}', merge: 'Inna grupa ma tę nazwę: obie staną się jedną.', kidsNo: 'Nigdy w profilu dziecka.',
+    copies: 'Ten profil ukrywa też kopie o gorszej jakości. Nie są tu oznaczone.', more: 'Pokaż więcej ({n})', loading: 'Wczytywanie…',
+    prSub: 'Co ogląda każda osoba, w jednym miejscu.', kids: 'Profil dziecka', shownOn: 'Widoczny na: {list}', nowhere: 'Niewidoczny na żadnym urządzeniu', guest: 'Z innego domu. Zmienia się go tam.',
+    dvSub: 'Które profile pokazuje każde urządzenie.', places: 'Ta strona nie zajmuje żadnego z twoich {n} miejsc.', device: 'Urządzenie', you: 'Statek matka, teraz otwarty', seen: 'Widziane {when}',
+    noName: 'Urządzenie bez nazwy', unknown: 'Nie podało jeszcze, które profile pokazuje. Otwórz tam raz VesperTV.', onDev: '{profile}, {device}',
+    whyLast: 'Urządzenie zachowuje co najmniej jeden profil.', whyUse: 'Ten profil jest teraz używany na tamtym urządzeniu.', whyOwn: 'Ta playlista należy do: {name}.',
+    dirty: 'Niezapisane zmiany: {n}', undo: 'Cofnij', save: 'Zapisz', saving: 'Zapisywanie…', saved: 'Zapisano na statku matce. Inne urządzenia dostaną to od niego.',
+    partly: 'Niemożliwe: {names}.', maybe: 'Połączenie zostało przerwane. Sprawdź, czy zapisano.',
+  },
+  uk: {
+    title: 'Керуйте своїми пристроями', how: 'На кораблі-матці відкрийте Налаштування, Синхронізація, У браузері. Там буде код.',
+    code: 'Код', pass: 'Пароль', login: 'Увійти', logout: 'Вийти', mother: 'ваш корабель-матка',
+    rules: 'Після 5 невдалих спроб зачекайте 10 хвилин. Облікового запису VesperTV немає: цей пароль знає лише ваш корабель-матка.',
+    back: 'З поверненням', backSub: 'Цей браузер уже має доступ, достатньо пароля.', isOpen: 'Відкрито: {ship}', useCode: 'Використати новий код',
+    closed: 'Ваш корабель-матка не відкритий', closedSub: 'Ця сторінка працює через нього. Відкрийте там VesperTV ({ship}) і спробуйте ще раз.', lastOpen: '{ship}, востаннє відкрито {when}',
+    retry: 'Спробувати ще раз', checking: 'Хвилинку…',
+    eDigits: 'Код має 8 цифр.', eCode: 'Цей код не діє. Код діє один раз, протягом 10 хвилин. Натисніть Новий код на кораблі-матці.',
+    ePass: 'Пароль неправильний. Залишилося спроб: {n}', eWait: 'Забагато невдалих спроб. Спробуйте через {n} хв.', eBrowser: 'Цей браузер більше не має доступу. Використайте новий код.',
+    ePin: 'Встановлено батьківський PIN. Спершу введіть його на кораблі-матці: Налаштування > Синхронізація > У браузері.', eOff: 'Керування в браузері вимкнено на тому пристрої.', eOld: 'Ця сторінка не підходить до VesperTV на кораблі-матці. Оновіть там VesperTV і перезавантажте сторінку.',
+    eNet: 'Немає відповіді. Перевірте інтернет і спробуйте ще раз.', eTwo: 'Забагато спроб звідси. Спробуйте за кілька хвилин.',
+    eSession: 'Сеанс завершено. Увійдіть знову: незбережені зміни ще тут.', eOldBrowser: 'Цей браузер застарий для цієї сторінки. Спробуйте новіший.',
+    ship: 'Корабель-матка: {ship}. Відкрито.', shipGone: 'Немає відповіді: {ship}. Чи VesperTV там ще відкрито?',
+    playlists: 'Плейлисти', channels: 'Канали', profiles: 'Профілі', devices: 'Пристрої',
+    plSub: 'Додайте плейлист, змініть його адресу чи дані входу та виберіть, хто його бачить.', add: 'Додати плейлист', edit: 'Змінити', close: 'Закрити', cancel: 'Скасувати', newPl: 'Новий плейлист',
+    kXtream: 'Вхід Xtream', kM3u: 'Посилання M3U', kMsg: 'Вставити повідомлення', file: 'Файл', name: 'Назва', server: 'Адреса сервера', user: 'Ім\'я користувача', link: 'Посилання на плейлист',
+    guide: 'Посилання на телегід (необов\'язково)', msg: 'Повідомлення від провайдера', phName: 'Як ви хочете його назвати', phKeep: 'Порожньо = залишити наявний',
+    phGuide: 'Порожньо = телегід провайдера', phNoGuide: 'Порожньо = немає', phLink: 'Вставте нове посилання', phMsg: 'Вставте все. Адресу й дані входу буде прочитано звідти.',
+    nowGuide: 'Зараз: {host}. Порожньо = залишити', ownGuide: 'Використовувати телегід провайдера', whoSees: 'Хто його бачить', checkAdd: 'Перевірити й додати', checkSave: 'Перевірити й зберегти',
+    trying: 'Перевірка ({ship})…', noteX: 'Нова адреса, той самий провайдер: змініть лише адресу. Вибране, приховані канали й назви залишаться.',
+    noteM: 'Зараз: {host}. Повне посилання містить ваші дані входу, тому тут не показане. Порожньо = залишити.', noteF: 'Файл на пристрої {ship}. Тут можна змінити лише назву й телегід.',
+    works: '{name} працює.', added: '{name} працює, плейлист додано.', others: 'Інші пристрої отримають його з корабля-матки.', ends: 'до {date}', only: 'лише для: {name}',
+    xLogin: 'Сервер відхилив це ім\'я користувача або пароль. Нічого не змінено.', xExpired: 'Цей обліковий запис закінчився або заблокований у провайдера. Нічого не змінено.',
+    xNoAnswer: 'Адреса не відповіла, тому нічого не змінено.', xNoPlaylist: 'Посилання відповідає, але це не плейлист. Нічого не змінено.', xAddress: 'Ця адреса неповна.',
+    xGuideLink: 'Посилання на телегід — неповна адреса.', xFields: 'Заповніть адресу, ім\'я користувача й пароль.',
+    xMessage: 'У повідомленні немає адреси й даних входу. Виберіть Вхід Xtream і введіть їх.', xCopy: 'Цей у вас уже є: {name}.', xNobody: 'Виберіть, хто його бачить.',
+    xGone: 'Цього вже немає. Ось як є зараз.', xNotRead: 'Там ще немає каналів цього плейлиста ({ship}). Спробуйте за хвилину.', xSync: 'Синхронізація не відповідає. Спробуйте за хвилину.',
+    xFailed: 'Не вдалося. Спробуйте ще раз.',
+    favs: 'Улюблене', star: 'Додати до улюбленого', unstar: 'Видалити з улюбленого',
+    noFavs: 'У цьому плейлисті ще немає улюблених. Виберіть групу й натисніть зірочку біля каналу.',
+    chSub: 'Перейменуйте канал, вписавши нову назву, натисніть його зірочку, щоб додати до улюбленого, або приховайте його. Зміни діють для вибраного профілю на кожному пристрої, що його показує.', profile: 'Профіль', playlist: 'Плейлист',
+    noLists: 'Цей профіль не має плейлиста.', noChannels: 'Тут немає прямих каналів.', findGroup: 'Знайти групу', groupName: 'Назва групи', chName: 'Назва каналу', hide: 'Приховати', show: 'Показати',
+    hideGroup: 'Приховати групу', showGroup: 'Показати групу', was: 'Власна назва: {name}', merge: 'Інша група має таку назву: дві стануть однією.', kidsNo: 'Ніколи в дитячому профілі.',
+    copies: 'Цей профіль також приховує копії нижчої якості. Тут їх не позначено.', more: 'Показати ще ({n})', loading: 'Завантаження…',
+    prSub: 'Що дивиться кожен, в одному місці.', kids: 'Дитячий профіль', shownOn: 'Показано на: {list}', nowhere: 'Не показано на жодному пристрої', guest: 'З іншої оселі. Змінюється там.',
+    dvSub: 'Які профілі показує кожен пристрій.', places: 'Ця сторінка не займає жодного з ваших {n} місць.', device: 'Пристрій', you: 'Корабель-матка, зараз відкрито', seen: 'Був на зв\'язку {when}',
+    noName: 'Пристрій без назви', unknown: 'Він ще не сказав, які профілі показує. Відкрийте там VesperTV один раз.', onDev: '{profile}, {device}',
+    whyLast: 'На пристрої лишається щонайменше один профіль.', whyUse: 'Цей профіль зараз використовується на тому пристрої.', whyOwn: 'Цей плейлист належить: {name}.',
+    dirty: 'Незбережені зміни: {n}', undo: 'Скасувати', save: 'Зберегти', saving: 'Збереження…', saved: 'Збережено на кораблі-матці. Інші пристрої отримають це звідти.',
+    partly: 'Неможливо: {names}.', maybe: 'З\'єднання обірвалося. Перевірте, чи збережено.',
+  },
+  pt: {
+    title: 'Gerir os seus dispositivos', how: 'Na nave-mãe, abra Definições, Sincronização, Na web. Mostra um código.',
+    code: 'Código', pass: 'Palavra-passe', login: 'Entrar', logout: 'Sair', mother: 'a sua nave-mãe',
+    rules: 'Após 5 tentativas erradas, espere 10 minutos. Não existe conta VesperTV: só a sua nave-mãe conhece esta palavra-passe.',
+    back: 'Bem-vindo de volta', backSub: 'Este navegador já tem acesso, basta a palavra-passe.', isOpen: '{ship} está aberto', useCode: 'Usar um novo código',
+    closed: 'A sua nave-mãe não está aberta', closedSub: 'Esta página funciona através dela. Abra o VesperTV em {ship} e tente novamente.', lastOpen: '{ship}, aberto pela última vez {when}',
+    retry: 'Tentar novamente', checking: 'Um momento…',
+    eDigits: 'O código tem 8 algarismos.', eCode: 'Esse código não funciona. Um código serve uma vez, durante 10 minutos. Prima Novo código na nave-mãe.',
+    ePass: 'A palavra-passe não está certa. Tentativas restantes: {n}', eWait: 'Demasiadas tentativas erradas. Tente dentro de {n} min.', eBrowser: 'Este navegador já não tem acesso. Use um novo código.',
+    ePin: 'Foi definido um PIN parental. Introduza-o primeiro na nave-mãe: Definições > Sincronização > Na web.', eOff: 'A gestão na web está desligada nesse dispositivo.', eOld: 'Esta página e o VesperTV da nave-mãe não combinam. Atualize o VesperTV lá e recarregue esta página.',
+    eNet: 'Sem resposta. Verifique a internet e tente novamente.', eTwo: 'Demasiadas tentativas daqui. Tente dentro de alguns minutos.',
+    eSession: 'A sessão terminou. Entre novamente: o que não tinha guardado ainda está aqui.', eOldBrowser: 'Este navegador é demasiado antigo para esta página. Experimente um mais recente.',
+    ship: '{ship} é a sua nave-mãe. Está aberta.', shipGone: '{ship} não responde. O VesperTV ainda está aberto lá?',
+    playlists: 'Listas', channels: 'Canais', profiles: 'Perfis', devices: 'Dispositivos',
+    plSub: 'Adicione uma, altere o endereço ou a conta e escolha quem a vê.', add: 'Adicionar uma lista', edit: 'Editar', close: 'Fechar', cancel: 'Cancelar', newPl: 'Nova lista',
+    kXtream: 'Conta Xtream', kM3u: 'Ligação M3U', kMsg: 'Colar uma mensagem', file: 'Ficheiro', name: 'Nome', server: 'Endereço do servidor', user: 'Nome de utilizador', link: 'Ligação da lista',
+    guide: 'Ligação do guia TV (opcional)', msg: 'Mensagem do seu fornecedor', phName: 'Como lhe quer chamar', phKeep: 'Vazio = manter a atual',
+    phGuide: 'Vazio = o do fornecedor', phNoGuide: 'Vazio = nenhum', phLink: 'Cole a nova ligação', phMsg: 'Cole tudo. O endereço e a conta são lidos daí.',
+    nowGuide: 'Agora: {host}. Vazio = manter', ownGuide: 'Usar o guia do fornecedor', whoSees: 'Quem a vê', checkAdd: 'Verificar e adicionar', checkSave: 'Verificar e guardar',
+    trying: '{ship} está a experimentar…', noteX: 'Novo endereço, mesmo fornecedor: altere só o endereço. Os favoritos, os canais ocultos e os nomes ficam.',
+    noteM: 'Agora: {host}. A ligação completa contém a sua conta, por isso não é mostrada aqui. Vazio = manter.', noteF: 'Um ficheiro em {ship}. Aqui só se alteram o nome e o guia TV.',
+    works: '{name} funciona.', added: '{name} funciona e foi adicionada.', others: 'Os outros dispositivos recebem-na da nave-mãe.', ends: 'até {date}', only: 'só para {name}',
+    xLogin: 'O servidor recusou este nome de utilizador ou palavra-passe. Nada foi alterado.', xExpired: 'Esta conta terminou ou está bloqueada no fornecedor. Nada foi alterado.',
+    xNoAnswer: 'O endereço não respondeu, por isso nada foi alterado.', xNoPlaylist: 'Essa ligação responde, mas não é uma lista. Nada foi alterado.', xAddress: 'Esse endereço não está completo.',
+    xGuideLink: 'A ligação do guia TV não é um endereço completo.', xFields: 'Preencha o endereço, o nome de utilizador e a palavra-passe.',
+    xMessage: 'Não há endereço nem conta nesta mensagem. Escolha Conta Xtream e escreva-os.', xCopy: 'Esta já a tem: {name}.', xNobody: 'Escolha quem a vê.',
+    xGone: 'Isso já não existe. É assim que está agora.', xNotRead: '{ship} ainda não tem os canais desta lista. Tente dentro de um minuto.', xSync: 'A sincronização não responde. Tente dentro de um minuto.',
+    xFailed: 'Não funcionou. Tente novamente.',
+    favs: 'Favoritos', star: 'Adicionar aos Favoritos', unstar: 'Remover dos Favoritos',
+    noFavs: 'Ainda não há favoritos nesta lista. Escolha um grupo e prima a estrela ao lado de um canal.',
+    chSub: 'Mude o nome de um canal escrevendo por cima, prima a estrela para os Favoritos ou oculte-o. As alterações são para o perfil escolhido, em cada dispositivo que o mostra.', profile: 'Perfil', playlist: 'Lista',
+    noLists: 'Este perfil não tem listas.', noChannels: 'Não há canais em direto aqui.', findGroup: 'Encontrar um grupo', groupName: 'Nome do grupo', chName: 'Nome do canal', hide: 'Ocultar', show: 'Mostrar',
+    hideGroup: 'Ocultar grupo', showGroup: 'Mostrar grupo', was: 'O seu próprio nome: {name}', merge: 'Outro grupo tem este nome: os dois passam a um.', kidsNo: 'Nunca num perfil infantil.',
+    copies: 'Este perfil também oculta as cópias de menor qualidade. Aqui não estão assinaladas.', more: 'Mostrar mais ({n})', loading: 'A carregar…',
+    prSub: 'O que cada pessoa vê, num só sítio.', kids: 'Perfil infantil', shownOn: 'Mostrado em {list}', nowhere: 'Não é mostrado em nenhum dispositivo', guest: 'De outra casa. É alterado lá.',
+    dvSub: 'Que perfis mostra cada dispositivo.', places: 'Esta página web não ocupa nenhum dos seus {n} lugares.', device: 'Dispositivo', you: 'Nave-mãe, aberta agora', seen: 'Visto {when}',
+    noName: 'Dispositivo sem nome', unknown: 'Ainda não disse que perfis mostra. Abra lá o VesperTV uma vez.', onDev: '{profile} em {device}',
+    whyLast: 'Um dispositivo mantém pelo menos um perfil.', whyUse: 'Esse perfil está a ser usado agora nesse dispositivo.', whyOwn: 'Esta lista pertence a {name}.',
+    dirty: 'Alterações por guardar: {n}', undo: 'Anular', save: 'Guardar', saving: 'A guardar…', saved: 'Guardado na nave-mãe. Os outros dispositivos recebem-no dela.',
+    partly: 'Não é possível: {names}.', maybe: 'A ligação caiu. Verifique se foi guardado.',
+  },
+};
+/* WEB-TEXTS-END */
+(() => {
+  const lang = Object.keys(T).find((l) => (navigator.language || 'en').toLowerCase().startsWith(l)) || 'en';
+  const words = T[lang];
+  document.documentElement.lang = lang;
+  document.title = 'VesperTV · ' + words.title;
+  const t = (key, v) => (words[key] || T.en[key] || key).replace(/\{(\w+)\}/g, (_, k) => v && v[k] != null ? v[k] : '');
+
+  // ------------------------------------------------------------- drawing
+  // Names come from playlists: always as text, never as markup.
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const k in attrs || {}) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'value') e.value = v;
+      else if (k === 'class') e.className = v;
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat(3)) if (kid != null && kid !== false) e.append(kid);
+    return e;
+  }
+  function icon(d, size = 20, width = 2) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+      'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+    return svg;
+  }
+  const STAR = 'M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.8l6-.8z';
+  const root = document.getElementById('root');
+  /** What repaints without being built again (typing keeps its place). */
+  let paints = [];
+  const live = (e, fn) => { const run = () => fn(e); paints.push(run); run(); return e; };
+  const repaint = () => paints.forEach((p) => p());
+
+  function ago(ms) {
+    if (!ms) return '';
+    const s = Math.max(0, (Date.now() - ms) / 1000);
+    const [n, unit] = s < 3600 ? [s / 60, 'minute'] : s < 86400 ? [s / 3600, 'hour'] : [s / 86400, 'day'];
+    try { return new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-Math.max(1, Math.floor(n)), unit); }
+    catch (_) { return new Date(ms).toLocaleString(); }
+  }
+  const day = (ms) => new Date(ms).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
+
+  // ------------------------------------------------------ what is remembered
+  // Which mother ship, and the secret it gave this browser. Never the
+  // password, never the session.
+  const KEEP = 'vesper_web';
+  let mem = null;
+  try { mem = JSON.parse(localStorage.getItem(KEEP)); } catch (_) { /* private window */ }
+  if (!mem || !mem.room || !mem.id || !mem.secret) mem = null;
+  function remember(m) {
+    mem = m;
+    try { m ? localStorage.setItem(KEEP, JSON.stringify(m)) : localStorage.removeItem(KEEP); } catch (_) { /* this visit only */ }
+  }
+
+  // ------------------------------------------------------------ the messages
+  class Stop extends Error {
+    constructor(why, more) { super(why); this.why = why; Object.assign(this, more); }
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function relay(path, body) {
+    try {
+      return await fetch('/api/web/' + path, {
+        method: body ? 'POST' : 'GET', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+        headers: { 'X-VesperTV-App': '1', ...(body ? { 'content-type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (_) { throw new Stop('net'); }
+  }
+  /** One message to the mother ship and its answer, both as text. */
+  async function ask(room, m) {
+    let r = await relay(room + '/ask', { m });
+    for (let i = 0; r.status === 503 && i < 4; i++) { await wait(1500); r = await relay(room + '/ask', { m }); }
+    let lost = 0;
+    while (r.status === 202) {
+      const { id } = await r.json();
+      await wait(1000);
+      for (;;) {
+        try { r = await relay(room + '/answer?id=' + encodeURIComponent(id)); break; }
+        catch (e) { if (++lost > 5) throw e; await wait(1000 * lost); }
+      }
+    }
+    if (r.status === 200) return (await r.json()).m;
+    if (r.status === 404) throw new Stop(r.headers.get('X-Web-Error') === 'closed' ? 'closed' : 'net');
+    throw new Stop(r.status === 429 ? 'two' : 'net');
+  }
+
+  let session = null, line = Promise.resolve();
+  /** One request at a time: the mother ship takes rising numbers only. */
+  function call(m, p) {
+    const run = line.then(async () => {
+      if (!session) throw new Stop('session');
+      const s = session, n = ++s.n;
+      const got = JSON.parse(await ask(s.room, JSON.stringify({ t: 'x', s: s.sid, n, b: await WebCrypto.seal(s, { m, p: p || {} }, n) })));
+      if (got.t !== 'x') throw new Stop(got.why === 'off' || got.why === 'pin' ? got.why : 'session');
+      const out = await WebCrypto.open(s, got.b, n);
+      if (out.error) throw new Stop('answer', { answer: out });
+      return out;
+    });
+    line = run.catch(() => {});
+    return run;
+  }
+
+  function browserName() {
+    const u = navigator.userAgent;
+    const b = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /SamsungBrowser/.test(u) ? 'Samsung Internet'
+      : /Firefox|FxiOS/.test(u) ? 'Firefox' : /Chrome|CriOS/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : 'Browser';
+    const o = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows'
+      : /CrOS/.test(u) ? 'Chromebook' : /Mac OS/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : '';
+    return o ? b + ', ' + o : b;
+  }
+
+  /** The code our server already swapped for a room (it does so once). */
+  let joined = null;
+  async function logIn(password, code) {
+    let room;
+    if (code) {
+      if (!joined || joined.code !== code) {
+        const r = await relay('join', { code });
+        if (r.status === 429) throw new Stop('two');
+        if (r.status !== 200) throw new Stop(r.headers.get('X-Web-Error') === 'closed' ? 'closed' : r.status === 404 ? 'code' : 'net');
+        joined = { code, room: (await r.json()).room };
+      }
+      room = joined.room;
+    } else room = mem.room;
+    const no = (m) => new Stop(m.why || 'bad', m);
+    const mine = WebCrypto.start();
+    const first = JSON.parse(await ask(room, JSON.stringify({ t: 'hello', v: 1, A: WebCrypto.b64(mine.A),
+      ...(code ? { code } : { id: mem.id, p: WebCrypto.b64(await WebCrypto.browserProof(mem.secret, mine.A)) }) })));
+    if (first.t !== 'salt') throw no(first);
+    if (!(first.it >= 1000 && first.it <= 5e6)) throw new Stop('bad');
+    const s = await WebCrypto.session(mine, { password: password.normalize('NFC'), room, sid: String(first.s),
+      salt: WebCrypto.unb64(first.salt), iterations: first.it, B: WebCrypto.unb64(first.B) });
+    if (!s) throw new Stop('bad');
+    const done = JSON.parse(await ask(room, JSON.stringify({ t: 'prove', s: s.sid, M: WebCrypto.b64(s.pageProof),
+      b: await WebCrypto.seal(s, { name: browserName() }, 0) })));
+    if (done.t !== 'in') throw no(done);
+    // It must know the password too: our server can't stand in for it.
+    if (!WebCrypto.same(WebCrypto.unb64(done.M), s.hostProof)) throw new Stop('bad');
+    const about = await WebCrypto.open(s, done.b, 0);
+    joined = null;
+    session = { room, sid: s.sid, key: s.key, n: 0 };
+    remember({ ...(about.id ? { room, id: about.id, secret: about.secret } : mem), ship: about.ship, last: Date.now() });
+  }
+
+  // ------------------------------------------------------------- the door
+  const why = {
+    code: 'eCode', browser: 'eBrowser', off: 'eOff', old: 'eOld', net: 'eNet', two: 'eTwo', session: 'eSession', pin: 'ePin',
+    password: 'ePass', wait: 'eWait',
+  };
+  function reason(e) {
+    if (e.why === 'closed') return t('closed');
+    if (e.why === 'answer') return answerText(e.answer);
+    return t(why[e.why] || 'xFailed', { ship: shipName(), n: e.why === 'wait' ? Math.ceil((e.s || 60) / 60) : e.left });
+  }
+  function door(...kids) {
+    paints = [];
+    root.replaceChildren(h('div', { class: 'door' }, h('main', { class: 'panel' }, h('div', { class: 'brand' }, 'VesperTV'), ...kids)));
+    const first = root.querySelector('input:not([hidden])') || root.querySelector('button');
+    if (first) first.focus();
+  }
+  const shipName = () => (mem && mem.ship) || t('mother');
+
+  function loginPage({ again = !!mem, note = '' } = {}) {
+    const msg = h('p', { role: 'status', class: note ? 'lit' : 'bad' }, note);
+    const code = again ? null : h('input', { class: 'field code', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '0000 0000', maxlength: 12, id: 'code' });
+    const pass = h('input', { class: 'field', type: 'password', autocomplete: 'current-password', id: 'pass' });
+    const go = h('button', { class: 'btn gold', type: 'submit' }, t('login'));
+    async function submit(ev) {
+      ev.preventDefault();
+      if (go.disabled) return;
+      msg.className = 'bad';
+      const digits = code ? code.value.replace(/\D/g, '') : '';
+      if (code && digits.length !== 8) { msg.textContent = t('eDigits'); code.focus(); return; }
+      if (!pass.value) { pass.focus(); return; }
+      go.disabled = true;
+      msg.className = 'lit';
+      msg.textContent = t('checking');
+      try {
+        await logIn(pass.value, digits);
+        await enter();
+      } catch (e) {
+        go.disabled = false;
+        if (e.why === 'closed' && mem) return closedPage();
+        if (e.why === 'browser') { remember(null); return loginPage({ again: false, note: reason(e) }); }
+        msg.className = 'bad';
+        msg.textContent = reason(e);
+        pass.select();
+      }
+    }
+    door(
+      h('div', {}, h('h1', {}, t(again ? 'back' : 'title')), h('p', { class: 'sub' }, t(again ? 'backSub' : 'how'))),
+      again && h('p', { class: 'row', style: 'flex-wrap: nowrap' }, h('span', { class: 'dot on' }), h('span', {}, t('isOpen', { ship: shipName() }))),
+      h('form', { onsubmit: submit },
+        code && h('label', { class: 'f' }, t('code'), code),
+        h('label', { class: 'f' }, t('pass'), pass), msg, go),
+      again ? h('button', { class: 'btn link', type: 'button', onclick: () => loginPage({ again: false }) }, t('useCode'))
+        : h('p', { class: 'small' }, t('rules')));
+  }
+
+  function closedPage() {
+    door(
+      h('div', {}, h('h1', {}, t('closed')), h('p', { class: 'sub' }, t('closedSub', { ship: shipName() }))),
+      h('p', { class: 'row' }, h('span', { class: 'dot' }), h('span', {}, t('lastOpen', { ship: shipName(), when: ago(mem && mem.last) }))),
+      h('button', { class: 'btn gold', type: 'button', onclick: begin }, t('retry')),
+      h('button', { class: 'btn link', type: 'button', onclick: () => loginPage({ again: false }) }, t('useCode')));
+  }
+
+  async function begin() {
+    if (!WebCrypto.supported()) return door(h('p', {}, t('eOldBrowser')));
+    if (!mem) return loginPage();
+    door(h('p', { role: 'status' }, t('checking')));
+    try {
+      const r = await relay(mem.room + '/state');
+      const open = r.status === 200 && (await r.json()).open;
+      open ? loginPage() : closedPage();
+    } catch (_) { loginPage({ note: t('eNet') }); }
+  }
+
+  // ------------------------------------------------- what is on the pages
+  let data = null, tab = 'playlists', gone = false;
+  /** Asked for but not saved: wanted values, only where they differ. */
+  const draft = { shown: new Map(), uses: new Map(), ch: new Map() };
+  let say = '', sayBad = false, saving = false;
+  function tell(text, bad = false) { say = text; sayBad = bad; repaint(); }
+
+  const people = () => data.profiles.filter((p) => !p.guest);
+  const has = (list, x) => (list || []).includes(x);
+  const isShown = (d, p) => { const k = d.id + '|' + p.id; return draft.shown.has(k) ? draft.shown.get(k) : has(d.shown, p.id); };
+  const isUsed = (p, l) => { const k = p.id + '|' + l.id; return draft.uses.has(k) ? draft.uses.get(k) : has(p.lists, l.id); };
+  function want(map, key, value, base) { value === base ? map.delete(key) : map.set(key, value); say = ''; repaint(); }
+
+  function flipShown(d, p) {
+    const on = isShown(d, p);
+    const no = !d.known ? 'unknown' : !d.editable ? 'xFailed' : on && d.you && p.active ? 'whyUse'
+      : on && people().filter((x) => isShown(d, x)).length < 2 ? 'whyLast' : '';
+    if (no) return tell(t(no), true);
+    want(draft.shown, d.id + '|' + p.id, !on, has(d.shown, p.id));
+  }
+  function flipUsed(p, l) {
+    if (l.owner && l.owner !== p.id && !isUsed(p, l)) {
+      return tell(t('whyOwn', { name: (data.profiles.find((x) => x.id === l.owner) || {}).name || '?' }), true);
+    }
+    want(draft.uses, p.id + '|' + l.id, !isUsed(p, l), has(p.lists, l.id));
+  }
+  /** What was asked for and is so by now is no change any more. */
+  function settle() {
+    for (const [k, on] of [...draft.shown]) {
+      const d = data.devices.find((x) => k.startsWith(x.id + '|'));
+      if (!d || on === has(d.shown, k.slice(d.id.length + 1))) draft.shown.delete(k);
+    }
+    for (const [k, on] of [...draft.uses]) {
+      const p = data.profiles.find((x) => k.startsWith(x.id + '|'));
+      if (!p || on === has(p.lists, k.slice(p.id.length + 1))) draft.uses.delete(k);
+    }
+  }
+  function changes() {
+    let n = draft.shown.size + draft.uses.size;
+    for (const c of draft.ch.values()) n += c.n.size + c.h.size + c.f.size + c.gn.size + c.gh.size;
+    return n;
+  }
+  const chip = (name, on, flip) => live(h('button', { class: 'chip', type: 'button', onclick: flip }, name),
+    (e) => e.setAttribute('aria-pressed', String(on())));
+
+  const ANSWERS = { login: 'xLogin', expired: 'xExpired', noAnswer: 'xNoAnswer', noPlaylist: 'xNoPlaylist', address: 'xAddress',
+    guideLink: 'xGuideLink', fields: 'xFields', message: 'xMessage', copy: 'xCopy', nobody: 'xNobody', gone: 'xGone', notRead: 'xNotRead', sync: 'xSync' };
+  const answerText = (a) => t(ANSWERS[a.error] || 'xFailed', { name: a.name, ship: shipName() });
+  const REFUSED = { lastProfile: 'whyLast', inUse: 'whyUse', unknown: 'unknown', shared: 'guest' };
+
+  /** A request went wrong: back to the door, or a line at the bottom. */
+  function failed(e) {
+    if (e.why === 'session' || e.why === 'off' || e.why === 'pin') {
+      session = null;
+      return loginPage({ note: reason(e) });
+    }
+    if (e.why === 'closed' || e.why === 'net') gone = true;
+    if (!e.why) console.error(e);
+    tell(e.why === 'closed' ? t('shipGone', { ship: shipName() }) : reason(e), true);
+  }
+
+  async function enter() {
+    data = await call('overview');
+    gone = false;
+    settle();
+    draw();
+  }
+  async function refresh() {
+    try {
+      data = await call('overview');
+      gone = false;
+      settle();
+      if (mem) remember({ ...mem, ship: data.ship, last: Date.now() });
+      chan.groups.clear(); chan.list.clear();
+      say = '';
+      draw();
+    } catch (e) { failed(e); }
+  }
+
+  const NAV = {
+    playlists: 'M4 6h16M4 12h16M4 18h10', channels: 'M3 5h18v12H3zM8 21h8',
+    profiles: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6', devices: 'M3 4h13v10H3zM15 10h6v11h-6z',
+  };
+  const PAGES = { playlists: playlistsPage, channels: channelsPage, profiles: profilesPage, devices: devicesPage };
+
+  function draw() {
+    paints = [];
+    const bar = live(h('div', { class: 'bar', role: 'status' }), (e) => {
+      const n = changes();
+      e.hidden = !n && !say && !saving;
+      e.replaceChildren(
+        h('p', { class: sayBad && say ? 'bad' : '' }, saving ? t('saving') : say || t('dirty', { n })),
+        n > 0 ? h('div', { class: 'row' },
+          h('button', { class: 'btn', type: 'button', disabled: saving, onclick: undo }, t('undo')),
+          h('button', { class: 'btn gold', type: 'button', disabled: saving, onclick: save }, t('save'))) : '');
+    });
+    root.replaceChildren(h('div', { class: 'app' },
+      h('header', {}, h('div', { class: 'brand' }, 'VesperTV'),
+        h('div', { class: 'where' },
+          live(h('span', { class: 'dot' }), (e) => e.classList.toggle('on', !gone)),
+          live(h('span', {}), (e) => { e.textContent = t(gone ? 'shipGone' : 'ship', { ship: data.ship }); })),
+        live(h('button', { class: 'btn', type: 'button', onclick: refresh }, t('retry')), (e) => { e.hidden = !gone; }),
+        h('button', { class: 'btn', type: 'button', onclick: logOut }, t('logout'))),
+      h('div', { class: 'body' },
+        h('nav', { 'aria-label': 'VesperTV' }, Object.keys(NAV).map((k) =>
+          h('button', { type: 'button', 'aria-current': tab === k ? 'page' : 'false', onclick: () => { tab = k; say = ''; edit = null; draw(); window.scrollTo(0, 0); } }, icon(NAV[k]), t(k)))),
+        h('main', { class: 'page' }, PAGES[tab]())),
+      bar));
+  }
+  const title = (key, sub) => h('div', {}, h('h1', {}, t(key)), h('p', { class: 'sub' }, sub));
+
+  function undo() {
+    draft.shown.clear(); draft.uses.clear(); draft.ch.clear();
+    say = '';
+    draw();
+  }
+  function logOut() {
+    const s = session;
+    if (s) call('logout').catch(() => {}).then(() => { if (session === s) session = null; });
+    draft.shown.clear(); draft.uses.clear(); draft.ch.clear();
+    chan.groups.clear(); chan.list.clear();
+    data = null; say = ''; edit = null;
+    loginPage();
+  }
+
+  async function save() {
+    if (saving) return;
+    saving = true;
+    say = '';
+    repaint();
+    const refused = [];
+    const split = (map) => [...map].map(([k, on]) => { const i = k.indexOf('|'); return [k.slice(0, i), k.slice(i + 1), on]; });
+    try {
+      if (draft.shown.size || draft.uses.size) {
+        data = await call('save', { shown: split(draft.shown), uses: split(draft.uses) });
+        draft.shown.clear(); draft.uses.clear();
+        for (const r of data.refused || []) refused.push(t(REFUSED[r.why] || 'xFailed'));
+      }
+      for (const [key, c] of [...draft.ch]) {
+        const i = key.indexOf('|'), who = { profile: key.slice(0, i), list: key.slice(i + 1) };
+        // A message holds so much; the groups last, under the names shown here.
+        const all = [...[...c.n].map(([id, v]) => ['names', id, v]), ...[...c.h].map(([id, v]) => [v ? 'hide' : 'show', id]),
+          ...[...c.f].map(([id, v]) => [v ? 'star' : 'unstar', id])];
+        const groups = {
+          hideGroups: [...c.gh].filter((x) => x[1]).map((x) => x[0]), showGroups: [...c.gh].filter((x) => !x[1]).map((x) => x[0]),
+          groupNames: Object.fromEntries(c.gn),
+        };
+        do {
+          const part = { ...who, names: {}, hide: [], show: [], star: [], unstar: [] };
+          for (const [kind, id, v] of all.splice(0, 150)) kind === 'names' ? part.names[id] = v : part[kind].push(id);
+          const r = await call('saveChannels', all.length ? part : { ...part, ...groups });
+          if (r.refused) refused.push(t('partly', { names: r.refused.join(', ') }));
+        } while (all.length);
+        await renew(key, who, c);
+        draft.ch.delete(key);
+      }
+      gone = false;
+      say = refused.length ? [...new Set(refused)].join(' ') : t('saved');
+      sayBad = refused.length > 0;
+    } catch (e) {
+      saving = false;
+      if (e.why === 'net') { failed(new Stop('net')); return tell(t('maybe'), true); }
+      return failed(e);
+    }
+    saving = false;
+    // Where one was in a long list.
+    const y = window.scrollY;
+    draw();
+    window.scrollTo(0, y);
+  }
+
+  /** The lists of [key] as they are after a save. What is on screen stays there until the new ones have come. */
+  async function renew(key, who, c) {
+    const old = key === chanKey() ? chan.list.get(key + '|' + chan.group) : null;
+    const fresh = [];
+    if (old) {
+      if (c.gn.get(chan.group)) chan.group = c.gn.get(chan.group);
+      const part = chan.group === FAVS ? { ...who, favs: true } : { ...who, group: chan.group };
+      try {
+        fresh.push([chan.groups, key, await call('groups', who)]);
+        const list = await call('channels', { ...part, from: 0 });
+        for (let more = list; more.channels.length && list.channels.length < Math.min(list.total, (old.channels || []).length);) {
+          more = await call('channels', { ...part, from: list.channels.length });
+          list.channels.push(...more.channels);
+        }
+        fresh.push([chan.list, key + '|' + chan.group, list]);
+      } catch (_) { /* It is saved: the page asks again when it draws. */ }
+    }
+    chan.groups.delete(key);
+    for (const k of [...chan.list.keys()]) if (k.startsWith(key + '|')) chan.list.delete(k);
+    for (const [map, k, got] of fresh) map.set(k, got);
+  }
+
+  // ----------------------------------------------------------- playlists
+  /** The open form: {id: playlist or 'new', ...what is typed}. */
+  let edit = null;
+  const typed = (key, label, attrs = {}) => h('label', { class: 'f' }, label, h(attrs.rows ? 'textarea' : 'input', {
+    class: 'field', type: 'text', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', value: edit[key] || '', ...attrs,
+    oninput: (e) => { edit[key] = e.target.value; if (edit.bad) { edit.bad = ''; repaint(); } },
+  }));
+  const state = () => live(h('p', { role: 'status' }), (e) => {
+    if (!edit) return;
+    e.className = edit.busy ? 'lit' : 'bad';
+    e.textContent = edit.busy ? t('trying', { ship: data.ship }) : edit.bad || '';
+    e.hidden = !e.textContent;
+  });
+  const goButton = (label) => live(h('button', { class: 'btn gold', type: 'submit' }, label), (e) => { e.disabled = !edit || edit.busy; });
+
+  async function send(method, params, done) {
+    if (edit.busy) return;
+    const form = edit;
+    form.busy = true; form.bad = ''; say = '';
+    repaint();
+    try {
+      const got = await call(method, params);
+      data = got; gone = false;
+      if (edit === form) edit = null;
+      say = done(got); sayBad = false;
+      draw();
+    } catch (e) {
+      form.busy = false;
+      if (e.why === 'answer' && e.answer.error !== 'gone') { form.bad = reason(e); return repaint(); }
+      if (e.why === 'answer') { edit = null; await refresh(); return tell(reason(e), true); }
+      if (e.why === 'net') { failed(e); return tell(t('maybe'), true); }
+      failed(e);
+    }
+  }
+
+  function guideFields(l) {
+    return [
+      typed('guide', t('guide'), { placeholder: l && l.guide ? t('nowGuide', { host: l.guide }) : t(l && l.kind !== 'xtream' ? 'phNoGuide' : 'phGuide'), inputmode: 'url' }),
+      l && l.guide && h('label', { class: 'tick' }, h('input', { type: 'checkbox', onchange: (e) => { edit.ownGuide = e.target.checked; } }), t('ownGuide')),
+    ];
+  }
+
+  function editForm(l) {
+    const x = l.kind === 'xtream';
+    return h('form', { class: 'form col', onsubmit: (ev) => {
+      ev.preventDefault();
+      const tries = x ? edit.server.trim() !== l.server || edit.user.trim() !== l.user || !!edit.pass : !!(edit.link || '').trim();
+      const name = edit.name.trim() || l.name;
+      send('editList', { id: l.id, name: edit.name, server: edit.server, user: edit.user, pass: edit.pass, link: edit.link, guide: edit.guide, ownGuide: edit.ownGuide === true },
+        () => tries ? t('works', { name }) + ' ' + t('saved') : t('saved'));
+    } },
+      h('div', { class: 'grid' },
+        typed('name', t('name')),
+        x && typed('server', t('server'), { inputmode: 'url' }),
+        x && typed('user', t('user')),
+        x && typed('pass', t('pass'), { type: 'password', autocomplete: 'new-password', placeholder: t('phKeep') }),
+        l.kind === 'm3u' && typed('link', t('link'), { placeholder: t('phLink'), inputmode: 'url' }),
+        guideFields(l)),
+      h('p', { class: 'small' }, x ? t('noteX') : l.kind === 'm3u' ? t('noteM', { host: l.host }) : t('noteF', { ship: data.ship })),
+      state(),
+      h('div', { class: 'row' }, goButton(t('checkSave'))));
+  }
+
+  function addForm() {
+    const kinds = { xtream: 'kXtream', m3u: 'kM3u', message: 'kMsg' };
+    return h('form', { class: 'panel col', 'aria-label': t('newPl'), onsubmit: (ev) => {
+      ev.preventDefault();
+      const { kind, name, server, user, pass, link, message, guide, who } = edit;
+      send('addList', { kind, name, server, user, pass, link, message, guide, people: [...who] },
+        (got) => t('added', { name: (got.lists.find((l) => l.id === got.id) || { name: name }).name }) + ' ' + t('others'));
+    } },
+      h('h2', {}, t('newPl')),
+      h('div', { class: 'row' }, Object.keys(kinds).map((k) => h('button', { class: 'btn pick', type: 'button', 'aria-pressed': String(edit.kind === k),
+        onclick: () => { edit.kind = k; edit.bad = ''; draw(); } }, t(kinds[k])))),
+      h('div', { class: 'grid' },
+        typed('name', t('name'), { placeholder: t('phName') }),
+        edit.kind === 'xtream' && [typed('server', t('server'), { placeholder: 'http://server:port', inputmode: 'url' }), typed('user', t('user')),
+          typed('pass', t('pass'), { type: 'password', autocomplete: 'new-password' })],
+        edit.kind === 'm3u' && typed('link', t('link'), { placeholder: 'https://', inputmode: 'url' }),
+        guideFields(null)),
+      edit.kind === 'message' && typed('message', t('msg'), { rows: 6, placeholder: t('phMsg') }),
+      h('p', { class: 'small' }, t('whoSees')),
+      h('div', { class: 'chips' }, people().map((p) => chip(p.name, () => !!edit && edit.id === 'new' && edit.who.has(p.id), () => {
+        edit.who.has(p.id) ? edit.who.delete(p.id) : edit.who.add(p.id);
+        repaint();
+      }))),
+      state(),
+      h('div', { class: 'row' }, goButton(t('checkAdd')), h('button', { class: 'btn', type: 'button', onclick: () => { edit = null; draw(); } }, t('cancel'))));
+  }
+
+  function playlistsPage() {
+    const adding = !!edit && edit.id === 'new';
+    const kind = { xtream: 'Xtream', m3u: 'M3U' };
+    return [
+      h('div', { class: 'top' }, title('playlists', t('plSub')),
+        !adding && h('button', { class: 'btn gold', type: 'button', onclick: () => {
+          // A Kids profile only when somebody picks it.
+          edit = { id: 'new', kind: 'xtream', who: new Set(people().filter((p) => !p.kids).map((p) => p.id)) };
+          say = '';
+          draw();
+        } }, t('add'))),
+      adding && addForm(),
+      data.lists.map((l) => {
+        const open = !!edit && edit.id === l.id;
+        const owner = l.owner && data.profiles.find((p) => p.id === l.owner);
+        const info = [kind[l.kind] || t('file'), l.kind === 'xtream' ? l.server.replace(/^https?:\/\//, '') : l.host,
+          l.ends && t('ends', { date: day(l.ends) }), owner && t('only', { name: owner.name })].filter(Boolean).join(' · ');
+        return h('section', { class: 'panel col' },
+          h('div', { class: 'row' },
+            h('div', { class: 'grow' }, h('div', { class: 'name' }, l.name), h('div', { class: 'small' }, info)),
+            h('button', { class: 'btn', type: 'button', 'aria-expanded': String(open), onclick: () => {
+              edit = open ? null : { id: l.id, name: l.name, server: l.server || '', user: l.user || '', pass: '', link: '', guide: '' };
+              say = '';
+              draw();
+            } }, t(open ? 'close' : 'edit'))),
+          h('div', { class: 'chips' }, people().map((p) => chip(p.name, () => isUsed(p, l), () => flipUsed(p, l)))),
+          open && editForm(l));
+      }),
+    ];
+  }
+
+  // ------------------------------------------------------------- channels
+  const chan = { who: null, list: new Map(), pl: null, group: null, find: '', groups: new Map() };
+  const chanKey = () => chan.who + '|' + chan.pl;
+  /** The first entry of the groups: the profile's starred channels. No group has this name. */
+  const FAVS = '\n';
+  function chanDraft(key = chanKey()) {
+    if (!draft.ch.has(key)) draft.ch.set(key, { n: new Map(), h: new Map(), f: new Map(), gn: new Map(), gh: new Map() });
+    return draft.ch.get(key);
+  }
+  async function load(map, key, method, params) {
+    if (map.has(key)) return;
+    map.set(key, { busy: true });
+    try { map.set(key, await call(method, params)); gone = false; }
+    catch (e) {
+      if (e.why !== 'answer') { map.delete(key); return failed(e); }
+      map.set(key, { bad: reason(e) });
+    }
+    if (tab === 'channels' && session) draw();
+  }
+
+  function channelsPage() {
+    const who = people();
+    if (!who.some((p) => p.id === chan.who)) chan.who = (who.find((p) => p.active) || who[0] || {}).id;
+    const p = who.find((x) => x.id === chan.who);
+    const lists = p ? data.lists.filter((l) => has(p.lists, l.id)) : [];
+    if (!lists.some((l) => l.id === chan.pl)) chan.pl = (lists[0] || {}).id;
+    const pick = (label, value, all, set) => h('label', { class: 'f' }, label, h('select', { class: 'field', onchange: (e) => { set(e.target.value); chan.group = null; chan.find = ''; draw(); } },
+      all.map((x) => h('option', { value: x.id, selected: x.id === value }, x.name))));
+    const head = title('channels', t('chSub'));
+    const picks = [pick(t('profile'), chan.who, who, (v) => { chan.who = v; }), lists.length > 0 && pick(t('playlist'), chan.pl, lists, (v) => { chan.pl = v; })];
+    const only = (text) => [head, h('div', { class: 'chan' }, h('div', { class: 'col' }, picks), h('p', { role: 'status' }, text))];
+    if (!lists.length) return only(t('noLists'));
+    const key = chanKey(), ask = { profile: chan.who, list: chan.pl };
+    load(chan.groups, key, 'groups', ask);
+    const got = chan.groups.get(key);
+    if (got.busy) return only(t('loading'));
+    if (got.bad) {
+      return [...only(got.bad), h('button', { class: 'btn', type: 'button', onclick: () => { chan.groups.delete(key); draw(); } }, t('retry'))];
+    }
+    if (chan.group !== FAVS && !got.groups.some((g) => g.t === chan.group)) chan.group = (got.groups.find((g) => !g.h) || got.groups[0] || {}).t;
+    const c = () => draft.ch.get(key);
+    const hidden = (g) => { const d = c(); return d && d.gh.has(g.t) ? d.gh.get(g.t) : !!g.h; };
+    const named = (g) => { const d = c(), v = d && d.gn.get(g.t); return v == null ? g.t : v || g.was; };
+    const buttons = got.groups.map((g) => {
+      const b = h('button', { type: 'button', 'aria-pressed': String(g.t === chan.group), onclick: () => { chan.group = g.t; draw(); } }, live(h('span', {}), (e) => { e.textContent = named(g); }), h('span', {}, String(g.n)));
+      return live(b, (e) => {
+        e.classList.toggle('off', hidden(g));
+        e.hidden = !!chan.find && !named(g).toLowerCase().includes(chan.find.toLowerCase());
+      });
+    });
+    const starred = live(h('button', { type: 'button', 'aria-pressed': String(chan.group === FAVS), onclick: () => { chan.group = FAVS; draw(); } },
+      h('span', { class: 'star' }, icon(STAR, 16), t('favs')), h('span', {})), (e) => {
+      const d = c();
+      e.lastChild.textContent = String(got.favs + (d ? [...d.f.values()].reduce((n, on) => n + (on ? 1 : -1), 0) : 0));
+      e.hidden = !!chan.find;
+    });
+    const box = h('div', { class: 'groups' }, starred, buttons);
+    // Drawn again: the list stays where it was.
+    requestAnimationFrame(() => { box.scrollTop = chan.at || 0; });
+    box.addEventListener('scroll', () => { chan.at = box.scrollTop; }, { passive: true });
+    return [head, h('div', { class: 'chan' },
+      h('div', { class: 'col' }, picks,
+        got.groups.length > 12 && h('input', { class: 'field', type: 'search', placeholder: t('findGroup'), 'aria-label': t('findGroup'), value: chan.find, oninput: (e) => { chan.find = e.target.value; repaint(); } }),
+        box),
+      groupPanel(chan.group === FAVS ? { t: FAVS } : got.groups.find((g) => g.t === chan.group), { key, ask, hidden, copies: got.copies }))];
+  }
+
+  function groupPanel(g, { key, ask, hidden, copies }) {
+    if (!g) return h('p', {}, t('noChannels'));
+    const listKey = key + '|' + g.t;
+    const favs = g.t === FAVS, part = favs ? { ...ask, favs: true } : { ...ask, group: g.t };
+    load(chan.list, listKey, 'channels', { ...part, from: 0 });
+    const got = chan.list.get(listKey);
+    const setName = (map, id, value, now, own) => {
+      const v = value.trim();
+      // As it is, or emptied where there is nothing to go back to.
+      want(chanDraft(key)[map], id, v === now || (!v && !own) ? undefined : v, undefined);
+    };
+    const c = () => draft.ch.get(key);
+    const kids = people().some((p) => p.id === chan.who && p.kids);
+    return h('div', { class: 'panel col' },
+      favs ? h('h2', { class: 'star' }, icon(STAR, 20), t('favs')) : h('div', { class: 'row' },
+        // On a Kids profile a group keeps its name: its list goes by it.
+        kids ? h('h2', { class: 'grow' }, g.t) : h('label', { class: 'f grow' }, t('groupName'), h('input', { class: 'field', autocomplete: 'off', maxlength: 120, placeholder: g.was || g.t,
+          value: c() && c().gn.has(g.t) ? c().gn.get(g.t) : g.t, oninput: (e) => setName('gn', g.t, e.target.value, g.t, g.was) })),
+        live(h('button', { class: 'btn', type: 'button', onclick: () => {
+          if (g.no && hidden(g)) return tell(t('kidsNo'), true);
+          want(chanDraft(key).gh, g.t, !hidden(g), !!g.h);
+        } }), (e) => { e.textContent = t(hidden(g) ? 'showGroup' : 'hideGroup'); e.style.alignSelf = 'flex-end'; if (g.no) e.setAttribute('aria-disabled', 'true'); })),
+      g.was && h('p', { class: 'small' }, t('was', { name: g.was })),
+      !favs && live(h('p', { class: 'small lit' }, t('merge')), (e) => {
+        const d = c(), v = d && d.gn.get(g.t);
+        e.hidden = !v || !chan.groups.get(key).groups || !chan.groups.get(key).groups.some((x) => x.t === v);
+      }),
+      copies && !favs && h('p', { class: 'small' }, t('copies')),
+      favs && got.channels && !got.channels.length && h('p', {}, t('noFavs')),
+      got.busy ? h('p', { role: 'status' }, t('loading')) : got.bad ? h('p', { class: 'bad' }, got.bad) : h('div', {},
+        got.channels.map((ch, i) => {
+          const off = () => { const d = c(); return d && d.h.has(ch.id) ? d.h.get(ch.id) : !!ch.h; };
+          const fav = () => { const d = c(); return d && d.f.has(ch.id) ? d.f.get(ch.id) : !!ch.f; };
+          return h('div', { class: 'ch' },
+            h('span', { class: 'no' }, String(i + 1)),
+            live(h('input', { class: 'field', autocomplete: 'off', maxlength: 120, 'aria-label': t('chName'), placeholder: ch.was || ch.n,
+              value: c() && c().n.has(ch.id) ? c().n.get(ch.id) : ch.n, oninput: (e) => setName('n', ch.id, e.target.value, ch.n, ch.was) }), (e) => e.classList.toggle('off', off())),
+            live(h('button', { class: 'fav', type: 'button', onclick: () => want(chanDraft(key).f, ch.id, !fav(), !!ch.f) }, icon(STAR, 20)), (e) => {
+              const words = t(fav() ? 'unstar' : 'star');
+              e.setAttribute('aria-pressed', String(fav()));
+              e.setAttribute('aria-label', words + ': ' + ch.n);
+              e.title = words;
+            }),
+            live(h('button', { class: 'btn', type: 'button', onclick: () => want(chanDraft(key).h, ch.id, !off(), !!ch.h) }), (e) => {
+              e.textContent = t(off() ? 'show' : 'hide');
+              e.setAttribute('aria-label', t(off() ? 'show' : 'hide') + ' ' + ch.n);
+            }),
+            ch.was && h('span', { class: 'small' }, t('was', { name: ch.was })));
+        })),
+      got.channels && got.channels.length < got.total && h('button', { class: 'btn', type: 'button', onclick: async (e) => {
+        e.target.disabled = true;
+        try {
+          const more = await call('channels', { ...part, from: got.channels.length });
+          got.channels.push(...more.channels);
+          got.total = more.channels.length ? more.total : got.channels.length;
+          const y = window.scrollY;
+          draw();
+          window.scrollTo(0, y);
+        } catch (err) { failed(err); }
+      } }, t('more', { n: got.total - got.channels.length })));
+  }
+
+  // ----------------------------------------------------- profiles, devices
+  function profilesPage() {
+    return [title('profiles', t('prSub')), h('div', { class: 'cards' }, data.profiles.map((p) => h('section', { class: 'panel col' },
+      h('div', { class: 'row' }, h('span', { class: 'face', style: 'background:#' + p.color.toString(16).padStart(6, '0') }),
+        h('h2', { style: 'flex: 1 1 0; min-width: 0; overflow-wrap: anywhere' }, p.name), p.kids && h('span', { class: 'tag' }, t('kids'))),
+      p.guest ? h('p', { class: 'small' }, t('guest')) : [
+        h('p', { class: 'small' }, t('playlists')),
+        h('div', { class: 'chips' }, data.lists.filter((l) => !l.owner || l.owner === p.id || isUsed(p, l))
+          .map((l) => chip(l.name, () => isUsed(p, l), () => flipUsed(p, l)))),
+        live(h('p', { class: 'small' }), (e) => {
+          const on = data.devices.filter((d) => isShown(d, p)).map((d) => d.name);
+          e.textContent = on.length ? t('shownOn', { list: on.join(', ') }) : t('nowhere');
+        })])))];
+  }
+
+  function devicesPage() {
+    const all = people();
+    return [title('devices', t('dvSub') + (data.max ? ' ' + t('places', { n: data.max }) : '')),
+      h('div', { class: 'scroll' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, t('device')), all.map((p) => h('th', { scope: 'col' }, p.name)))),
+        h('tbody', {}, data.devices.map((d) => h('tr', {},
+          h('th', { scope: 'row' }, d.name || t('noName'), h('span', { class: 'small' }, d.you ? t('you') : d.known ? t('seen', { when: ago(d.seen) }) : t('unknown'))),
+          all.map((p) => h('td', {}, live(h('button', { class: 'cell', type: 'button', 'aria-label': t('onDev', { profile: p.name, device: d.name }),
+            'aria-disabled': !d.known || !d.editable ? 'true' : null, onclick: () => flipShown(d, p) }, icon('M5 12.5l4.5 4.5L19 7.5', 18, 3)),
+          (e) => e.setAttribute('aria-pressed', String(d.known && isShown(d, p)))))))))))];
+  }
+
+  window.addEventListener('beforeunload', (e) => { if (session && changes()) e.preventDefault(); });
+  begin();
+})();
+</script>
+</body>
+</html>

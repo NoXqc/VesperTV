@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../models/channel.dart';
 import '../utils/desktop_platform.dart';
+import 'playlist_dns_relay.dart';
 
 /// iPhone / iPad picture-in-picture (`vespertv/pip`, `VesperPip` in
 /// `ios/Runner/AppDelegate.swift`). iOS only floats Apple's own player, so
@@ -77,6 +78,13 @@ class IosPip {
   /// a failure brings our player back.
   static String? urlFor(Channel channel) =>
       linkFor(channel.url, live: channel.isLive && !channel.transientPlayback);
+
+  /// [urlFor]'s link as Apple's player opens it. It looks names up itself,
+  /// like mpv: a playlist with a DNS of its own goes through the app's relay
+  /// here too, or a server the internet provider blocks plays full screen
+  /// but not in PiP (Discord, LOG-C4CUTV, 2026-12-30: "unsupported URL").
+  static Future<String> openUrlFor(Channel channel, String link) =>
+      PlaylistDnsRelay.instance.urlFor(channel, link);
 
   @visibleForTesting
   static String? linkFor(String url, {required bool live}) {

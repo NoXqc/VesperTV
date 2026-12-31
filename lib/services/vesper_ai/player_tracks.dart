@@ -244,10 +244,10 @@ Future<Map<String, Object?>> _setSubtitles(VesperToolbox box,
   if (box.playback.controller != c) {
     throw VesperToolError('The stream changed meanwhile.');
   }
-  await SubtitleTracks.useExternal(c, text);
+  await SubtitleTracks.useExternal(c, text, url: match.url);
   SubtitleTracks.externalLabel[id] =
       languageName(match.lang).isEmpty ? match.lang : languageName(match.lang);
-  await storage.addOnlineSubtitleLang(match.lang);
+  if (!match.own) await storage.addOnlineSubtitleLang(match.lang);
   await SubtitleTracks.rememberForSeries(storage, channel,
       kind: 'online', lang: match.lang);
   return {

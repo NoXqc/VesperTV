@@ -34,6 +34,8 @@ import '../utils/image_urls.dart';
 import '../utils/tv_theme.dart';
 import '../widgets/iptv_cast_panel.dart';
 import '../services/archive_discovery_service.dart';
+import '../services/title_info.dart';
+import '../models/title_info.dart';
 import '../services/external_player.dart';
 import '../widgets/detail_header.dart';
 import '../widgets/hold_to_activate.dart';
@@ -67,10 +69,11 @@ import '../services/tuliprox_session_id.dart';
 /// CLAUDE.md §10).
 class MovieDetailScreen extends StatefulWidget {
   const MovieDetailScreen(
-      {super.key, required this.channel, this.castDiscovery});
+      {super.key, required this.channel, this.castDiscovery, this.titleInfo});
 
   final Channel channel;
   final ArchiveDiscoveryService? castDiscovery;
+  final TitleInfoService? titleInfo;
 
   @override
   State<MovieDetailScreen> createState() => _MovieDetailScreenState();
@@ -87,6 +90,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       key: ValueKey(_shown.id),
       channel: _shown,
       castDiscovery: widget.castDiscovery,
+      titleInfo: widget.titleInfo,
       onVersion: (c) => setState(() => _shown = c));
 }
 
@@ -95,10 +99,12 @@ class _MoviePage extends StatefulWidget {
       {super.key,
       required this.channel,
       required this.castDiscovery,
+      required this.titleInfo,
       required this.onVersion});
 
   final Channel channel;
   final ArchiveDiscoveryService? castDiscovery;
+  final TitleInfoService? titleInfo;
   final ValueChanged<Channel> onVersion;
 
   @override
@@ -107,6 +113,14 @@ class _MoviePage extends StatefulWidget {
 
 class _MoviePageState extends State<_MoviePage> {
   VodDetails? _details;
+
+  /// TMDB's side of the page (Settings > Title info).
+  late final TitleInfoLoader _tmdb =
+      TitleInfoLoader(context.read<StorageService>(), service: widget.titleInfo,
+          onChanged: () {
+    if (mounted) setState(() {});
+  });
+  TitleInfo? get _more => _tmdb.info;
 
   /// This movie and its other versions ([TitleVersions]); one = no button.
   List<Channel> _versions = const [];
@@ -119,7 +133,8 @@ class _MoviePageState extends State<_MoviePage> {
       series: false,
       year: _details?.year,
       tmdbId: widget.channel.tmdbId,
-      supplied: _details?.trailers ?? const [],
+      supplied: _tmdb.trailers(_details?.trailers ?? const []),
+      last: _tmdb.lastTrailers,
       language: L10n.code,
       tmdbKey: context.read<StorageService>().getTmdbApiKey() ?? '');
 
@@ -129,6 +144,12 @@ class _MoviePageState extends State<_MoviePage> {
   final _restartNode = FocusNode(debugLabel: 'movie-restart');
   final _versionsNode = FocusNode(debugLabel: 'movie-versions');
   final _favNode = FocusNode(debugLabel: 'movie-fav');
+
+  /// The star shows only for a movie that is a favourite, to take it off: the
+  /// watch list is the one list for new titles (owner, 2026-12-30). It stays
+  /// while the page is open, so a mistake can be undone and the remote keeps
+  /// its button.
+  bool _starShown = false;
   final _watchListNode = FocusNode(debugLabel: 'movie-watch-list');
   final _downloadNode = FocusNode(debugLabel: 'movie-download');
   final _externalNode = FocusNode(debugLabel: 'movie-external');
@@ -150,7 +171,13 @@ class _MoviePageState extends State<_MoviePage> {
       if (mounted) _playNode.requestFocus();
     });
     // After the details: they often have the year the name lacks.
-    unawaited(_load(playlist).then((_) => _findVersions(playlist)));
+    unawaited(_load(playlist).then((_) {
+      unawaited(_loadTmdb());
+      return _findVersions(playlist);
+    }));
+    // The provider's number is enough: no waiting for the rest.
+    final tmdb = widget.channel.tmdbId;
+    if (tmdb != null && tmdb.isNotEmpty && tmdb != '0') unawaited(_loadTmdb());
     unawaited(_syncTrackers());
     unawaited(_pullServerProgress());
   }
@@ -175,6 +202,17 @@ class _MoviePageState extends State<_MoviePage> {
         tmdb: tmdb,
         channelId: widget.channel.id);
     if (changed && mounted) setState(() {});
+  }
+
+  Future<void> _loadTmdb() async {
+    if (!mounted) return;
+    await _tmdb.load(
+        title: widget.channel.name,
+        series: false,
+        tmdbId: widget.channel.tmdbId,
+        year: yearFromTitle(widget.channel.name) ??
+            _details?.year ??
+            widget.channel.knownYear);
   }
 
   Future<void> _findVersions(PlaylistManager playlist) async {
@@ -213,6 +251,7 @@ class _MoviePageState extends State<_MoviePage> {
 
   @override
   void dispose() {
+    _tmdb.dispose();
     for (final t in _refreshTimers) {
       t.cancel();
     }
@@ -362,30 +401,34 @@ class _MoviePageState extends State<_MoviePage> {
   String get _title => cleanDisplayTitle(widget.channel.name);
 
   /// TMDB backdrop, then the provider's (get_vod_info backdrop_path).
-  String? get _backdropUrl =>
-      widget.channel.anyBackdropUrl ?? _details?.backdropUrl;
+  String? get _backdropUrl => _tmdb.mode.pick(
+      widget.channel.anyBackdropUrl ?? _details?.backdropUrl,
+      _more?.backdropUrl);
 
   /// TMDB poster, then the provider's bigger cover, then the list icon.
-  String? get _posterUrl => firstImageUrl([
+  String? get _posterUrl => _tmdb.mode.pick(
+      firstImageUrl([
         widget.channel.posterUrl,
         _details?.posterUrl,
         widget.channel.providerPosterUrl,
         widget.channel.logoUrl,
-      ]);
+      ]),
+      _more?.posterUrl);
 
   int? get _durationMs {
     final secs = _details?.durationSeconds;
     if (secs != null && secs > 0) return secs * 1000;
     final saved =
         context.read<StorageService>().getLastDuration(widget.channel.id);
-    return saved > 0 ? saved : null;
+    if (saved > 0) return saved;
+    final minutes = _more?.runtimeMinutes;
+    return minutes == null ? null : minutes * 60000;
   }
 
   String? get _rating {
     final r = _details?.rating ?? widget.channel.rating;
-    if (r == null) return null;
-    final v = double.tryParse(r);
-    if (v == null || v <= 0) return null;
+    final v = double.tryParse(r ?? '');
+    if (v == null || v <= 0) return _more?.rating;
     return r;
   }
 
@@ -400,7 +443,7 @@ class _MoviePageState extends State<_MoviePage> {
     if (ms != null) {
       chips.add(_formatMinutes(math.max((ms / 60000).round(), 1)));
     }
-    final genre = _details?.genre;
+    final genre = _tmdb.mode.pick(_details?.genre, _more?.genre);
     if (genre != null) {
       final genres = genre
           .split(RegExp(r'\s*[,/&|]\s*'))
@@ -475,7 +518,8 @@ class _MoviePageState extends State<_MoviePage> {
         backgroundColor: Colors.black,
         body: DetailTrailer(
           key: _backgroundTrailer,
-          enabled: context.watch<AppPreferences?>()?.autoTrailers ?? false,
+          enabled: !_tmdb.holdTrailer(_details?.trailers) &&
+              (context.watch<AppPreferences?>()?.autoTrailers ?? false),
           request: _trailerRequest,
           child: SwallowHeldActivate(
             child: CallbackShortcuts(
@@ -592,10 +636,16 @@ class _MoviePageState extends State<_MoviePage> {
       {bool narrow = false, double textWidth = double.infinity}) {
     final storage = context.read<StorageService>();
     final watched = storage.isFullyWatched(widget.channel.id);
-    final plot = _details?.plot ??
-        context
-            .read<PlaylistManager>()
-            .peekCachedDescription(widget.channel.id);
+    final waiting = _tmdb.holdText;
+    final plot = waiting
+        ? null
+        : _tmdb.mode.pick(
+            _details?.plot ??
+                context
+                    .read<PlaylistManager>()
+                    .peekCachedDescription(widget.channel.id),
+            _more?.overview,
+            _more?.englishOverview);
     final credits = _credits;
     final rating = _rating;
     final words = Column(
@@ -639,7 +689,7 @@ class _MoviePageState extends State<_MoviePage> {
                   const [Shadow(color: Colors.black, blurRadius: 8)]),
             ),
           ),
-        ] else if (_loading) ...[
+        ] else if (_loading || waiting) ...[
           SizedBox(height: 12 * s),
           SizedBox(
             width: 18 * s,
@@ -712,12 +762,15 @@ class _MoviePageState extends State<_MoviePage> {
           onPressed: () => _playExternal(ask: true)
         ),
     ];
+    final starred =
+        context.read<PlaylistManager>().isChannelFavorited(current.id);
+    _starShown = _starShown || starred;
     final nodes = <FocusNode>[
       _playNode,
       _trailerNode,
       if (resume) _restartNode,
       if (_versions.length > 1) _versionsNode,
-      _favNode,
+      if (_starShown) _favNode,
       _watchListNode,
       if (downloadsAvailable) _downloadNode,
       if (external) _externalNode,
@@ -753,6 +806,7 @@ class _MoviePageState extends State<_MoviePage> {
             onFocused: _revealTop,
             focusNode: _trailerNode,
             beforeOpen: () async => _backgroundTrailer.currentState?.stop(),
+            hold: _tmdb.holdTrailer(_details?.trailers),
             request: _trailerRequest),
         if (resume)
           DetailPillButton(
@@ -772,18 +826,16 @@ class _MoviePageState extends State<_MoviePage> {
             onPressed: _pickVersion,
             onFocused: _revealTop,
           ),
-        DetailPillButton(
-          focusNode: _favNode,
-          icon: context.read<PlaylistManager>().isChannelFavorited(current.id)
-              ? Icons.star_rounded
-              : Icons.star_border_rounded,
-          label: tr('Favorites'),
-          selected:
-              context.read<PlaylistManager>().isChannelFavorited(current.id),
-          scale: s,
-          onPressed: () => _toggleFavorite(current),
-          onFocused: _revealTop,
-        ),
+        if (_starShown)
+          DetailPillButton(
+            focusNode: _favNode,
+            icon: starred ? Icons.star_rounded : Icons.star_border_rounded,
+            label: tr('Favorites'),
+            selected: starred,
+            scale: s,
+            onPressed: () => _toggleFavorite(current),
+            onFocused: _revealTop,
+          ),
         WatchListButton(
           item: WatchListItem(channel: current),
           focusNode: _watchListNode,
@@ -870,7 +922,10 @@ class _MoviePageState extends State<_MoviePage> {
   Widget _buildNarrow(BoxConstraints c, Channel current) {
     final backdrop = _backdropUrl;
     final poster = backdrop == null ? _posterUrl : null;
-    final topInset = MediaQuery.of(context).padding.top;
+    final safe = MediaQuery.paddingOf(context);
+    final topInset = safe.top;
+    // A closed iPhone Duo has its clock in a strip down the right side.
+    final sides = EdgeInsets.only(left: safe.left, right: safe.right);
     return SingleChildScrollView(
       controller: _pageScroll,
       child: Column(
@@ -887,7 +942,7 @@ class _MoviePageState extends State<_MoviePage> {
               ),
               Positioned(
                 top: topInset + 8,
-                left: 8,
+                left: safe.left + 8,
                 child: DetailPillButton(
                   focusNode: _backNode,
                   icon: Icons.arrow_back,
@@ -899,8 +954,7 @@ class _MoviePageState extends State<_MoviePage> {
             ],
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(
-                16, 0, 16, 24 + MediaQuery.of(context).padding.bottom),
+            padding: sides + EdgeInsets.fromLTRB(16, 0, 16, 24 + safe.bottom),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -912,7 +966,7 @@ class _MoviePageState extends State<_MoviePage> {
               ],
             ),
           ),
-          if (_canCast) _castPanel(16),
+          if (_canCast) Padding(padding: sides, child: _castPanel(16)),
         ],
       ),
     );

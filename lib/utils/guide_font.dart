@@ -9,7 +9,7 @@ import 'package:flutter/painting.dart';
 
 import 'subtitle_style.dart';
 
-/// Settings > Appearance > Look > Guide text (Discord suggestion, 2026-12-26:
+/// Settings > Appearance > Live TV > Guide text (Discord suggestion, 2026-12-26:
 /// "change the guide font size ... a slider how the poster art is ... still
 /// like to keep the normal view"; owner: "also add font style while at it").
 ///

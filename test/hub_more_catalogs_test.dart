@@ -170,7 +170,7 @@ void main() {
     expect(find.text('TMDB Trending'), findsWidgets);
     expect(find.text('TMDB Top Rated'), findsNothing,
         reason: 'kept off the rows, as AIOMetadata asks');
-    await tester.tap(find.text('More catalogs'));
+    await tester.tap(find.text('Catalogs'));
     await tester.pumpAndSettle();
     expect(find.text('TMDB Top Rated'), findsOneWidget);
     await tester.tap(find.text('TMDB Top Rated'));
@@ -200,7 +200,7 @@ void main() {
     final (service, storage) = await _setUp([_aio]);
     await tester.pumpWidget(await _app(service, storage));
     await tester.pumpAndSettle();
-    Focus.of(tester.element(find.text('More catalogs'))).requestFocus();
+    Focus.of(tester.element(find.text('Catalogs'))).requestFocus();
     await tester.pump();
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
@@ -223,7 +223,7 @@ void main() {
     service.dispose();
   });
 
-  testWidgets('no hidden catalogs: no More catalogs button', (tester) async {
+  testWidgets('no hidden catalogs: no Catalogs in the bar', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
@@ -244,7 +244,7 @@ void main() {
     await tester.pumpWidget(await _app(service, storage));
     await tester.pumpAndSettle();
     expect(find.text('TMDB Trending'), findsWidgets);
-    expect(find.text('More catalogs'), findsNothing);
+    expect(find.text('Catalogs'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     service.dispose();

@@ -26,6 +26,7 @@ import 'package:provider/provider.dart';
 
 import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
+import 'hero_look.dart';
 import 'theme_light.dart';
 
 /// The sky's colours: where the light is, the middle, the edges, and
@@ -44,15 +45,56 @@ enum VesperGround {
   // Deep blue's (a step darker after the owner's 1354 photo: "a bit
   // darker"). Unchanged: who had Deep blue on sees the same sky.
   blue('blue', Color(0xFF0C2E63), Color(0xFF061740), Color(0xFF020716),
-      Color(0xFF040F2C));
+      Color(0xFF040F2C)),
+  // Cosmos, the supporters' theme (`AppLook.cosmos`): the same theme under a
+  // sky that is a picture (`paintCosmos`), each with an accent of its own
+  // (`AppConstants.supporterPalettes`, by the same id).
+  goldDust('gold_dust', Color(0xFF1A0F05), Color(0xFF0A0603), Color(0xFF030202),
+      Color(0xFF0B0704),
+      cosmos: true),
+  nebula('nebula', Color(0xFF1C0A2E), Color(0xFF0B0518), Color(0xFF020108),
+      Color(0xFF0E0620),
+      cosmos: true, star: Color(0xFFFF9AD5)),
+  aurora('aurora', Color(0xFF071A2C), Color(0xFF04101D), Color(0xFF01050B),
+      Color(0xFF04131F),
+      cosmos: true, star: Color(0xFF7BFFD8)),
+  // The one that moves (`BlackHoleSky`; owner, 2026-12-30).
+  blackHole('black_hole', Color(0xFF0E1C30), Color(0xFF060B16),
+      Color(0xFF010208), Color(0xFF050810),
+      cosmos: true, star: Color(0xFFCFE6FF)),
+  // The Hero theme (`AppLook.hero`), everyone's: a picture and a look of its
+  // own over it (`HeroLook`), an accent by the same id
+  // (`AppConstants.heroPalettes`).
+  ink('ink', Color(0xFF23242F), Color(0xFF0C0C12), Color(0xFF030306),
+      Color(0xFF08080C),
+      hero: HeroLook.ink),
+  armour('armour', Color(0xFF4A0A0E), Color(0xFF1C0406), Color(0xFF080102),
+      Color(0xFF1E0508),
+      hero: HeroLook.armour),
+  thunder('thunder', Color(0xFF1D2C42), Color(0xFF0C1420), Color(0xFF03060B),
+      Color(0xFF0C121B),
+      hero: HeroLook.thunder),
+  rage('rage', Color(0xFF1B2E18), Color(0xFF0B120B), Color(0xFF030603),
+      Color(0xFF0C120C),
+      hero: HeroLook.rage);
 
-  const VesperGround(
-      this.id, this._glow, this._middle, this._edge, this._panel)
+  const VesperGround(this.id, this._glow, this._middle, this._edge, this._panel,
+      {this.cosmos = false, this.star = VesperSky.gold, this.hero})
       : lightKey = 'vesper.$id';
 
   /// What is saved.
   final String id;
   final Color _glow, _middle, _edge, _panel;
+
+  /// One of the supporters' four: only with a supporter's code
+  /// (`AppPreferences.vesperOn`).
+  final bool cosmos;
+
+  /// A shooting star's tail.
+  final Color star;
+
+  /// One of the Hero theme's four.
+  final HeroLook? hero;
 
   /// Theme brightness's key. Pure [black] has nothing to follow it.
   final String lightKey;

@@ -207,7 +207,7 @@ void main() {
     await pumpPhone(tester);
     await tester.tap(inPill('Sort'));
     await tester.pumpAndSettle();
-    expect(find.text('Watch list'), findsOneWidget);
+    expect(find.text('Watch List'), findsOneWidget);
     expect(find.text('More catalogs'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
@@ -228,9 +228,9 @@ void main() {
     expect(pillLabels(tester), ['Movies', 'TV Shows', 'Sources', 'Sort']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets('a TV box keeps the rail, no pill', (tester) async {
+  testWidgets('a TV box has the top bar, no pill', (tester) async {
     await pumpPhone(tester, size: const Size(1280, 720), television: true);
     expect(pill(), findsNothing);
-    expect(find.text('More catalogs'), findsOneWidget);
+    expect(find.text('Catalogs'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

@@ -296,7 +296,7 @@ public final class NativeVideoSurface implements MethodChannel.MethodCallHandler
     droppedFrames = 0;
     Log.i(TAG, "reusing player " + attachedId + " for live zap (surface " + surfaceState + ")");
     if (freezeOnSpare(player, asset, swap)) return;
-    captureBeforeSwap(swap, () -> {
+    captureBeforeSwap(swap, !Boolean.FALSE.equals(call.argument("keepPicture")), () -> {
       if (pendingSwap != swap || activity == null) return;
       showZapCover();
       try {
@@ -341,8 +341,18 @@ public final class NativeVideoSurface implements MethodChannel.MethodCallHandler
     return true;
   }
 
-  /** One temporary, bounded frame; never saved to disk or included in logs. */
-  private void captureBeforeSwap(PendingSwap swap, Runnable replace) {
+  /**
+   * One temporary, bounded frame; never saved to disk or included in logs. Not {@code keep}: this
+   * box's graphics chip swaps the colours of the video it reads (Dart's "Fix blue or purple faces",
+   * a Fire TV Stick 4K Max), so the copy was a blue flash on every channel change: the dark cover +
+   * spinner instead.
+   */
+  private void captureBeforeSwap(PendingSwap swap, boolean keep, Runnable replace) {
+    if (!keep) {
+      lastCapture = "not asked for: this box swaps the colours";
+      replace.run();
+      return;
+    }
     if (io.flutter.plugins.videoplayer.platformview.FormulerVideoRenderer.isTargetDevice()) {
       // The zap itself never waits for a copy. A recent snapshot was prepared
       // while this channel was stable; in-flight copies are invalidated here.

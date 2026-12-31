@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nox_iptv/utils/app_store.dart';
 import 'package:nox_iptv/models/viewer_profile.dart';
 import 'package:nox_iptv/screens/manage/manage_ask.dart';
 import 'package:nox_iptv/screens/manage/manage_device_screen.dart';
@@ -266,6 +267,20 @@ void main() {
     expect(find.byKey(const ValueKey('manage-control')), findsNothing);
     expect(find.textContaining('For Android TV boxes and Fire TV only'),
         findsOneWidget);
+
+    // On an iPhone: no other platform's name (App Review 2.3.10).
+    debugAppStoreBuild = true;
+    addTearDown(() => debugAppStoreBuild = null);
+    await with_(const SyncDeviceLabel(name: 'X', kind: 'phone'));
+    expect(
+        find.textContaining(
+            "This kind of device can't be controlled from here."),
+        findsOneWidget);
+    await with_(const SyncDeviceLabel(
+        name: 'X', kind: 'tv', playId: 'x', features: ['music']));
+    expect(find.textContaining('It needs this version of VesperTV there.'),
+        findsOneWidget);
+    expect(find.textContaining('Android'), findsNothing);
   });
 
   testWidgets('See and control: no code, the first yes, then their screen',

@@ -14,7 +14,9 @@ import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/vesper_ai/watch_list.dart';
 import 'package:nox_iptv/widgets/title_hold_menu.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -224,21 +226,28 @@ void main() {
   testWidgets('the hold menu offers Remove from watch history first',
       (tester) async {
     TitleHoldAction? picked;
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => TextButton(
-          onPressed: () async {
-            picked = await showTitleHoldMenu(context,
-                title: 'Dune',
-                isFavorite: false,
-                watched: false,
-                details: true,
-                removeFromHistory: true);
-          },
-          child: const Text('open'),
-        ),
-      ),
-    ));
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService();
+    await storage.init();
+    await tester.pumpWidget(Provider<StorageService>.value(
+        value: storage,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                picked = await showTitleHoldMenu(context,
+                    title: 'Dune',
+                    isFavorite: false,
+                    watchItem:
+                        WatchListItem(channel: _movie('xt_vod_1', 'Dune', 'G')),
+                    watched: false,
+                    details: true,
+                    removeFromHistory: true);
+              },
+              child: const Text('open'),
+            ),
+          ),
+        )));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     final first = find.text('Remove from watch history');

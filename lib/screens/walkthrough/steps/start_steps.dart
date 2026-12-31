@@ -17,7 +17,7 @@ import '../walkthrough_card.dart';
 import '../walkthrough_step.dart';
 
 /// The first page: what the walkthrough does, and the app's language
-/// (Settings > Appearance > Language, the same list and setter).
+/// (Settings > Appearance > Size, language & clock > Language, the same list and setter).
 class WelcomeStep extends WalkthroughStep {
   const WelcomeStep();
 

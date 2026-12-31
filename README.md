@@ -39,7 +39,8 @@ Grab the latest release from the [Releases](../../releases) page or
     (`sudo apt install libmpv2`); extract, then run `./vespertv`. On a Steam Deck it runs inside an
     Ubuntu 24.04 [distrobox](https://distrobox.it/).
 
-  Linux (beta) comes as is: you're welcome to use it, but we can't offer support for it. No automatic updates.
+  Linux (beta) comes as is: you're welcome to use it, but we can't offer support for it. No automatic
+  updates: VesperTV tells you when a new one is out and opens its download.
 - **macOS (beta, unsigned)**: [`VesperTV-macos.dmg`](https://github.com/NoXqc/VesperTV/releases/latest/download/VesperTV-macos.dmg)
   on every weekly release: open it and drag VesperTV into Applications. It is not signed
   or notarized: after the first blocked launch, open System Settings > Privacy &
@@ -304,8 +305,9 @@ GitHub. Please also visit us at r/VesperTV
 
 VesperTV is free and always will be. If you'd like to help with the server and
 development costs, you can [sponsor it on GitHub](https://github.com/sponsors/NoXqc)
-or [donate on Liberapay](https://liberapay.com/NoXQc/donate) (optional, it unlocks
-nothing: everyone gets the same app).
+or [donate on Liberapay](https://liberapay.com/NoXQc/donate) (optional: every
+feature is free for everyone, supporters only get a thank-you: a lounge to talk to
+the developer directly and a theme of their own).
 
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/NoXqc)
 [![Donate on Liberapay](https://img.shields.io/badge/Donate-Liberapay-f6c915?logo=liberapay&logoColor=black)](https://liberapay.com/NoXQc/donate)
