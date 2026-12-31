@@ -1941,8 +1941,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _progressReady = false;
     DesktopLiveRecovery.of(_player).stop();
     await _player.stop();
+    final openUrl = await IosPip.openUrlFor(channel, url);
     final error = await IosPip.start(
-      url: url,
+      url: openUrl,
       live: live,
       position: position.inMilliseconds / 1000,
       // A source's own headers (Media Hub), else the playlist's User-Agent

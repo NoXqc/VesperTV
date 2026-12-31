@@ -19,6 +19,7 @@ import 'package:nox_iptv/utils/looks.dart';
 import 'package:nox_iptv/widgets/dunes_sand.dart';
 import 'package:nox_iptv/widgets/filament_light.dart';
 import 'package:nox_iptv/widgets/frost_glass.dart';
+import 'package:nox_iptv/widgets/hero_ground.dart';
 import 'package:nox_iptv/widgets/vesper_backdrop.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -70,13 +71,14 @@ void main() {
         () {
       prefs.setOledBlack(true); // a new install's
       expect(prefs.look, AppLook.standard);
-      for (final l in [...AppLook.values, ...AppLook.values.reversed]) {
+      // Cosmos needs a supporter's code (cosmos_theme_test.dart).
+      for (final l in [...AppLook.offered, ...AppLook.offered.reversed]) {
         prefs.setLook(l);
         expect(prefs.look, l);
         expect(prefs.lookVersion, l.first);
         expect(on().where((v) => v).length, 1, reason: l.id);
       }
-      for (final from in AppLook.values) {
+      for (final from in AppLook.offered) {
         prefs.setLook(from);
         prefs.setLook(AppLook.standard);
         expect(on(), [true, false, false, false, false], reason: from.id);
@@ -204,7 +206,7 @@ void main() {
     testWidgets('a pick moves nothing: the check never wraps a name',
         (tester) async {
       await show(tester, const LookThemeStep());
-      final keys = ['standard', 'vesper', 'frost', 'filament', 'dunes'];
+      final keys = ['standard', 'vesper', 'frost', 'filament', 'dunes', 'hero'];
       List<Rect> places() =>
           [for (final k in keys) tester.getRect(key('look-$k'))];
       final before = places();
@@ -219,28 +221,23 @@ void main() {
       }
     });
 
-    testWidgets('a phone held upright: only the looks made for it',
+    testWidgets('a phone held upright: every look the TV has, none left out',
         (tester) async {
+      // Owner, 2026-12-30, on an iPhone: "filaments was missing on the
+      // walkthrough". A new look is checked here by itself.
       prefs.isTelevision = false;
       await show(tester, const LookThemeStep(), size: walkthroughPhoneSize);
-      expect(key('look-standard'), findsOneWidget);
-      expect(key('look-vesper'), findsOneWidget);
-      expect(key('look-frost'), findsOneWidget);
-      expect(key('look-dunes'), findsOneWidget);
-      expect(key('look-filament'), findsNothing);
-      await press(tester, 'look-dunes');
-      expect(prefs.look, AppLook.dunes);
-      expect(find.text('A desert at night, behind every page.'),
-          findsOneWidget);
-    });
-
-    testWidgets('and the one its TV has on, so it shows as picked',
-        (tester) async {
-      prefs.isTelevision = false;
-      prefs.setLook(AppLook.filament);
-      await show(tester, const LookThemeStep(), size: walkthroughPhoneSize);
-      expect(key('look-filament'), findsOneWidget);
-      expect(key('look-dunes'), findsOneWidget);
+      for (final l in AppLook.offered) {
+        expect(key('look-${l.id}'), findsOneWidget, reason: l.id);
+      }
+      expect(AppLook.offered, contains(AppLook.filament));
+      for (final l in AppLook.offered) {
+        await press(tester, 'look-${l.id}');
+        expect(prefs.look, l);
+        expect(find.text(l.lineFor(upright: true)), findsOneWidget,
+            reason: 'what a phone gets of ${l.id}');
+        expect(tester.takeException(), isNull, reason: l.id);
+      }
     });
   });
 
@@ -293,12 +290,15 @@ void main() {
         home: WalkthroughSky(serial: 0, direction: 0, shooting: false))));
     await tester.pumpAndSettle();
     final grounds = {
-      AppLook.vesper: find.byType(VesperBackdrop),
+      // The Hero theme's stands on it too.
+      AppLook.vesper: find.byWidgetPredicate(
+          (w) => w is VesperBackdrop && w.ground.hero == null),
+      AppLook.hero: find.byType(HeroGround),
       AppLook.frost: find.byType(FrostBackdrop),
       AppLook.filament: find.byType(FilamentBackdrop),
       AppLook.dunes: find.byType(DunesBackdrop),
     };
-    for (final l in [...AppLook.values, AppLook.vesper, AppLook.standard]) {
+    for (final l in [...AppLook.offered, AppLook.vesper, AppLook.standard]) {
       prefs.setLook(l);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

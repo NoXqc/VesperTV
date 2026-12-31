@@ -99,7 +99,8 @@ void main() {
       final (prefs, _) = await prefsOf();
       prefs.setFrostTheme(true);
       prefs.setVesper('blue');
-      for (final g in VesperGround.values) {
+      for (final g in VesperGround.values
+          .where((g) => !g.cosmos && g.hero == null)) {
         prefs.setVesper(g.id);
         expect(prefs.vesperOn, g);
         expect(prefs.frostTheme, isFalse);
@@ -256,7 +257,8 @@ void main() {
       }
       expect(dark / (480 * 270), greaterThan(0.95),
           reason: 'pure black between the stars');
-      for (final g in VesperGround.values) {
+      for (final g in VesperGround.values
+          .where((g) => !g.cosmos && g.hero == null)) {
         expect(gold(await pixels(g)), greaterThan(20), reason: g.id);
       }
     });

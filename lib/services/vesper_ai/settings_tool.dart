@@ -127,7 +127,27 @@ const _themes = [
   ('graphite', 'graphite'),
   ('dark_gold', 'dark_gold'),
   ('eclipse', 'eclipse'),
+  // The Hero theme's four.
+  ('ink', 'ink'),
+  ('armour', 'armour'),
+  ('thunder', 'thunder'),
+  ('rage', 'rage'),
+  // The supporters' three (`AppPreferences.palettes`).
+  ('gold_dust', 'gold_dust'),
+  ('nebula', 'nebula'),
+  ('aurora', 'aurora'),
 ];
+
+/// Cosmos and its colours without a supporter's code.
+void _needsSupporter(String id) {
+  if (SupportersLounge.instance.unlocked ||
+      !AppConstants.supporterPalettes.any((p) => p.id == id)) {
+    return;
+  }
+  throw VesperToolError("That one belongs to Cosmos, the supporters' theme: "
+      "it opens with a personal code in Settings > Supporters' lounge. "
+      'Every other theme is free to use.');
+}
 
 final List<_AiSetting> _aiSettings = [
   // ---- playback
@@ -562,13 +582,16 @@ final List<_AiSetting> _aiSettings = [
   _AiSetting('theme', 'look', 'Theme', 'The colour theme.',
       choices: [
         for (final (key, id) in _themes)
-          (
-            key,
-            AppConstants.cyberpunkPalettes
-                .firstWhere((p) => p.id == id,
-                    orElse: () => AppConstants.cyberpunkPalettes.first)
-                .label
-          )
+          if (SupportersLounge.available ||
+              !AppConstants.supporterPalettes.any((p) => p.id == id))
+            (
+              key,
+              [
+                ...AppConstants.cyberpunkPalettes,
+                ...AppConstants.heroPalettes,
+                ...AppConstants.supporterPalettes,
+              ].firstWhere((p) => p.id == id).label
+            )
       ],
       read: (b) => _themes
           .firstWhere((t) => t.$2 == b.prefs.palette.id,
@@ -576,8 +599,9 @@ final List<_AiSetting> _aiSettings = [
           .$1,
       write: (b, v) async {
         final id = _themes.firstWhere((t) => t.$1 == v).$2;
-        b.prefs.setPalette(
-            AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == id));
+        _needsSupporter(id);
+        b.prefs
+            .setPalette(AppPreferences.palettes.firstWhere((p) => p.id == id));
       }),
   // Owner, 2026-11-25: the colour by voice / AI app, like Settings.
   _AiSetting(
@@ -628,16 +652,50 @@ final List<_AiSetting> _aiSettings = [
           'the sky pure black, very dark red, very dark green or deep blue '
           '(blue was the "Deep blue" setting). Turns Frost, OLED black and '
           'Filament off; off puts back Frost or OLED black if it turned it '
-          'off (this profile).',
-      choices: const [
+          'off (this profile).'
+          '${SupportersLounge.available ? ' gold_dust, nebula and aurora are '
+              'Cosmos, the theme of the people who support VesperTV: only '
+              'with their code.' : ''}',
+      choices: [
         ('off', 'Off'),
         ('black', 'OLED black'),
         ('oxblood', 'Oxblood (very dark red)'),
         ('forest', 'Forest (very dark green)'),
         ('blue', 'Deep blue'),
+        if (SupportersLounge.available)
+          for (final p in AppConstants.supporterPalettes) (p.id, p.label),
       ],
-      read: (b) => b.prefs.vesper.isEmpty ? 'off' : b.prefs.vesper,
-      write: (b, v) async => b.prefs.setVesper(v == 'off' ? '' : '$v')),
+      read: (b) => switch (b.prefs.vesperOn) {
+            final sky? when sky.hero == null => sky.id,
+            _ => 'off',
+          },
+      write: (b, v) async {
+        _needsSupporter('$v');
+        b.prefs.setVesper(v == 'off' ? '' : '$v');
+      }),
+  // Owner, 2026-12-30 (utils/hero_look.dart).
+  _AiSetting(
+      'hero_theme',
+      'look',
+      'Hero theme',
+      'Four looks, each with its own background, boxes, type and a short '
+          'animation when the remote rests: ink (black ink and spider webs, '
+          'white boxes), armour (red and gold plates), thunder (a storm, '
+          'steel and lightning), rage (cracked rock with green light, '
+          'violet). TV home, Home and Settings. Turns the other themes off; '
+          'off puts back the one it turned off (this profile).',
+      choices: [
+        ('off', 'Off'),
+        for (final p in AppConstants.heroPalettes) (p.id, p.label),
+      ],
+      read: (b) => b.prefs.vesperOn?.hero?.id ?? 'off',
+      write: (b, v) async {
+        if (v != 'off') {
+          b.prefs.setVesper('$v');
+        } else if (b.prefs.vesperOn?.hero != null) {
+          b.prefs.setVesper('');
+        }
+      }),
   // Owner, 2026-12-22 (utils/filament.dart).
   _AiSetting(
       'filament',
@@ -720,7 +778,7 @@ final List<_AiSetting> _aiSettings = [
       'look',
       'Theme brightness',
       'How light this device draws the theme that is on (Vesper, Frost, '
-          'Filament or Dunes, each colour on its own), in percent, 10 to 150 '
+          'Filament, Dunes or Hero, each colour on its own), in percent, 10 to 150 '
           'in steps of 10; 100 = as made, less is darker. This device only, '
           'every profile. Nothing to change with pure black or no theme.',
       min: ThemeLight.min,

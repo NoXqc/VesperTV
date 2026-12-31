@@ -217,7 +217,7 @@ void main() {
           for (final w in t.widgetList<HubBarItem>(find.byType(HubBarItem)))
             w.label
         ], [
-          'Movies', 'TV Shows', 'Collections', 'Watch list', //
+          'Movies', 'TV Shows', 'Collections', 'Watch List', //
           'Search', 'Genres', 'More'
         ]);
         expect(_bar(t, 'Movies').focusNode.hasFocus, isTrue);

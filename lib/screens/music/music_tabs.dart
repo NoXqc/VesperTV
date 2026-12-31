@@ -18,6 +18,7 @@ import '../../services/music/spotify_library_import.dart';
 import '../../services/music/ytm_account.dart';
 import '../../services/music/music_catalog.dart';
 import '../../services/music/ytm_library.dart';
+import '../../utils/phone_layout.dart';
 import '../../utils/title_search.dart';
 import '../../widgets/phone_pill_bar.dart';
 import '../../widgets/top_notice_overlay.dart';
@@ -392,7 +393,7 @@ class _MusicHomeTabState extends _RowsTabState<MusicHomeTab> {
   @override
   List<(String, Widget)> buildRows(BuildContext context) {
     final data = _data;
-    final phone = !widget.tv && MediaQuery.sizeOf(context).width < 600;
+    final phone = !widget.tv && PhoneLayout.slim(MediaQuery.sizeOf(context));
     final signIn = YtmAccounts.instance.current;
     const header =
         ('header', _MusicPhoneHeader(key: ValueKey('music-phone-header')));

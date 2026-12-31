@@ -15,6 +15,7 @@ import '../../../utils/tv_theme.dart';
 import '../../sports_league_manager_screen.dart';
 import '../../sports_my_teams_screen.dart';
 import '../walkthrough_card.dart';
+import '../walkthrough_coach.dart';
 import '../walkthrough_step.dart';
 
 // The Sports Trak part of the first-setup walkthrough (owner, 2026-12-11):
@@ -55,8 +56,11 @@ class SportsLeaguesStep extends WalkthroughStep {
                   MaterialPageRoute<bool>(
                       builder: (ctx) => withTvThemeIfNeeded(
                           ctx, (_) => const SportsLeagueManagerScreen())),
-                  coach: tr(
-                      'Add leagues from the bank. OK shows or hides one of yours; hold OK to make it your favourite or send it back. Back when you are done.')),
+                  coach: walkthroughCoachLine(context,
+                      remote: tr(
+                          'Add leagues from the bank. OK shows or hides one of yours; hold OK to make it your favourite or send it back. Back when you are done.'),
+                      touch: tr(
+                          'Tap a league to show or hide it. Hold it to make it your favourite. Add more from the league bank.'))),
               primary: true),
           WalkthroughAction(tr('Next'), host.next),
           WalkthroughAction(tr('Skip this part'), host.skipSection),
@@ -182,7 +186,10 @@ class SportsTeamsStep extends WalkthroughStep {
                       onActivate: (_, __) async {},
                       onMenu: (_, __) async {},
                     ))),
-        coach: tr(
-            'Add a team, then hold OK on a team in the standings to follow it. Back when you are done.'));
+        coach: walkthroughCoachLine(context,
+            remote: tr(
+                'Add a team, then hold OK on a team in the standings to follow it. Back when you are done.'),
+            touch: tr(
+                'Tap Add team, pick a league, then tap a team in the standings to follow it.')));
   }
 }

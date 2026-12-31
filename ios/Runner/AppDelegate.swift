@@ -218,9 +218,13 @@ final class VesperPip: NSObject, AVPictureInPictureControllerDelegate {
             self.startPosition = 0
           }
           self.player?.play()
+          // Loaded, so PiP is possible within a second; never when Apple's
+          // player has no picture for it (HEVC in a .ts stream). The channel
+          // stands still meanwhile: not the whole 15 s.
+          self.giveUp(after: 8, error: "no-picture")
           self.tryStart()
         case .failed:
-          self.finishStart(error: "load-failed: \(item.error?.localizedDescription ?? "?")")
+          self.finishStart(error: "load-failed: \(Self.describe(item.error))")
         default:
           break
         }
@@ -230,9 +234,28 @@ final class VesperPip: NSObject, AVPictureInPictureControllerDelegate {
       [weak self] _, _ in
       DispatchQueue.main.async { self?.tryStart() }
     }
-    let timeout = DispatchWorkItem { [weak self] in self?.finishStart(error: "timeout") }
-    self.timeout = timeout
-    DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: timeout)
+    giveUp(after: 15, error: "timeout")
+  }
+
+  /// Ends a start that hasn't come to PiP after [seconds]; a later call
+  /// takes the place of the earlier one.
+  private func giveUp(after seconds: Double, error: String) {
+    timeout?.cancel()
+    let work = DispatchWorkItem { [weak self] in self?.finishStart(error: error) }
+    timeout = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+  }
+
+  /// An error with its codes, for Send log: "unsupported URL" alone doesn't
+  /// say what Apple's player got.
+  private static func describe(_ error: Error?) -> String {
+    guard let error = error else { return "?" }
+    let outer = error as NSError
+    var text = "\(outer.localizedDescription) [\(outer.domain) \(outer.code)]"
+    if let inner = outer.userInfo[NSUnderlyingErrorKey] as? NSError {
+      text += " [\(inner.domain) \(inner.code)]"
+    }
+    return text
   }
 
   private func tryStart() {

@@ -1,14 +1,18 @@
 import '../services/perf_diagnostics.dart';
 import 'music/music_screen.dart' show openMusic;
 import '../widgets/dunes_sand.dart';
+import '../widgets/hero_box.dart';
+import '../widgets/hero_stage.dart';
 import '../widgets/filament_light.dart';
 import '../utils/dunes.dart';
+import '../utils/hero_look.dart';
 import '../utils/filament.dart';
 import '../utils/phone_layout.dart';
 import '../widgets/frost_glass.dart';
 import '../widgets/baked_backdrop.dart';
 import '../widgets/native_video_hole.dart';
 import '../widgets/glass_menu.dart';
+import '../widgets/supporter_tag.dart';
 import '../widgets/tv_top_pill.dart';
 import '../widgets/phone_pill_bar.dart';
 import '../utils/frost_look.dart';
@@ -438,6 +442,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   (Object, ThemeData)? _madeBarTheme;
+
+  /// Where the Hero theme's light sets off.
+  final _pillBar = GlobalKey();
 
   /// The PiP slot came or went; the remote on it stays in the pill.
   void _pipChanged() {
@@ -2901,6 +2908,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final pillFilament = upright ? null : ground;
     final pillDunes = upright ? null : dunes;
     final pillLook = pillFilament != null || pillDunes != null;
+    // The Hero theme (utils/hero_look.dart) over its ground.
+    final hero = upright ? null : vesper?.hero;
     final safe = MediaQuery.paddingOf(context);
     // One clock (same photo): the bar's. Home keeps its own where no bar
     // above shows one, or the bar slides away.
@@ -2951,6 +2960,14 @@ class _HomeScreenState extends State<HomeScreen> {
               : Colors.black,
       body: VesperSky(
         ground: vesper,
+        child: HeroScope(
+        look: hero,
+        child: HeroStage(
+        look: prefs.quietFocus ? null : hero,
+        barKey: _pill == null || _pill!.slides && !_pillFocused
+            ? null
+            : _pillBar,
+        calm: _miniChannelId() != null,
         child: FrostScope(
         on: frost,
         child: Focus(
@@ -3034,11 +3051,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Dunes(
                                   look: pillDunes,
                                   child: TopPillGround(
+                                    key: _pillBar,
                                     filament: pillFilament != null,
                                     dunes: pillDunes != null,
                                     borderless: prefs.filamentBorderless,
-                                    child: Center(
-                                      child: TvTopPill(
+                                    child: PillWithSupporterTag(
+                                      pill: TvTopPill(
                                         items: pill.items(context),
                                         scope: _pillScope,
                                         trailing: pill.trailing,
@@ -3276,7 +3294,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      )),
+      )))),
     );
   }
 
@@ -3503,9 +3521,13 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: EdgeInsets.fromLTRB(pad, 10, pad, 8),
           child: ValueListenableBuilder<int>(
             valueListenable: _focusTick,
-            builder: (_, __, child) => AnimatedDefaultTextStyle(
+            builder: (context, _, child) => AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 180),
-              style: TextStyle(
+              style: HeroLook.of(context)?.type(16.5,
+                      color: !_inProfiles && r == _row
+                          ? scheme.primary
+                          : Colors.white) ??
+                  TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.2,
@@ -3691,7 +3713,12 @@ class _Backdrop extends StatelessWidget {
     final teamGame = game != null && game.league.kind == SportsKind.team;
     final art = url != null && url.isNotEmpty;
     final wall = !teamGame && !art ? wallpaper : null;
-    final glow = !teamGame && !art && wall == null && (item?.live ?? false);
+    // Not over a hero's ground: that is a picture already.
+    final glow = !teamGame &&
+        !art &&
+        wall == null &&
+        (item?.live ?? false) &&
+        !HeroLook.isOn(context);
     final Widget child;
     if (teamGame) {
       child = _GameBackdrop(key: ValueKey('game:${game.id}'), game: game);
@@ -4024,11 +4051,12 @@ class _HeroName extends StatelessWidget {
   Widget build(BuildContext context) => Text(name,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-          fontSize: 28,
-          height: 1.1,
-          fontWeight: FontWeight.w700,
-          color: Colors.white));
+      style: HeroLook.of(context)?.type(30).copyWith(height: 1.1) ??
+          const TextStyle(
+              fontSize: 28,
+              height: 1.1,
+              fontWeight: FontWeight.w700,
+              color: Colors.white));
 }
 
 /// The hero for a live channel (owner, 2026-11-10, Discord idea): its logo
@@ -4084,11 +4112,12 @@ class _LiveHero extends StatelessWidget {
           Text(title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 28,
-                  height: 1.1,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white)),
+              style: HeroLook.of(context)?.type(28).copyWith(height: 1.1) ??
+                  const TextStyle(
+                      fontSize: 28,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white)),
           if (line != null && line.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -4572,6 +4601,7 @@ class _HomeCardState extends State<_HomeCard> {
         : null;
     final effects = teams != null && TeamCardSweep.enabled(context);
     final quiet = FocusLook.of(context);
+    final plated = _focused && !quiet ? HeroLook.of(context) : null;
     final art = teams != null
         ? _teamArt(game!, teams, faceH)
         : url == null || url.isEmpty
@@ -4732,20 +4762,41 @@ class _HomeCardState extends State<_HomeCard> {
             card,
             if (widget.showTitle) ...[
             const SizedBox(height: 8),
-            Text(item.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: _focused ? Colors.white : Colors.white70)),
-            if (!widget.poster &&
-                item.subtitle != null &&
-                item.subtitle!.isNotEmpty)
-              Text(item.subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: Colors.white54)),
+            // Hero: the words on its plate, as wide as the grown card. It
+            // reaches out of the words' own place: nothing moves.
+            DecoratedBox(
+              decoration: plated != null
+                  ? HeroBox(plated, HeroPart.plate,
+                      fine: true,
+                      inset: const EdgeInsets.fromLTRB(-7, -3, -7, -4))
+                  : const BoxDecoration(),
+              child: SizedBox(
+                width: widget.width,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: plated?.on ??
+                                (_focused ? Colors.white : Colors.white70))),
+                    if (!widget.poster &&
+                        item.subtitle != null &&
+                        item.subtitle!.isNotEmpty)
+                      Text(item.subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: plated?.on.withValues(alpha: 0.75) ??
+                                  Colors.white54)),
+                  ],
+                ),
+              ),
+            ),
             ],
           ],
         ),
@@ -5027,7 +5078,7 @@ class _ProfilesStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final viewers = context.watch<ViewerProfileService>();
-    final scale = MediaQuery.sizeOf(context).width < 600 ? .8 : 1.0;
+    final scale = PhoneLayout.slim(MediaQuery.sizeOf(context)) ? .8 : 1.0;
     final cards = SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: inline

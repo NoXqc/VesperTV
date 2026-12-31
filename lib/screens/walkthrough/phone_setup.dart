@@ -183,7 +183,7 @@ class PhoneSetup extends ChangeNotifier implements RemoteSetupHost {
         'theme': prefs.look.id,
         'ver': prefs.lookVersion,
         'themes': [
-          for (final l in AppLook.values)
+          for (final l in AppLook.offered)
             [
               l.id,
               l.label,
@@ -196,7 +196,7 @@ class PhoneSetup extends ChangeNotifier implements RemoteSetupHost {
         ],
         'pal': prefs.palette.id,
         'pals': [
-          for (final p in AppConstants.cyberpunkPalettes)
+          for (final p in AppPreferences.palettes)
             [
               p.id,
               tr(p.label),
@@ -333,9 +333,8 @@ class PhoneSetup extends ChangeNotifier implements RemoteSetupHost {
           if (v['full'] case final bool on) prefs.setGuideFullVideo(on);
         }
         if (v['pal'] case final String id) {
-          final p = AppConstants.cyberpunkPalettes
-              .where((p) => p.id == id)
-              .firstOrNull;
+          final p =
+              AppPreferences.palettes.where((p) => p.id == id).firstOrNull;
           if (p != null) prefs.setPalette(p);
         }
         return _ok;

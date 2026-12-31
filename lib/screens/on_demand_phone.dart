@@ -75,7 +75,7 @@ mixin _PhoneRows<W extends StatefulWidget> on _OnDemandState<W> {
   /// The row and place of a slide's title.
   (ArchiveRow, int)? _placeOf(ArchiveMeta meta) {
     for (final row in _rows ?? const <ArchiveRow>[]) {
-      if (row.catalog.id == _OnDemandState._continueId) continue;
+      if (!_expands(row)) continue;
       final i = row.items.indexWhere((m) => m.id == meta.id);
       if (i >= 0) return (row, i);
     }
@@ -235,6 +235,17 @@ mixin _PhoneRows<W extends StatefulWidget> on _OnDemandState<W> {
             button(
                 Icons.view_list_outlined, tr('All categories'), onCategories),
           ],
+          const SizedBox(width: 10),
+          IconButton(
+            tooltip: tr('Customize rows'),
+            style: IconButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: Colors.white.withValues(alpha: 0.08),
+              side: const BorderSide(color: Colors.white24),
+            ),
+            onPressed: _customizeRows,
+            icon: const Icon(Icons.tune, size: 18),
+          ),
         ]),
       ),
     );

@@ -16,6 +16,7 @@ class SettingRow extends StatefulWidget {
   const SettingRow({
     super.key,
     required this.icon,
+    this.iconColor,
     required this.title,
     this.subtitle,
     this.subtitleMaxLines = 1,
@@ -36,6 +37,9 @@ class SettingRow extends StatefulWidget {
   final bool indent;
 
   final IconData icon;
+
+  /// At rest; null = the usual grey.
+  final Color? iconColor;
   final String title;
   final String? subtitle;
   final int subtitleMaxLines;
@@ -142,7 +146,9 @@ class _SettingRowState extends State<SettingRow> {
                       },
                       leading: Icon(widget.icon,
                           size: compact ? 20 : 24,
-                          color: lit ? scheme.tertiary : Colors.white70),
+                          color: lit
+                              ? scheme.tertiary
+                              : widget.iconColor ?? Colors.white70),
                       title: title,
                       subtitle: widget.subtitle == null
                           ? null

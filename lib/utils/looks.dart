@@ -11,6 +11,8 @@ library;
 import 'package:flutter/painting.dart';
 
 import '../l10n/l10n.dart';
+import '../services/supporters_lounge.dart';
+import 'constants.dart';
 import 'dunes.dart';
 import 'filament.dart';
 import 'vesper_sky.dart';
@@ -28,11 +30,21 @@ enum AppLook {
   standard('standard', [Color(0xFF000000), Color(0xFF2A2A2A)]),
   vesper('vesper', [Color(0xFF0C2E63), Color(0xFF020716)], first: 'blue'),
   frost('frost', [Color(0xFF6B7C93), Color(0xFF3A2F4A)]),
-  filament('filament', [Color(0xFF0B0B0A), Color(0xFFF2EEE3)],
-      first: 'black', upright: false),
-  dunes('dunes', [Color(0xFF120B05), Color(0xFFDCBD8E)], first: 'night_tan');
+  filament('filament', [Color(0xFF0B0B0A), Color(0xFFF2EEE3)], first: 'black'),
+  dunes('dunes', [Color(0xFF120B05), Color(0xFFDCBD8E)], first: 'night_tan'),
 
-  const AppLook(this.id, this.swatch, {this.first = '', this.upright = true});
+  /// Four in one (owner, 2026-12-30: "a Hero theme where the shades would be
+  /// different super hero colours and details without showing their symbol
+  /// or anything"): `HeroLook`. Saved where the Vesper theme's colour is.
+  hero('hero', [Color(0xFFA5141C), Color(0xFF9DF24C)], first: 'ink'),
+
+  /// The supporters' own (owner, 2026-12-30: "a theme for them isn't a
+  /// *feature* it's simply cosmetic"): the Vesper theme under a galaxy, a
+  /// nebula or northern lights. Only with a code from the lounge
+  /// ([offered]); saved where the Vesper theme's colour is.
+  cosmos('cosmos', [Color(0xFF1C0A2E), Color(0xFFFFA938)], first: 'gold_dust');
+
+  const AppLook(this.id, this.swatch, {this.first = ''});
 
   /// What setup and its phone page call it. Never rename.
   final String id;
@@ -43,10 +55,15 @@ enum AppLook {
   /// The version a first pick gets; '' = it has none.
   final String first;
 
-  /// Worth offering on a phone held upright, which only gets the ground of
-  /// Filament and Dunes: a plain colour for Filament, the desert for Dunes
-  /// (owner, 2026-12-25, with a photo of their phone: "Dunes does work").
-  final bool upright;
+  /// The ones this device can put on: setup and its phone page don't offer
+  /// the supporters' without a code. Settings shows it with a lock. A phone
+  /// held upright gets them all: some are only their ground there, and
+  /// [lineFor] says so (Filament was left out once, owner, 2026-12-30:
+  /// "filaments was missing on the walkthrough").
+  static List<AppLook> get offered => [
+        for (final l in values)
+          if (l != cosmos || SupportersLounge.instance.unlocked) l,
+      ];
 
   static AppLook? of(String id) {
     for (final l in values) {
@@ -61,6 +78,8 @@ enum AppLook {
         frost => tr('Frost theme'),
         filament => tr('Filament'),
         dunes => tr('Dunes'),
+        hero => tr('Hero'),
+        cosmos => tr('Cosmos'),
       };
 
   /// One line about it. [upright]: on a phone held upright, where there is no
@@ -77,6 +96,12 @@ enum AppLook {
         dunes when upright => tr('A desert at night, behind every page.'),
         dunes => tr(
             'A desert at night: what you are on is a strip of sand, and the wind takes its end.'),
+        hero when upright => tr(
+            'Ink and webs, red and gold armour, a storm or cracked rock, behind every page.'),
+        hero => tr(
+            'Four looks: ink and webs, red and gold armour, thunder, or cracked rock. Each one comes alive when you stop.'),
+        cosmos => tr(
+            "The supporters' own: a galaxy in gold dust, a nebula or northern lights."),
       };
 
   /// Its colours, in Settings' order and words.
@@ -87,15 +112,18 @@ enum AppLook {
       standard || frost => const [],
       vesper => [
           for (final g in VesperGround.values)
-            LookVersion(
-                g.id,
-                switch (g) {
-                  VesperGround.black => tr('OLED black'),
-                  VesperGround.oxblood => short(tr('Oxblood (very dark red)')),
-                  VesperGround.forest => short(tr('Forest (very dark green)')),
-                  VesperGround.blue => tr('Deep blue'),
-                },
-                g.glow),
+            if (!g.cosmos && g.hero == null)
+              LookVersion(
+                  g.id,
+                  switch (g) {
+                    VesperGround.black => tr('OLED black'),
+                    VesperGround.oxblood =>
+                      short(tr('Oxblood (very dark red)')),
+                    VesperGround.forest =>
+                      short(tr('Forest (very dark green)')),
+                    _ => tr('Deep blue'),
+                  },
+                  g.glow),
         ],
       filament => [
           for (final g in FilamentGround.values)
@@ -123,6 +151,18 @@ enum AppLook {
                   DunesLook.blackSun => tr('Black sun, white sand'),
                 },
                 d == DunesLook.blackSun ? const Color(0xFF000000) : d.grain),
+        ],
+      hero => [
+          for (final p in AppConstants.heroPalettes)
+            LookVersion(
+                p.id,
+                tr(p.label),
+                // Armour's gold is Dunes' and Cosmos' too: its red.
+                p.id == 'armour' ? p.secondary : p.primary),
+        ],
+      cosmos => [
+          for (final p in AppConstants.supporterPalettes)
+            LookVersion(p.id, tr(p.label), p.primary),
         ],
     };
   }

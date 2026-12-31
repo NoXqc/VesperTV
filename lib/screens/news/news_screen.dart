@@ -14,6 +14,7 @@ import '../../services/news/news_story.dart';
 import '../../services/perf_diagnostics.dart';
 import '../../utils/desktop_platform.dart';
 import '../../utils/focus_look.dart';
+import '../../utils/phone_layout.dart';
 import '../../utils/tv_theme.dart';
 import '../../utils/refined_finish.dart';
 import '../../widgets/settings_scaffold.dart';
@@ -335,7 +336,7 @@ class _NewsScreenState extends State<NewsScreen> {
   /// The TV's list + preview squeezed every title to a word (GitHub #58,
   /// Samsung Fold 7 folded).
   static bool _narrow(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < 600;
+      PhoneLayout.slim(MediaQuery.sizeOf(context));
 
   /// Timed for the Send log (`Frames: ... parts(...)`).
   @override

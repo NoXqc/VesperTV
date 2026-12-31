@@ -374,6 +374,35 @@ public class NativeVideoSurfaceTest {
     player.dispose();
   }
 
+  /** "Fix blue or purple faces": the copy came back with its colours swapped, a blue flash. */
+  @Test
+  @org.robolectric.annotation.LooperMode(org.robolectric.annotation.LooperMode.Mode.PAUSED)
+  public void aBoxThatSwapsTheColoursNeverCopiesTheLastPicture() {
+    VideoPlayer player = nativePlayer();
+    invoke("setRect", Map.of("left", 10, "top", 20, "width", 558, "height", 314));
+    android.view.SurfaceView shown = mock(android.view.SurfaceView.class);
+    SurfaceHolder holder = mock(SurfaceHolder.class);
+    android.view.Surface output = mock(android.view.Surface.class);
+    when(shown.getHolder()).thenReturn(holder);
+    when(holder.getSurface()).thenReturn(output);
+    when(output.isValid()).thenReturn(true);
+    Object real = org.robolectric.util.ReflectionHelpers.getField(surface, "view");
+    org.robolectric.util.ReflectionHelpers.setField(surface, "view", shown);
+    clearInvocations(exo);
+    surface.onMethodCall(new MethodCall("replaceLive", Map.of(
+        "playerId", 3L, "url", "https://example.invalid/next.ts", "keepPicture", false)),
+        mock(MethodChannel.Result.class));
+    // No looper advance: the next channel starts in the same call, no copy and no 80 ms.
+    verify(exo).setMediaSource(any());
+    Map<?, ?> diagnostics = (Map<?, ?>) invoke("diagnostics", null);
+    assertEquals("not asked for: this box swaps the colours", diagnostics.get("zapCapture"));
+    assertEquals(true, diagnostics.get("zapCover"));
+    assertNull(org.robolectric.util.ReflectionHelpers.getField(surface, "lastPicture"));
+    org.robolectric.util.ReflectionHelpers.setField(surface, "view", real);
+    surface.onPlayerDisposed(3L);
+    player.dispose();
+  }
+
   @Test
   public void otherDevicesKeepTheirCapturedFrame() {
     org.robolectric.shadows.ShadowBuild.setManufacturer("NVIDIA");

@@ -125,6 +125,15 @@ void main() {
       category('advanced', [
         SettingsSection([row('native_surface')])
       ]),
+      SettingsCategory(
+          id: 'supporters',
+          icon: Icons.circle,
+          title: 'supporters',
+          description: 'supporters',
+          top: true,
+          sections: [
+            SettingsSection([row('supporters_lounge')])
+          ]),
     ]);
     Map<String, List<List<String>>> shape() => {
           for (final c in kept)
@@ -150,6 +159,9 @@ void main() {
       ],
       'help': [
         ['send_log', 'footer'],
+      ],
+      'supporters': [
+        ['supporters_lounge'],
       ],
     });
   });

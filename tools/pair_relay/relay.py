@@ -115,6 +115,15 @@ ship of a sync; sealed questions and answers, memory only.
     /manage, /api/web/host/(code|nocode|poll|reply), POST /api/web/join,
     /api/web/<room>/(state|ask|answer)   (see web_link.py)
 
+**Supporters' lounge** (lounge.py): the people who help pay for VesperTV
+write to its developer from the app; the Discord bot carries the messages.
+Kept on disk: names, hashes of the codes, the last messages.
+
+    GET /lounge, /api/lounge, /api/lounge/wall, POST /api/lounge/(say|wall),
+    POST /api/lounge/admin/*   (see lounge.py)
+
+PAIR_LOUNGE_KEY (the bot's key) is a secret too, in /etc/pair-relay.env.
+
 **Vesper AI link** (ai_link.py): an AI app's MCP requests and the phone
 page reach the viewer's TV through a long-poll; nothing is stored.
 
@@ -138,6 +147,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import ai_link
 import assist_link
+import lounge
 import photo_link
 import play_link
 import web_link
@@ -225,7 +235,7 @@ _app_counts = {"app": 0, "other": 0}
 
 # Traffic per hour (totals only: never ids, tokens or addresses).
 TRAFFIC_KINDS = ("sync", "vault", "logs", "assist", "ai+mcp", "play", "photo",
-                 "web", "other")
+                 "web", "lounge", "other")
 _traffic_lock = threading.Lock()
 
 
@@ -252,6 +262,8 @@ def _traffic_kind(path):
         return "photo"
     if path.startswith("/api/web/") or path in ("/manage", "/manage/"):
         return "web"
+    if path.startswith("/api/lounge") or path in ("/lounge", "/lounge/"):
+        return "lounge"
     if (path.startswith("/api/ai/") or path.startswith("/mcp/")
             or path.startswith("/oauth/") or path.startswith("/.well-known/oauth")
             or path in ("/ai", "/ai/", "/hub", "/hub/")):
@@ -605,6 +617,15 @@ class Handler(BaseHTTPRequestHandler):
             if not self._app_ok():
                 return
             return web_link.route_get(self, path, query)
+        if path in ("/lounge", "/lounge/"):
+            return lounge.page(self)
+        if path == "/api/lounge/wall":
+            # The site reads it too: no app header to check.
+            return lounge.wall(self)
+        if path.startswith("/api/lounge"):
+            if not self._app_ok():
+                return
+            return lounge.route_get(self, path, query)
         if path in ("/sync", "/sync/"):
             try:
                 with open(SYNC_PAGE, "rb") as f:
@@ -723,6 +744,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self._app_ok():
                 return
             return web_link.route_post(self, path)
+        if path.startswith("/api/lounge/"):
+            if not self._app_ok():
+                return
+            return lounge.route_post(self, path)
         sp = SYNC_PLAY_RE.match(path)
         if sp and sp.group(2):
             if not self._app_ok() or not self._sync_rate_ok():

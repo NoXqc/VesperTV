@@ -8,6 +8,7 @@ import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
 import '../../services/playlist_manager.dart';
 import '../../utils/desktop_platform.dart';
+import '../../utils/phone_layout.dart';
 import '../../utils/poster_look.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/mode_button.dart';
@@ -277,7 +278,7 @@ class _Preview extends StatelessWidget {
             // A portrait phone, as the TV home's `_compact`.
             final screen = MediaQuery.sizeOf(context);
             final m = _Metrics(d,
-                phoneRows: screen.width < 600 && screen.height > screen.width);
+                phoneRows: PhoneLayout.portrait(screen));
             Widget row(String title, List<_Sample> items, bool focusFirst) =>
                 Padding(
                   padding: EdgeInsets.only(bottom: m.rowGap),

@@ -10,7 +10,9 @@ import '../utils/frost_look.dart';
 import '../utils/oled_black.dart';
 import '../utils/refined_finish.dart';
 import '../utils/vesper_sky.dart';
+import '../utils/hero_look.dart';
 import 'frost_glass.dart';
+import 'hero_box.dart';
 import 'filament_light.dart';
 
 /// Settings > Appearance > Menu & tabs > More options > Frosted tab bar (owner, 2026-12-03, a
@@ -234,6 +236,15 @@ class PhonePillShell extends StatelessWidget {
               decoration: FilamentLines(
                   fill: dunes.dark, all: true, color: dunes.line, width: 1),
               child: child);
+    }
+    // Hero: a bar in its shape, cut to it.
+    if (HeroLook.of(context) case final hero?) {
+      return Container(
+          decoration: HeroBox(hero, HeroPart.bar,
+              fill: bar ? null : hero.glass.withValues(alpha: 0.96)),
+          clipBehavior: Clip.antiAlias,
+          padding: EdgeInsets.symmetric(horizontal: bar ? 7 : 4),
+          child: child);
     }
     // Frost theme (the TV home's top pill): the baked glass panel.
     if (FrostScope.of(context)) {

@@ -13,6 +13,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:video_player_android/video_player_android.dart'
+    show AndroidVideoPlayer;
 import 'package:window_manager/window_manager.dart';
 
 import 'services/stream_dashboard/stream_dashboard.dart';
@@ -83,6 +85,7 @@ import 'services/remote_assist/assist_host.dart';
 import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
 import 'services/startup_jobs.dart';
+import 'services/supporters_lounge.dart';
 import 'services/streaming_logos.dart';
 import 'services/streaming_sort_job.dart';
 import 'services/watch_providers.dart';
@@ -163,10 +166,12 @@ import 'utils/page_opening.dart';
 import 'utils/startup_routes.dart';
 import 'utils/route_observer.dart';
 import 'utils/splash_greeting.dart';
+import 'utils/touch_device.dart';
 import 'utils/tv_theme.dart';
 import 'widgets/desktop_live_resume_hint.dart';
 import 'widgets/live_resume_hint.dart';
 import 'widgets/splash_scene.dart';
+import 'widgets/supporter_tag.dart';
 import 'l10n/l10n.dart';
 import 'services/archive_service.dart';
 import 'services/hub_iptv_sources.dart';
@@ -324,6 +329,8 @@ Future<void> _main() async {
     };
     await L10n.apply(prefs.getString(AppConstants.keyLanguage) ?? 'auto');
     await SplashGreeting.pickNext(prefs);
+    // The splash thanks a founder or supporter by name.
+    SupportersLounge.instance.load(prefs);
   } catch (_) {
     await L10n.apply('auto');
   }
@@ -1563,6 +1570,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       unawaited(StartupQuiet.after(const Duration(seconds: 6))
           .then((_) => _preferences.refreshDeviceDefaults()));
       PlaybackService.textureVideo = _preferences.compatVideo;
+      if (Platform.isAndroid && _preferences.swappedColours) {
+        AndroidVideoPlayer.swappedColours = true;
+        debugPrint('SwappedColours: on, videos drawn by the graphics chip '
+            'are put right');
+      }
       NativeVideoSurface.active =
           Platform.isAndroid && _preferences.nativeVideoSurface;
       if (NativeVideoSurface.active) {
@@ -2660,6 +2672,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       StartupJobs.begin();
       UserActivity.begin();
       if (_preferences.isTelevision) KeyFloodLog.begin();
+      // A code another device's sync brought is in by now.
+      SupportersLounge.instance.load(await SharedPreferences.getInstance());
+      unawaited(StartupQuiet.after(const Duration(seconds: 20)).then((_) =>
+          SupportersLounge.instance.begin(
+              onAnswer: () => TopNotice.show(
+                  tr("NoX answered you: Settings > Supporters' lounge"),
+                  icon: Icons.forum_outlined,
+                  duration: const Duration(seconds: 8)))));
       if (FamilyPhotos.keepsAlbum && !AppPreferences.musicOnly) {
         unawaited(StartupQuiet.after(const Duration(seconds: 15)).then(
             (_) => StartupJobs.run('familyPhotos', _beginFamilyPhotos)));
@@ -3349,6 +3369,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                             color: Color(0xFFF0C75E),
                             fontSize: 16,
                             fontStyle: FontStyle.italic)),
+                    const SplashThanks(),
                     const SizedBox(height: 20),
                     ValueListenableBuilder<String?>(
                       valueListenable: PlaylistSession.startupNote,
@@ -3516,7 +3537,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             key: AssistHost.captureKey,
             child: Stack(
               children: [
-                if (child != null) child,
+                // Phones / tablets: the walkthrough's bar under the app.
+                if (child != null)
+                  isTouchDevice(context)
+                      ? WalkthroughTouchFrame(child: child)
+                      : child,
                 Positioned.fill(
                   child: ValueListenableBuilder<bool>(
                     valueListenable: _resumeCover,

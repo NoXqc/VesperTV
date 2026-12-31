@@ -57,6 +57,8 @@ const profileCopyKeys = <ProfileCopy, Set<String>>{
     AppConstants.keyHomeWhatsNew,
     AppConstants.keyHubWhatsNew,
     AppConstants.keyHubLook,
+    AppConstants.keyOnDemandMovieRows,
+    AppConstants.keyOnDemandShowRows,
     AppConstants.keyGuideViewMode,
     AppConstants.keyGuideFullVideo,
     AppConstants.keyGuideFullVideoPc,

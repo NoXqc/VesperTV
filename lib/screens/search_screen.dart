@@ -37,6 +37,7 @@ import '../widgets/hold_to_activate.dart';
 import '../widgets/move_to_group_dialog.dart';
 import '../widgets/tv_dialog_option.dart';
 import '../services/storage_service.dart';
+import '../services/vesper_ai/watch_list.dart';
 import '../services/tmdb_enrichment_service.dart';
 import '../utils/tv_theme.dart';
 import '../utils/channel_names.dart';
@@ -1452,7 +1453,7 @@ class _SearchScreenState extends State<SearchScreen> {
     node?.context!.findRenderObject()?.showOnScreen();
   }
 
-  /// Hold OK on a movie / show / Media Hub result: favourite or watched
+  /// Hold OK on a movie / show / Media Hub result: watch list or watched
   /// (title_hold_menu).
   Future<void> _holdMovie(Channel movie) async {
     final playlist = context.read<PlaylistManager>();
@@ -1460,6 +1461,7 @@ class _SearchScreenState extends State<SearchScreen> {
       context,
       title: movie.name,
       isFavorite: playlist.isChannelFavorited(movie.id),
+      watchItem: WatchListItem(channel: movie),
       watched: context.read<StorageService>().isFullyWatched(movie.id),
       external: ExternalPlayer.instance.canOpen(movie),
       addToGroup: true,
@@ -1494,6 +1496,7 @@ class _SearchScreenState extends State<SearchScreen> {
       context,
       title: series.name,
       isFavorite: playlist.isSeriesFavorited(series.id),
+      watchItem: WatchListItem(series: series),
       addToGroup: true,
       playOnTv: PlayOnTvItems.show(playlist, series),
     );

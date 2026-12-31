@@ -115,7 +115,7 @@ class ThemePicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final others = [
-      for (final l in const [AppLook.vesper, AppLook.dunes, AppLook.frost])
+      for (final l in const [AppLook.hero, AppLook.dunes, AppLook.vesper])
         if (l != look) l
     ];
     return ExcludeSemantics(
@@ -200,13 +200,15 @@ class _ColoursPainter extends _Painter<
     _Painter.box(canvas, 54, 42, 24, 2.6, Colors.white60, 1.3);
     _Painter.box(canvas, 54, 49, 19, 7, state.accent, 3);
     final count = state.colours.length;
-    const pitch = 13.6, y = 77.0;
+    // As big as the row leaves room for.
+    final pitch = math.min(13.6, 150 / count), r = pitch * 0.338;
+    const y = 77.0;
     for (var i = 0; i < count; i++) {
       final at = Offset(80 + (i - (count - 1) / 2) * pitch, y);
-      final circle = Rect.fromCircle(center: at, radius: 4.6);
+      final circle = Rect.fromCircle(center: at, radius: r);
       canvas.drawCircle(
           at,
-          4.6,
+          r,
           Paint()
             ..shader = LinearGradient(
               begin: Alignment.topLeft,
@@ -216,7 +218,7 @@ class _ColoursPainter extends _Painter<
       if (i == state.chosen) {
         canvas.drawCircle(
             at,
-            6.4,
+            r + 1.8,
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.2

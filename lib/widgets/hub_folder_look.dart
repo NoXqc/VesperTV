@@ -96,6 +96,19 @@ class HubLookRemote {
     look._focusRow(look._rowAt);
   }
 
+  /// The rows are in another order: the page shows its first one again, the
+  /// remote stays where it is.
+  void showTop() {
+    final look = _look;
+    if (look == null || look.widget.rows.isEmpty) return;
+    look
+      .._used = false
+      .._followed = null
+      .._use(look.widget.rows.first);
+    if (look._scroll.hasClients) look._scroll.jumpTo(0);
+    look._enter();
+  }
+
   /// To row [key]'s titles.
   void toRow(String key) {
     final look = _look;

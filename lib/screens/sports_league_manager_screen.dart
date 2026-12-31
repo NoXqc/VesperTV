@@ -4,14 +4,19 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/sports.dart';
+import '../services/app_preferences.dart';
+import '../services/sports_league_search.dart';
 import '../services/storage_service.dart';
 import '../utils/constants.dart';
+import '../utils/touch_device.dart';
 import '../utils/tv_theme.dart';
+import '../utils/typing_pause.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/settings_scaffold.dart';
 import '../widgets/sports_widgets.dart';
 import '../widgets/game_score_alert_menu_tile.dart';
 import '../widgets/tv_menu_tile.dart';
+import '../widgets/tv_text_field_gate.dart';
 import '../l10n/l10n.dart';
 
 const _bankSports = [
@@ -47,6 +52,10 @@ String _bankSport(SportsLeague league) => switch (league.sport) {
 /// [kSportsLeagueBank] minus what's added, in collapsible sports; OK adds (and
 /// shows) a league. Saves on every change; pops `true` if anything changed.
 ///
+/// The search box on top (Up from a column's first row) filters both
+/// columns by name; the bank then lists its matches without sport headings,
+/// best first. Down goes to the results, Back clears the search first.
+///
 /// Two columns side by side on a wide screen (Left/Right switch column,
 /// explicit like the rest of Sports — CLAUDE.md §10), one list on a phone.
 class SportsLeagueManagerScreen extends StatefulWidget {
@@ -75,6 +84,23 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
   final Map<String, FocusNode> _nodes = {};
   final Set<String> _expandedSports = {};
 
+  final _search = TextEditingController();
+  final _searchNode = FocusNode(debugLabel: 'leagues-search');
+
+  /// What the lists are filtered by: the field's text once typing rests (a
+  /// TV box draws its keyboard in the same frames; elsewhere almost at once).
+  late final TypingPause _typed = TypingPause(_search, _refresh,
+      wait: context.read<AppPreferences>().isTelevision
+          ? null
+          : TypingWait(textWait: const Duration(milliseconds: 200)));
+
+  bool get _searching => _typed.text.isNotEmpty;
+
+  /// Only the page's first frame hands its focus out by itself: a first row
+  /// built later (a filter, a cleared search) would take the remote from the
+  /// field in the middle of a word.
+  bool _opening = true;
+
   FocusNode _node(String id) => _nodes.putIfAbsent(id, FocusNode.new);
 
   @override
@@ -89,10 +115,19 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
         if (_isAvailable(id)) id,
     ];
     if (_shown.isEmpty) _shown = [...kDefaultSportsLeagueIds];
+    _typed.listen();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _opening = false);
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _typed.dispose();
+    _search.dispose();
+    _searchNode.dispose();
     _yoursScope.dispose();
     _bankScope.dispose();
     for (final n in _nodes.values) {
@@ -104,10 +139,23 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
   bool _isAvailable(String id) =>
       kSportsLeagues.any((l) => l.id == id) || _added.contains(id);
 
-  List<SportsLeague> get _yours => [
-        ...kSportsLeagues,
-        for (final id in _added) sportsLeagueById(id)!,
-      ];
+  List<SportsLeague> get _yours {
+    final all = [
+      ...kSportsLeagues,
+      for (final id in _added) sportsLeagueById(id)!,
+    ];
+    return _searching ? _found(all) : all;
+  }
+
+  List<SportsLeague> _found(List<SportsLeague> leagues) =>
+      searchSportsLeagues(_typed.text, leagues, sportNames: (l) {
+        final label = _sportLabel(l);
+        return [label, tr(label), l.sport];
+      });
+
+  static String _sportLabel(SportsLeague l) => _bankSports
+      .firstWhere((s) => s.$1 == _bankSport(l), orElse: () => (l.sport, ''))
+      .$2;
 
   List<SportsLeague> get _bank => [
         for (final (sport, _) in _bankSports)
@@ -117,15 +165,19 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
 
   /// The exact visible row order, including sport headers. Collapsed leagues
   /// never participate in traversal or focus restoration after an addition.
-  List<String> _bankRows(List<SportsLeague> bank) => [
-        for (final (sport, _) in _bankSports)
-          if (bank.any((l) => _bankSport(l) == sport)) ...[
-            'bank-sport:$sport',
-            if (_expandedSports.contains(sport))
-              for (final l in bank)
-                if (_bankSport(l) == sport) l.id,
-          ],
-      ];
+  /// While searching: the matches alone, best first.
+  List<String> _bankRows(List<SportsLeague> bank) {
+    if (_searching) return [for (final l in _found(bank)) l.id];
+    return [
+      for (final (sport, _) in _bankSports)
+        if (bank.any((l) => _bankSport(l) == sport)) ...[
+          'bank-sport:$sport',
+          if (_expandedSports.contains(sport))
+            for (final l in bank)
+              if (_bankSport(l) == sport) l.id,
+        ],
+    ];
+  }
 
   Future<void> _save() async {
     _changed = true;
@@ -229,7 +281,8 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
     });
     _save();
     final rest = _yours;
-    _focusLater(rest[i.clamp(0, rest.length - 1)].id);
+    // A search whose only league went back: it is a bank result now.
+    _focusLater(rest.isEmpty ? l.id : rest[i.clamp(0, rest.length - 1)].id);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content:
             Text(tr('{name} is back in the league bank', {'name': l.name})),
@@ -241,11 +294,14 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
       if (!mounted) return;
       _focusRow(id);
     });
+    // From the search box nothing else may be drawing.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _focusRow(String id) {
     final node = _nodes[id];
-    if (node?.context == null) return;
+    // A row the filter took off keeps its old context.
+    if (!(node?.context?.mounted ?? false)) return;
     node!.requestFocus();
     Scrollable.ensureVisible(node.context!,
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
@@ -265,7 +321,58 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
   void _moveRow(List<String> rows, int direction) {
     final index = rows.indexWhere((id) => _nodes[id]?.hasFocus ?? false);
     if (index < 0) return;
+    if (index == 0 && direction < 0) {
+      _lastScope = _bankScope.hasFocus ? _bankScope : _yoursScope;
+      _searchNode.requestFocus();
+      return;
+    }
     _focusRow(rows[(index + direction).clamp(0, rows.length - 1)]);
+  }
+
+  /// From the search box into the lists: the bank's best match (what a
+  /// search is for), else yours; with no search, the column it was left from.
+  void _focusResults() {
+    final yours = [for (final l in _yours) l.id];
+    final bank = _bankRows(_bank);
+    if (!_searching) {
+      final scope = _lastScope;
+      if (scope.focusedChild != null) {
+        scope.requestFocus();
+      } else {
+        _focusRow((scope == _bankScope ? bank : yours).firstOrNull ?? '');
+      }
+      return;
+    }
+    final target = bank.firstOrNull ?? yours.firstOrNull;
+    if (target != null) _focusLater(target);
+  }
+
+  /// The column the search box was reached from.
+  late FocusScopeNode _lastScope = _yoursScope;
+
+  /// A TV's keyboard closed with the remote still on the box.
+  void _searchDone() {
+    _typed.now();
+    if (_searching) _focusResults();
+  }
+
+  /// The keyboard's search key (Enter): on to the results. Instead of the
+  /// field's own ending, which drops the focus first: the gate then took it
+  /// back from the result.
+  void _submitSearch() {
+    _typed.now();
+    if (_searching && (_bankRows(_bank).isNotEmpty || _yours.isNotEmpty)) {
+      _focusResults();
+    } else if (context.read<AppPreferences>().isTelevision) {
+      TvTextFieldGate.stopEditing(_searchNode);
+    } else {
+      _searchNode.unfocus();
+    }
+  }
+
+  void _clearSearch() {
+    _search.clear();
+    _typed.now();
   }
 
   Widget _scrollingRows(List<String> rows, List<Widget> tiles) =>
@@ -292,22 +399,24 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
     final yoursRows = [for (final l in yours) l.id];
     final bankRows = _bankRows(bank);
     final yoursTiles = [
-      for (final (i, l) in yours.indexed) _yourTile(l, autofocus: i == 0),
+      for (final (i, l) in yours.indexed)
+        _yourTile(l, autofocus: _opening && i == 0),
+      if (yours.isEmpty) _note(tr('No matches.')),
     ];
     final bankTiles = <Widget>[
-      for (final (sport, label) in _bankSports)
-        if (bank.any((l) => _bankSport(l) == sport)) ...[
-          _sportTile(sport, label),
-          if (_expandedSports.contains(sport))
-            for (final l in bank)
-              if (_bankSport(l) == sport) _bankTile(l),
-        ],
-      if (bank.isEmpty)
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(tr('Every league is added.'),
-              style: const TextStyle(color: Colors.white54)),
-        ),
+      if (_searching) ...[
+        for (final id in bankRows) _bankTile(sportsLeagueById(id)!),
+        if (bankRows.isEmpty) _note(tr('No matches.')),
+      ] else ...[
+        for (final (sport, label) in _bankSports)
+          if (bank.any((l) => _bankSport(l) == sport)) ...[
+            _sportTile(sport, label),
+            if (_expandedSports.contains(sport))
+              for (final l in bank)
+                if (_bankSport(l) == sport) _bankTile(l),
+          ],
+        if (bank.isEmpty) _note(tr('Every league is added.')),
+      ],
     ];
 
     final Widget body;
@@ -369,7 +478,13 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.of(context).pop(_changed);
+        if (didPop) return;
+        if (_search.text.isNotEmpty) {
+          _clearSearch();
+          _searchNode.requestFocus();
+          return;
+        }
+        Navigator.of(context).pop(_changed);
       },
       child: SportsScreenFrame(
         child: withTvThemeIfNeeded(
@@ -400,13 +515,24 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
                                         ?.copyWith(
                                             fontWeight: FontWeight.w800)),
                               ),
+                              if (!narrow) ...[
+                                const SizedBox(width: 16),
+                                SizedBox(width: 340, child: _searchField()),
+                              ],
                             ],
                           ),
                         ),
-                        Text(tr('OK: show/hide or add · Hold OK: favourite league, or send an added league back to the bank'),
+                        Text(
+                            isTouchDevice(context)
+                                ? tr('Tap: show/hide or add · Hold: favourite league, or send an added league back to the bank')
+                                : tr('OK: show/hide or add · Hold OK: favourite league, or send an added league back to the bank'),
                             style: const TextStyle(
                                 color: Colors.white54, fontSize: 13)),
                         const SizedBox(height: 10),
+                        if (narrow) ...[
+                          _searchField(),
+                          const SizedBox(height: 8),
+                        ],
                         Expanded(child: body),
                       ],
                     ),
@@ -419,6 +545,78 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
       ),
     );
   }
+
+  Widget _searchField() {
+    final tv = context.read<AppPreferences>().isTelevision;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, event) {
+        if (event is KeyUpEvent ||
+            !_searchNode.hasFocus ||
+            TvTextFieldGate.isEditing(_searchNode)) {
+          return KeyEventResult.ignored;
+        }
+        final key = event.logicalKey;
+        if (key == LogicalKeyboardKey.arrowDown) {
+          _typed.now();
+          _focusResults();
+          return KeyEventResult.handled;
+        }
+        // Nothing beside or above the box; a keyboard's cursor keeps its
+        // Left and Right.
+        if (key == LogicalKeyboardKey.arrowUp ||
+            (tv &&
+                (key == LogicalKeyboardKey.arrowLeft ||
+                    key == LogicalKeyboardKey.arrowRight))) {
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: TvTextFieldGate(
+        focusNode: _searchNode,
+        onTypingEnded: _searchDone,
+        builder: (context, readOnly) => ListenableBuilder(
+          listenable: _search,
+          builder: (context, _) => TextField(
+            key: const ValueKey('league-search'),
+            controller: _search,
+            focusNode: _searchNode,
+            readOnly: readOnly,
+            textInputAction: TextInputAction.search,
+            onEditingComplete: _submitSearch,
+            style: const TextStyle(fontSize: 16, color: Colors.white),
+            decoration: InputDecoration(
+              hintText: tr('Search leagues'),
+              prefixIcon: const Icon(Icons.search),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              filled: true,
+              fillColor: Colors.white.withValues(alpha: 0.08),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(30),
+                  borderSide: BorderSide.none),
+              focusedBorder: gatedFieldRing(context, readOnly),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : ExcludeFocus(
+                      child: IconButton(
+                        icon: const Icon(Icons.close),
+                        tooltip: tr('Clear'),
+                        onPressed: _clearSearch,
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _note(String text) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(text, style: const TextStyle(color: Colors.white54)),
+      );
 
   Widget _columnTitle(String text) => Padding(
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
@@ -467,6 +665,8 @@ class _SportsLeagueManagerScreenState extends State<SportsLeagueManagerScreen> {
       focusNode: _node(l.id),
       leading: SportsLogo(url: l.logoUrl, size: 36, fallback: l.shortName),
       title: l.name,
+      // No sport heading above a search result.
+      subtitle: _searching ? tr(_sportLabel(l)) : null,
       trailing: const Icon(Icons.add_circle_outline, color: Colors.white54),
       onTap: () => _add(l),
     );

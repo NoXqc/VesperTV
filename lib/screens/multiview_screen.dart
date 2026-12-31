@@ -2280,6 +2280,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     return opened;
   }
 
+  /// Screens starting on a surface of their own, not on a cell yet: they
+  /// count too when several start at once ([NativeMultiviewTiles
+  /// .forNewScreen]).
+  final _startingTiles = <VideoPlayerHdrController>{};
+
   Future<void> _assign(int index, Channel channel, {Duration? startAt}) async {
     if (HubLiveChannels.needsLink(channel)) {
       final opened = await _openHub(index, channel);
@@ -2352,8 +2357,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     try {
       // Native video surface on: this screen draws into its own SurfaceView
       // behind Flutter instead of a texture (see NativeMultiviewTiles).
-      final tile = NativeMultiviewTiles.enabled;
+      final tile = NativeMultiviewTiles.forNewScreen({
+        ..._startingTiles,
+        for (final c in _cells)
+          if (c.controller case final on? when _tileControllers[on] == true) on,
+      }.length);
       if (tile) {
+        _startingTiles.add(newController);
         // A picture in picture small screen starts in the layer over the
         // big one (owner's work Fire Sticks, LOG-TH6TWN: the third screen
         // played with sound and no picture, under the big one).
@@ -2387,6 +2397,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         cell.channel = channel;
         cell.controller = newController;
       });
+      _startingTiles.remove(newController);
       _reportTiles();
       _watchTileError(index, newController);
       if (_fullscreen == index) unawaited(_armShift(index));
@@ -2403,6 +2414,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
         ));
       }
     } catch (e) {
+      _startingTiles.remove(newController);
       unawaited(newController.dispose());
       // A `.ts` that was really HLS (see learnHlsHost): once more as HLS;
       // or one wrongly opened as HLS (unlearnHlsUrl): once more as TS.
@@ -3385,9 +3397,15 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             child: AnimatedSlide(
               offset: _headerShown ? Offset.zero : const Offset(0, -1),
               duration: const Duration(milliseconds: 220),
-              child: ExcludeFocus(
-                excluding: !_headerShown,
-                child: FocusScope(node: _headerScope, child: header),
+              // Its lower edge stayed under a tall status bar (a phone's
+              // camera): it slides up by its own height, from below that bar.
+              child: AnimatedOpacity(
+                opacity: _headerShown ? 1 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: ExcludeFocus(
+                  excluding: !_headerShown,
+                  child: FocusScope(node: _headerScope, child: header),
+                ),
               ),
             ),
           ),

@@ -56,6 +56,7 @@ import 'playlist_edits.dart';
 import 'playlist_like.dart';
 import 'on_demand_lists.dart';
 import 'on_demand_match.dart' show newestOncePerTitle;
+import 'on_demand_rows.dart';
 import 'perf_diagnostics.dart';
 import 'trending_match.dart';
 import '../utils/like_key.dart';
@@ -251,7 +252,7 @@ class PlaylistManager extends ChangeNotifier {
           s.liveChannels.any((c) => c.sourceNumber != null)) {
         continue;
       }
-      final done = await s.refreshLiveList();
+      final done = await s.refreshLiveList(whole: true);
       debugPrint('ChannelNumbers: live list of ${s.profile.id} fetched '
           'again for its numbers: $done');
     }
@@ -5758,8 +5759,24 @@ class PlaylistManager extends ChangeNotifier {
       _editVodGroups((g) => g.of(kind).named(title)?.removeAll(kind, ids) ?? 0);
 
   /// Null when [to] is another group's name.
-  Future<String?> renameVodGroup(String kind, String from, String to) =>
-      _editVodGroups((g) => g.of(kind).rename(from, to));
+  Future<String?> renameVodGroup(String kind, String from, String to) async {
+    String? old;
+    final name = await _editVodGroups((g) {
+      old = g.of(kind).named(from)?.title;
+      return g.of(kind).rename(from, to);
+    });
+    if (old == null || name == null) return name;
+    // Its row in the Full picture / Slices page keeps its place.
+    final was = '${OnDemandRows.ownId}$old', now = '${OnDemandRows.ownId}$name';
+    final rows = _storage.getOnDemandRows(kind);
+    if (rows.contains(was) || rows.contains('-$was')) {
+      await _storage.setOnDemandRows(kind, [
+        for (final row in rows)
+          row == was ? now : (row == '-$was' ? '-$now' : row)
+      ]);
+    }
+    return name;
+  }
 
   /// Hold OK > Icon… ([GroupIcon]); null = automatic. False when the group
   /// is gone.

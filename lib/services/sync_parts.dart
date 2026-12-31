@@ -163,6 +163,7 @@ const Map<String, SyncPart> _partPrefixes = {
   AppConstants.keyNativeVideoSurface: SyncPart.playback,
   AppConstants.keyUiTexture: SyncPart.playback,
   AppConstants.keyRedrawHomeAlways: SyncPart.playback,
+  AppConstants.keySwappedColours: SyncPart.playback,
   AppConstants.keyMatchFrameRate: SyncPart.playback,
   AppConstants.keyMatch5060Only: SyncPart.playback,
   AppConstants.keyMatchResolution: SyncPart.playback,

@@ -1,6 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -15,10 +16,13 @@ import 'package:nox_iptv/services/home_rows.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/supporters_lounge.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
+import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/focus_look.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:nox_iptv/widgets/filament_light.dart';
+import 'package:nox_iptv/widgets/supporter_tag.dart';
 import 'package:nox_iptv/widgets/tv_top_pill.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,6 +57,8 @@ void main() {
     bool hideProfiles = false,
     String mainTabs = 'pill',
     bool showClock = true,
+    bool allTabs = false,
+    String? tag,
     required Future<void> Function(NavigatorState nav) body,
   }) async {
     addTearDown(() => HomeScreen.rootPill.value = null);
@@ -78,10 +84,26 @@ void main() {
     // Few enough to need no scrolling: a bar that is a little too long stands
     // a few px along on the TV home, whose open tab it keeps in sight.
     const tabs = ['Home', 'search', 'TV', 'ondemand'];
-    prefs.setTabLayout(tabs, [
-      for (final id in AppPreferences.mainTabIds)
-        if (!tabs.contains(id)) id,
-    ]);
+    if (!allTabs) {
+      prefs.setTabLayout(tabs, [
+        for (final id in AppPreferences.mainTabIds)
+          if (!tabs.contains(id)) id,
+      ]);
+    }
+    if (tag != null) {
+      final saved = await SharedPreferences.getInstance();
+      await saved.setString(
+          AppConstants.keySupporter,
+          jsonEncode({
+            'code': '7K2QM4XD',
+            'kind': tag,
+            'name': 'NoX',
+            'since': '2026-12',
+            'tag': true,
+          }));
+      SupportersLounge.instance.load(saved);
+      addTearDown(SupportersLounge.instance.debugReset);
+    }
     final playlist = GuidePlaylist(storage);
     final playback = PlaybackService(storage, playlist);
     await playback.recordWatched(playlist.live);
@@ -195,6 +217,151 @@ void main() {
       });
     });
   }
+
+  // Owner's photos, 2026-12-30: with Filament and Dunes only the tag's shield,
+  // and More cut off beside the clock.
+  for (final (name, filament, dunes) in const [
+    ('Filament', 'midnight', ''),
+    ('Dunes', '', 'night_tan'),
+  ]) {
+    testWidgets("$name: a supporter's tag with its word, every tab whole",
+        (tester) async {
+      for (final (tag, word) in const [
+        ('moderator', 'Moderator'),
+        ('founder', 'Founder'),
+        ('supporter', 'Supporter'),
+      ]) {
+        await run(tester,
+            filament: filament,
+            dunes: dunes,
+            allTabs: true,
+            tag: tag, body: (nav) async {
+          void check(Finder Function(Finder) on) {
+            final badge = tester.getRect(on(find.byWidgetPredicate(
+                (w) => w is SupporterBadge && !w.iconOnly)));
+            final bar = tester.getRect(on(find.byType(TvTopPill)));
+            expect(on(find.text(word)), findsOneWidget);
+            expect(badge.left, bar.right + 10, reason: tag);
+            expect(badge.right, lessThanOrEqualTo(944.01));
+            final words = tester.getRect(on(find.descendant(
+                of: find.byType(TvTopPill),
+                matching: find.byType(SingleChildScrollView))));
+            for (final id in ['Home', 'multiview', 'music', 'more']) {
+              final slot = tester.getRect(on(find.byKey(
+                  ValueKey('top-pill-$id'))));
+              expect(slot.left, greaterThanOrEqualTo(words.left), reason: id);
+              expect(slot.right, lessThanOrEqualTo(words.right), reason: id);
+            }
+          }
+
+          check((f) => f);
+          await openHome(tester, nav);
+          check(onHome);
+        });
+      }
+    });
+
+    testWidgets('$name: nobody else sees a difference', (tester) async {
+      await run(tester, filament: filament, dunes: dunes, allTabs: true,
+          body: (nav) async {
+        double width(String id) =>
+            tester.getSize(find.byKey(ValueKey('top-pill-$id'))).width;
+        // The room beside a word: the look's own, give or take a pixel.
+        expect(width('TV'), closeTo(filament.isEmpty ? 44 : 54, 1));
+        expect(width('more'), closeTo(filament.isEmpty ? 65 : 75, 1));
+        // Its clock is as wide whatever the minute, so they never move.
+        final time = find.descendant(
+            of: find.byType(TvTopPill),
+            matching: find.byWidgetPredicate(
+                (w) => w is Text && clock.hasMatch(w.data ?? '')));
+        final text = tester.widget<Text>(time);
+        final room = tester
+            .getSize(find.ancestor(of: time, matching: find.byType(Align)).first)
+            .width;
+        final widths = [
+          for (var d = 0; d < 10; d++)
+            (TextPainter(
+                    text: TextSpan(
+                        text: text.data!.replaceAll(RegExp(r'\d'), '$d'),
+                        style: DefaultTextStyle.of(tester.element(time))
+                            .style
+                            .merge(text.style)),
+                    textDirection: TextDirection.ltr)
+                  ..layout())
+                .width
+                .ceilToDouble()
+        ]..sort();
+        expect(room, widths.last);
+      });
+    });
+  }
+
+  testWidgets('a bar still too long: the tab the remote is on stays in sight',
+      (tester) async {
+    final scope = FocusScopeNode();
+    addTearDown(scope.dispose);
+    final taps = ValueNotifier(0);
+    addTearDown(taps.dispose);
+    tester.view.physicalSize = const Size(700, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      AppConstants.keySupporter: jsonEncode({
+        'code': '7K2QM4XD',
+        'kind': 'moderator',
+        'name': 'NoX',
+        'since': '2026-12',
+        'tag': true,
+      })
+    });
+    SupportersLounge.instance.load(await SharedPreferences.getInstance());
+    addTearDown(SupportersLounge.instance.debugReset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ValueListenableBuilder<int>(
+            valueListenable: taps,
+            builder: (_, n, __) => PillWithSupporterTag(
+              pill: TvTopPill(
+                scope: scope,
+                // The clock, or a spinner beside it.
+                trailing: SizedBox(width: 60.0 + n, height: 20),
+                items: [
+                  for (var i = 0; i < 12; i++)
+                    TvPillItem(
+                        id: '$i',
+                        icon: Icons.tv,
+                        label: 'Tab $i',
+                        onTap: (_) {}),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    scope.requestFocus();
+    await tester.pump();
+    for (var i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    void inSight() {
+      final last = tester.getRect(find.byKey(const ValueKey('top-pill-11')));
+      final view = tester.getRect(find.byType(SingleChildScrollView));
+      expect(last.right, lessThanOrEqualTo(view.right));
+      expect(last.left, greaterThanOrEqualTo(view.left));
+    }
+
+    inSight();
+    for (final n in [1, 25, 0, 40]) {
+      taps.value = n;
+      await tester.pump();
+      await tester.pump();
+      inSight();
+    }
+  });
 
   testWidgets("Filament's line, gone with Borderless", (tester) async {
     for (final borderless in [false, true]) {

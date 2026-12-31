@@ -56,6 +56,9 @@ class NativeVideoSurface {
         'userAgent': PlaylistUserAgent.agentIn(headers) ??
             AndroidVideoPlayer.defaultUserAgent,
         'headers': headers,
+        // The outgoing channel's last picture is read back by the graphics
+        // chip: blue on a box that swaps the colours.
+        'keepPicture': !AndroidVideoPlayer.swappedColours,
       });
 
   static final _holes = <_NativeVideoHoleState>[];
@@ -420,6 +423,16 @@ class NativeMultiviewTiles {
   static const _channel = MethodChannel('vespertv/multiview_tiles');
 
   static bool get enabled => NativeVideoSurface.active;
+
+  /// Whether a new screen gets its own surface, with [native] screens on one
+  /// already. All of them do, except on a box that swaps the colours of the
+  /// video its graphics chip draws ("Fix blue or purple faces"): that stick
+  /// shows two videos straight on the TV, a third surface sent them through
+  /// the chip (Andrew12345, Fire TV Stick 4K Max, 2026-12-30: right with two
+  /// screens, purple with three). The third and up are textures there, whose
+  /// colours are put right (`AndroidVideoPlayer.unswapColours`).
+  static bool forNewScreen(int native) =>
+      enabled && (!AndroidVideoPlayer.swappedColours || native < 2);
 
   /// Call right before `initialize(viewType: textureView)`: that player gets
   /// its own SurfaceView (bound before its decoder starts). [overlay]: a

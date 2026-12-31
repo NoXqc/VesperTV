@@ -13,6 +13,7 @@ import '../../../services/epg_service.dart';
 import '../../../services/playlist_manager.dart';
 import '../../../services/storage_service.dart';
 import '../../../utils/constants.dart';
+import '../../../utils/touch_device.dart';
 import '../../settings/free_guides_screen.dart';
 import '../walkthrough_card.dart';
 import '../walkthrough_step.dart';
@@ -159,8 +160,9 @@ class GuideFreeStep extends WalkthroughStep {
     return share != null && share < GuideCoverage.offerFreeBelow;
   }
 
-  static String coach() =>
-      tr('Tick the countries you want, pick Add, then press Back to go on.');
+  static String coach({bool touch = false}) => touch
+      ? tr('Tick the countries you want, then tap Add.')
+      : tr('Tick the countries you want, pick Add, then press Back to go on.');
 
   @override
   Widget build(BuildContext context, WalkthroughHost host) {
@@ -181,7 +183,7 @@ class GuideFreeStep extends WalkthroughStep {
                     builder: (_) => FreeGuidesScreen(playlistId: id),
                     settings:
                         const RouteSettings(name: 'walkthrough-free-guides')),
-                coach: coach());
+                coach: coach(touch: isTouchDevice(context)));
           }
           host.next();
         }, primary: true),

@@ -179,6 +179,7 @@ const _notOnApple = {
   'On some Android TV boxes the remote\'s assistant button can open Vesper even outside VesperTV. From a computer with ADB connected to the box, run:',
   'Opening this link on an Android device with VesperTV plays this channel. Use it in a remote or automation app.',
   'PiP keeps the picture in a corner over your other apps, which Android only allows once VesperTV has "Display over other apps": turn it on for VesperTV on the next page, then press PiP again.',
+  'For a box that shows people blue or purple in Multiview or trailers, or flashes blue when you change channels (seen on a Fire TV Stick 4K Max). Applies from the next video. Leave it off if the colours look right.',
   'Plays the picture the way native TV apps do, for HDR that looks washed out or green flashes under the guide (Fire TV Cube, NVIDIA Shield). Restart the app after changing it. If the picture is missing, in the wrong place or menus look wrong, turn it off and send us a log.',
   'Recording scheduled. Android may delay the start without exact alarm access.',
   'Scan this with an Android phone that has VesperTV, on the same Wi-Fi as this TV. Sign in to Google there: the sign-in comes straight here.',

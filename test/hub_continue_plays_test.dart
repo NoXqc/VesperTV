@@ -297,8 +297,28 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('the release is gone: the list, once every source answered',
+  testWidgets('the release is gone: the one most like it, once all answered',
       (tester) async {
+    await pickedBefore(
+        _show, _row('https://cdn.example/s1e1', '4K', group: 'aio|2160p|web'),
+        episode: _show.videos[0]);
+    await pump(tester, item(_show, episode: _show.videos[1]));
+    await answer(tester, _fast, [
+      _row('https://cdn.example/b', '1080p', group: 'aio|1080p|web'),
+      _row('https://cdn.example/a', '4K', group: 'aio|2160p|remux'),
+    ]);
+    expect(bar, findsOneWidget);
+    expect(storage.played, isEmpty);
+    await answer(tester, _slow, []);
+    expect(bar, findsNothing);
+    expect(list, findsNothing);
+    expect(storage.played, hasLength(1));
+    expect(choice(), contains('via=closest'));
+    await done(tester);
+  });
+
+  testWidgets('nothing within Maximum quality: the list', (tester) async {
+    await const ArchivePlaybackPreferences(maxHeight: 720).save(storage);
     await pickedBefore(
         _show, _row('https://cdn.example/s1e1', '4K', group: 'aio|2160p|web'),
         episode: _show.videos[0]);
@@ -307,7 +327,6 @@ void main() {
       _row('https://cdn.example/a', '4K', group: 'aio|2160p|remux'),
       _row('https://cdn.example/b', '1080p', group: 'aio|1080p|web'),
     ]);
-    expect(bar, findsOneWidget);
     await answer(tester, _slow, []);
     expect(bar, findsNothing);
     expect(list, findsNWidgets(2));
@@ -410,8 +429,11 @@ void main() {
         ArchiveResumeSource.sameRelease(release, options), same(options.last));
     expect(ArchiveResumeSource.sameRelease(release, options, byName: false),
         isNull);
-    // A pick saved before releases were: nothing to follow.
+    // A pick saved before releases were: its size, else nothing to follow.
     await storage.setArchiveResumeSource('e2', '{"source":"x","url":"y"}');
     expect(resume.lastRelease(['e2', 'e1']), isNull);
+    await storage.setArchiveResumeSource(
+        'e2', '{"source":"x","url":"y","bytes":5}');
+    expect(resume.lastRelease(['e2', 'e1'])?['bytes'], 5);
   });
 }

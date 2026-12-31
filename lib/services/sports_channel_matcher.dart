@@ -1064,8 +1064,8 @@ class SportsChannelMatcher {
     if (league != null && _isBrazilian(league)) {
       for (final s in [t.shortName, t.name]) {
         final n = sportsNormalize(s);
-        // CRB, CSA: three letters, but nobody else's.
-        if (n == ' crb ' || n == ' csa ') out.add(n);
+        // CRB, CSA, URT: three letters, but nobody else's.
+        if (n == ' crb ' || n == ' csa ' || n == ' urt ') out.add(n);
         // "Sport", "ABC", "ASA", "SSA": a common word, a network or a piece
         // of one ("AU: ABC SPORT"), so only where the title sets two sides.
         if (!_brazilCommonNames.contains(n)) continue;
@@ -1181,6 +1181,10 @@ class SportsChannelMatcher {
       ' atletico paranaense ',
       ' athletico ',
     ],
+    // Two clubs in Minas Gerais, told apart by their town's letters on ESPN;
+    // guides write "Democrata" (the other team is required too).
+    ' democrata sl ': [' democrata '],
+    ' democrata gv ': [' democrata '],
     // Saudi Arabia: common English transliterations IPTV event channels and
     // guides use alongside ESPN's spellings.
     ' al qadsiah ': [' al qadisiyah ', ' al qadisiya '],

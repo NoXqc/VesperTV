@@ -63,7 +63,7 @@ class DesktopTray {
   /// (its keys don't count as someone at the PC to Windows). Beside the
   /// server's own request; with or without the icon.
   static Future<void> holdScreen(bool on) async {
-    if (LinuxAwake.supported) return LinuxAwake.screen.hold(on);
+    if (!supported && LinuxAwake.supported) return LinuxAwake.screen.hold(on);
     if (!supported) return;
     try {
       await _channel.invokeMethod<void>('keepScreenOn', on);
@@ -106,7 +106,7 @@ class DesktopTray {
     required MusicServer server,
     required Future<void> Function() stopVideo,
   }) {
-    if (LinuxAwake.supported) {
+    if (!supported && LinuxAwake.supported) {
       void heard() =>
           unawaited(LinuxAwake.sleep.hold(server.on && server.listening));
       server.addListener(heard);

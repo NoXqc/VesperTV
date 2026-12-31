@@ -453,7 +453,7 @@ class SportsService {
   /// kept 3 h, or 50 s while one of its games is on or about to be.
   Future<SportsTeamSchedule?> teamSeason(SportsLeague league, String teamId,
       {bool forRow = false}) async {
-    if (!league.soccer || league.isCfl || league.sportsDbId != null) {
+    if (!league.espnFootball) {
       final cached = _scheduleCache['${league.id}|$teamId'];
       if (forRow &&
           cached != null &&
@@ -492,6 +492,31 @@ class SportsService {
       debugPrint('SportsService: ${league.id} team $teamId season failed: $e');
       return _seasonCache[key]?.$1 ?? await teamSchedule(league, teamId);
     }
+  }
+
+  /// The My Teams page: [teamSeason], so a football club's cups and state
+  /// championships come with its league. Between seasons ESPN's `soccer/all`
+  /// list has no finished game yet (Brazil in January): the league's own
+  /// schedule then adds them, for the "Last game" line.
+  Future<SportsTeamSchedule?> teamEverywhere(
+      SportsLeague league, String teamId) async {
+    final season = await teamSeason(league, teamId);
+    if (season == null || !league.espnFootball || season.lastGame != null) {
+      return season;
+    }
+    final own = await teamSchedule(league, teamId);
+    if (own?.lastGame == null) return season;
+    final ids = {for (final g in season.games) g.id};
+    return SportsTeamSchedule(
+      league: season.league,
+      team: season.team,
+      standingSummary: season.standingSummary,
+      games: [
+        ...season.games,
+        for (final g in own!.games)
+          if (!ids.contains(g.id)) g,
+      ]..sort((a, b) => a.start.compareTo(b.start)),
+    );
   }
 
   final Map<String, (Map<String, SportsTeam>, DateTime)> _looksCache = {};

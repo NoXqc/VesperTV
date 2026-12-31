@@ -207,7 +207,7 @@ void main() {
     await pumpPhone(tester);
     await tester.tap(inPill('Sort'));
     await tester.pumpAndSettle();
-    expect(find.text('Watch list'), findsOneWidget);
+    expect(find.text('Watch List'), findsOneWidget);
     expect(find.text('More catalogs'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 

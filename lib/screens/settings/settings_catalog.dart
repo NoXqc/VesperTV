@@ -62,6 +62,7 @@ import '../../widgets/archive_playback_settings.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../services/remote_buttons.dart';
 import '../../services/storage_service.dart';
+import '../../services/supporters_lounge.dart';
 import '../../services/subtitle_tracks.dart';
 import '../../services/title_link.dart';
 import '../../services/vod_buffering.dart';
@@ -119,6 +120,7 @@ import 'speed_test_screen.dart';
 import 'storage_screen.dart';
 import 'sports_country_settings_screen.dart';
 import 'support_screen.dart';
+import 'supporters_lounge_screen.dart';
 import 'sync_screen.dart';
 import 'sync/map/sync_map_screen.dart';
 import 'sync/sync_how_it_works.dart';
@@ -369,6 +371,8 @@ class SettingsCategory {
       required this.sections,
       this.places = const [],
       this.advanced = false,
+      this.top = false,
+      this.badge,
       this.page});
 
   /// Shown as pictures to open instead of [sections], which then only feed
@@ -383,6 +387,12 @@ class SettingsCategory {
 
   /// Shown last, after a divider: fixes and tools most people never need.
   final bool advanced;
+
+  /// Above everything else, Search settings too, with a gold icon.
+  final bool top;
+
+  /// Beside its name in the list ("2 new").
+  final String? badge;
 
   /// The category is this page (Sync, box 1348: one layout, owner): shown in
   /// Settings' right pane instead of [sections], opened at once on a phone.
@@ -508,7 +518,7 @@ class SettingsCatalog {
   static List<SettingsCategory> musicOnly(List<SettingsCategory> categories) =>
       [
         for (final c in categories)
-          if (c.id == 'vesper')
+          if (c.id == 'vesper' || c.top)
             c
           else if (const {
             'appearance',
@@ -687,7 +697,62 @@ class SettingsCatalog {
       _devices(),
       _help(),
       _advanced(prefs),
+      // Drawn first ([SettingsCategory.top]). Last in this list, so Settings
+      // still opens on the first of the others.
+      if (SupportersLounge.available) _supporters(),
     ];
+  }
+
+  // ------------------------------------------------------------- supporters
+
+  /// Owner, 2026-12-30: a thank-you behind a personal code, "to the top on
+  /// settings. As an incentive". Never in an App Store build (Apple: a code
+  /// may not unlock anything).
+  SettingsCategory _supporters() {
+    final lounge = SupportersLounge.instance;
+    final open = lounge.unlocked;
+    final unread =
+        lounge.unread > 0 ? tr('{n} new', {'n': '${lounge.unread}'}) : null;
+    return SettingsCategory(
+      id: 'supporters',
+      icon: Icons.workspace_premium_outlined,
+      title: tr("Supporters' lounge"),
+      description: open
+          ? tr('Write to NoX directly and read the answers here')
+          : tr('A thank-you for the people who help keep VesperTV running.'),
+      top: true,
+      badge: unread,
+      sections: [
+        SettingsSection(highlight: true, [
+          SettingsLink(
+              id: 'supporters_lounge',
+              icon: open ? Icons.forum_outlined : Icons.lock_open,
+              title:
+                  open ? tr('Open the lounge') : tr('Enter your supporter code'),
+              help: tr(
+                  'Every feature of VesperTV is free for everyone. This is only a thank-you: a direct line to the developer, a tag, a theme and a wall of names.'),
+              value: unread ?? lounge.kind?.label,
+              // The wall under these rows isn't a row to find.
+              keywords: tr('Founders wall'),
+              page: (_) => const SupportersLoungeScreen()),
+          SettingsLink(
+              id: 'how_to_support',
+              floating: true,
+              icon: Icons.favorite_outline,
+              title: tr('Support VesperTV'),
+              help: tr(
+                  'VesperTV is free, with no ads. See how you can help keep it running.'),
+              page: (_) => const SupportScreen(lounge: false)),
+        ]),
+        SettingsSection([
+          SettingsCustom(
+              id: 'founders_wall',
+              builder: (_) => LoungeFront(
+                  locked: !open,
+                  touch: !_prefs.isTelevision && !isDesktopTarget)),
+        ]),
+      ],
+    );
   }
 
   // ---------------------------------------------------------------- sources
@@ -793,12 +858,17 @@ class SettingsCatalog {
 
   Widget _lookPicture(AppPreferences prefs, String id) {
     final look = AppLook.of(id) ?? AppLook.standard;
-    return LookPicture(
+    final picture = LookPicture(
         look: look,
         version: prefs.themeShade(id),
         palette: prefs.themePalette(id),
         oled: id != 'dark');
+    return _locked(id) ? LockedPicture(child: picture) : picture;
   }
+
+  /// Cosmos without a supporter's code: everyone sees it, with a lock.
+  static bool _locked(String theme) =>
+      theme == AppLook.cosmos.id && !SupportersLounge.instance.unlocked;
 
   /// Appearance in six places (owner, 2026-12-28: "aaaaaalot in there which
   /// can be tedious to read through for a new user"; mockup:
@@ -850,7 +920,9 @@ class SettingsCatalog {
       'dark',
       'oled',
       for (final l in AppLook.values)
-        if (l != AppLook.standard) l.id,
+        if (l != AppLook.standard &&
+            (l != AppLook.cosmos || SupportersLounge.available))
+          l.id,
     ];
     String lookName(String id) => switch (id) {
           'dark' => tr('Standard dark'),
@@ -869,7 +941,7 @@ class SettingsCatalog {
             version: prefs.lookVersion,
             oled: prefs.oledBlack,
             palette: prefs.palette,
-            palettes: AppConstants.cyberpunkPalettes),
+            palettes: AppPreferences.palettes),
         // The gallery is the picture.
         pictureInside: false,
         main: [
@@ -884,7 +956,8 @@ class SettingsCatalog {
                   'How VesperTV looks, just for this profile. Each theme remembers its own colors and focus.'),
               keywords: [
                 for (final l in AppLook.values)
-                  for (final v in l.versions) v.label
+                  if (l != AppLook.cosmos || SupportersLounge.available)
+                    for (final v in l.versions) v.label
               ].join(' '),
               options: [
                 for (final id in looks)
@@ -893,12 +966,18 @@ class SettingsCatalog {
                         'dark' => tr('Soft dark boxes behind the lists.'),
                         'oled' => tr(
                             'Pure black: no boxes, just the icon and the text.'),
+                        _ when _locked(id) => tr(
+                            "The supporters' own: gold dust, a nebula or northern lights. Pick it to see how to get it."),
                         _ => AppLook.of(id)!.lineFor(upright: !wide),
                       }),
               ],
               selected: prefs.themeId,
               picture: (id) => _lookPicture(prefs, id),
-              onPick: prefs.setTheme),
+              // The lock's answer: what the lounge is and where a code goes.
+              onPick: (id) => _locked(id)
+                  ? unawaited(openSettingsPage<void>(
+                      context, (_) => const SupportersLoungeScreen()))
+                  : prefs.setTheme(id)),
           if (look.versions.isNotEmpty)
             SettingsChoice(
                 id: 'look_colour',
@@ -2021,15 +2100,15 @@ class SettingsCatalog {
           help: tr(
               'The colour of the focus outline, the selected tab and badges. Each profile has its own.'),
           options: [
-            for (final p in AppConstants.cyberpunkPalettes)
+            for (final p in AppPreferences.palettes)
               SettingsOption(p.id, tr(p.label)),
           ],
           selected: prefs.palette.id,
           dots: {
-            for (final p in AppConstants.cyberpunkPalettes) p.id: p.swatch
+            for (final p in AppPreferences.palettes) p.id: p.swatch
           },
           onPick: (id) => prefs.setPalette(
-              AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == id)));
+              AppPreferences.palettes.firstWhere((p) => p.id == id)));
 
   SettingsChoice _languageChoice(String id, AppPreferences prefs) =>
       SettingsChoice(
@@ -4456,6 +4535,17 @@ class SettingsCatalog {
                             content: Text(tr(
                                 'Close the app completely and open it again to apply this change.'))));
                       })),
+            // A Fire TV Stick 4K Max: blue people in Multiview and trailers,
+            // a blue flash on a channel change (2026-12-30).
+            if (Platform.isAndroid)
+              SettingsToggle(
+                  id: 'swapped_colours',
+                  icon: Icons.palette_outlined,
+                  title: tr('Fix blue or purple faces'),
+                  help: tr(
+                      'For a box that shows people blue or purple in Multiview or trailers, or flashes blue when you change channels (seen on a Fire TV Stick 4K Max). Applies from the next video. Leave it off if the colours look right.'),
+                  value: prefs.swappedColours,
+                  onChanged: prefs.setSwappedColours),
             // The way back from the lighter TV home (2026-12-24,
             // dev-notes/tv-home-redraws.md): a part that stays on its old
             // value is seen by turning this on.

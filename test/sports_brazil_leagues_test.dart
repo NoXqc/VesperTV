@@ -11,6 +11,7 @@ void main() {
       ('bra.copa_do_brazil', null, false),
       ('bra.copa_do_nordeste', null, true),
       ('bra.camp.baiano', '5684', true),
+      ('bra.camp.mineiro', null, true),
     ]) {
       final league = sportsLeagueById(id)!;
       expect(kSportsLeagueBank, contains(league), reason: 'offered: $id');

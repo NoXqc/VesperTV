@@ -12,4 +12,6 @@ analyzer:
     # kept in sync with this app's resolved package versions and aren't
     # relevant to this app's own analysis anyway.
     - third_party/**
+    # A tool with packages of its own (dev-notes/aot-null-check.md).
+    - tools/aot_null_check/**
 include: package:flutter_lints/flutter.yaml

@@ -2550,9 +2550,15 @@ class _DesktopMultiviewScreenState extends State<DesktopMultiviewScreen> {
             child: AnimatedSlide(
               offset: _headerShown ? Offset.zero : const Offset(0, -1),
               duration: const Duration(milliseconds: 220),
-              child: ExcludeFocus(
-                excluding: !_headerShown,
-                child: FocusScope(node: _headerScope, child: header),
+              // Its lower edge stayed under a tall status bar (a phone's
+              // camera): it slides up by its own height, from below that bar.
+              child: AnimatedOpacity(
+                opacity: _headerShown ? 1 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: ExcludeFocus(
+                  excluding: !_headerShown,
+                  child: FocusScope(node: _headerScope, child: header),
+                ),
               ),
             ),
           ),

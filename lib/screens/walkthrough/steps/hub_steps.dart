@@ -11,6 +11,7 @@ import '../../../l10n/l10n.dart';
 import '../../../services/app_preferences.dart';
 import '../../../services/archive_service.dart';
 import '../../../utils/app_store.dart';
+import '../../../utils/touch_device.dart';
 import '../../settings/archive_sources_screen.dart';
 import '../walkthrough_card.dart';
 import '../walkthrough_step.dart';
@@ -127,7 +128,9 @@ class HubSourcesStep extends WalkthroughStep {
       builder: (_) => const ArchiveSourcesScreen(startOnAdd: true),
       settings: const RouteSettings(name: 'walkthrough-hub-sources'));
 
-  static String coach() => tr('Add a source, then press Back to go on.');
+  static String coach({bool touch = false}) => touch
+      ? tr('Add a source, then tap Next.')
+      : tr('Add a source, then press Back to go on.');
 
   @override
   Widget build(BuildContext context, WalkthroughHost host) =>
@@ -159,7 +162,7 @@ class _HubSourcesPageState extends State<_HubSourcesPage> {
     if (_open) return;
     setState(() => _open = true);
     await widget.host.openScreen<void>(HubSourcesStep.route(),
-        coach: HubSourcesStep.coach());
+        coach: HubSourcesStep.coach(touch: isTouchDevice(context)));
     if (!mounted) return;
     setState(() => _open = false);
     if (thenNext) widget.host.next();
@@ -168,7 +171,7 @@ class _HubSourcesPageState extends State<_HubSourcesPage> {
   @override
   Widget build(BuildContext context) => WalkthroughCard(
         title: tr('Media Hub sources'),
-        body: HubSourcesStep.coach(),
+        body: HubSourcesStep.coach(touch: isTouchDevice(context)),
         actions: [
           WalkthroughAction(tr('Next'), widget.host.next, primary: true),
           WalkthroughAction(

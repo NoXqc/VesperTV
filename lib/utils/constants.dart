@@ -828,6 +828,11 @@ class AppConstants {
   /// something it draws changed (dev-notes/tv-home-redraws.md).
   static const String keyRedrawHomeAlways = 'vesper_redraw_home_always';
 
+  /// Advanced > Device fixes > Fix blue or purple faces (Android,
+  /// device-only, off): this box's graphics chip swaps a video's two colour
+  /// channels (AppPreferences.swappedColours).
+  static const String keySwappedColours = 'vesper_swapped_colours';
+
   /// Settings > Playback > Frame rate & resolution (device-only; DisplayMatch).
   static const String keyMatchFrameRate = 'vesper_match_frame_rate';
   static const String keyMatch5060Only = 'vesper_match_5060_only';
@@ -1110,6 +1115,11 @@ class AppConstants {
   /// viewer, an `OnDemandLook` name; TVs, computers and tablets).
   static const String keyOnDemandLook = 'vesper_on_demand_look';
 
+  /// The rows of that page the viewer moved or hid (`OnDemandRows`; per
+  /// viewer), Movies' and TV Shows' own.
+  static const String keyOnDemandMovieRows = 'vesper_on_demand_rows_vod';
+  static const String keyOnDemandShowRows = 'vesper_on_demand_rows_series';
+
   /// Per viewer, null = off: Who's watching shows this viewer's Home
   /// wallpaper while their card is highlighted. Not transferred (the
   /// wallpaper file never is).
@@ -1265,6 +1275,13 @@ class AppConstants {
   /// Apple TV: how eagerly the Siri Remote's touch surface moves the
   /// selection ('low' / 'normal' / 'high', AppleTvRemote). This device only.
   static const String keyAppleTvTouch = 'vesper_tvos_touch';
+
+  /// Supporters' lounge (services/supporters_lounge.dart): the code, kind and
+  /// name. Synced: one device unlocks the others.
+  static const String keySupporter = 'vesper_supporter';
+
+  /// This install's own place on that code; never carried anywhere.
+  static const String keyLoungeDevice = 'vesper_lounge_device';
 
   /// Next splash greeting to show (index into SplashGreeting.bank).
   static const String keySplashGreeting = 'vesper_splash_greeting';
@@ -1600,6 +1617,110 @@ class AppConstants {
     ),
   ];
 
+  /// The accents of Cosmos, the supporters' theme (`VesperGround.cosmos`, by
+  /// the same ids; owner, 2026-12-30). In Theme color with a supporter's code
+  /// (`AppPreferences.palettes`), lit from behind like Eclipse.
+  static const List<CyberpunkPalette> supporterPalettes = [
+    CyberpunkPalette(
+      id: 'gold_dust',
+      label: 'Gold dust',
+      primary: vesperGold,
+      secondary: Color(0xFF7A5A22),
+      highlight: Color(0xFFFFF1D6),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFFFFB347),
+          spot: Color(0xFFFFF8E8),
+          near: Color(0xFFFFC46B),
+          far: Color(0xFFFF8A1E)),
+    ),
+    CyberpunkPalette(
+      id: 'nebula',
+      label: 'Nebula',
+      primary: Color(0xFFFF9AD5),
+      secondary: Color(0xFF7A3BE0),
+      highlight: Color(0xFFFFE6F5),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFFFF9AD5),
+          spot: Color(0xFFFFF4FB),
+          near: Color(0xFFFF6FC2),
+          far: Color(0xFF8A4DFF)),
+    ),
+    CyberpunkPalette(
+      id: 'aurora',
+      label: 'Aurora',
+      primary: Color(0xFF7DF5CF),
+      secondary: Color(0xFF6A3BFF),
+      highlight: Color(0xFFE6FFF7),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFF7DF5CF),
+          spot: Color(0xFFF4FFFC),
+          near: Color(0xFF4FF0BE),
+          far: Color(0xFF7A4DFF)),
+    ),
+  ];
+
+  /// The accents of the Hero theme (`VesperGround.hero`, by the same ids;
+  /// owner, 2026-12-30: "Build them for everyone"), lit from behind like
+  /// Eclipse on the pages without the theme's own boxes.
+  static const List<CyberpunkPalette> heroPalettes = [
+    CyberpunkPalette(
+      id: 'ink',
+      label: 'Ink',
+      primary: Color(0xFFF1EFE8),
+      secondary: Color(0xFF6D7090),
+      highlight: Color(0xFFFFFFFF),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFFF1EFE8),
+          spot: Color(0xFFFFFFFF),
+          near: Color(0xFFAEB3D6),
+          far: Color(0xFF6D7090),
+          sheen: Color(0xFF8D91AC)),
+    ),
+    CyberpunkPalette(
+      id: 'armour',
+      label: 'Armour',
+      primary: Color(0xFFF6BE52),
+      secondary: Color(0xFFA5141C),
+      highlight: Color(0xFFFFF2CF),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFFF6BE52),
+          spot: Color(0xFFFFF2CF),
+          near: Color(0xFF9CEBFF),
+          far: Color(0xFFC8232B)),
+    ),
+    CyberpunkPalette(
+      id: 'thunder',
+      label: 'Thunder',
+      primary: Color(0xFF9CCBFF),
+      secondary: Color(0xFF3C6CA8),
+      highlight: Color(0xFFEAF5FF),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFF9CCBFF),
+          spot: Color(0xFFFFFFFF),
+          near: Color(0xFF6FB4FF),
+          far: Color(0xFF3F7FD0)),
+    ),
+    CyberpunkPalette(
+      id: 'rage',
+      label: 'Rage',
+      primary: Color(0xFF9DF24C),
+      secondary: Color(0xFF7437B8),
+      highlight: Color(0xFFE6FFC2),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFF9DF24C),
+          spot: Color(0xFFF2FFDD),
+          near: Color(0xFF8CFF3C),
+          far: Color(0xFF7A45C8)),
+    ),
+  ];
+
   // On-disk cache file names (under the OS temp/cache directory — safe to
   // lose; the app just re-fetches from the network if they're missing).
   static const String cacheFileM3uChannels = 'm3u_channels';
@@ -1614,6 +1735,10 @@ class AppConstants {
   static const String cacheFileM3uCatalog = 'm3u_catalog';
   static const String cacheFileLiveChannels = 'xtream_live_channels';
   static const String cacheFileLiveCategories = 'xtream_live_categories';
+
+  /// Which version of the server's list the saved live channels are
+  /// (`PlaylistSession._savedLiveVersion`); only from a server that names one.
+  static const String cacheFileLiveVersion = 'xtream_live_version';
   static const String cacheFileVodCategories = 'xtream_vod_categories';
   static const String cacheFileSeriesCategories = 'xtream_series_categories';
   // Per-category VOD/series *items* (not just the category list above) live

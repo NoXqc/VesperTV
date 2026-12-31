@@ -19,6 +19,7 @@ import '../services/external_player.dart';
 import '../services/gone_series.dart';
 import '../services/hub_digital_releases.dart';
 import '../services/on_demand_lists.dart';
+import '../services/on_demand_rows.dart';
 import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playback_service.dart';
 import '../services/playlist_manager.dart';
@@ -26,6 +27,7 @@ import '../services/desktop_mini_player.dart';
 import '../services/search_title_groups.dart';
 import '../services/storage_service.dart';
 import '../services/tracker_sync.dart';
+import '../services/vesper_ai/watch_list.dart';
 import '../utils/catalog_sort.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/hub_title_order.dart';
@@ -38,6 +40,7 @@ import '../widgets/hold_to_activate.dart';
 import '../widgets/hub_folder_look.dart';
 import '../widgets/hub_slices.dart';
 import '../widgets/hub_spotlight.dart';
+import '../widgets/on_demand_row_settings.dart';
 import '../widgets/phone_pill_bar.dart';
 import '../widgets/poster_card.dart';
 import '../widgets/title_hold_menu.dart';
@@ -94,7 +97,7 @@ class OnDemandScreen extends StatefulWidget {
 /// One card: a title of the playlists.
 class _Title {
   _Title(this.meta, this.ids,
-      {this.movie, this.show, this.resume, this.progress});
+      {this.movie, this.show, this.resume, this.progress, this.done = false});
 
   final ArchiveMeta meta;
 
@@ -106,6 +109,9 @@ class _Title {
   /// Continue watching: the episode or movie that was left.
   final Channel? resume;
   final double? progress;
+
+  /// Marked done on the watch list.
+  final bool done;
 }
 
 /// All's titles, read a page at a time.
@@ -148,12 +154,14 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
   void initState() {
     super.initState();
     _lists.addListener(_changed);
+    WatchList.instance.changes.addListener(_changed);
     unawaited(_load());
   }
 
   @override
   void dispose() {
     _lists.removeListener(_changed);
+    WatchList.instance.changes.removeListener(_changed);
     super.dispose();
   }
 
@@ -280,15 +288,16 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
   }
 
   static const _allId = 'all';
-  static const _ownId = 'own:';
-  static const _favouritesId = 'favourites';
+  static const _ownId = OnDemandRows.ownId;
+  static const _favouritesId = OnDemandRows.favouritesId;
+  static const _watchListId = OnDemandRows.watchListId;
+  static const _continueId = OnDemandRows.continueId;
+  static const _newestId = OnDemandRows.newestId;
 
-  static const _continueId = 'continue';
-  static const _newestId = 'newest';
-
-  /// Every row but Continue Watching (owner, 2026-12-27: "I don't see expand
-  /// row or catalog when holding", on a title of Newest).
-  bool _expands(ArchiveRow row) => row.catalog.id != _continueId;
+  /// Every row but the watch list and Continue Watching (owner, 2026-12-27:
+  /// "I don't see expand row or catalog when holding", on a title of Newest).
+  bool _expands(ArchiveRow row) =>
+      row.catalog.id != _continueId && row.catalog.id != _watchListId;
 
   /// The titles of a list's row, all of them (the row stops at
   /// [OnDemandLists.maxTitles]), as the playlists have them.
@@ -436,6 +445,18 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
     return _Title(t.meta, copies);
   }
 
+  /// The viewer's watch list, its movies or its shows (a Media Hub title is on
+  /// the Media Hub's own page); the ones marked done last.
+  List<_Title> _watchList(StorageService storage) => [
+        for (final i in WatchList.instance.load(storage))
+          if (_type == ArchiveType.movie && i.channel?.isLive == false)
+            _Title(_metaOfMovie(i.channel!), [i.channel!.id],
+                movie: i.channel, done: i.isDone)
+          else if (_type == ArchiveType.series && i.series != null)
+            _Title(_metaOfShow(i.series!), [i.series!.id],
+                show: i.series, done: i.isDone),
+      ];
+
   /// What the Movies / TV Shows tabs' Continue Watching row holds: a movie, or
   /// the show of the episode that was left.
   List<_Title> _continue(StorageService storage) {
@@ -479,12 +500,43 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
     return s == key ? genre : s;
   }
 
-  String _listName(String id) => switch (id) {
+  /// Every row but All, in the usual order.
+  List<String> get _usualRows => OnDemandRows.usualFor(
+      [for (final g in _playlist.vodGroupsOf(_kind)) g.title]);
+
+  String _nameOfRow(String id) => switch (id) {
+        _watchListId => tr('Watch list'),
+        _continueId => tr('Continue Watching'),
+        _newestId => tr('Newest'),
         OnDemandLists.trending => tr('Trending now'),
         OnDemandLists.popular => tr('Popular'),
         OnDemandLists.newReleases => tr('New releases'),
-        _ => _genreName(OnDemandLists.genres.firstWhere((g) => g.$1 == id).$2),
+        _favouritesId => tr('Favourites'),
+        _ when id.startsWith(_ownId) => id.substring(_ownId.length),
+        _ => _genreName(OnDemandLists.genres
+            .firstWhere((g) => '${OnDemandRows.genreId}${g.$1}' == id)
+            .$2),
       };
+
+  /// Customize rows, from the bar, the phone's button or a title of row
+  /// [from].
+  Future<void> _customizeRows([ArchiveRow? from]) async {
+    // An own group not read yet would lose its place.
+    await _playlist.ensureVodGroupRows(_kind);
+    if (!mounted) return;
+    final before = _savedRows;
+    await showOnDemandRowSettings(context,
+        kind: _kind,
+        usual: _usualRows,
+        nameOf: _nameOfRow,
+        first: from?.catalog.id);
+    if (!mounted || _savedRows == before) return;
+    _rowsMoved(from);
+  }
+
+  /// The rows are in another order now, or some are hidden: the remote goes
+  /// back to [from], or to the page's first row.
+  void _rowsMoved(ArchiveRow? from) {}
 
   List<ArchiveRow> _makeRows() {
     final storage = context.read<StorageService>();
@@ -509,31 +561,41 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
             _Title(t.meta, [for (final c in t.copies) c.id]),
         ];
 
-    add(_continueId, tr('Continue Watching'), _continue(storage));
-    add(_newestId, tr('Newest'),
-        [for (final o in _newest[_type] ?? const []) _newestTitle(o, sees)]);
-    for (final id in const [
-      OnDemandLists.trending,
-      OnDemandLists.popular,
-      OnDemandLists.newReleases,
-    ]) {
-      add(id, _listName(id), listed(id), least: OnDemandLists.minTitles);
-    }
-    // The viewer's own come before the many genres.
-    add(_favouritesId, tr('Favourites'), [
-      if (_type == ArchiveType.movie)
-        for (final c in _playlist.favoriteMovies) _titleOf(c)
-      else
-        for (final s in _playlist.favoriteSeries) _titleOf(s),
-    ]);
-    for (final g in _playlist.vodGroupsOf(_kind)) {
-      add('$_ownId${g.title}', g.title, [
-        for (final o in _playlist.vodGroupItems(_kind, g.title)) _titleOf(o)
-      ]);
-    }
-    for (final (slug, _) in OnDemandLists.genres) {
-      add('genre:$slug', _listName(slug), listed(slug),
-          least: OnDemandLists.minTitles);
+    final kept = OnDemandRows(
+        context.read<AppPreferences>().onDemandRows(_kind), _usualRows);
+    for (final id in kept.visible) {
+      final (titles, least) = switch (id) {
+        _watchListId => (_watchList(storage), 1),
+        _continueId => (_continue(storage), 1),
+        _newestId => (
+            [for (final o in _newest[_type] ?? const []) _newestTitle(o, sees)],
+            1
+          ),
+        _favouritesId => (
+            [
+              if (_type == ArchiveType.movie)
+                for (final c in _playlist.favoriteMovies) _titleOf(c)
+              else
+                for (final s in _playlist.favoriteSeries) _titleOf(s),
+            ],
+            1
+          ),
+        _ when id.startsWith(_ownId) => (
+            [
+              for (final o in _playlist.vodGroupItems(
+                  _kind, id.substring(_ownId.length)))
+                _titleOf(o)
+            ],
+            1
+          ),
+        _ => (
+            listed(id.startsWith(OnDemandRows.genreId)
+                ? id.substring(OnDemandRows.genreId.length)
+                : id),
+            OnDemandLists.minTitles
+          ),
+      };
+      add(id, _nameOfRow(id), titles, least: least);
     }
     if (_all[_type] case final all?) {
       add(_allId, _allName, [for (final o in all.titles) _titleOf(o)]);
@@ -556,7 +618,7 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
       closedLabel:
           t.progress == null ? null : '${(t.progress! * 100).round()} %',
       actionLabel: resume == null || t.movie == null ? null : tr('Resume'),
-      tag: resume == null ? tag?.label : null,
+      tag: t.done ? '✓' : (resume == null ? tag?.label : null),
       tagStrong: tag == HubReleaseTag.isNew,
       favorite: t.ids.any(_type == ArchiveType.movie
           ? _playlist.isChannelFavorited
@@ -645,10 +707,15 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
       } else {
         await _openPage(o);
       }
+      if (mounted) _backFromTitle();
     } finally {
       _opening = false;
     }
   }
+
+  /// Back from a title's page or the player. Its card can be gone (taken off
+  /// the watch list there, or watched to the end).
+  void _backFromTitle() {}
 
   /// Plays from where it was left, like the title page's own Play.
   Future<void> _playMovie(Channel movie) async {
@@ -695,10 +762,13 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
         isFavorite: movie != null
             ? _playlist.isChannelFavorited(id)
             : _playlist.isSeriesFavorited(id),
+        watchItem: WatchListItem(channel: movie, series: show),
+        watchListRow: row.catalog.id == _watchListId,
         watched: movie == null ? null : storage.isFullyWatched(id),
         external: plays != null && ExternalPlayer.instance.canOpen(plays),
         addToGroup: true,
         expandCatalog: _expands(row),
+        customizeRows: row.catalog.id != _allId,
         details: resume != null && movie != null,
         removeFromHistory: resume != null,
         removeFromGroup: own,
@@ -709,6 +779,8 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
     switch (action) {
       case TitleHoldAction.expandCatalog:
         return _expand(row);
+      case TitleHoldAction.customizeRows:
+        return _customizeRows(row);
       case TitleHoldAction.removeFromGroup:
         if (own != null) await _playlist.removeFromVodGroup(_kind, own, [id]);
       case TitleHoldAction.addToGroup:
@@ -725,7 +797,11 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
         movie != null
             ? _playlist.toggleFavorite(movie)
             : _playlist.toggleSeriesFavorite(show!);
-      case TitleHoldAction.searchLayout || TitleHoldAction.playOnTv:
+      // Another page's, and what the menu does by itself.
+      case TitleHoldAction.searchLayout ||
+            TitleHoldAction.playOnTv ||
+            TitleHoldAction.watchList ||
+            TitleHoldAction.done:
         break;
       case TitleHoldAction.watched || TitleHoldAction.unwatched:
         final watched = action == TitleHoldAction.watched;
@@ -747,7 +823,7 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
 
   List<ArchiveRow> _genreRows(List<ArchiveRow> rows) => [
         for (final row in rows)
-          if (row.catalog.id.startsWith('genre:')) row
+          if (row.catalog.id.startsWith(OnDemandRows.genreId)) row
       ];
 
   /// Genres: a genre's row, or All; then [go] there.
@@ -798,8 +874,18 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
                 style: const TextStyle(color: Color(0xFFB4AC9D), fontSize: 15)),
       );
 
-  /// The rows as they are now; made again after a star.
+  /// The rows the viewer moved or hid on this tab, as they were drawn.
+  String? _savedRows;
+
+  /// The rows as they are now; made again after a star, or a row moved or
+  /// hidden.
   List<ArchiveRow> _rowsNow() {
+    final saved = context.select<AppPreferences, String>(
+        (p) => p.onDemandRows(_kind).join('\n'));
+    if (saved != _savedRows) {
+      _savedRows = saved;
+      _rows = null;
+    }
     final favorites =
         context.select<PlaylistManager, int>((p) => p.favoritesVersion);
     if (favorites != _favorites) {
@@ -831,6 +917,7 @@ class _OnDemandScreenState extends _OnDemandState<OnDemandScreen>
   final _searchNode = FocusNode(debugLabel: 'on-demand-search');
   final _genresNode = FocusNode(debugLabel: 'on-demand-genres');
   final _categoriesNode = FocusNode(debugLabel: 'on-demand-categories');
+  final _rowsNode = FocusNode(debugLabel: 'on-demand-rows');
 
   /// The remote was used here: rows coming in no longer take it off the bar.
   bool _used = false;
@@ -856,7 +943,8 @@ class _OnDemandScreenState extends _OnDemandState<OnDemandScreen>
       _showsNode,
       _searchNode,
       _genresNode,
-      _categoriesNode
+      _categoriesNode,
+      _rowsNode
     ]) {
       node.dispose();
     }
@@ -870,6 +958,23 @@ class _OnDemandScreenState extends _OnDemandState<OnDemandScreen>
 
   @override
   void _toStart(String key) => _remote.toStart(key);
+
+  @override
+  void _rowsMoved(ArchiveRow? from) {
+    if (from == null) return _remote.showTop();
+    (_rows ?? const <ArchiveRow>[]).any((row) => row.key == from.key)
+        ? _remote.toRow(from.key)
+        : _remote.enter();
+  }
+
+  /// Without its card the remote was on the bar: one more Back left the page.
+  @override
+  void _backFromTitle() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_remote.inRows) _remote.enter();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
 
   FocusNode get _barNow =>
       _type == ArchiveType.movie ? _moviesNode : _showsNode;
@@ -897,6 +1002,7 @@ class _OnDemandScreenState extends _OnDemandState<OnDemandScreen>
       _searchNode,
       _genresNode,
       if (widget.onCategories != null) _categoriesNode,
+      _rowsNode,
     ];
     void move(int by) {
       final i = nodes.indexWhere((n) => n.hasFocus);
@@ -954,6 +1060,12 @@ class _OnDemandScreenState extends _OnDemandState<OnDemandScreen>
                 onPicture: full,
                 label: tr('All categories'),
                 onTap: _openCategories),
+          HubBarItem(
+              focusNode: _rowsNode,
+              onPicture: full,
+              icon: Icons.tune,
+              label: tr('Customize'),
+              onTap: _customizeRows),
         ]),
       ),
     );

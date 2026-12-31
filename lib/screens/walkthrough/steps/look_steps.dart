@@ -9,7 +9,6 @@ import 'package:provider/provider.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/cyberpunk_palette.dart';
 import '../../../services/app_preferences.dart';
-import '../../../utils/constants.dart';
 import '../../../utils/desktop_platform.dart';
 import '../../../utils/looks.dart';
 import '../../../widgets/ink_layer.dart';
@@ -147,12 +146,6 @@ class _LookThemePageState extends State<_LookThemePage> {
     final prefs = context.watch<AppPreferences>();
     final inUse = prefs.look;
     final wide = _tvLayout(context);
-    final looks = [
-      // A phone held upright: the looks made for it, and the one in use
-      // (picked on a TV, it came here through sync).
-      for (final l in AppLook.values)
-        if (wide || l.upright || l == inUse) l,
-    ];
     return WalkthroughCard(
       title: tr('Pick your look'),
       body: tr(
@@ -163,7 +156,7 @@ class _LookThemePageState extends State<_LookThemePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _PictureLine(children: [
-            for (final l in looks)
+            for (final l in AppLook.offered)
               PictureChoice(
                 key: ValueKey('walkthrough-look-${l.id}'),
                 label: l.label,
@@ -372,7 +365,7 @@ class LookColourStep extends WalkthroughStep {
         spacing: 10,
         runSpacing: 10,
         children: [
-          for (final p in AppConstants.cyberpunkPalettes)
+          for (final p in AppPreferences.palettes)
             _Swatch(
               key: ValueKey('walkthrough-colour-${p.id}'),
               palette: p,

@@ -2,6 +2,7 @@ import '../services/perf_diagnostics.dart';
 import '../widgets/archive_discovery_panel.dart'
     show ArchiveDiscoveryController;
 import '../widgets/glass_menu.dart';
+import '../widgets/group_multi_pick.dart';
 import '../widgets/detail_trailer.dart';
 import '../services/gone_series.dart';
 import '../services/app_preferences.dart';
@@ -23,6 +24,7 @@ import '../models/episode_airing.dart';
 import '../models/series_details.dart';
 import '../models/xtream_series.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/device_memory_service.dart';
 import '../services/episode_alert_lookup.dart';
 import '../services/episode_alerts.dart';
 import '../services/playback_service.dart';
@@ -287,9 +289,14 @@ class _SeriesPageState extends State<_SeriesPage> {
   final _episodesKey = GlobalKey();
   final List<Timer> _refreshTimers = [];
 
-  /// Where focus goes when there's no Play button: Favorites, or Back
-  /// when the page shows no Favorites.
-  FocusNode get _fallbackNode => widget.showFavorite ? _favNode : _backNode;
+  /// The star shows only for a show that is a favourite, as on a movie's page
+  /// (`MovieDetailScreen._starShown`).
+  bool _starShown = false;
+
+  /// Where focus goes when there's no Play button: the watch list, or Back
+  /// when the page has none.
+  FocusNode get _fallbackNode =>
+      _watchListItem != null ? _watchListNode : _backNode;
 
   FocusNode _seasonNode(int season) => _seasonNodes.putIfAbsent(
       season, () => FocusNode(debugLabel: 'season-$season'));
@@ -691,8 +698,8 @@ class _SeriesPageState extends State<_SeriesPage> {
   /// 100%; the player overwrites it with the real one on the next play.
   /// Hold OK on an episode: watched / unwatched at once; on Android, for a
   /// stream another app can open (provider episodes), or on a phone (Play
-  /// on TV, 2026-12-07), a menu with those and Open in external player
-  /// (owner, 2026-12-03: "per stream").
+  /// on TV, 2026-12-07; Download, 2026-12-30), a menu with those and Open in
+  /// external player (owner, 2026-12-03: "per stream").
   Future<void> _holdEpisode(Channel episode) async {
     // Only while the external player is set up (Settings > Playback >
     // Player) or on a phone (Play on TV): otherwise hold OK stays the
@@ -705,7 +712,17 @@ class _SeriesPageState extends State<_SeriesPage> {
             : ExternalPlayer.instance.canOpen(episode)) &&
         ExternalPlayer.inUse(context.read<StorageService>());
     final tvItem = _playOnTvItem(episode);
-    if (!offered && tvItem == null) return _toggleWatched(episode);
+    // A finger highlights no episode for the Download button to offer; with
+    // a remote or a mouse, hold stays the one-press toggle.
+    final touch = !DeviceTypeService.television && !isDesktopTarget;
+    if (!offered && tvItem == null && !(touch && _canDownload)) {
+      return _toggleWatched(episode);
+    }
+    if (_canDownload) await RecordingService.instance.init();
+    if (!mounted) return;
+    final download = _canDownload
+        ? downloadButtonLook(RecordingService.instance.downloadFor(episode.id))
+        : null;
     final watched = context.read<StorageService>().isFullyWatched(episode.id);
     final choice = await showGlassMenu<String>(
         context: context,
@@ -724,6 +741,10 @@ class _SeriesPageState extends State<_SeriesPage> {
                         child: Text(watched
                             ? tr('Mark as unwatched')
                             : tr('Mark as watched'))),
+                    if (download != null)
+                      TvDialogOption(
+                          onPressed: () => Navigator.pop(ctx, 'download'),
+                          child: Text(download.$2)),
                     if (offered && pickFirst != null)
                       ...externalPlayerRows(ctx, 'external')
                     else
@@ -736,6 +757,7 @@ class _SeriesPageState extends State<_SeriesPage> {
             ));
     if (!mounted) return;
     if (choice == 'watched') return _toggleWatched(episode);
+    if (choice == 'download') return _downloadEpisode(episode);
     if (choice == 'tv' && tvItem != null) {
       final storage = context.read<StorageService>();
       // A started episode goes on where it was left here.
@@ -792,27 +814,26 @@ class _SeriesPageState extends State<_SeriesPage> {
   bool get _canDownload =>
       downloadsAvailable && _loaded && _allEpisodes.isNotEmpty;
 
-  /// The episode the Download menu offers: the highlighted one of the
-  /// open season, else the next one to watch.
+  /// The episode the Download menu offers: the highlighted one of the open
+  /// season (the first where none was yet, as the page draws it).
   Channel? _downloadTarget() {
     final season = _season;
-    if (season != null) {
-      final list = _episodesOf(season);
-      final i = _highlight[season];
-      if (i != null && i >= 0 && i < list.length) return list[i];
-    }
-    return _nextUp()?.episode;
+    final list = season == null ? const <Channel>[] : _episodesOf(season);
+    return list.isEmpty
+        ? null
+        : list[(_highlight[season] ?? 0).clamp(0, list.length - 1)];
   }
 
-  /// Download: this episode, or the season (one after the other, in order).
-  /// Episodes already downloaded or queued are left as they are.
+  /// Download: this episode, the open season (one after the other, in
+  /// order), or the ones ticked in a list. Episodes already downloaded or
+  /// queued are left as they are.
   Future<void> _downloadMenu() async {
     if (_preparingDownload) return;
     final rs = RecordingService.instance;
     await rs.init();
     if (!mounted) return;
     final episode = _downloadTarget();
-    final season = episode == null ? _season : _seasonOfEpisode[episode.id];
+    final season = _season;
     final seasonEpisodes =
         season == null ? const <Channel>[] : _episodesOf(season);
     final already = episode == null ? null : rs.downloadFor(episode.id);
@@ -843,16 +864,61 @@ class _SeriesPageState extends State<_SeriesPage> {
                             'season': _seasonLabel(season),
                             'n': missing.length
                           }))),
+              if (missing.length > 1)
+                TvDialogOption(
+                    onPressed: () => Navigator.pop(ctx, 'choose'),
+                    child: Text(tr('Choose episodes…'))),
               TvDialogOption(
                   onPressed: () => Navigator.pop(ctx),
                   child: Text(tr('Cancel'))),
             ]));
     if (!mounted || choice == null) return;
-    if (choice == 'episode' && already != null) {
-      await downloadMenu(context, already);
-      return;
-    }
-    final episodes = choice == 'season' ? missing : [episode!];
+    if (choice == 'episode') return _downloadEpisode(episode!);
+    final episodes = choice == 'season'
+        ? missing
+        : await _chooseEpisodes(season!, missing, episode);
+    if (episodes == null || !mounted) return;
+    await _download(episodes);
+  }
+
+  /// Ticks the episodes of [season] to download (Critical, Discord,
+  /// 2026-12-29: "select 3 or 4 shows to dl for a trip"). Opens on
+  /// [current]. Null = cancelled.
+  Future<List<Channel>?> _chooseEpisodes(
+      int season, List<Channel> missing, Channel? current) async {
+    final storage = context.read<StorageService>();
+    final ticked = await showGroupMultiPick(
+      context,
+      title: _seasonLabel(season),
+      hint: DeviceTypeService.television || isDesktopTarget
+          ? tr('OK: tick · Right: download · Back: cancel')
+          : tr('Tick the episodes to download'),
+      action: (n) =>
+          n < 2 ? tr('Download') : tr('Download {n} episodes', {'n': n}),
+      start: current == null ? 0 : missing.indexOf(current),
+      entries: [
+        for (final e in missing)
+          if (_info(e, storage) case final info)
+            GroupPickEntry(
+                title: info.hasOwnTitle
+                    ? 'E${info.number} · ${info.title}'
+                    : info.title,
+                detail: info.comingSoon ? tr('Coming soon') : info.durationText)
+      ],
+    );
+    if (ticked == null) return null;
+    return [for (final i in ticked.toList()..sort()) missing[i]];
+  }
+
+  /// One episode: its download's own menu once it has one.
+  Future<void> _downloadEpisode(Channel episode) async {
+    final already = RecordingService.instance.downloadFor(episode.id);
+    if (already != null) return downloadMenu(context, already);
+    await _download([episode]);
+  }
+
+  Future<void> _download(List<Channel> episodes) async {
+    if (_preparingDownload) return;
     setState(() => _preparingDownload = true);
     try {
       final custom = widget.downloadEpisodes;
@@ -1526,6 +1592,7 @@ class _SeriesPageState extends State<_SeriesPage> {
 
   Widget _buildActions(double s, {bool narrow = false}) {
     final favorited = widget.showFavorite && _favorited;
+    _starShown = _starShown || favorited;
     final next = _loaded ? _nextUp() : null;
     final alerts = _alerts(listen: true);
     final follow = alerts == null ? null : _followTarget();
@@ -1536,7 +1603,7 @@ class _SeriesPageState extends State<_SeriesPage> {
       _trailerNode,
       if (next != null && next.resume) _restartNode,
       if (_versions.length > 1) _versionsNode,
-      if (widget.showFavorite) _favNode,
+      if (_starShown) _favNode,
       if (follow != null) _notifyNode,
       if (watchItem != null) _watchListNode,
       if (_canDownload) _downloadNode,
@@ -1600,7 +1667,7 @@ class _SeriesPageState extends State<_SeriesPage> {
           onPressed: _pickVersion,
           onFocused: _revealTop,
         ),
-      if (widget.showFavorite)
+      if (_starShown)
         DetailPillButton(
           focusNode: _favNode,
           icon: favorited ? Icons.star_rounded : Icons.star_border_rounded,
@@ -1966,7 +2033,7 @@ class _SeriesPageState extends State<_SeriesPage> {
               key: ValueKey(episodes[i].id),
               info: _info(episodes[i], storage),
               onTap: () => _play(episodes[i]),
-              onLongPress: () => _toggleWatched(episodes[i]),
+              onLongPress: () => _holdEpisode(episodes[i]),
             ),
           ),
           if (_hasDiscovery)

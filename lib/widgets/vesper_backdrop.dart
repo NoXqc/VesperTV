@@ -9,22 +9,33 @@ import 'package:flutter/material.dart';
 
 import '../utils/theme_light.dart';
 import '../utils/vesper_sky.dart';
+import 'cosmos_sky.dart';
+import 'hero_ground.dart';
 
 /// The Vesper theme's night sky (utils/vesper_sky.dart) in [ground]'s
 /// colours: the gradient and the golden stars painted ONCE into an image (CLAUDE.md §10 rule 19: a full-screen
 /// gradient drawn live costs the Homatics' GPU every frame), shown as is,
 /// and [shootingStars] = now and then one streak in its own layer.
 class VesperBackdrop extends StatelessWidget {
-  const VesperBackdrop(this.ground, {super.key, this.shootingStars = true});
+  const VesperBackdrop(this.ground,
+      {super.key, this.shootingStars = true, this.dim = 0});
 
   final VesperGround ground;
   final bool shootingStars;
 
+  /// How much black over a hero's picture (pages of small text); the skies
+  /// are dark enough.
+  final double dim;
+
   @override
   Widget build(BuildContext context) {
+    if (ground.hero case final hero?) {
+      return RepaintBoundary(child: HeroGround(hero, dim: dim));
+    }
     return Stack(fit: StackFit.expand, children: [
       RepaintBoundary(child: _NightSky(ground)),
-      if (shootingStars) const RepaintBoundary(child: ShootingStars()),
+      if (shootingStars)
+        RepaintBoundary(child: ShootingStars(colour: ground.star)),
     ]);
   }
 }
@@ -52,21 +63,24 @@ class _NightSkyState extends State<_NightSky> {
   static String _keyOf(VesperGround ground, Size size) =>
       '${_coloursOf(ground)}${size.width.round()}x${size.height.round()}';
 
-  /// The ground at this device's Theme brightness.
-  static String _coloursOf(VesperGround ground) =>
-      '${ground.id} ${ThemeLight.percentOf(ground.lightKey)} ';
+  /// The ground at this device's Theme brightness. Cosmos' pictures are kept
+  /// as made and follow it as they are drawn.
+  static String _coloursOf(VesperGround ground) => ground.cosmos
+      ? '${ground.id} '
+      : '${ground.id} ${ThemeLight.percentOf(ground.lightKey)} ';
 
   /// One image per size (a few sizes at most: the TV, a phone turned), of
   /// one ground at a time: another colour picked drops the last one's (8 MB
-  /// each at 1080p; who still shows one holds a clone).
+  /// each at 1080p; who still shows one holds a clone). A theme's little
+  /// picture in Settings stays beside the page's own sky.
   static ui.Image _bake(VesperGround ground, Size size) {
     final key = _keyOf(ground, size);
     final cached = _cache[key];
     if (cached != null) return cached;
-    for (final old
-        in _cache.keys
-            .where((k) => !k.startsWith(_coloursOf(ground)))
-            .toList()) {
+    for (final old in _cache.keys
+        .where((k) =>
+            !k.startsWith(_coloursOf(ground)) && _cache[k]!.width > 480)
+        .toList()) {
       _cache.remove(old)?.dispose();
     }
     // The logical size: the stars are a pixel or two, the gradient smooth.
@@ -95,6 +109,9 @@ class _NightSkyState extends State<_NightSky> {
         _image?.dispose();
         _image = _bake(widget.ground, size).clone();
       }
+      final light = widget.ground.cosmos
+          ? ThemeLight.filter(widget.ground.lightKey)
+          : null;
       return RawImage(
         key: const ValueKey('vesper-sky'),
         image: _image,
@@ -102,6 +119,8 @@ class _NightSkyState extends State<_NightSky> {
         height: size.height,
         fit: BoxFit.fill,
         filterQuality: FilterQuality.low,
+        color: light?.color,
+        colorBlendMode: light?.mode,
       );
     });
   }
@@ -112,6 +131,7 @@ class _NightSkyState extends State<_NightSky> {
 /// sparkles (the logo's star). The same stars every time, on every ground.
 @visibleForTesting
 void paintNightSky(Canvas canvas, Size size, VesperGround ground) {
+  if (ground.cosmos) return paintCosmos(canvas, size, ground);
   final rect = Offset.zero & size;
   canvas.drawRect(
       rect,
@@ -146,14 +166,7 @@ void paintNightSky(Canvas canvas, Size size, VesperGround ground) {
         random.nextDouble() * size.height * 0.8);
     final s = 3.0 + random.nextDouble() * 3.0;
     canvas.drawCircle(c, s * 0.9, glow);
-    final path = Path()
-      ..moveTo(c.dx, c.dy - s)
-      ..quadraticBezierTo(c.dx, c.dy, c.dx + s, c.dy)
-      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + s)
-      ..quadraticBezierTo(c.dx, c.dy, c.dx - s, c.dy)
-      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - s)
-      ..close();
-    canvas.drawPath(path, ray);
+    canvas.drawPath(fourPointStar(c, s), ray);
   }
 }
 
@@ -162,7 +175,10 @@ void paintNightSky(Canvas canvas, Size size, VesperGround ground) {
 /// rule 1: no repeating AnimationController): a Timer starts each one, and a
 /// page covered (TickerMode off, another route on top) skips it.
 class ShootingStars extends StatefulWidget {
-  const ShootingStars({super.key});
+  const ShootingStars({super.key, this.colour = VesperSky.gold});
+
+  /// The tail's.
+  final Color colour;
 
   static const duration = Duration(milliseconds: 800);
   static const minGap = Duration(seconds: 10);
@@ -231,7 +247,7 @@ class _ShootingStarsState extends State<ShootingStars>
       child: CustomPaint(
         key: const ValueKey('vesper-shooting-star'),
         size: Size.infinite,
-        painter: _StreakPainter(streak, _run),
+        painter: _StreakPainter(streak, _run, widget.colour),
       ),
     );
   }
@@ -247,10 +263,11 @@ class _Streak {
 }
 
 class _StreakPainter extends CustomPainter {
-  _StreakPainter(this.streak, this.t) : super(repaint: t);
+  _StreakPainter(this.streak, this.t, this.colour) : super(repaint: t);
 
   final _Streak streak;
   final Animation<double> t;
+  final Color colour;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -270,7 +287,7 @@ class _StreakPainter extends CustomPainter {
           ..strokeWidth = 2
           ..strokeCap = StrokeCap.round
           ..shader = ui.Gradient.linear(tail, head, [
-            VesperSky.gold.withValues(alpha: 0),
+            colour.withValues(alpha: 0),
             VesperSky.paleGold.withValues(alpha: 0.9 * fade),
           ]));
     canvas.drawCircle(
@@ -282,5 +299,6 @@ class _StreakPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StreakPainter old) => old.streak != streak;
+  bool shouldRepaint(_StreakPainter old) =>
+      old.streak != streak || old.colour != colour;
 }

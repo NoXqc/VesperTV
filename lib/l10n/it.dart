@@ -563,6 +563,9 @@ const Map<String, String> kIt = {
   'Season {season}': "Stagione {season}",
   'Expand catalog': "Catalogo completo",
   'Expand collection': "Collezione completa",
+  'Fix blue or purple faces': 'Correggi i volti blu o viola',
+  'For a box that shows people blue or purple in Multiview or trailers, or flashes blue when you change channels (seen on a Fire TV Stick 4K Max). Applies from the next video. Leave it off if the colours look right.':
+      'Per un dispositivo che mostra le persone blu o viola nel Multiview o nei trailer, o che lampeggia in blu quando cambi canale (visto su una Fire TV Stick 4K Max). Si applica dal prossimo video. Lascialo disattivato se i colori sono giusti.',
   'Draw the menus inside the app window':
       "Disegna i menu nella finestra dell'app",
   'On by default. Off gives the menus their own layer, which some boxes draw more smoothly, but others then show half-drawn frames (a black lower part with a jagged edge) while a channel plays in the guide or on Home. Restart the app after changing it.':
@@ -1468,6 +1471,7 @@ const Map<String, String> kIt = {
   'League manager': "Gestione campionati",
   'Your leagues': "I tuoi campionati",
   'League bank': "Archivio campionati",
+  'Search leagues': "Cerca campionati",
   'Every league is added.': "Tutti i campionati sono aggiunti.",
   'Added · hold to send back': "Aggiunto · tieni premuto per rimetterlo",
   '{name} is back in the league bank':
@@ -1529,8 +1533,8 @@ const Map<String, String> kIt = {
   'Times show as 21:30': "Gli orari appaiono così: 21:30",
   'Times show as 9:30 PM': "Gli orari appaiono così: 9:30 PM",
   'Welcome back, legend': "Bentornato, leggenda",
-  'No favourites yet. Hold Select on a poster or a group to add one.':
-      "Ancora nessun preferito. Tieni premuto OK su una locandina o un gruppo per aggiungerne uno.",
+  'No favourites yet. Hold Select on a group to add one.':
+      "Ancora nessun preferito. Tieni premuto OK su un gruppo per aggiungerne uno.",
   'Rotate': "Ruota",
   'You have great taste': "Hai davvero buon gusto",
   'Looking sharp today': "Oggi sei in gran forma",
@@ -2109,8 +2113,8 @@ const Map<String, String> kIt = {
   "How you can help": "Come aiutare",
   "VesperTV is free and always will be: no ads, no tracking, no paid features. The support page shows how you can help pay for the server, the website and development.":
       "VesperTV è gratuito e lo sarà sempre: niente pubblicità, niente tracciamento, nessuna funzione a pagamento. La pagina di supporto spiega come aiutare a pagare il server, il sito e lo sviluppo.",
-  "Supporting is a thank-you, never a paywall: everyone gets the same app.":
-      "Sostenere è un grazie, mai un accesso a pagamento: tutti hanno la stessa app.",
+  "Supporting is a thank-you, never a paywall: every feature is free for everyone.":
+      "Sostenere è un grazie, mai un accesso a pagamento: ogni funzione è gratis per tutti.",
   // Settings > General > Remote tips
   "Language and clock, what plays when the app starts, Fast startup, your Home wallpaper, clearing your history, and remote tips.":
       "Lingua e orologio, cosa parte all'avvio, Avvio rapido, il tuo sfondo della Home, cancellare la cronologia e i trucchi del telecomando.",
@@ -3187,6 +3191,7 @@ const Map<String, String> kIt = {
       "Con la tua IA, o da Claude / ChatGPT:",
   "\"make me a movie night list for Friday\" (it goes on your watch list on Home) · \"hide every Turkish group\" · \"what crime shows do I have?\" · \"is the Leafs game on, and on which channel?\" · \"play the newest episode of something like Severance\" · \"pause the TV\" · \"tell the TV dinner is ready\"":
       "«fammi una lista di film per venerdì» (va nella tua lista nella Home) · «nascondi tutti i gruppi turchi» · «che serie poliziesche ho?» · «c'è la partita della Juventus, e su che canale?» · «metti qualcosa come Severance» · «metti in pausa la TV» · «di' alla TV che la cena è pronta»",
+  "Add to watch list": "Aggiungi a La mia lista",
   "Added to watch list": "Aggiunto a La mia lista",
   "Removed from watch list": "Rimosso da La mia lista",
   "This title's Media Hub source is not available.":
@@ -3201,6 +3206,7 @@ const Map<String, String> kIt = {
   "Hold OK on a title to mark it done or take it off the list.":
       "Tieni premuto OK su un titolo per segnarlo come visto o toglierlo dalla lista.",
   "Watch list": "La mia lista",
+  "Watch List": "La mia lista",
   "Remove from watch list": "Rimuovi dalla lista",
   "turn on": "attivare",
   "turn off": "disattivare",
@@ -3369,6 +3375,10 @@ const Map<String, String> kIt = {
   "Interrupted · {pct}": "Interrotto · {pct}",
   "Stopped · {pct}": "Fermato · {pct}",
   "This episode: {code}": "Questo episodio: {code}",
+  "Choose episodes…": "Scegli gli episodi…",
+  "OK: tick · Right: download · Back: cancel":
+      "OK: seleziona · Destra: scarica · Indietro: annulla",
+  "Tick the episodes to download": "Seleziona gli episodi da scaricare",
   "{season}: all {n} episodes": "{season}: tutti i {n} episodi",
   "{season}: the {n} not downloaded yet":
       "{season}: i {n} non ancora scaricati",
@@ -8255,6 +8265,144 @@ const Map<String, String> kIt = {
   // The channel menu: Edit > Select…, Move, groups, Rename…
   "Edit": "Modifica",
   "Search for this show": "Cerca questo programma",
+
+  // Supporters' lounge (supporters_lounge_screen.dart, 2026-12-30).
+  "Founder":
+      "Fondatore",
+  "Supporter":
+      "Sostenitore",
+  "That code isn't right. Check it and try again.":
+      "Il codice non è corretto. Controllalo e riprova.",
+  "This code was turned off. Write to NoX on Discord for a new one.":
+      "Questo codice è stato disattivato. Scrivi a NoX su Discord per averne uno nuovo.",
+  "This code is already used on 8 devices. Write to NoX on Discord.":
+      "Questo codice è già usato su 8 dispositivi. Scrivi a NoX su Discord.",
+  "Too many tries for now. Try again later.":
+      "Troppi tentativi per ora. Riprova più tardi.",
+  "Couldn't reach the VesperTV server. Check the internet connection and try again.":
+      "Impossibile raggiungere il server di VesperTV. Controlla la connessione a internet e riprova.",
+  "NoX answered you: Settings > Supporters' lounge":
+      "NoX ti ha risposto: Impostazioni > Salotto dei sostenitori",
+  "Open the lounge":
+      "Apri il salotto",
+  "Enter your supporter code":
+      "Inserisci il tuo codice sostenitore",
+  "Thank you, {name}. VesperTV is here because of founders like you.":
+      "Grazie, {name}. VesperTV esiste grazie a fondatori come te.",
+  "Thank you for supporting VesperTV, {name}.":
+      "Grazie per il tuo sostegno a VesperTV, {name}.",
+  "Supporters' lounge":
+      "Salotto dei sostenitori",
+  "A thank-you for the people who help keep VesperTV running.":
+      "Un grazie a chi aiuta a mandare avanti VesperTV.",
+  "You're not missing any features: every one of them is free for everyone.":
+      "Non ti manca nessuna funzione: sono tutte gratis per tutti.",
+  "Your supporter code":
+      "Il tuo codice sostenitore",
+  "Unlock":
+      "Sblocca",
+  "How to support":
+      "Come sostenere",
+  "Got an idea? Anyone can send one on Discord with /suggest.":
+      "Hai un'idea? Chiunque può inviarla su Discord con /suggest.",
+  "No code yet? After supporting, write to NoX on Discord to get yours.":
+      "Non hai ancora un codice? Dopo il tuo sostegno, scrivi a NoX su Discord per ricevere il tuo.",
+  "Moderator":
+      "Moderatore",
+  "Thank you, {name}, for everything you do for VesperTV.":
+      "Grazie, {name}, per tutto quello che fai per VesperTV.",
+  "For founders and supporters":
+      "Per fondatori e sostenitori",
+  "Write to NoX directly and read the answers here":
+      "Scrivi direttamente a NoX e leggi qui le risposte",
+  "A Founder or Supporter tag beside the VesperTV name":
+      "Un'etichetta Fondatore o Sostenitore accanto al nome VesperTV",
+  "A thank-you when VesperTV starts":
+      "Un grazie all'avvio di VesperTV",
+  "Your name on the founders wall":
+      "Il tuo nome sul muro dei fondatori",
+  "Founders wall":
+      "Muro dei fondatori",
+  "No names yet.":
+      "Ancora nessun nome.",
+  "These people help keep VesperTV free for everyone. Thank you!":
+      "Queste persone aiutano a mantenere VesperTV gratis per tutti. Grazie!",
+  "Show my name on the founders wall":
+      "Mostra il mio nome sul muro dei fondatori",
+  "Show my tag beside the VesperTV name":
+      "Mostra la mia etichetta accanto al nome VesperTV",
+  "Remove my code from VesperTV":
+      "Rimuovi il mio codice da VesperTV",
+  "An idea, a wish, a question…":
+      "Un'idea, un desiderio, una domanda…",
+  "Nothing here yet. What would make VesperTV better for you?":
+      "Qui non c'è ancora nulla. Cosa renderebbe VesperTV migliore per te?",
+  "Since {month}. Thank you!":
+      "Da {month}. Grazie!",
+  "Scan it with your phone to write and read the answers there. It signs that phone in with your code.":
+      "Scansionalo con il telefono per scrivere e leggere lì le risposte. Quel telefono entra con il tuo codice.",
+  "A thank-you for the people who support VesperTV":
+      "Un grazie a chi sostiene VesperTV",
+  "Every feature of VesperTV is free for everyone. This is only a thank-you: a direct line to the developer, a tag, a theme and a wall of names.":
+      "Tutte le funzioni di VesperTV sono gratis per tutti. Questo è solo un grazie: un filo diretto con lo sviluppatore, un'etichetta, un tema e un muro di nomi.",
+  // Cosmos, the supporters' theme (2026-12-30).
+  "Cosmos":
+      "Cosmos",
+  "Gold dust":
+      "Polvere d'oro",
+  "Nebula":
+      "Nebulosa",
+  "Aurora":
+      "Aurora",
+  "The supporters' own: a galaxy in gold dust, a nebula or northern lights.":
+      "Il tema dei sostenitori: una galassia in polvere d'oro, una nebulosa o le aurore boreali.",
+  "The supporters' own: gold dust, a nebula or northern lights. Pick it to see how to get it.":
+      "Il tema dei sostenitori: polvere d'oro, una nebulosa o le aurore boreali. Sceglilo per vedere come averlo.",
+  // The Hero theme (utils/hero_look.dart).
+  "Hero": "Eroi",
+  "Hero theme": "Tema Eroi",
+  "Ink": "Inchiostro",
+  "Armour": "Armatura",
+  "Thunder": "Tuono",
+  "Rage": "Furia",
+  "Ink and webs, red and gold armour, a storm or cracked rock, behind every page.":
+      "Inchiostro e ragnatele, armatura rossa e oro, una tempesta o roccia spaccata, dietro ogni pagina.",
+  "Four looks: ink and webs, red and gold armour, thunder, or cracked rock. Each one comes alive when you stop.":
+      "Quattro stili: inchiostro e ragnatele, armatura rossa e oro, tuono o roccia spaccata. Ognuno prende vita quando ti fermi.",
+  "Cosmos, a theme of its own: gold dust, a nebula or northern lights":
+      "Cosmos, un tema tutto tuo: polvere d'oro, una nebulosa o le aurore boreali",
+  "Tick the countries you want, then tap Add.":
+      "Spunta i paesi che vuoi, poi tocca Aggiungi.",
+  "Add a source, then tap Next.":
+      "Aggiungi una fonte, poi tocca Successivo.",
+  "Tap Next when you are done here.":
+      "Tocca Successivo quando hai finito qui.",
+  "Start a sync here, or join one with its link code.":
+      "Avvia qui una sincronizzazione, o unisciti a una con il suo codice di collegamento.",
+  "Type your name and save it, then choose a picture.":
+      "Scrivi il tuo nome e salvalo, poi scegli un'immagine.",
+  "Name the new profile and create it.":
+      "Dai un nome al nuovo profilo e crealo.",
+  "Name the kids profile and pick a colour, then create it.":
+      "Dai un nome al profilo bambini e scegli un colore, poi crealo.",
+  "Switch off the rows you do not want.":
+      "Disattiva le righe che non vuoi.",
+  "Pick a picture to put behind Home.":
+      "Scegli un'immagine da mettere dietro la Home.",
+  "Tap a league to show or hide it. Hold it to make it your favourite. Add more from the league bank.":
+      "Tocca un campionato per mostrarlo o nasconderlo. Tienilo premuto per renderlo preferito. Aggiungine altri dall'archivio dei campionati.",
+  "Tap Add team, pick a league, then tap a team in the standings to follow it.":
+      "Tocca Aggiungi squadra, scegli un campionato, poi tocca una squadra in classifica per seguirla.",
+  "Tap: show/hide or add · Hold: favourite league, or send an added league back to the bank":
+      "Tocca: mostra/nascondi o aggiungi · Tieni premuto: campionato preferito, o rimetti nell'archivio un campionato aggiunto",
+  "Pick a league above, then tap a team to follow it.":
+      "Scegli un campionato in alto, poi tocca una squadra per seguirla.",
+  "Tap a team to follow it (My Teams)":
+      "Tocca una squadra per seguirla (Le mie squadre)",
+  "Hold a team for schedule, preferred channel or unfollow · a game to pick the channel":
+      "Tieni premuta una squadra: calendario, canale preferito o smetti di seguire · una partita: scegli canale",
+  "Add team opens Standings: tap a team to follow it.":
+      "«Aggiungi squadra» apre la classifica: tocca una squadra per seguirla.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

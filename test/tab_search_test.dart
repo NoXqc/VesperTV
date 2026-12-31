@@ -898,7 +898,7 @@ void main() {
         final title = onCard()!;
         tester.widget<PosterCard>(card(title)).onToggleFavorite!();
         await tester.pumpAndSettle();
-        expect(find.text('Add to Favourites'), findsOneWidget);
+        expect(find.text('Add to watch list'), findsOneWidget);
         await tester.ensureVisible(find.text(entry));
         await tester.pumpAndSettle();
         await tester.tap(find.text(entry));
@@ -1108,7 +1108,7 @@ void main() {
             .widget<PosterCard>(card('Action movie').first)
             .onToggleFavorite!();
         await tester.pumpAndSettle();
-        expect(find.text('Add to Favourites'), findsOneWidget);
+        expect(find.text('Add to watch list'), findsOneWidget);
         expect(find.text('Show results in a grid'), findsNothing);
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();

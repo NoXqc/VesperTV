@@ -499,6 +499,7 @@ class StorageService {
     AppConstants.cacheFileM3uCatalog,
     AppConstants.cacheFileLiveChannels,
     AppConstants.cacheFileLiveCategories,
+    AppConstants.cacheFileLiveVersion,
     AppConstants.cacheFileVodCategories,
     AppConstants.cacheFileSeriesCategories,
   ];
@@ -1427,6 +1428,11 @@ class StorageService {
   Future<void> setRedrawHomeAlways(bool value) =>
       _prefs.setBool(AppConstants.keyRedrawHomeAlways, value);
 
+  bool getSwappedColours() =>
+      _prefs.getBool(AppConstants.keySwappedColours) ?? false;
+  Future<void> setSwappedColours(bool value) =>
+      _prefs.setBool(AppConstants.keySwappedColours, value);
+
   /// Off by default everywhere. Apple TV was on by default (TestFlight 968):
   /// with the Apple TV's own Match Frame Rate on, every movie closed the app
   /// (GitHub #20; off = they play), cause not found yet: off until a test box
@@ -1962,6 +1968,17 @@ class StorageService {
       _prefs.getString(_vk(AppConstants.keyOnDemandLook));
   Future<void> setOnDemandLook(String id) =>
       _prefs.setString(_vk(AppConstants.keyOnDemandLook), id);
+
+  /// That page's rows (`OnDemandRows`), [kind] 'vod' or 'series'; empty = the
+  /// usual ones.
+  String _onDemandRowsKey(String kind) => kind == 'vod'
+      ? _vk(AppConstants.keyOnDemandMovieRows)
+      : _vk(AppConstants.keyOnDemandShowRows);
+  List<String> getOnDemandRows(String kind) =>
+      _prefs.getStringList(_onDemandRowsKey(kind)) ?? const [];
+  Future<void> setOnDemandRows(String kind, List<String> rows) => rows.isEmpty
+      ? _prefs.remove(_onDemandRowsKey(kind))
+      : _prefs.setStringList(_onDemandRowsKey(kind), rows);
 
   /// Home page rows for the active viewer (see `HomeRows`).
   List<String>? getHomeRows() =>
@@ -3902,6 +3919,7 @@ class StorageService {
     AppConstants.keyNativeVideoSurface,
     AppConstants.keyUiTexture,
     AppConstants.keyRedrawHomeAlways,
+    AppConstants.keySwappedColours,
     AppConstants.keyMatchFrameRate,
     AppConstants.keyMatch5060Only,
     AppConstants.keyMatchResolution,
@@ -3976,6 +3994,8 @@ class StorageService {
     AppConstants.keyMatchScoreAlerts,
     _goalPhoneCheckpoint,
     AppConstants.keyAiDevicePrefix,
+    // Supporters' lounge: this install's place on the code.
+    AppConstants.keyLoungeDevice,
     // Play on TV's keys and allowed phones: this device's own.
     AppConstants.keyPlayOnTvPrefix,
     // Family photos: who may send to this TV, the TVs this phone sends to.
@@ -4542,6 +4562,8 @@ class StorageService {
     AppConstants.keyHubWhatsNew,
     AppConstants.keyHubLook,
     AppConstants.keyOnDemandLook,
+    AppConstants.keyOnDemandMovieRows,
+    AppConstants.keyOnDemandShowRows,
     AppConstants.keyHubHiddenRows,
     'vesper_hub_iptv_sources',
     AppConstants.keyAddons,

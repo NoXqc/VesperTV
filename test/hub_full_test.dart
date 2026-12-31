@@ -530,7 +530,7 @@ void main() {
       await _press(t, _right);
       expect(on('Live TV'), isTrue);
       await _press(t, _right);
-      expect(on('Watch list'), isTrue);
+      expect(on('Watch List'), isTrue);
       await _press(t, _left);
       await _press(t, LogicalKeyboardKey.select);
       await t.pumpAndSettle();

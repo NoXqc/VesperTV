@@ -421,7 +421,7 @@ class _SettingsBackdropState extends State<SettingsBackdrop> {
     }
     // Vesper theme (utils/vesper_sky.dart): the night sky, its stars still.
     if (VesperSky.effective(context) case final ground?) {
-      return VesperBackdrop(ground, shootingStars: false);
+      return VesperBackdrop(ground, shootingStars: false, dim: 0.5);
     }
     // Filament (utils/filament.dart): its ground.
     if (Filament.effective(context) case final ground?) {
@@ -478,7 +478,7 @@ class _SettingsGradientBackground extends StatelessWidget {
     // palette light using opaque stops, keeping the page readable.
     // Vesper theme (utils/vesper_sky.dart): the night sky in place of black.
     if (VesperSky.effective(context) case final ground?) {
-      return VesperBackdrop(ground, shootingStars: false);
+      return VesperBackdrop(ground, shootingStars: false, dim: 0.5);
     }
     // Filament (utils/filament.dart): its ground.
     if (Filament.effective(context) case final ground?) {

@@ -287,7 +287,7 @@ void main() {
       Map<Object?, Object?> look() => setup.state()['look']! as Map;
       expect(look()['theme'], 'standard');
       expect([for (final t in look()['themes']! as List) (t as List).first],
-          ['standard', 'vesper', 'frost', 'filament', 'dunes']);
+          ['standard', 'vesper', 'frost', 'filament', 'dunes', 'hero']);
       expect(
           (look()['pals']! as List)
               .firstWhere((p) => (p as List).first == 'ivory'),

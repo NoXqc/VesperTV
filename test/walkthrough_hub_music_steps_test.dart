@@ -24,6 +24,7 @@ import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/app_store.dart';
+import 'package:nox_iptv/utils/touch_device.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -55,7 +56,8 @@ class _Host implements WalkthroughHost {
   void jumpTo(String id) => calls.add('jumpTo $id');
 
   @override
-  Future<T?> openScreen<T>(Route<T> route, {required String coach}) async {
+  Future<T?> openScreen<T>(Route<T> route,
+      {required String coach, bool nextButton = true}) async {
     opened.add((route.settings.name, coach));
     routes.add(route);
     final leave = _leave = Completer<void>();
@@ -236,10 +238,18 @@ void main() {
       testWidgets(
           'sources: opens the page on Add a source, then goes on '
           '(${size.width.toInt()})', (tester) async {
+        final phone = size.width < 600;
+        debugTouchDevice = phone;
+        addTearDown(() => debugTouchDevice = null);
         final host = await _pump(tester, const HubSourcesStep(), size: size);
         expect(tester.takeException(), isNull);
         expect(host.opened, [
-          ('walkthrough-hub-sources', 'Add a source, then press Back to go on.')
+          (
+            'walkthrough-hub-sources',
+            phone
+                ? 'Add a source, then tap Next.'
+                : 'Add a source, then press Back to go on.'
+          )
         ]);
         final screen = (host.routes.single as MaterialPageRoute<void>)
             .builder(tester.element(find.byType(WalkthroughCard)));

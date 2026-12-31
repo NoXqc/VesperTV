@@ -18,10 +18,12 @@ import '../services/play_on_tv/play_on_tv_items.dart';
 import '../services/playlist_manager.dart';
 import '../services/search_title_groups.dart';
 import '../services/storage_service.dart';
+import '../services/vesper_ai/watch_list.dart';
 import '../services/tmdb_enrichment_service.dart';
 import '../utils/catalog_sort.dart';
 import '../utils/catalog_year_filter.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/phone_layout.dart';
 import '../utils/poster_look.dart';
 import '../utils/tv_theme.dart';
 import '../utils/display_title.dart';
@@ -472,7 +474,7 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
         : vod
             ? shownVod.length
             : shownSeries.length;
-    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final narrow = PhoneLayout.slim(MediaQuery.sizeOf(context));
     PosterLook.followText(context);
     return withTvThemeIfNeeded(
         context,
@@ -981,12 +983,13 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     ));
   }
 
-  /// Hold OK: favourite, or mark watched / unwatched (title_hold_menu).
+  /// Hold OK: the watch list, or mark watched / unwatched (title_hold_menu).
   Future<void> _holdMovie(BuildContext context, PlaylistManager playlist,
       StorageService storage, Channel movie) async {
     final action = await showTitleHoldMenu(context,
         title: movie.name,
         isFavorite: playlist.isChannelFavorited(movie.id),
+        watchItem: WatchListItem(channel: movie),
         watched: storage.isFullyWatched(movie.id),
         external: ExternalPlayer.instance.canOpen(movie),
         addToGroup: widget.category == 'vod',
@@ -1016,6 +1019,7 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
     final action = await showTitleHoldMenu(context,
         title: series.name,
         isFavorite: playlist.isSeriesFavorited(series.id),
+        watchItem: WatchListItem(series: series),
         addToGroup: true,
         playOnTv: PlayOnTvItems.show(playlist, series));
     if (!context.mounted || action == null) return;

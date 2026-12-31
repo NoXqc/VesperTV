@@ -1,19 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
-import '../services/app_preferences.dart';
 import '../services/hub_digital_releases.dart';
-import '../utils/desktop_platform.dart' show isIosTarget;
 import '../utils/image_urls.dart';
 import '../utils/refined_finish.dart';
+import '../utils/touch_device.dart';
 import 'baked_backdrop.dart';
 import 'card_trailer.dart';
 import 'detail_header.dart';
@@ -100,10 +97,7 @@ class HubSpotlight extends StatefulWidget {
   final bool page;
 
   /// iPhone / iPad, or an Android device that isn't a TV.
-  static bool touchScreen(BuildContext context) =>
-      isIosTarget ||
-      (defaultTargetPlatform == TargetPlatform.android &&
-          !(context.read<AppPreferences?>()?.isTelevision ?? false));
+  static bool touchScreen(BuildContext context) => isTouchDevice(context);
 
   static const maxSlides = HubDigitalReleases.slideCount;
   static const advanceEvery = Duration(seconds: 8);

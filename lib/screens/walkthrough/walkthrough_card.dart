@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../widgets/mode_button.dart';
 import 'walkthrough_coach.dart';
 import 'walkthrough_motion.dart';
@@ -20,6 +21,7 @@ class WalkthroughProgress extends InheritedWidget {
     required this.position,
     required this.count,
     double? from,
+    this.onBack,
     required super.child,
   }) : from = from ?? (count == 0 ? 0 : position / count);
 
@@ -33,12 +35,19 @@ class WalkthroughProgress extends InheritedWidget {
   /// Where the bar was on the page before (0..1): it fills from there.
   final double from;
 
+  /// Phones and tablets: the page before, as a button at the start of the
+  /// line. Null = none (a remote has its Back key; the first page).
+  final VoidCallback? onBack;
+
   static WalkthroughProgress? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WalkthroughProgress>();
 
   @override
   bool updateShouldNotify(WalkthroughProgress old) =>
-      old.section != section || old.position != position || old.count != count;
+      old.section != section ||
+      old.position != position ||
+      old.count != count ||
+      (old.onBack == null) != (onBack == null);
 }
 
 /// The look of an explainer / question page of the first-setup walkthrough:
@@ -378,8 +387,30 @@ class _ProgressLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final onBack = progress.onBack;
+    final line = _line(context, scheme);
+    if (onBack == null) return ExcludeFocus(child: line);
     return ExcludeFocus(
       child: Row(
+        children: [
+          TextButton.icon(
+            key: const ValueKey('walkthrough-back'),
+            onPressed: onBack,
+            style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                minimumSize: const Size(48, 44),
+                padding: const EdgeInsets.only(left: 2, right: 10)),
+            icon: const Icon(Icons.chevron_left),
+            label: Text(tr('Back')),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: line),
+        ],
+      ),
+    );
+  }
+
+  Widget _line(BuildContext context, ColorScheme scheme) => Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Flexible(
@@ -420,7 +451,5 @@ class _ProgressLine extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
+      );
 }

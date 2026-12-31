@@ -543,6 +543,9 @@ const Map<String, String> kUk = {
   "Season {season}": "Сезон {season}",
   "Expand catalog": "Розгорнути каталог",
   "Expand collection": "Розгорнути колекцію",
+  "Fix blue or purple faces": "Виправити сині або фіолетові обличчя",
+  "For a box that shows people blue or purple in Multiview or trailers, or flashes blue when you change channels (seen on a Fire TV Stick 4K Max). Applies from the next video. Leave it off if the colours look right.":
+      "Для пристрою, який показує людей синіми або фіолетовими у мультиперегляді чи трейлерах або блимає синім під час перемикання каналів (помічено на Fire TV Stick 4K Max). Діє з наступного відео. Залиште вимкненим, якщо кольори правильні.",
   "Draw the menus inside the app window": "Малювати меню у вікні застосунку",
   "On by default. Off gives the menus their own layer, which some boxes draw more smoothly, but others then show half-drawn frames (a black lower part with a jagged edge) while a channel plays in the guide or on Home. Restart the app after changing it.":
       "Увімкнено за замовчуванням. Вимкнення дає меню окремий шар, який деякі пристрої малюють плавніше, але інші тоді показують недомальовані кадри (чорна нижня частина з нерівним краєм), коли канал грає в телегіді чи на головній. Перезапустіть застосунок після зміни.",
@@ -1397,6 +1400,7 @@ const Map<String, String> kUk = {
   "League manager": "Менеджер ліг",
   "Your leagues": "Ваші ліги",
   "League bank": "Банк ліг",
+  "Search leagues": "Пошук ліг",
   "Every league is added.": "Усі ліги додано.",
   "Added · hold to send back": "Додано · утримуйте, щоб повернути",
   "{name} is back in the league bank": "{name} повернуто до банку ліг",
@@ -1456,8 +1460,8 @@ const Map<String, String> kUk = {
   "Times show as 21:30": "Час показується як 21:30",
   "Times show as 9:30 PM": "Час показується як 9:30 PM",
   "Welcome back, legend": "З поверненням, легендо",
-  "No favourites yet. Hold Select on a poster or a group to add one.":
-      "Улюбленого ще немає. Утримуйте Select на постері чи групі, щоб додати.",
+  "No favourites yet. Hold Select on a group to add one.":
+      "Улюбленого ще немає. Утримуйте Select на групі, щоб додати.",
   "Rotate": "Обертати",
   "You have great taste": "У вас чудовий смак",
   "Looking sharp today": "Сьогодні ви неперевершені",
@@ -2005,8 +2009,8 @@ const Map<String, String> kUk = {
   "How you can help": "Як ви можете допомогти",
   "VesperTV is free and always will be: no ads, no tracking, no paid features. The support page shows how you can help pay for the server, the website and development.":
       "VesperTV безкоштовний і завжди таким буде: без реклами, без стеження, без платних функцій. Сторінка підтримки показує, як допомогти оплатити сервер, вебсайт і розробку.",
-  "Supporting is a thank-you, never a paywall: everyone gets the same app.":
-      "Підтримка — це подяка, а не платний доступ: усі отримують той самий застосунок.",
+  "Supporting is a thank-you, never a paywall: every feature is free for everyone.":
+      "Підтримка — це подяка, а не платний доступ: усі функції безкоштовні для всіх.",
   "Language and clock, what plays when the app starts, Fast startup, your Home wallpaper, clearing your history, and remote tips.":
       "Мова й годинник, що грає під час запуску застосунку, швидкий запуск, шпалери головної, очищення історії та поради щодо пульта.",
   "Remote tips": "Поради щодо пульта",
@@ -3036,6 +3040,7 @@ const Map<String, String> kUk = {
       "З вашим ШІ або з Claude / ChatGPT:",
   "\"make me a movie night list for Friday\" (it goes on your watch list on Home) · \"hide every Turkish group\" · \"what crime shows do I have?\" · \"is the Leafs game on, and on which channel?\" · \"play the newest episode of something like Severance\" · \"pause the TV\" · \"tell the TV dinner is ready\"":
       "\"make me a movie night list for Friday\" (з'явиться у списку перегляду на головній) · \"hide every Turkish group\" · \"what crime shows do I have?\" · \"is the Leafs game on, and on which channel?\" · \"play the newest episode of something like Severance\" · \"pause the TV\" · \"tell the TV dinner is ready\"",
+  "Add to watch list": "Додати до списку перегляду",
   "Added to watch list": "Додано до списку перегляду",
   "Removed from watch list": "Видалено зі списку перегляду",
   "This title's Media Hub source is not available.":
@@ -3050,6 +3055,7 @@ const Map<String, String> kUk = {
   "Hold OK on a title to mark it done or take it off the list.":
       "Утримуйте OK на назві, щоб позначити її як переглянуту або прибрати зі списку.",
   "Watch list": "Список перегляду",
+  "Watch List": "Список перегляду",
   "Remove from watch list": "Видалити зі списку перегляду",
   "turn on": "увімкнути",
   "turn off": "вимкнути",
@@ -3215,6 +3221,10 @@ const Map<String, String> kUk = {
   "Interrupted · {pct}": "Перервано · {pct}",
   "Stopped · {pct}": "Зупинено · {pct}",
   "This episode: {code}": "Цей епізод: {code}",
+  "Choose episodes…": "Вибрати епізоди…",
+  "OK: tick · Right: download · Back: cancel":
+      "OK: позначити · праворуч: завантажити · «Назад»: скасувати",
+  "Tick the episodes to download": "Позначте епізоди, які треба завантажити",
   "{season}: all {n} episodes": "{season}: усі епізоди ({n})",
   "{season}: the {n} not downloaded yet": "{season}: ще не завантажені ({n})",
   "{n} without a downloadable stream, left out.":
@@ -8102,6 +8112,144 @@ const Map<String, String> kUk = {
   // The channel menu: Edit > Select…, Move, groups, Rename…
   "Edit": "Змінити",
   "Search for this show": "Шукати цю передачу",
+
+  // Supporters' lounge (supporters_lounge_screen.dart, 2026-12-30).
+  "Founder":
+      "Засновник",
+  "Supporter":
+      "Меценат",
+  "That code isn't right. Check it and try again.":
+      "Код неправильний. Перевірте його та спробуйте ще раз.",
+  "This code was turned off. Write to NoX on Discord for a new one.":
+      "Цей код вимкнено. Напишіть NoX у Discord, щоб отримати новий.",
+  "This code is already used on 8 devices. Write to NoX on Discord.":
+      "Цей код уже використовується на 8 пристроях. Напишіть NoX у Discord.",
+  "Too many tries for now. Try again later.":
+      "Поки що забагато спроб. Спробуйте пізніше.",
+  "Couldn't reach the VesperTV server. Check the internet connection and try again.":
+      "Не вдалося зв’язатися із сервером VesperTV. Перевірте підключення до інтернету та спробуйте ще раз.",
+  "NoX answered you: Settings > Supporters' lounge":
+      "NoX відповів вам: Налаштування > Вітальня меценатів",
+  "Open the lounge":
+      "Відкрити вітальню",
+  "Enter your supporter code":
+      "Введіть свій код мецената",
+  "Thank you, {name}. VesperTV is here because of founders like you.":
+      "Дякуємо, {name}. VesperTV існує завдяки таким засновникам, як ви.",
+  "Thank you for supporting VesperTV, {name}.":
+      "Дякуємо за підтримку VesperTV, {name}.",
+  "Supporters' lounge":
+      "Вітальня меценатів",
+  "A thank-you for the people who help keep VesperTV running.":
+      "Подяка людям, завдяки яким працює VesperTV.",
+  "You're not missing any features: every one of them is free for everyone.":
+      "Ви не втрачаєте жодної функції: усі вони безкоштовні для всіх.",
+  "Your supporter code":
+      "Ваш код мецената",
+  "Unlock":
+      "Розблокувати",
+  "How to support":
+      "Як підтримати",
+  "Got an idea? Anyone can send one on Discord with /suggest.":
+      "Маєте ідею? Будь-хто може надіслати її в Discord через /suggest.",
+  "No code yet? After supporting, write to NoX on Discord to get yours.":
+      "Ще не маєте коду? Після підтримки напишіть NoX у Discord, щоб отримати свій.",
+  "Moderator":
+      "Модератор",
+  "Thank you, {name}, for everything you do for VesperTV.":
+      "Дякуємо, {name}, за все, що ви робите для VesperTV.",
+  "For founders and supporters":
+      "Для засновників і меценатів",
+  "Write to NoX directly and read the answers here":
+      "Пишіть напряму NoX і читайте відповіді тут",
+  "A Founder or Supporter tag beside the VesperTV name":
+      "Позначка «Засновник» або «Меценат» поруч із назвою VesperTV",
+  "A thank-you when VesperTV starts":
+      "Подяка під час запуску VesperTV",
+  "Your name on the founders wall":
+      "Ваше ім’я на стіні засновників",
+  "Founders wall":
+      "Стіна засновників",
+  "No names yet.":
+      "Імен поки немає.",
+  "These people help keep VesperTV free for everyone. Thank you!":
+      "Ці люди допомагають VesperTV залишатися безкоштовним для всіх. Дякуємо!",
+  "Show my name on the founders wall":
+      "Показувати моє ім’я на стіні засновників",
+  "Show my tag beside the VesperTV name":
+      "Показувати мою позначку поруч із назвою VesperTV",
+  "Remove my code from VesperTV":
+      "Видалити мій код із VesperTV",
+  "An idea, a wish, a question…":
+      "Ідея, побажання, запитання…",
+  "Nothing here yet. What would make VesperTV better for you?":
+      "Тут поки нічого немає. Що зробило б VesperTV кращим для вас?",
+  "Since {month}. Thank you!":
+      "Відколи: {month}. Дякуємо!",
+  "Scan it with your phone to write and read the answers there. It signs that phone in with your code.":
+      "Відскануйте телефоном, щоб писати й читати відповіді там. Телефон увійде з вашим кодом.",
+  "A thank-you for the people who support VesperTV":
+      "Подяка людям, які підтримують VesperTV",
+  "Every feature of VesperTV is free for everyone. This is only a thank-you: a direct line to the developer, a tag, a theme and a wall of names.":
+      "Усі функції VesperTV безкоштовні для всіх. Це лише подяка: прямий зв’язок із розробником, позначка, тема та стіна імен.",
+  // Cosmos, the supporters' theme (2026-12-30).
+  "Cosmos":
+      "Cosmos",
+  "Gold dust":
+      "Золотий пил",
+  "Nebula":
+      "Туманність",
+  "Aurora":
+      "Полярне сяйво",
+  "The supporters' own: a galaxy in gold dust, a nebula or northern lights.":
+      "Тема меценатів: галактика із золотого пилу, туманність або полярне сяйво.",
+  "The supporters' own: gold dust, a nebula or northern lights. Pick it to see how to get it.":
+      "Тема меценатів: золотий пил, туманність або полярне сяйво. Виберіть її, щоб дізнатися, як її отримати.",
+  // The Hero theme (utils/hero_look.dart).
+  "Hero": "Герої",
+  "Hero theme": "Тема «Герої»",
+  "Ink": "Чорнило",
+  "Armour": "Обладунки",
+  "Thunder": "Грім",
+  "Rage": "Лють",
+  "Ink and webs, red and gold armour, a storm or cracked rock, behind every page.":
+      "Чорнило й павутиння, червоно-золоті обладунки, гроза або потріскана скеля за кожною сторінкою.",
+  "Four looks: ink and webs, red and gold armour, thunder, or cracked rock. Each one comes alive when you stop.":
+      "Чотири стилі: чорнило й павутиння, червоно-золоті обладунки, грім або потріскана скеля. Кожен оживає, коли ви зупиняєтеся.",
+  "Cosmos, a theme of its own: gold dust, a nebula or northern lights":
+      "Cosmos, власна тема: золотий пил, туманність або полярне сяйво",
+  "Tick the countries you want, then tap Add.":
+      "Позначте потрібні країни, потім торкніться Додати.",
+  "Add a source, then tap Next.":
+      "Додайте джерело, потім торкніться Наступний.",
+  "Tap Next when you are done here.":
+      "Торкніться Наступний, коли закінчите тут.",
+  "Start a sync here, or join one with its link code.":
+      "Почніть синхронізацію тут або приєднайтеся до неї за кодом зв'язування.",
+  "Type your name and save it, then choose a picture.":
+      "Введіть своє ім'я та збережіть його, потім виберіть зображення.",
+  "Name the new profile and create it.":
+      "Назвіть новий профіль і створіть його.",
+  "Name the kids profile and pick a colour, then create it.":
+      "Назвіть дитячий профіль, виберіть колір і створіть його.",
+  "Switch off the rows you do not want.":
+      "Вимкніть рядки, які вам не потрібні.",
+  "Pick a picture to put behind Home.":
+      "Виберіть зображення для тла головної.",
+  "Tap a league to show or hide it. Hold it to make it your favourite. Add more from the league bank.":
+      "Торкніться ліги, щоб показати або сховати її. Утримуйте її, щоб зробити улюбленою. Інші ліги додайте з банку ліг.",
+  "Tap Add team, pick a league, then tap a team in the standings to follow it.":
+      "Торкніться Додати команду, виберіть лігу, потім торкніться команди в таблиці, щоб стежити за нею.",
+  "Tap: show/hide or add · Hold: favourite league, or send an added league back to the bank":
+      "Торкнутися: показати/приховати або додати · Утримувати: улюблена ліга або повернути додану лігу до банку",
+  "Pick a league above, then tap a team to follow it.":
+      "Виберіть лігу вгорі, а потім торкніться команди, щоб стежити за нею.",
+  "Tap a team to follow it (My Teams)":
+      "Торкніться команди, щоб стежити за нею (Мої команди)",
+  "Hold a team for schedule, preferred channel or unfollow · a game to pick the channel":
+      "Утримуйте команду для розкладу, бажаного каналу чи відписки · гру, щоб вибрати канал",
+  "Add team opens Standings: tap a team to follow it.":
+      "«Додати команду» відкриває турнірну таблицю: торкніться команди, щоб стежити за нею.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on

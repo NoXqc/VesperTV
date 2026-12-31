@@ -543,8 +543,8 @@ void main() {
             of: find.byType(DetailRoundActions),
             matching: find.byType(DetailPillButton)))
         .toList();
-    // Resume, Restart, Favorites, Watch list, VLC, another player at least.
-    expect(pills.length, greaterThanOrEqualTo(6));
+    // Resume, Restart, Watch list, VLC, another player at least.
+    expect(pills.length, greaterThanOrEqualTo(5));
     expect({for (final p in pills) p.focusNode.rect.top.round()}.length, 1);
     // Down goes into the portraits, which show whole; Up is Play again.
     expect(await enterCast(tester, series: false), true);

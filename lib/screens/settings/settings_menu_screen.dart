@@ -10,6 +10,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../l10n/l10n.dart';
 import '../../services/external_player.dart';
 import '../../services/recording_service.dart';
+import '../../services/supporters_lounge.dart';
+import '../../models/cyberpunk_palette.dart';
 import '../../utils/reveal_on_screen.dart';
 import '../../utils/title_search.dart';
 import '../../utils/typing_pause.dart';
@@ -71,6 +73,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
     super.initState();
     _paneScope.addListener(_onPaneFocus);
     _places.addListener(_refresh);
+    SupportersLounge.instance.addListener(_refresh);
     _shown.listen();
     if (Platform.isAndroid) {
       NativeVideoSurface.statusLine().then((s) {
@@ -120,6 +123,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
   @override
   void dispose() {
     _paneScope.removeListener(_onPaneFocus);
+    SupportersLounge.instance.removeListener(_refresh);
     _selectTimer?.cancel();
     _railAt.dispose();
     _railScope.dispose();
@@ -197,6 +201,18 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
         });
       }
       final narrow = MediaQuery.sizeOf(context).width < 700;
+      Widget phoneRow(SettingsCategory c) => SettingRow(
+            icon: c.icon,
+            iconColor: c.top ? vesperGold : null,
+            title: c.title,
+            subtitle: c.description,
+            trailing: SettingValue(text: c.badge),
+            // A category that is a page opens it at once.
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (context) => c.page != null
+                    ? c.page!(context)
+                    : SettingsCategoryScreen(categoryId: c.id))),
+          );
       return PopScope(
         // A tap or a click never takes focus: a page it opened still closes
         // before Settings does.
@@ -209,6 +225,8 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
           panel: false,
           body: narrow
               ? ListView(children: [
+                  for (final c in categories)
+                    if (c.top) phoneRow(c),
                   SettingRow(
                     icon: Icons.search,
                     title: tr('Search settings'),
@@ -217,17 +235,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
                         builder: (_) => const SettingsSearchScreen())),
                   ),
                   for (final c in categories)
-                    SettingRow(
-                      icon: c.icon,
-                      title: c.title,
-                      subtitle: c.description,
-                      trailing: const SettingValue(),
-                      // A category that is a page opens it at once.
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (context) => c.page != null
-                              ? c.page!(context)
-                              : SettingsCategoryScreen(categoryId: c.id))),
-                    ),
+                    if (!c.top) phoneRow(c),
                   const SettingsFooter(),
                 ])
               : Padding(
@@ -264,18 +272,21 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              for (final (i, c) in categories.indexed)
+                if (c.top) _railEntry(i + 1, c.icon, c.title, top: c),
               _railEntry(0, Icons.search, tr('Search settings')),
               const Divider(
                   height: 13, indent: 10, endIndent: 10, color: Colors.white12),
-              for (var i = 0; i < categories.length; i++) ...[
-                if (categories[i].advanced)
-                  const Divider(
-                      height: 13,
-                      indent: 10,
-                      endIndent: 10,
-                      color: Colors.white12),
-                _railEntry(i + 1, categories[i].icon, categories[i].title),
-              ],
+              for (var i = 0; i < categories.length; i++)
+                if (!categories[i].top) ...[
+                  if (categories[i].advanced)
+                    const Divider(
+                        height: 13,
+                        indent: 10,
+                        endIndent: 10,
+                        color: Colors.white12),
+                  _railEntry(i + 1, categories[i].icon, categories[i].title),
+                ],
             ],
           ),
         ),
@@ -285,7 +296,9 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
 
   /// Focus follows the selector: the pane shows whichever entry is focused
   /// (wrapper not itself a focus target, CLAUDE.md §10).
-  Widget _railEntry(int i, IconData icon, String title) => Focus(
+  Widget _railEntry(int i, IconData icon, String title,
+          {SettingsCategory? top}) =>
+      Focus(
         canRequestFocus: false,
         skipTraversal: true,
         onFocusChange: (f) {
@@ -298,12 +311,15 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
             // Opens on the first category; Search is one Up away.
             autofocus: i == 1,
             icon: icon,
+            iconColor: top == null ? null : vesperGold,
             title: title,
             selected: i == at,
-            trailing: i == at
-                ? Icon(Icons.chevron_right,
-                    size: 20, color: Theme.of(context).colorScheme.primary)
-                : null,
+            trailing: top?.badge != null
+                ? SettingValue(text: top!.badge, icon: null)
+                : i == at
+                    ? Icon(Icons.chevron_right,
+                        size: 20, color: Theme.of(context).colorScheme.primary)
+                    : null,
             onTap: () {
               swallowHeldOk();
               _pending = i;
@@ -1261,6 +1277,18 @@ class _SettingsCategoryScreenState extends State<SettingsCategoryScreen>
     with _RecordingVolumes {
   void _refresh() {
     if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    SupportersLounge.instance.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    SupportersLounge.instance.removeListener(_refresh);
+    super.dispose();
   }
 
   @override

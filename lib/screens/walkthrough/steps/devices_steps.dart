@@ -13,6 +13,7 @@ import '../../../services/apple_tv_remote.dart';
 import '../../../services/auto_start.dart';
 import '../../../services/storage_service.dart';
 import '../../../utils/desktop_platform.dart';
+import '../../../utils/touch_device.dart';
 import '../../settings/remote_buttons_screen.dart';
 import '../../settings/remote_tips_screen.dart';
 import '../../settings/settings_catalog.dart';
@@ -42,8 +43,10 @@ class DevicesSyncStep extends WalkthroughStep {
   @override
   String get section => 'devices';
 
-  static String coach() => tr(
-      'Start a sync here, or join one with its link code. Press Back to go on.');
+  static String coach({bool touch = false}) => touch
+      ? tr('Start a sync here, or join one with its link code.')
+      : tr(
+          'Start a sync here, or join one with its link code. Press Back to go on.');
 
   /// Tests: act as a phone, or not; null = the real device.
   @visibleForTesting
@@ -62,7 +65,7 @@ class DevicesSyncStep extends WalkthroughStep {
               MaterialPageRoute<void>(
                   builder: (_) => const SyncScreen(),
                   settings: const RouteSettings(name: 'walkthrough-sync')),
-              coach: coach());
+              coach: coach(touch: isTouchDevice(context)));
           host.next();
         }, primary: true),
         WalkthroughAction(tr('Next'), host.next),

@@ -24,6 +24,7 @@ import 'package:nox_iptv/services/on_demand_match.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/vesper_ai/watch_list.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/on_demand_look.dart';
@@ -538,6 +539,220 @@ void main() {
     expect(_on(t), 'My film');
   });
 
+  Future<void> hold(WidgetTester t) async {
+    await t.sendKeyDownEvent(_ok);
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+      await t.sendKeyRepeatEvent(_ok);
+    }
+    await t.sendKeyUpEvent(_ok);
+    await _settle(t);
+  }
+
+  // ---- The watch list (owner, 2026-12-30: "have watchlist the first row on
+  // your movies or shows") ---------------------------------------------------
+
+  for (final look in [OnDemandLook.slices, OnDemandLook.full]) {
+    testWidgets('${look.name}: the watch list is the first row', (t) async {
+      await pump(t, look, const OnDemandScreen(type: ArchiveType.movie));
+      expect(find.text('Watch list'), findsNothing);
+      final list = WatchList.instance;
+      await list.add(storage, WatchListItem(channel: _movie('w1', 'Seen')));
+      await list.add(storage, WatchListItem(channel: _movie('w2', 'Later')));
+      await list.add(
+          storage,
+          WatchListItem(
+              series: XtreamSeries(
+                  seriesId: 7,
+                  playlistId: 'p',
+                  name: 'A show',
+                  categoryId: '')));
+      await list.setDone(storage, 'c:p::w1', true);
+      await _settle(t);
+      // The remote had not moved yet: it is on the page's first title.
+      expect(find.text('Watch list'), findsWidgets);
+      expect(_on(t), 'Later', reason: 'still to watch first');
+      await _press(t, _right);
+      expect(_on(t), 'Seen');
+      await _press(t, _right);
+      expect(_on(t), 'Seen', reason: 'a show is on TV Shows');
+      // Its menu: done first, no Expand catalog.
+      await _press(t, _left);
+      await hold(t);
+      expect(find.text('Expand catalog'), findsNothing);
+      expect(find.text('Mark as done'), findsOneWidget);
+      await t.tap(find.text('Remove from watch list'));
+      await _settle(t);
+      expect(list.contains(storage, 'c:p::w2'), isFalse);
+      expect(_on(t), 'Seen');
+      // The one at the row's end taken off, then the only one left.
+      await list.add(storage, WatchListItem(channel: _movie('w3', 'New')));
+      await _settle(t);
+      await _press(t, _right);
+      expect(_on(t), 'Seen');
+      await hold(t);
+      await t.tap(find.text('Remove from watch list'));
+      await _settle(t);
+      expect(_on(t), 'New');
+      await _press(t, _down);
+      expect(_on(t), 'trending movie 0');
+      await _press(t, _up);
+      expect(_on(t), 'New');
+      await hold(t);
+      await t.tap(find.text('Remove from watch list'));
+      await _settle(t);
+      expect(find.text('Watch list'), findsNothing);
+      expect(_on(t), 'trending movie 0');
+      await _press(t, _down);
+      expect(_on(t), 'popular movie 0');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('${look.name}: the last one taken off on its own page',
+        (t) async {
+      await pump(t, look, const OnDemandScreen(type: ArchiveType.movie));
+      final list = WatchList.instance;
+      await list.add(storage, WatchListItem(channel: _movie('w1', 'Later')));
+      await _settle(t);
+      expect(_on(t), 'Later');
+      await _press(t, _ok);
+      expect(find.byType(MovieDetailScreen), findsOneWidget);
+      await list.remove(storage, 'c:p::w1');
+      await _settle(t);
+      await _back(t);
+      expect(find.byType(MovieDetailScreen), findsNothing);
+      expect(_on(t), 'trending movie 0', reason: 'bar: ${_bar(t)}');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('${look.name}: added from a row\'s menu, the remote stays',
+        (t) async {
+      await pump(t, look, const OnDemandScreen(type: ArchiveType.movie));
+      await _press(t, _down);
+      await _press(t, _right);
+      expect(_on(t), 'popular movie 1');
+      await hold(t);
+      await t.tap(find.text('Add to watch list'));
+      await _settle(t);
+      expect(_on(t), 'popular movie 1');
+      await _press(t, _up);
+      expect(_on(t), 'trending movie 0');
+      await _press(t, _up);
+      expect(find.text('Watch list'), findsWidgets);
+      // Its card in the watch list (named by this test's playlist).
+      expect(_on(t), 'p::popular1');
+      expect(_bar(t), isEmpty);
+      await _press(t, _up);
+      expect(_bar(t), isNotEmpty, reason: 'it is the first row');
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  // ---- Customize rows (owner, 2026-12-30: "it puts the favorites row in 4
+  // spot and we can't edit then as we do in media hub") -----------------------
+
+  /// The button of row [name] with this tooltip.
+  Finder tool(String name, String tooltip) => find.descendant(
+      of: find.ancestor(
+          of: find.descendant(
+              of: find.byType(BottomSheet), matching: find.text(name)),
+          matching: find.byType(ListTile)),
+      matching: find.byTooltip(tooltip));
+
+  /// The tooltip of the button the remote is on, and its row.
+  String onTool(WidgetTester t) {
+    final at = FocusManager.instance.primaryFocus!.context!;
+    final button = at.findAncestorWidgetOfExactType<IconButton>();
+    final tile = at.findAncestorWidgetOfExactType<ListTile>();
+    return '${(tile?.title as Text?)?.data}: ${button?.tooltip}';
+  }
+
+  for (final look in [OnDemandLook.slices, OnDemandLook.full]) {
+    testWidgets('${look.name}: Favourites goes to the top from the bar',
+        (t) async {
+      await pump(t, look, const OnDemandScreen(type: ArchiveType.movie));
+      playlist.starred = [_movie('fav', 'My film')];
+      playlist._lists.put({'trending': 5, 'popular': 5, 'horror': 5});
+      await _settle(t);
+      await _press(t, _down, 2);
+      expect(_on(t), 'My film');
+      await _back(t);
+      await _press(t, _right, 4);
+      expect(_bar(t), 'Customize');
+      await _press(t, _ok);
+      expect(find.text('Customize rows'), findsOneWidget);
+      expect(onTool(t), 'Watch list: Hide row');
+      await _press(t, _down, 6);
+      expect(onTool(t), 'Favourites: Hide row');
+      await _press(t, _right);
+      expect(onTool(t), 'Favourites: Move to Top');
+      await _press(t, _ok);
+      // The remote goes along with the row.
+      expect(onTool(t), 'Favourites: Move to Top');
+      expect(prefs.onDemandRows('vod').first, 'favourites');
+      expect(prefs.onDemandRows('series'), isEmpty);
+      await _back(t);
+      expect(_bar(t), 'Customize');
+      await _press(t, _down);
+      expect(_on(t), 'My film');
+      await _press(t, _down);
+      expect(_on(t), 'trending movie 0');
+      // TV Shows keeps its own order.
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('${look.name}: a row hidden from one of its titles', (t) async {
+      await pump(t, look, const OnDemandScreen(type: ArchiveType.movie));
+      await _press(t, _down);
+      expect(_on(t), 'popular movie 0');
+      await hold(t);
+      await t.ensureVisible(find.text('Customize rows'));
+      await t.tap(find.text('Customize rows'));
+      await _settle(t);
+      expect(onTool(t), 'Popular: Hide row');
+      await _press(t, _ok);
+      expect(onTool(t), 'Popular: Show row');
+      await _back(t);
+      await _settle(t);
+      // The row is gone: the remote is on another one.
+      expect(_on(t), isNotEmpty);
+      expect(_on(t), isNot(contains('popular')));
+      expect(find.text('Popular'), findsNothing);
+
+      // Moved: the remote stays with its row.
+      await _press(t, _up, 3);
+      await _press(t, _down);
+      while (!_on(t).startsWith('horror')) {
+        await _press(t, _down);
+      }
+      await hold(t);
+      await t.ensureVisible(find.text('Customize rows'));
+      await t.tap(find.text('Customize rows'));
+      await _settle(t);
+      expect(onTool(t), 'Horror: Hide row');
+      await t.tap(tool('Horror', 'Move to Top'));
+      await _settle(t);
+      await _back(t);
+      await _settle(t);
+      expect(_on(t), 'horror movie 0');
+      await _press(t, _down);
+      expect(_on(t), 'trending movie 0');
+
+      // Reset: every row back, in the usual order.
+      await _back(t);
+      await _press(t, _right, 4);
+      await _press(t, _ok);
+      await t.tap(find.text('Reset'));
+      await _settle(t);
+      expect(prefs.onDemandRows('vod'), isEmpty);
+      await _back(t);
+      await _press(t, _down);
+      expect(_on(t), 'trending movie 0');
+      await _press(t, _down);
+      expect(_on(t), 'popular movie 0');
+    });
+  }
+
   testWidgets('nothing found on the lists: All is there', (t) async {
     await pump(
         t, OnDemandLook.slices, const OnDemandScreen(type: ArchiveType.movie));
@@ -652,6 +867,39 @@ void main() {
       expect(find.text('Action'), findsWidgets);
       await _back(t);
       expect(find.byType(OnDemandPhonePage), findsOneWidget);
+    });
+
+    testWidgets('Customize rows: Favourites first, others hidden', (t) async {
+      await pump(t, OnDemandLook.full, const TvHomeScreen(),
+          size: const Size(390, 844), tv: false);
+      playlist.starred = [_movie('fav', 'My film')];
+      await tapTab(t, 'On Demand');
+      await t.tap(find.byTooltip('Customize rows'));
+      await _settle(t);
+      expect(t.takeException(), isNull);
+      // Room for a name on one line, every button on the screen.
+      expect(
+          t.getRect(tool('Continue Watching', 'Move to Top')).left -
+              t.getRect(tool('Continue Watching', 'Hide row')).right,
+          greaterThan(170));
+      expect(t.getRect(tool('Favourites', 'Move down')).right,
+          lessThanOrEqualTo(390));
+      await t.tap(tool('Favourites', 'Move to Top'));
+      await _settle(t);
+      await t.tap(tool('Trending now', 'Hide row'));
+      await _settle(t);
+      expect(prefs.onDemandRows('vod').take(3),
+          ['favourites', 'watchlist', 'continue']);
+      await _back(t);
+      expect(find.byType(OnDemandPhonePage), findsOneWidget);
+      // The big pictures are the next list's.
+      expect(
+          t.widget<HubSpotlight>(find.byType(HubSpotlight)).badge, 'Popular');
+      await t.drag(find.byType(OnDemandPhonePage), const Offset(0, -300));
+      await _settle(t);
+      expect(t.getTopLeft(card('My film')).dy,
+          lessThan(t.getTopLeft(card('popular movie 0')).dy));
+      expect(find.text('Trending now'), findsNothing);
     });
 
     testWidgets('All has an Expand button', (t) async {

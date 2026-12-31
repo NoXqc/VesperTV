@@ -29,11 +29,15 @@ import '../widgets/group_icon_view.dart';
 import '../widgets/group_multi_pick.dart';
 import '../utils/eclipse_glow.dart';
 import '../utils/dunes.dart';
+import '../utils/hero_look.dart';
 import '../utils/filament.dart';
 import '../utils/focus_look.dart';
 import '../utils/frost_look.dart';
 import '../widgets/dunes_details.dart';
 import '../widgets/dunes_sand.dart';
+import '../widgets/hero_box.dart';
+import '../widgets/hero_details.dart';
+import '../widgets/hero_stage.dart';
 import '../widgets/filament_details.dart';
 import '../widgets/filament_light.dart';
 import '../widgets/frost_bake.dart';
@@ -138,6 +142,7 @@ import '../utils/tv_theme.dart';
 import '../utils/image_urls.dart';
 import '../widgets/title_hold_menu.dart';
 import '../widgets/sort_job_pill.dart';
+import '../widgets/supporter_tag.dart';
 import '../services/streaming_sort_job.dart';
 import '../widgets/tv_dialog_option.dart';
 import '../widgets/video_tap_layer.dart';
@@ -534,6 +539,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   DunesLook? _dunesGround;
   DunesLook? _dunes;
 
+  /// The Hero theme (utils/hero_look.dart) for the TV home in columns, null =
+  /// off. Its ground is [_vesper]'s.
+  HeroLook? _hero;
+
   /// A look of its own, whose tabs are words in a bar across the screen and
   /// whose focus isn't the app's box: Filament or Dunes.
   bool get _ownLook => _filament != null || _dunes != null;
@@ -809,6 +818,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// first.
   final _firstGroupLink = LayerLink();
   final _secondGroupLink = LayerLink();
+  final _thirdGroupLink = LayerLink();
 
   /// The groups column's own top row — whichever of Favourites/"All"/
   /// "What's New" renders first for the currently active tab (only one of
@@ -5474,9 +5484,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 .visibleSeries(playlistId: g.playlistId, categoryName: g.title)
                 .isNotEmpty);
     final firstRow = _browseRowKeys.firstOrNull;
-    final targetNode = !_showFavorites &&
-            !_showHistory &&
-            _hasContinueWatchingRow(isMovies ? 'xt_vod_' : 'xt_ep_')
+    final rowsView = !_showFavorites && !_showHistory;
+    final targetNode = rowsView && _watchListFor(_tab).isNotEmpty
+        ? _firstPosterFocusNodeForGroup('', _watchListRowTitle)
+        : rowsView && _hasContinueWatchingRow(isMovies ? 'xt_vod_' : 'xt_ep_')
         ? _continueWatchingFirstFocusNode
         // Favourites / History view: whatever row it starts with.
         : _showFavorites || _showHistory
@@ -6447,6 +6458,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     _previewCovered = false;
     _syncPreviewHint(_previewHintWanted);
+    if (_watchListCardLeft) {
+      // Its card gone, Back gave the remote to the tabs.
+      _watchListCardLeft = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _afterWatchListCard();
+      });
+      WidgetsBinding.instance.scheduleFrame();
+    }
     // A popup opened now lost the remote to the retries below (cillfog,
     // LOG-HT8W49): it comes once the return has settled.
     if (_pendingUpdate != null || !_updateCheckDone) _settleReturn();
@@ -8432,8 +8451,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         child: Padding(
           padding: EdgeInsets.fromLTRB(
               _fullVideo ? 16 : 0, 0, _fullVideo ? 16 : 0, 8),
-          child: _besidePill(_filamentBar(Center(
-            child: TimedSubtree('tabs',
+          child: _besidePill(_filamentBar(PillWithSupporterTag(
+            pill: TimedSubtree('tabs',
                 child: TvTopPill(
                   items: _pillItems(),
                   scope: _col0Scope,
@@ -10368,6 +10387,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _dunes = PhoneLayout.portrait(MediaQuery.sizeOf(context))
         ? null
         : _dunesGround;
+    _hero = PhoneLayout.portrait(MediaQuery.sizeOf(context))
+        ? null
+        : _vesper?.hero;
     // The glass images made now, the first frame, not on a remote press.
     if (_frost && !_frostWarmed) {
       _frostWarmed = true;
@@ -10385,14 +10407,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 numbers: prefs.filamentNumbers,
                 child: Dunes(
                   look: _dunes,
-                  child: FrostScope(
-                    on: _frost,
-                    child: FrostBakeScope(
-                        bake: _frostBake,
-                        child: _filamentStage(
-                            prefs,
-                            PerfDiagnostics.timedSync(
-                                'homeBuild', () => _build(context))))),
+                  child: HeroScope(
+                    look: _hero,
+                    child: FrostScope(
+                      on: _frost,
+                      child: FrostBakeScope(
+                          bake: _frostBake,
+                          child: _heroStage(
+                              prefs,
+                              _filamentStage(
+                                  prefs,
+                                  PerfDiagnostics.timedSync('homeBuild',
+                                      () => _build(context)))))),
+                  ),
                 ),
               ),
             )));
@@ -10417,6 +10444,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         dividerKey: _filamentDivider,
         hoursKey: _filamentHours,
         // A channel in the preview: every frame is drawn beside its video.
+        calm: context.read<PlaybackService>().currentChannel != null,
+        child: page,
+      );
+
+  /// The Hero theme's animation over the page, the same way.
+  Widget _heroStage(AppPreferences prefs, Widget page) => HeroStage(
+        look: _fullVideo || _fullArt || prefs.quietFocus ? null : _hero,
+        barKey: _topPill && !(prefs.topPillSlides && _focusDepth > 0)
+            ? _filamentRule
+            : null,
+        dividerKey: _filamentDivider,
+        hoursKey: _filamentHours,
         calm: context.read<PlaybackService>().currentChannel != null,
         child: page,
       );
@@ -10489,6 +10528,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     // Dunes has no lines, unless the viewer chose a colour for them.
     if (_dunes != null) _columnLineColor ??= Colors.transparent;
+    _heroLine = _columnLineColor;
+    if (_hero case final hero?) {
+      _columnLineColor ??= hero.line.withValues(alpha: 0.55);
+    }
     _guideTextColor =
         guideTextColorOf(prefs.guideTextColor, Theme.of(context).colorScheme) ??
             _dunes?.ink;
@@ -10566,7 +10609,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
 
     return Theme(
       data: RefinedFinish.apply(_baseTheme(prefs.palette),
-          prefs.refinedFinish && !_ownLook,
+          prefs.refinedFinish && !_ownLook && _hero == null,
           quiet: prefs.quietFocus,
           rim: prefs.palette.rimLight,
           line: _ownLook),
@@ -12938,6 +12981,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final allGroups = _browseRailGroups(playlist, includeHiddenPlaylists: true);
     final showCounts = context.watch<AppPreferences>().showGroupCounts;
     final whatsNew = !context.watch<AppPreferences>().hideWhatsNew;
+    final watchList = _watchListFor(_tab).isNotEmpty;
 
     // Keyed by tab — reported directly, live: simply *scrolling* down the
     // groups column (never tapping/selecting a group at all) in Movies,
@@ -13018,7 +13062,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         collapsed: collapsed,
         rowsAbove: (whatsNew ? 4 : 3) +
             (history ? 1 : 0) +
-            (_watchListFor(_tab).isNotEmpty ? 1 : 0) +
+            (watchList ? 1 : 0) +
             myGroups.length);
 
     return RowGlideList(
@@ -13054,11 +13098,31 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               ),
             ),
           ),
+        // Jumps to the Watch list row (only when this tab has one), over
+        // Favourites: it is the list titles go in (owner, 2026-12-30).
+        if (watchList)
+          _besideTabSearch(
+            collapsed: collapsed || whatsNew,
+            CompositedTransformTarget(
+              link: whatsNew ? _secondGroupLink : _firstGroupLink,
+              child: _SelectableRow(
+                icon: Icons.bookmark_rounded,
+                label: tr('Watch list'),
+                selected: false,
+                collapsed: collapsed,
+                fontSize: _groupFontSize,
+                // The top row when What's New is hidden.
+                focusNode: whatsNew ? null : _firstGroupRowFocusNode,
+                onTap: () => _leaveWhatsNewThen(
+                    () => _scrollToBrowseGroup('', _watchListRowTitle)),
+              ),
+            ),
+          ),
         // Hold Select = clear this tab's Favourites (after a confirm).
         _besideTabSearch(
-          collapsed: collapsed || whatsNew,
+          collapsed: collapsed || whatsNew || watchList,
           CompositedTransformTarget(
-            link: whatsNew ? _secondGroupLink : _firstGroupLink,
+            link: whatsNew || watchList ? _thirdGroupLink : _firstGroupLink,
             child: HoldToActivate(
               onTap: showFavorites,
               onHold: _confirmClearFavorites,
@@ -13068,8 +13132,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 selected: _showFavorites,
                 collapsed: collapsed,
                 fontSize: _groupFontSize,
-                // The top row when What's New is hidden.
-                focusNode: whatsNew ? null : _firstGroupRowFocusNode,
+                // The top row without What's New and a watch list.
+                focusNode:
+                    whatsNew || watchList ? null : _firstGroupRowFocusNode,
                 onTap: showFavorites,
                 onLongPress: _confirmClearFavorites,
               ),
@@ -13092,17 +13157,6 @@ class _TvHomeScreenState extends State<TvHomeScreen>
               onTap: _openBrowseHistory,
               onLongPress: _browseHistoryMenu,
             ),
-          ),
-        // Jumps to the Watch list row (only when this tab has one).
-        if (_watchListFor(_tab).isNotEmpty)
-          _SelectableRow(
-            icon: Icons.bookmark_rounded,
-            label: tr('Watch list'),
-            selected: false,
-            collapsed: collapsed,
-            fontSize: _groupFontSize,
-            onTap: () => _leaveWhatsNewThen(
-                () => _scrollToBrowseGroup('', _watchListRowTitle)),
           ),
         // Hold Select = Expand catalog: every title of the tab (owner,
         // 2026-12-11); with Open groups as expanded catalog on, OK too.
@@ -13363,7 +13417,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         );
     final nothing = dunes != null
         ? mouth(words)
-        : context.read<AppPreferences>().rimLight != null
+        : _hero == null && context.read<AppPreferences>().rimLight != null
         // Eclipse's own sign (Ivory's too, in white). Behind the full-screen guide it sits in the
         // free upper part: centred, the words ran into the guide's hours.
         ? LayoutBuilder(
@@ -14308,7 +14362,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// The preview box's frame beside the details: rounded, or Filament's
   /// square one on a thin line (none when it's borderless), or Dunes' dark
   /// one.
-  BoxDecoration get _previewFrame => _dunes != null
+  Decoration get _previewFrame => _hero != null
+      ? HeroBox(_hero!, HeroPart.frame)
+      : _dunes != null
       ? BoxDecoration(
           color: _dunes!.box, border: Border.all(color: _dunes!.line))
       : _filament != null
@@ -14324,6 +14380,15 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           border: Border.all(
               color: Colors.white.withValues(alpha: 0.18), width: 1.5),
         );
+
+  /// The line under the preview; Hero has its own there ([HeroTrim]).
+  Color? get _underPreview =>
+      _hero != null && !_fullVideo ? Colors.transparent : _columnLineColor;
+
+  /// Hero: its line, over the picture's cut corners.
+  Decoration get _previewRim => _hero != null
+      ? HeroBox(_hero!, HeroPart.rim, line: _heroLine)
+      : const BoxDecoration();
 
   Widget _buildLiveRegion(PlaylistManager playlist, EpgService epg) {
     // Kick off the live channel list's first load the moment this tab is
@@ -14437,6 +14502,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                               child: Container(
                                 clipBehavior: Clip.antiAlias,
                                 decoration: _previewFrame,
+                                foregroundDecoration: _previewRim,
                                 child: _buildTimelinePreviewBox(channel),
                               ),
                             )
@@ -14448,6 +14514,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                                   width: fixedPreviewWidth,
                                   clipBehavior: Clip.antiAlias,
                                   decoration: _previewFrame,
+                                  foregroundDecoration: _previewRim,
                                   child: _buildTimelinePreviewBox(channel),
                                 ),
                       Expanded(
@@ -14654,7 +14721,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   SizedBox(height: 64, child: previewRow),
                   _frost
                       ? const SizedBox(height: 12)
-                      : Divider(height: 12, color: _columnLineColor),
+                      : Divider(height: 12, color: _underPreview),
                 ] else if (inLiveSearch) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
@@ -14671,7 +14738,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                     SizedBox(height: 200, child: previewRow),
                     _frost
                         ? const SizedBox(height: 12)
-                        : Divider(height: 12, color: _columnLineColor),
+                        : Divider(height: 12, color: _underPreview),
                     Expanded(
                         child: _fullVideoScrim(wrapSearchResults(results),
                             frostPanel: _fullVideo)),
@@ -14695,7 +14762,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         Expanded(flex: 1, child: previewRow),
                         _frost
                             ? const SizedBox(height: 12)
-                            : Divider(height: 12, color: _columnLineColor),
+                            : Divider(height: 12, color: _underPreview),
                         Expanded(flex: 1, child: wrapSearchResults(results)),
                       ]
                     : _fullVideo
@@ -14742,7 +14809,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                             SizedBox(height: _previewHeight, child: previewRow),
                             _frost
                                 ? const SizedBox(height: 12)
-                                : Divider(height: 12, color: _columnLineColor),
+                                : Divider(height: 12, color: _underPreview),
                             Expanded(
                                 child: _fullVideoScrim(
                                     wrapSearchResults(results),
@@ -14815,7 +14882,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         border: Border.all(
             color: noLines
                 ? Colors.transparent
-                : _dunes?.line ?? Colors.white.withValues(alpha: 0.18),
+                : _dunes?.line ??
+                    _hero?.line.withValues(alpha: 0.8) ??
+                    Colors.white.withValues(alpha: 0.18),
             width: 1.5),
       ),
       child: LayoutBuilder(builder: (context, box) {
@@ -15009,7 +15078,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     ));
   }
 
-  /// Hold OK on a movie poster: favourite, or mark watched / unwatched.
+  /// Hold OK on a movie poster: the watch list, or mark watched / unwatched.
   /// [searchResult]: its place in the section's search ([_tabResults]).
   Future<void> _holdMovie(Channel movie,
       {bool details = false,
@@ -15026,6 +15095,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         searchGrid: searchResult == null ? null : _tabGrid,
         title: movie.name,
         isFavorite: movie.isFavorite,
+        watchItem: WatchListItem(channel: movie),
         watched: watched,
         external: ExternalPlayer.instance.canOpen(movie),
         playOnTv:
@@ -15068,7 +15138,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (mounted) setState(() {});
   }
 
-  /// Hold OK on a show poster: favourite, or every episode watched /
+  /// Hold OK on a show poster: the watch list, or every episode watched /
   /// unwatched. [resume] (a Continue Watching card): the episode it plays,
   /// offered in the external player too.
   Future<void> _holdSeries(XtreamSeries series,
@@ -15091,6 +15161,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         searchGrid: searchResult == null ? null : _tabGrid,
         title: series.name,
         isFavorite: series.isFavorite,
+        watchItem: WatchListItem(series: series),
         external: resume != null && ExternalPlayer.instance.canOpen(resume),
         // A Continue Watching card: its episode, where it was left.
         playOnTv:
@@ -15407,7 +15478,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// actually have a saved resume position. Null when there's nothing to
   /// resume, so callers can skip it entirely rather than render an empty row.
   Widget? _buildContinueWatchingRow(
-      {required String idPrefix, required void Function(Channel) onTap}) {
+      {required String idPrefix,
+      required int rowIndex,
+      required void Function(Channel) onTap}) {
     final playback = context.watch<PlaybackService>();
     final storage = context.read<StorageService>();
     final playlist = context.read<PlaylistManager>();
@@ -15523,9 +15596,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 );
               }
               _ensureRowVisible(_continueWatchingRowKey);
-              // Always row 0 when present — see _browseRowKeys' doc
-              // comment, it's always inserted first.
-              _setFocusedBrowseRow(0);
+              _setFocusedBrowseRow(rowIndex);
             },
           );
         },
@@ -15537,8 +15608,64 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// [_browseRowKeys] (playlistId ''), like [_favoritesRowTitle].
   static const _watchListRowTitle = '__watch_list__';
 
+  /// The Watch list row comes (the first title added, from any row's hold
+  /// menu) or goes: the rows under it move by one, and the one the remote is
+  /// on stays where it was on the screen.
   void _watchListChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final row = _focusedBrowseRowIndex;
+    final before = row != null && row < _browseRowKeys.length
+        ? (_browseRowKeys[row],)
+        : null;
+    final onList = before?.$1?.title == _watchListRowTitle;
+    final covered = ModalRoute.of(context)?.isCurrent == false;
+    final inRows = covered ? _focusDepth == 2 : _col2Scope.hasFocus;
+    setState(() {});
+    if (row == null || before == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final now = _browseRowKeys.indexOf(before.$1);
+      // Its own title taken off. Under that title's page: once back here.
+      if (onList && inRows) {
+        covered ? _watchListCardLeft = true : _afterWatchListCard();
+      }
+      if (now < 0 || now == row) return;
+      _focusedBrowseRowIndex = now;
+      if (!_browseScrollController.hasClients) return;
+      final position = _browseScrollController.position;
+      _browseScrollController.jumpTo(
+          (position.pixels + (now - row) * _categoryRowHeight)
+              .clamp(0.0, position.maxScrollExtent));
+    });
+  }
+
+  /// [_afterWatchListCard] waits for the way back from a title's page.
+  bool _watchListCardLeft = false;
+
+  /// The card at the end of the Watch list row taken off: the remote goes to
+  /// the one that is the last now (any other's place is taken by the next
+  /// title, with the remote on it), or, the row gone with it, to the row that
+  /// is first now. Left without a card, the remote went to the tabs.
+  void _afterWatchListCard() {
+    const key = (playlistId: '', title: _watchListRowTitle);
+    if (!_browseRowKeys.contains(key)) {
+      if (_browseRowKeys.isEmpty) return;
+      _focusedBrowseRowIndex = 0;
+      _moveBrowseRowFocus(0);
+      return;
+    }
+    final place = _browseRowPlace[key];
+    final row = _keyForGroup(key.playlistId, key.title).currentContext;
+    if (row == null || place == null || _focusNodeBuilt(place)) return;
+    FocusNode? last;
+    for (final node in _col2Scope.traversalDescendants) {
+      var inRow = false;
+      node.context?.visitAncestorElements((e) => !(inRow = e == row));
+      if (inRow && (last == null || node.rect.left > last.rect.left)) {
+        last = node;
+      }
+    }
+    last?.requestFocus();
   }
 
   /// This tab's titles on the viewer's watch list (Movies: IPTV movies,
@@ -15556,10 +15683,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   Future<void> _watchListMenu(WatchListItem item) =>
       showWatchListItemMenu(context, item);
 
-  /// The "Watch list" row under Continue Watching (not in the Favourites
-  /// view): the viewer's own list, filled from a movie / show page's Watch
-  /// list button or by Vesper AI. Hold OK on a card: Mark as done / Remove
-  /// from watch list.
+  /// The "Watch list" row, the tab's first (owner, 2026-12-30: "have
+  /// watchlist the first row on your movies or shows"; not in the Favourites
+  /// view): the viewer's own list, filled by hold OK on a title, a movie /
+  /// show page's Watch list button or Vesper AI. Hold OK on a card: Mark as
+  /// done / Remove from watch list.
   Widget? _buildWatchListRow<T>({
     required List<T> items,
     required int rowIndex,
@@ -15838,14 +15966,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             (!_showFavorites ||
                 playlist.isGroupFavorited(g.playlistId, g.title)))
         .toList();
-    final continueRow = _showFavorites
-        ? null
-        : _buildContinueWatchingRow(idPrefix: 'xt_vod_', onTap: _openMovie);
     final watchItems =
         _showFavorites ? const <WatchListItem>[] : _watchListFor('Movies');
+    final continueRow = _showFavorites
+        ? null
+        : _buildContinueWatchingRow(
+            idPrefix: 'xt_vod_',
+            rowIndex: watchItems.isEmpty ? 0 : 1,
+            onTap: _openMovie);
     final watchRow = _buildWatchListRow<WatchListItem>(
       items: watchItems,
-      rowIndex: continueRow != null ? 1 : 0,
+      rowIndex: 0,
       card: (i, x) {
         final c = i.channel!;
         return PosterCard(
@@ -15988,25 +16119,25 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       ));
     }
     // See _browseRowKeys' doc comment — parallel to `rows` below, same
-    // order (Continue Watching first when present, then Favourites, then
-    // own groups + categories in unified display order), rebuilt fresh.
+    // order (the Watch list first, then Continue Watching, then Favourites,
+    // then own groups + categories in unified display order), rebuilt fresh.
     _browseRowKeys = [
-      if (continueRow != null) null,
       if (watchRow != null) (playlistId: '', title: _watchListRowTitle),
+      if (continueRow != null) null,
       ...favorites.keys,
       ...sectionKeys,
     ];
     return _buildBrowseScaffold(
       rows: [
-        if (continueRow != null) continueRow,
         if (watchRow != null) watchRow,
+        if (continueRow != null) continueRow,
         ...favorites.rows,
         ...sectionRows,
       ],
       emptyText: _showFavorites
           ? (sectionRows.isEmpty && favorites.rows.isEmpty
               ? tr(
-                  'No favourites yet. Hold Select on a poster or a group to add one.')
+                  'No favourites yet. Hold Select on a group to add one.')
               : null)
           : sectionRows.isEmpty
               ? (playlist.vodCategoriesHidden('vod')
@@ -16053,20 +16184,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                 'series', g.playlistId, g.title)),
         'series');
     final rows = <Widget>[];
-    // Episodes resume straight into playback (no detail screen in between)
-    // — the user already picked this episode once, "Continue Watching"
-    // means "keep watching it", not "go re-browse its season".
-    final continueRow = _showFavorites
-        ? null
-        : _buildContinueWatchingRow(idPrefix: 'xt_ep_', onTap: _selectChannel);
-    if (continueRow != null) rows.add(continueRow);
     // See _browseRowKeys' doc comment — parallel to `rows`, same order.
     // Built imperatively alongside it (not derived from `groups` by
     // index) because empty groups are skipped below via `continue`, so a
     // group's position in `groups` doesn't match its actual row index.
-    final rowKeys = <({String playlistId, String title})?>[
-      if (continueRow != null) null,
-    ];
+    final rowKeys = <({String playlistId, String title})?>[];
     final watchRow = _buildWatchListRow<WatchListItem>(
       items:
           _showFavorites ? const <WatchListItem>[] : _watchListFor('TV Shows'),
@@ -16106,6 +16228,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (watchRow != null) {
       rows.add(watchRow);
       rowKeys.add((playlistId: '', title: _watchListRowTitle));
+    }
+    // Episodes resume straight into playback (no detail screen in between)
+    // — the user already picked this episode once, "Continue Watching"
+    // means "keep watching it", not "go re-browse its season".
+    final continueRow = _showFavorites
+        ? null
+        : _buildContinueWatchingRow(
+            idPrefix: 'xt_ep_', rowIndex: rows.length, onTap: _selectChannel);
+    if (continueRow != null) {
+      rows.add(continueRow);
+      rowKeys.add(null);
     }
     final favorites = playlist.hasCatalogDb
         ? _buildFavoritesBrowseRows<XtreamSeries>(
@@ -16279,7 +16412,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       emptyText: rows.isEmpty
           ? (_showFavorites
               ? tr(
-                  'No favourites yet. Hold Select on a poster or a group to add one.')
+                  'No favourites yet. Hold Select on a group to add one.')
               : tr('Loading TV show categories...'))
           : null,
     );
@@ -16618,9 +16751,14 @@ class _SelectableRowState extends State<_SelectableRow>
     // Dunes: only words, the open one in the look's colour; the remote's on
     // sand.
     final dunes = quiet ? null : Dunes.of(context);
+    // Hero: a plate under the remote's, a lit box under the open one.
+    final hero = quiet ? null : HeroLook.of(context);
     final block = filament != null && isPlaying;
     final fades =
-        widget.fades && dunes == null && !(quiet && isPlaying);
+        widget.fades &&
+            dunes == null &&
+            hero == null &&
+            !(quiet && isPlaying);
     final foregroundColor = block
         ? filament.ground!.edge
         : dunes != null
@@ -16629,6 +16767,8 @@ class _SelectableRowState extends State<_SelectableRow>
             : isPlaying
                 ? dunes.mark
                 : dunes.ink)
+        : hero != null
+        ? (_focused ? hero.on : Colors.white)
         : _focused
             ? focusedForeground
             : filament != null
@@ -16644,6 +16784,12 @@ class _SelectableRowState extends State<_SelectableRow>
         ? (_focused || isPlaying ? Colors.white : Colors.white70)
         : dunes != null
         ? foregroundColor
+        : hero != null
+        ? (_focused
+            ? hero.on
+            : isPlaying
+                ? hero.rail
+                : hero.soft)
         : frost && _focused
             ? Frost.ink(scheme.primary)
             : (_focused || isPlaying)
@@ -16654,11 +16800,13 @@ class _SelectableRowState extends State<_SelectableRow>
     // block and Frost's white tile: white ones were gone there.
     final plate = dunes != null
         ? (_focused ? dunes.dark : null)
+        : hero != null
+        ? (_focused ? const Color(0xFF08080A) : null)
         : frost
             ? (_focused ? Frost.onFocus : null)
             : (block ? filament.ground!.edge : null);
     final leadingWidget = own != null &&
-            (dunes != null || filament != null || frost)
+            (dunes != null || hero != null || filament != null || frost)
         ? DecoratedBox(
             decoration: plate != null
                 ? BoxDecoration(
@@ -16707,6 +16855,8 @@ class _SelectableRowState extends State<_SelectableRow>
             ? _filamentRow(filament, open: widget.selected)
             : dunes != null
             ? _dunesRow(dunes, focused: _focused)
+            : hero != null
+            ? _heroRow(hero, focused: _focused, open: widget.selected)
             : frost
             ? const BoxDecoration()
             : _focused
@@ -16743,6 +16893,7 @@ class _SelectableRowState extends State<_SelectableRow>
                     fades ||
                     frost ||
                     filament != null ||
+                    hero != null ||
                     dunes != null
                 ? Colors.transparent
                 : unfocusedColor,
@@ -16767,6 +16918,7 @@ class _SelectableRowState extends State<_SelectableRow>
                   : widget.selected &&
                           !quiet &&
                           filament == null &&
+                          hero == null &&
                           dunes == null
                       ? BorderSide(color: scheme.primary, width: 1.5)
                       : BorderSide.none,
@@ -16888,7 +17040,8 @@ class _SelectableRowState extends State<_SelectableRow>
                                               // on (tabs, groups).
                                               // Frost: none on the white tile.
                                               shadows: GlassBlur.shadows(
-                                                  frost && _focused
+                                                  (frost || hero != null) &&
+                                                          _focused
                                                       ? null
                                                       : const [
                                                           Shadow(
@@ -16908,9 +17061,11 @@ class _SelectableRowState extends State<_SelectableRow>
                                               ? frost
                                                   ? Frost.onFocusDim
                                                   : (dunes?.on ??
+                                                          hero?.on ??
                                                           focusedForeground)
                                                       .withValues(alpha: 0.85)
                                               : dunes?.soft ??
+                                                  hero?.soft ??
                                                   (block
                                                       ? foregroundColor
                                                           .withValues(
@@ -16952,6 +17107,9 @@ Decoration _focusBox(BuildContext context, {bool moving = false}) {
     if (Dunes.of(context) case final dunes?) {
       return _dunesRow(dunes, focused: true);
     }
+    if (HeroLook.of(context) case final hero?) {
+      return _heroRow(hero, focused: true);
+    }
     if (FrostScope.of(context)) return const BoxDecoration();
   }
   return RefinedFinish.decorate(
@@ -16982,7 +17140,7 @@ BorderSide _focusSide(BuildContext context) {
     return const BorderSide(
         color: FocusLook.outline, width: FocusLook.outlineWidth);
   }
-  if (FrostScope.of(context)) return BorderSide.none;
+  if (FrostScope.of(context) || HeroLook.isOn(context)) return BorderSide.none;
   return FocusLook.ring(
       context,
       BorderSide(
@@ -17026,7 +17184,7 @@ class _RowRing extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding:
             EdgeInsets.symmetric(horizontal: 8, vertical: _rowOuterPadding),
-        child: fades && Dunes.of(context) == null
+        child: fades && Dunes.of(context) == null && !HeroLook.isOn(context)
             ? (front
                 ? const SizedBox.expand()
                 : DecoratedBox(
@@ -17055,6 +17213,15 @@ class _RowRing extends StatelessWidget {
 Decoration _dunesRow(DunesLook look, {required bool focused}) => focused
     ? SandDecoration(look, maxTail: 26)
     : const BoxDecoration();
+
+/// Hero's row: its plate under the remote's, its lit box under the [open] one.
+Decoration _heroRow(HeroLook look,
+        {required bool focused, bool open = false}) =>
+    focused
+        ? HeroBox(look, HeroPart.plate, fine: true)
+        : open
+            ? HeroBox(look, HeroPart.open, line: _heroLine)
+            : const BoxDecoration();
 
 /// What a row's words keep free at the right: [SandDecoration.clearOf] of
 /// [_dunesRow], and a little.
@@ -17170,6 +17337,7 @@ class _PlaylistDividerRow extends StatelessWidget {
     }
     final scheme = Theme.of(context).colorScheme;
     final dunes = Dunes.of(context);
+    final hero = HeroLook.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(8, _compactUi ? 10 : (_largeUi ? 20 : 16), 8,
           _compactUi ? 4 : (_largeUi ? 8 : 6)),
@@ -17182,8 +17350,10 @@ class _PlaylistDividerRow extends StatelessWidget {
                 ? RowFade(line: dunes.line)
                 : RowFade(
                     fill: scheme.primary.withValues(alpha: 0.16), radius: 6)
-            : dunes != null
-            ? FilamentLines(bottom: true, color: dunes.line)
+            : dunes != null || hero != null
+            ? FilamentLines(
+                bottom: true,
+                color: dunes?.line ?? hero!.line.withValues(alpha: 0.7))
             : BoxDecoration(
           color: scheme.primary.withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(6),
@@ -17196,6 +17366,8 @@ class _PlaylistDividerRow extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: dunes != null
               ? Dunes.text(11, weight: 500, spacing: 1.4, color: dunes.soft)
+              : hero != null
+              ? hero.type(12.5, color: hero.soft)
               : TextStyle(
             color: scheme.primary,
             fontWeight: FontWeight.bold,
@@ -17466,6 +17638,7 @@ class _GroupRowState extends State<_GroupRow>
         (_focused ||
                 Filament.isOn(context) ||
                 Dunes.isOn(context) ||
+                HeroLook.isOn(context) ||
                 widget.selected ||
                 OledBlack.of(context) ||
                 VesperSky.isOn(context) ||
@@ -17483,6 +17656,7 @@ class _GroupRowState extends State<_GroupRow>
         filament != null && widget.selected && !_focused && !widget.moving;
     // Dunes: the same; a row being moved keeps the moving outline.
     final dunes = quiet || widget.moving ? null : Dunes.of(context);
+    final hero = quiet || widget.moving ? null : HeroLook.of(context);
     final foregroundColor = block
         ? filament.ground!.edge
         : dunes != null
@@ -17491,6 +17665,8 @@ class _GroupRowState extends State<_GroupRow>
             : widget.selected
                 ? dunes.mark
                 : dunes.ink)
+        : hero != null
+        ? (_focused ? hero.on : Colors.white)
         : highlighted
             ? focusedForeground
             : filament != null
@@ -17504,6 +17680,12 @@ class _GroupRowState extends State<_GroupRow>
         ? filament.ground!.edge
         : dunes != null
         ? foregroundColor
+        : hero != null
+        ? (_focused
+            ? hero.on
+            : widget.selected
+                ? hero.rail
+                : hero.soft)
         : frost && _focused
             ? Frost.ink(scheme.primary)
             : highlighted
@@ -17525,8 +17707,8 @@ class _GroupRowState extends State<_GroupRow>
     final bare = numbered && !numbers && !widget.collapsed;
     final star = Icon(Icons.star,
         size: 12,
-        color: dunes != null && _focused
-            ? dunes.on
+        color: _focused && (dunes?.on ?? hero?.on) != null
+            ? (dunes?.on ?? hero?.on)
             : highlighted
                 ? scheme.tertiary
                 : vesperGold);
@@ -17594,6 +17776,8 @@ class _GroupRowState extends State<_GroupRow>
                   ? _filamentRow(filament, open: widget.selected)
                   : dunes != null
                   ? _dunesRow(dunes, focused: _focused)
+                  : hero != null
+                  ? _heroRow(hero, focused: _focused, open: widget.selected)
                   : frost
                   ? const BoxDecoration()
                   : _focused
@@ -17637,6 +17821,7 @@ class _GroupRowState extends State<_GroupRow>
                             : widget.selected &&
                                     !quiet &&
                                     filament == null &&
+                                    hero == null &&
                                     dunes == null
                                 ? BorderSide(color: scheme.primary, width: 1.5)
                                 : BorderSide.none,
@@ -17674,7 +17859,7 @@ class _GroupRowState extends State<_GroupRow>
                                     widget.detail,
                                     highlighted
                                         ? foregroundColor
-                                        : dunes?.soft,
+                                        : dunes?.soft ?? hero?.soft,
                                     fontSize,
                                     _name(
                                       filament != null
@@ -17703,7 +17888,8 @@ class _GroupRowState extends State<_GroupRow>
                                             : FontWeight.normal,
                                         // Readable over a live style.
                                         shadows: GlassBlur.shadows(
-                                            widget.liveStyleId == null
+                                            widget.liveStyleId == null ||
+                                                    hero != null && _focused
                                                 ? null
                                                 : const [
                                                     Shadow(
@@ -17724,7 +17910,9 @@ class _GroupRowState extends State<_GroupRow>
                                           ? Frost.onFocusDim
                                           : highlighted
                                               ? foregroundColor
-                                              : dunes?.soft ?? Colors.white54,
+                                              : dunes?.soft ??
+                                                  hero?.soft ??
+                                                  Colors.white54,
                                       fontSize: (fontSize ?? 14) * 0.85,
                                     ),
                                   ),
@@ -17900,6 +18088,9 @@ GuideFont _guideFontOf(AppPreferences prefs) => prefs.largerGuideOn
 /// Dunes with its moons at the right end of the preview's row, for this
 /// build. Set by [_TvHomeScreenState.build] like [_columnLineColor].
 bool _dunesMoons = false;
+
+/// Hero: the Column lines colour the viewer chose, null = the look's own.
+Color? _heroLine;
 
 /// Tab / group / live-list row metrics for the three interface sizes.
 double get _rowIconSize => _compactUi ? 18 : (_largeUi ? 26 : 20);
@@ -19026,9 +19217,10 @@ class PillBarStatus extends StatelessWidget {
     if (!showClock && !isLoading) return const SortJobPill();
     final filament = Filament.isOn(context);
     final dunes = Dunes.of(context);
+    final hero = HeroLook.of(context);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       const SortJobPill(),
-      if (!filament && dunes == null)
+      if (!filament && dunes == null && hero == null)
         Container(width: 1, height: 26, color: Colors.white24),
       const SizedBox(width: 14),
       if (isLoading)
@@ -19041,8 +19233,11 @@ class PillBarStatus extends StatelessWidget {
       if (isLoading && showClock) const SizedBox(width: 10),
       if (showClock)
         _TvClockText(
+            steady: filament || dunes != null,
             style: dunes != null
                 ? Dunes.text(23, weight: 300, spacing: 1.1, color: dunes.ink)
+                : hero != null
+                ? hero.type(20)
                 : filament
                 ? Filament.poster(27)
                 : const TextStyle(
@@ -19116,6 +19311,7 @@ class _TvTopBar extends StatelessWidget {
               ),
             ),
           ),
+          const SupporterTag(margin: EdgeInsets.only(left: 10)),
           if (showClock) ...[
             const SizedBox(width: 16),
             Flexible(
@@ -19155,8 +19351,12 @@ class _TvTopBar extends StatelessWidget {
 }
 
 class _TvClockText extends StatefulWidget {
-  const _TvClockText({this.style});
+  const _TvClockText({this.style, this.steady = false});
   final TextStyle? style;
+
+  /// As wide whatever the minute: those looks' digits aren't all as wide, and
+  /// the words of their bar share the room the clock leaves.
+  final bool steady;
 
   @override
   State<_TvClockText> createState() => _TvClockTextState();
@@ -19175,8 +19375,28 @@ class _TvClockTextState extends State<_TvClockText> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Text(TimeFormat.hm.format(DateTime.now()), style: widget.style);
+  Widget build(BuildContext context) {
+    final time = TimeFormat.hm.format(DateTime.now());
+    final text = Text(time, maxLines: 1, style: widget.style);
+    if (!widget.steady) return text;
+    final painter = TextPainter(
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context));
+    final style = DefaultTextStyle.of(context).style.merge(widget.style);
+    var width = 0.0;
+    for (var digit = 0; digit < 10; digit++) {
+      painter
+        ..text = TextSpan(
+            text: time.replaceAll(RegExp(r'\d'), '$digit'), style: style)
+        ..layout();
+      width = math.max(width, painter.width);
+    }
+    painter.dispose();
+    return SizedBox(
+        width: width.ceilToDouble(),
+        child: Align(
+            alignment: Alignment.centerRight, heightFactor: 1, child: text));
+  }
 }
 
 class _CurrentProgramLine extends StatelessWidget {
@@ -19349,6 +19569,18 @@ class _GuideNowPanel extends StatelessWidget {
             textAlign: clear > 0 ? TextAlign.center : null,
             style: const TextStyle(color: Colors.white70)),
       );
+      if (HeroLook.of(context) case final hero? when !compact) {
+        return Center(
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: HeroBox(hero, HeroPart.cell, line: _heroLine),
+            child: Text(tr('Focus a program to see details'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: hero.soft)),
+          ),
+        );
+      }
       final look = Dunes.of(context);
       return look != null && clear > 0
           ? DunesRoom(look: look, clear: clear, child: words)
@@ -19377,6 +19609,23 @@ class _GuideNowPanel extends StatelessWidget {
             ? noGuideDataLabel(epg.guideLoading)
             : program.description,
         clear: clear,
+      );
+    }
+    if (!compact && HeroLook.isOn(context)) {
+      final ms = program?.stop.difference(program.start).inMilliseconds ?? 0;
+      return HeroDetails(
+        look: HeroLook.of(context)!,
+        channel: program == null ? null : channel?.name,
+        title: program?.title ?? channel!.name,
+        day: otherDay == null ? null : TimeFormat.day(otherDay),
+        start: program == null ? null : timeFormat.format(program.start),
+        stop: program == null ? null : timeFormat.format(program.stop),
+        done: live && ms > 0
+            ? now.difference(program.start).inMilliseconds / ms
+            : null,
+        about: program == null
+            ? noGuideDataLabel(epg.guideLoading)
+            : program.description,
       );
     }
     if (!compact && Filament.isOn(context)) {
@@ -21603,7 +21852,7 @@ class _TimelineGuideState extends State<_TimelineGuide>
     _rowHeight = _rowHeightFor(prefs, short: _isShortPhoneScreen(context));
     _rowInset = prefs.filamentOn != null
         ? 0
-        : prefs.dunesOn != null
+        : prefs.dunesOn != null || prefs.vesperOn?.hero != null
             ? 2
             : prefs.frostTheme && !prefs.oledBlack && prefs.refinedFinish
                 ? 3
@@ -21699,11 +21948,20 @@ class _TimelineGuideState extends State<_TimelineGuide>
     // Frosted tab bar (phones): room under the last row in both lists, so
     // it scrolls up above the see-through pill.
     final pillGap = PhonePillInset.of(context);
+    // Hero: its own line over the hours, and shade under the names. Not over
+    // the video.
+    final hero = widget.translucent ? null : HeroLook.of(context);
+    final shade = hero == null
+        ? const BoxDecoration()
+        : BoxDecoration(color: hero.floor);
     return _mouseArea(Column(
       children: [
-        SizedBox(
+        Container(
           height: _rulerHeight,
-          child: Row(
+          decoration: shade,
+          child: CustomPaint(
+            painter: hero == null ? null : HeroTrim(hero),
+            child: Row(
             children: [
               SizedBox(
                 key: const ValueKey('guide-channel-column'),
@@ -21782,7 +22040,7 @@ class _TimelineGuideState extends State<_TimelineGuide>
                 ),
               ),
             ],
-          ),
+          )),
         ),
         Divider(
             key: widget.hoursKey, height: 1, color: _guideRule(context)),
@@ -21812,8 +22070,9 @@ class _TimelineGuideState extends State<_TimelineGuide>
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
+                  Container(
                     width: _channelColumnWidth,
+                    decoration: shade,
                     // The names only follow the grid: a mouse wheel or a
                     // trackpad over them scrolls the grid (Windows user,
                     // 2026-11-14: the scrollbar showed, the list never moved).
@@ -22014,7 +22273,11 @@ class _TimelineGuideState extends State<_TimelineGuide>
                                                 Dunes.isOn(context)
                                             ? 1
                                             : 2,
-                                        child: ColoredBox(
+                                        child: HeroLook.of(context) != null
+                                            ? CustomPaint(
+                                                painter: HeroNow(
+                                                    HeroLook.of(context)!))
+                                            : ColoredBox(
                                             color: Dunes.of(context)?.now ??
                                                 (Filament.isOn(context)
                                                     ? Filament.cream
@@ -22150,6 +22413,7 @@ class _TimeRuler extends StatelessWidget {
     final timeFormat = TimeFormat.hm;
     final filament = Filament.isOn(context);
     final dunes = Dunes.of(context);
+    final hero = HeroLook.of(context);
     final now = DateTime.now();
     final firstTick = DateTime(
             windowStart.year,
@@ -22194,6 +22458,8 @@ class _TimeRuler extends StatelessWidget {
                     style: _guideFont.wear(
                         dunes != null
                             ? Dunes.text(12.5, spacing: 0.9, color: dunes.soft)
+                            : hero != null
+                            ? hero.type(13, color: hero.soft)
                             : filament
                                 ? Filament.mono(9.5)
                                 : const TextStyle(
@@ -22243,6 +22509,8 @@ class _GuideDay extends StatelessWidget {
     final style = _guideFont.wear(
         dunes != null
             ? Dunes.text(13, spacing: 0.6, color: dunes.soft)
+            : HeroLook.of(context) != null
+            ? TextStyle(color: HeroLook.of(context)!.soft, fontSize: 13)
             : Filament.isOn(context)
                 ? Filament.mono(9.5)
                 : const TextStyle(color: Colors.white70, fontSize: 13),
@@ -22319,8 +22587,11 @@ class _TimelineFilterButtonState extends State<_TimelineFilterButton> {
     // the one spot the original fix never reached, confirmed directly on
     // real hardware.
     final dunes = FocusLook.of(context) ? null : Dunes.of(context);
+    final hero = FocusLook.of(context) ? null : HeroLook.of(context);
     final iconColor = dunes != null
         ? (_focused ? dunes.on : dunes.ink)
+        : hero != null
+        ? (_focused ? hero.on : Colors.white)
         : _focused
             ? scheme.tertiary
             : Colors.white70;
@@ -22368,6 +22639,10 @@ class _TimelineFilterButtonState extends State<_TimelineFilterButton> {
                           ? SandDecoration(dunes, maxTail: 12)
                           : FilamentLines(
                               all: true, color: dunes.line, width: 1))
+                      : hero != null
+                      ? HeroBox(
+                          hero, _focused ? HeroPart.plate : HeroPart.live,
+                          fine: true, line: _heroLine)
                       : Filament.isOn(context) && !_focused
                       ? const BoxDecoration()
                       : RefinedFinish.decorate(
@@ -22418,7 +22693,7 @@ class _TimelineFilterButtonState extends State<_TimelineFilterButton> {
                                       style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
-                                          color: dunes != null
+                                          color: dunes != null || hero != null
                                               ? iconColor
                                               : _focused
                                                   ? Colors.white
@@ -22808,7 +23083,9 @@ class _GuideRowDetailsState extends State<_GuideRowDetails> {
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.10),
           border: Border.all(
-              color: dunes?.line ?? scheme.primary.withValues(alpha: 0.55)),
+              color: dunes?.line ??
+                  HeroLook.of(context)?.line ??
+                  scheme.primary.withValues(alpha: 0.55)),
           borderRadius: BorderRadius.circular(dunes != null ? 2 : 6),
         ),
         child: ProgrammePictureBuilder(
@@ -23168,6 +23445,7 @@ class _ChannelLabel extends StatelessWidget {
   Widget _content(BuildContext context, bool playing) {
     final filament = Filament.of(context);
     final dunes = Dunes.of(context);
+    final hero = HeroLook.of(context);
     final tag = playlistTag;
     // The top strip (playlist name, REC, 4K) takes room above the row's
     // content; Logos only makes that room above its logo itself.
@@ -23224,6 +23502,8 @@ class _ChannelLabel extends StatelessWidget {
                   textAlign: TextAlign.right,
                   style: _guideFont.wear(dunes != null
                       ? Dunes.text(fontSize, color: dunes.soft)
+                      : hero != null
+                      ? hero.type(fontSize - 0.5, color: hero.soft)
                       : filament != null
                           ? Filament.mono(8.5,
                               color: Theme.of(context).colorScheme.primary)
@@ -23275,7 +23555,9 @@ class _ChannelLabel extends StatelessWidget {
         : !playing
         ? row
         : DecoratedBox(
-            decoration: BoxDecoration(
+            decoration: hero != null
+                ? HeroBox(hero, HeroPart.row)
+                : BoxDecoration(
               color: scheme.primary.withValues(alpha: 0.12),
             ),
             child: row,
@@ -23648,7 +23930,7 @@ class _TimelineRow extends StatelessWidget {
     // The other looks: 2 px, as between two programmes.
     final inset = Filament.isOn(context)
         ? 0.0
-        : Dunes.isOn(context)
+        : Dunes.isOn(context) || HeroLook.isOn(context)
         ? 2.0
         : FrostScope.of(context)
             ? (RefinedFinish.of(context) ? 3.0 : 1.0)
@@ -24399,18 +24681,23 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
     // its own look on the focused block only.
     final dunesOn = Dunes.of(context);
     final dunes = quiet && _focused ? null : dunesOn;
+    // Hero: a box in its shape, the focused one its plate. Quiet the same.
+    final heroOn = HeroLook.of(context);
+    final hero = quiet && _focused ? null : heroOn;
     final textScaler = MediaQuery.textScalerOf(context);
     // How far the guide shows: the slab's loose end stays in sight.
     final gridWidth =
-        dunes != null && _focused ? _GuideWidth.of(context) : 0.0;
-    if (dunes == null) {
+        (dunes != null || hero != null) && _focused
+            ? _GuideWidth.of(context)
+            : 0.0;
+    if (dunes == null && hero == null) {
       _gridShows = 0;
     } else if (_focused) {
       _gridShows = gridWidth;
     }
     _side = filament != null
         ? 0
-        : dunesOn != null
+        : dunesOn != null || heroOn != null
             ? 2
             : 1;
     // A held key's ring is over it: no box of its own in the ring's way.
@@ -24422,8 +24709,9 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
     final sand = dunes != null && _focused
         ? SandDecoration(dunes)
         : null;
+    final plated = hero != null && _focused;
     // The part of the block past the view's right edge.
-    final past = sand == null || gridWidth <= 0
+    final past = (sand == null && !plated) || gridWidth <= 0
         ? 0.0
         : (widget.blockLeft +
                 widget.blockWidth -
@@ -24444,7 +24732,7 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
           // colour, dimmed like white for placeholders and
           // past programmes; focus keeps the theme's.
           color: _focused
-              ? dunes?.on ?? focusText
+              ? dunes?.on ?? hero?.on ?? focusText
               : widget.program == null
                   ? (_guideTextColor?.withValues(alpha: 0.54) ??
                       Colors.white54)
@@ -24454,6 +24742,7 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
                           Colors.white60)
                       : (_guideTextColor ?? Colors.white),
           fontSize: dunes != null ? 13 : 12,
+          fontWeight: plated ? FontWeight.w700 : null,
           fontStyle: widget.program == null
               ? FontStyle.italic
               : FontStyle.normal,
@@ -24461,6 +24750,7 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
           shadows: GlassBlur.shadows(
               widget.translucent &&
                       !(frost && _focused) &&
+                      !plated &&
                       sand == null
                   ? const [
                       Shadow(color: Colors.black, blurRadius: 4)
@@ -24487,13 +24777,17 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
     final box = _withPlaceLine(_frostBlock(frost, Container(
         // Filament: nothing sticks out, a clip per block costs. On a TV box
         // neither: a title that doesn't fit cuts itself.
-        clipBehavior: _light || frost || filament != null || dunes != null
+        clipBehavior: _light ||
+                frost ||
+                filament != null ||
+                hero != null ||
+                dunes != null
             ? Clip.none
             : Clip.antiAlias,
         decoration: under && (_focused || filament == null)
             // The text keeps its place.
             ? BoxDecoration(
-                border: sand != null || dunes != null || frost
+                border: sand != null || dunes != null || hero != null || frost
                     ? null
                     : Border.all(
                         color: Colors.transparent,
@@ -24521,6 +24815,8 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
             : sand ??
             (dunes != null
             ? _dunesBlock(dunes)
+            : hero != null
+            ? _heroBlock(hero)
             : frost
             ? null
             : _focused
@@ -24563,7 +24859,16 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
                 ),
                 focusOnly: true)),
         alignment: Alignment.centerLeft,
-        padding: sand == null
+        padding: hero != null
+            ? EdgeInsets.fromLTRB(
+                math.min(9.0, widget.blockWidth / 8),
+                2,
+                plated
+                    ? math.max(6.0,
+                        hero.clearOf(widget.blockWidth - 4 - inset - past))
+                    : 6,
+                2)
+            : sand == null
             ? const EdgeInsets.fromLTRB(6, 2, 6, 2)
             : EdgeInsets.fromLTRB(
                 6,
@@ -24577,7 +24882,7 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
                 2),
         child: _BlockNowPlaying.wrap(
             widget.nowMark,
-            onSand: sand?.look.on,
+            onSand: sand?.look.on ?? (plated ? hero.on : null),
             replay || rec
                 ? Row(children: [
                     if (rec)
@@ -24591,6 +24896,7 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
                             size: 13,
                             color: sand?.look.on ??
                                 dunes?.mark ??
+                                (plated ? hero.on : null) ??
                                 vesperGold),
                       ),
                     Expanded(child: title),
@@ -24669,6 +24975,20 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
             : prefs.columnLines == 'none'
                 ? null
                 : look.edge);
+  }
+
+  /// Hero: a programme; the remote's its plate.
+  Decoration _heroBlock(HeroLook look) {
+    if (_focused) return HeroBox(look, HeroPart.plate);
+    final prefs = context.read<AppPreferences>();
+    return HeroBox(look, widget.isNow ? HeroPart.live : HeroPart.cell,
+        line: _heroLine,
+        fill: widget.translucent
+            ? (widget.isNow ? look.live : look.cell).withValues(
+                alpha: widget.isNow
+                    ? guideNowFillAlpha(prefs.guideOverlayOpacity)
+                    : 0.45)
+            : null);
   }
 
   /// Computers: resting the mouse here opens the programme's details.
@@ -24780,9 +25100,10 @@ class _GuideRing extends StatelessWidget {
     final quiet = FocusLook.of(context);
     final frost = FrostScope.of(context) && !quiet;
     final dunes = quiet ? null : Dunes.of(context);
+    final hero = quiet ? null : HeroLook.of(context);
     final Widget box;
     if (front) {
-      box = frost || dunes != null || FocusLook.rimOf(context)
+      box = frost || dunes != null || hero != null || FocusLook.rimOf(context)
           ? nothing
           : DecoratedBox(
               decoration: BoxDecoration(
@@ -24803,7 +25124,9 @@ class _GuideRing extends StatelessWidget {
       box = DecoratedBox(
           decoration: dunes != null
               ? SandDecoration(dunes)
-              : _blockFocusBox(context),
+              : hero != null
+                  ? HeroBox(hero, HeroPart.plate)
+                  : _blockFocusBox(context),
           child: nothing);
     }
     return Padding(

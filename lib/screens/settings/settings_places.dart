@@ -543,7 +543,12 @@ class _Gallery extends StatelessWidget {
         item.options.where((o) => o.value == item.selected).firstOrNull;
     return LayoutBuilder(builder: (context, box) {
       const gap = 8.0;
-      final columns = box.maxWidth < 560 ? 2 : 3;
+      // Two lines of them, not a third for the last one.
+      final columns = box.maxWidth < 560
+          ? 2
+          : item.options.length > 6
+              ? 4
+              : 3;
       final width = math.min(
           (box.maxWidth - 8 - gap * (columns - 1)) / columns,
           // A big window: the rows under it stay in view.

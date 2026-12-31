@@ -34,6 +34,7 @@ import '../../utils/title_search.dart';
 import '../addon_import.dart';
 import '../addon_service.dart';
 import '../app_preferences.dart';
+import '../supporters_lounge.dart';
 import '../archive_playback_preferences.dart';
 import '../archive_playback_sources.dart';
 import '../archive_service.dart';

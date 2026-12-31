@@ -210,7 +210,8 @@ void main() {
         (tester) async {
       await openAppearance(tester);
       await press(tester, [ok]);
-      expect(find.byType(PictureChoice), findsNWidgets(6));
+      // Two lines of four: the last is the supporters' Cosmos.
+      expect(find.byType(PictureChoice), findsNWidgets(8));
       for (final gone in [
         'oled_black',
         'vesper_theme',
@@ -230,10 +231,17 @@ void main() {
       expect(prefs.look, AppLook.vesper);
       expect(prefs.oledBlack, isFalse);
       expect(prefs.lookVersion, isNotEmpty);
-      await press(tester, [down, ok]);
-      expect(prefs.look, AppLook.dunes);
-      await press(tester, [left, left, ok]);
+      await press(tester, [right, ok]);
       expect(prefs.look, AppLook.frost);
+      await press(tester, [down]);
+      expect(focused(), 'Cosmos');
+      await press(tester, [left, ok]);
+      expect(prefs.look, AppLook.hero);
+      expect(prefs.palette.id, 'ink');
+      await press(tester, [left, ok]);
+      expect(prefs.look, AppLook.dunes);
+      await press(tester, [left, ok]);
+      expect(prefs.look, AppLook.filament);
       await press(tester, [up, ok]);
       expect(prefs.look, AppLook.standard);
       // OLED black was on before the looks: Standard dark means dark.
@@ -267,11 +275,11 @@ void main() {
       prefs.setLook(AppLook.vesper, 'blue');
       await tester.pumpAndSettle();
       await press(tester, [right, right, down]);
-      expect(focused(), 'Dunes');
+      expect(focused(), 'Hero');
       await press(tester, [down]);
       expect(focused(), 'Shade');
       await press(tester, [up]);
-      expect(focused(), isIn(['Frost theme', 'Filament', 'Dunes']));
+      expect(focused(), isIn(['Filament', 'Dunes', 'Hero', 'Cosmos']));
       await press(tester, [down]);
       expect(find.text('Deep blue'), findsOneWidget);
       // The last of four: Right stays, Left goes along without picking.
@@ -429,7 +437,7 @@ void main() {
       await tester.tap(tile);
       await tester.pumpAndSettle();
       expect(prefs.look, look);
-      expect(find.byType(PictureChoice), findsNWidgets(6));
+      expect(find.byType(PictureChoice), findsNWidgets(8));
     }
     expect(tester.takeException(), isNull);
   });
@@ -446,10 +454,10 @@ void main() {
     Iterable<AppLook> cards() => tester
         .widgetList<LookGround>(find.byType(LookGround))
         .map((g) => g.look);
-    expect(cards(), [AppLook.vesper, AppLook.dunes, AppLook.standard]);
+    expect(cards(), [AppLook.hero, AppLook.dunes, AppLook.standard]);
     prefs.setLook(AppLook.dunes);
     await tester.pumpAndSettle();
-    expect(cards(), [AppLook.vesper, AppLook.frost, AppLook.dunes]);
+    expect(cards(), [AppLook.hero, AppLook.vesper, AppLook.dunes]);
     expect(tester.takeException(), isNull);
   });
 

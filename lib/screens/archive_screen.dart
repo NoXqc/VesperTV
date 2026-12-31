@@ -2112,7 +2112,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   _railButton(
                     node: _railWatchListNode,
                     icon: Icons.bookmark_rounded,
-                    label: tr('Watch list'),
+                    label: tr('Watch List'),
                     onTap: _openWatchList,
                   ),
                   _railDivider(),
@@ -2621,7 +2621,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final items = <(IconData, String, bool, Future<void> Function())>[
       (
         Icons.bookmark_rounded,
-        tr('Watch list'),
+        tr('Watch List'),
         false,
         () async => _openWatchList()
       ),
@@ -3526,7 +3526,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             HubBarItem(
                 onPicture: _newPage || _full,
                 focusNode: _railWatchListNode,
-                label: tr('Watch list'),
+                label: tr('Watch List'),
                 onTap: _openWatchList),
           ], right: [
             if (nodes.contains(_railSearchNode))

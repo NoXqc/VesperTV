@@ -21,6 +21,7 @@ void main() {
   setUp(() {
     asked = [];
     refuse = false;
+    DesktopTray.debugSupported = false;
     LinuxAwake.debugCall = (flags, handle) async {
       asked.add(flags != null ? 'keep $flags' : 'let go $handle');
       if (refuse) throw StateError('no portal');
@@ -31,6 +32,7 @@ void main() {
     await LinuxAwake.screen.hold(false);
     await LinuxAwake.sleep.hold(false);
     DesktopTray.debugReset();
+    DesktopTray.debugSupported = null;
     LinuxAwake.debugCall = null;
   });
 

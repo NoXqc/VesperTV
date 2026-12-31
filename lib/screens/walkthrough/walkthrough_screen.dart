@@ -10,6 +10,7 @@ import '../../l10n/l10n.dart';
 import '../../services/app_preferences.dart';
 import '../../services/storage_service.dart';
 import '../../utils/constants.dart';
+import '../../utils/touch_device.dart';
 import '../../widgets/glass_menu.dart';
 import '../../widgets/hold_to_activate.dart';
 import '../../widgets/tv_dialog_option.dart';
@@ -248,9 +249,13 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
     unawaited(_save());
   }
 
+  /// Back in the coach bar: the page that opened the screen stays, also one
+  /// that goes on by itself when its screen closes.
+  bool _staying = false;
+
   @override
   void next() {
-    if (!mounted) return;
+    if (!mounted || _staying) return;
     _go(_after(_indexOf(_current), skipSection: false));
   }
 
@@ -352,14 +357,29 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
   }
 
   @override
-  Future<T?> openScreen<T>(Route<T> route, {required String coach}) async {
+  Future<T?> openScreen<T>(Route<T> route,
+      {required String coach, bool nextButton = true}) async {
     final nav = Navigator.of(context);
+    final here = _current;
     final shown = nav.push(route);
-    final line = WalkthroughCoach.show(nav, route, coach);
+    final line = WalkthroughCoach.show(nav, route, coach,
+        touch: isTouchDevice(context), nextButton: nextButton);
     try {
       return await shown;
     } finally {
       line.close();
+      // The page's own code runs first (it may go on by itself), then this.
+      switch (line.exit) {
+        case WalkthroughCoachExit.back:
+          _staying = true;
+          Timer.run(() => _staying = false);
+        case WalkthroughCoachExit.next:
+          Timer.run(() {
+            if (mounted && _current == here) next();
+          });
+        case null:
+          break;
+      }
     }
   }
 
@@ -402,6 +422,10 @@ class WalkthroughScreenState extends State<WalkthroughScreen>
               position: shown.indexOf(j) + 1,
               count: shown.length,
               from: from,
+              // A phone has no Back key (iPhone) and many pages only have
+              // Next: the way back is on every page but the first.
+              onBack:
+                  _history.isNotEmpty && isTouchDevice(context) ? back : null,
               child: KeyedSubtree(
                 key: ValueKey('walkthrough-${step.id}'),
                 child: Builder(builder: (context) => step.build(context, this)),

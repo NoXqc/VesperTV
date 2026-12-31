@@ -221,7 +221,7 @@ class PosterLook {
       wideStylePosterHeight + titleHeight * wideStyleScale;
 
   /// Where a grid of wide cards uses [phoneWideGrid]: a portrait phone
-  /// (under 600 wide, taller than wide), or a [handheld] one on its side
+  /// ([PhoneLayout.portrait]), or a [handheld] one on its side
   /// (shortest side under 500). Never a TV box or a computer (pass
   /// handheld false there): their grids stay as they were.
   static bool phoneWideGridScreen(ui.Size size, {required bool handheld}) =>

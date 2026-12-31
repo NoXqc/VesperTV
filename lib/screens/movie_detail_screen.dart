@@ -129,6 +129,12 @@ class _MoviePageState extends State<_MoviePage> {
   final _restartNode = FocusNode(debugLabel: 'movie-restart');
   final _versionsNode = FocusNode(debugLabel: 'movie-versions');
   final _favNode = FocusNode(debugLabel: 'movie-fav');
+
+  /// The star shows only for a movie that is a favourite, to take it off: the
+  /// watch list is the one list for new titles (owner, 2026-12-30). It stays
+  /// while the page is open, so a mistake can be undone and the remote keeps
+  /// its button.
+  bool _starShown = false;
   final _watchListNode = FocusNode(debugLabel: 'movie-watch-list');
   final _downloadNode = FocusNode(debugLabel: 'movie-download');
   final _externalNode = FocusNode(debugLabel: 'movie-external');
@@ -712,12 +718,15 @@ class _MoviePageState extends State<_MoviePage> {
           onPressed: () => _playExternal(ask: true)
         ),
     ];
+    final starred =
+        context.read<PlaylistManager>().isChannelFavorited(current.id);
+    _starShown = _starShown || starred;
     final nodes = <FocusNode>[
       _playNode,
       _trailerNode,
       if (resume) _restartNode,
       if (_versions.length > 1) _versionsNode,
-      _favNode,
+      if (_starShown) _favNode,
       _watchListNode,
       if (downloadsAvailable) _downloadNode,
       if (external) _externalNode,
@@ -772,18 +781,16 @@ class _MoviePageState extends State<_MoviePage> {
             onPressed: _pickVersion,
             onFocused: _revealTop,
           ),
-        DetailPillButton(
-          focusNode: _favNode,
-          icon: context.read<PlaylistManager>().isChannelFavorited(current.id)
-              ? Icons.star_rounded
-              : Icons.star_border_rounded,
-          label: tr('Favorites'),
-          selected:
-              context.read<PlaylistManager>().isChannelFavorited(current.id),
-          scale: s,
-          onPressed: () => _toggleFavorite(current),
-          onFocused: _revealTop,
-        ),
+        if (_starShown)
+          DetailPillButton(
+            focusNode: _favNode,
+            icon: starred ? Icons.star_rounded : Icons.star_border_rounded,
+            label: tr('Favorites'),
+            selected: starred,
+            scale: s,
+            onPressed: () => _toggleFavorite(current),
+            onFocused: _revealTop,
+          ),
         WatchListButton(
           item: WatchListItem(channel: current),
           focusNode: _watchListNode,

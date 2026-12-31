@@ -135,7 +135,7 @@ void main() {
     for (final label in [
       'Movies',
       'TV Shows',
-      'Watch list',
+      'Watch List',
       'Refresh',
       'Sources',
       'Servers'
@@ -164,11 +164,11 @@ void main() {
         isTrue);
     await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    expect(Focus.of(tester.element(find.text('Watch list'))).hasPrimaryFocus,
+    expect(Focus.of(tester.element(find.text('Watch List'))).hasPrimaryFocus,
         isTrue);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    expect(Focus.of(tester.element(find.text('Watch list'))).hasPrimaryFocus,
+    expect(Focus.of(tester.element(find.text('Watch List'))).hasPrimaryFocus,
         isTrue);
     await tester.pumpWidget(const SizedBox());
     service.dispose();
@@ -204,7 +204,7 @@ void main() {
         isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    expect(Focus.of(tester.element(find.text('Watch list'))).hasPrimaryFocus,
+    expect(Focus.of(tester.element(find.text('Watch List'))).hasPrimaryFocus,
         isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
@@ -213,7 +213,7 @@ void main() {
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'archive-bar-row');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
-    expect(Focus.of(tester.element(find.text('Watch list'))).hasPrimaryFocus,
+    expect(Focus.of(tester.element(find.text('Watch List'))).hasPrimaryFocus,
         isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pumpAndSettle();
@@ -230,7 +230,7 @@ void main() {
         await _pump(tester, size: const Size(960, 360), textScale: 1.6);
     for (final label in [
       'TV Shows',
-      'Watch list',
+      'Watch List',
       'Refresh',
       'Sources',
       'Servers'
@@ -247,7 +247,7 @@ void main() {
     for (final label in [
       'Sources',
       'Refresh',
-      'Watch list',
+      'Watch List',
       'TV Shows',
       'Movies',
       'Search'
