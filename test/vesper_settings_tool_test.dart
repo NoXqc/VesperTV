@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/l10n/de.dart';
 import 'package:nox_iptv/l10n/el.dart';
@@ -25,6 +26,7 @@ import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
 import 'package:nox_iptv/utils/guide_font.dart';
 import 'package:nox_iptv/utils/theme_light.dart';
+import 'package:nox_iptv/widgets/app_zoom.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -350,6 +352,24 @@ void main() {
       ];
       expect(missing, isEmpty, reason: name);
     }
+  });
+
+  test('Zoom: on a computer only', () async {
+    List<Object?> keys(Map<String, Object?> list) =>
+        [for (final s in list['settings'] as List) (s as Map)['key']];
+    expect(keys(await box.call('settings', {'action': 'list'})),
+        isNot(contains('app_zoom')));
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      AppZoom.choice.value = AppZoom.none;
+    });
+    expect(keys(await box.call('settings', {'action': 'list'})),
+        contains('app_zoom'));
+    await box.call(
+        'settings', {'action': 'set', 'key': 'app_zoom', 'value': 'tv'});
+    expect(prefs.appZoom, 'tv');
+    expect(AppZoom.choice.value, 'tv');
   });
 
   test('subtitle style: background, colour, font', () async {

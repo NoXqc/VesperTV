@@ -1,10 +1,7 @@
 package com.nox.nox_iptv
 
-import android.app.UiModeManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.net.Uri
 import android.provider.Settings
 import androidx.lifecycle.Lifecycle
@@ -16,12 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 class OverlayProbeBridge(private val activity: FlutterActivity) {
     private var settingsFailed = false
 
-    @Suppress("DEPRECATION")
-    private fun isTv(): Boolean =
-        (activity.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)
-            ?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
-            activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-            activity.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+    private fun isTv(): Boolean = TvDevice.isTv(activity)
 
     private fun visible(): Boolean = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
 

@@ -14,7 +14,10 @@ import '../services/dispatcharr.dart';
 import '../services/network_files.dart';
 import '../services/playlist_manager.dart';
 import '../services/recording_service.dart';
+import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
+import '../services/usb_videos.dart';
+import '../services/viewer_profile_service.dart';
 import '../utils/constants.dart';
 import '../utils/time_format.dart';
 import '../utils/tv_theme.dart';
@@ -29,10 +32,11 @@ import '../widgets/sports_widgets.dart';
 import '../widgets/tv_menu_tile.dart';
 import '../widgets/tv_dialog_option.dart';
 import 'player_screen.dart';
+import 'usb_videos_screen.dart';
 import '../widgets/ink_layer.dart';
 import '../utils/refined_finish.dart';
 
-/// OK on a recording (the Recordings tab, Home's Recent recordings): one
+/// OK on a recording (the Recordings tab, Home's row): one
 /// still recording plays live from the recorder's tap, a finished one from
 /// its file, and a past show saved from catch-up always from its file.
 /// False = nothing to play (the caller shows its menu).
@@ -100,6 +104,15 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
   String? _netError;
   bool _netLoading = false;
 
+  /// The videos on a USB drive or SD card plugged into the box (Android).
+  final _usb = UsbVideos.instance;
+
+  /// A kids profile: the parental PIN was typed on this visit.
+  bool _usbUnlocked = false;
+
+  /// This many show here; the rest on the drive's own page.
+  static const _usbShown = 12;
+
   /// Recordings on the Tuliprox servers of the playlists (their DVR,
   /// Player API), per playlist user.
   List<TuliproxServerRecordings> _server = const [];
@@ -125,6 +138,11 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
   void initState() {
     super.initState();
     _service.addListener(_changed);
+    if (UsbVideos.supported) {
+      _usb
+        ..addListener(_changed)
+        ..watch();
+    }
     Tuliprox.instance.recordingsChanged.addListener(_serverChanged);
     DispatcharrDvr.instance.recordingsChanged.addListener(_dispatcharrChanged);
     unawaited(_service.init().then((_) async {
@@ -251,6 +269,11 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
   @override
   void dispose() {
     _service.removeListener(_changed);
+    if (UsbVideos.supported) {
+      _usb
+        ..removeListener(_changed)
+        ..unwatch();
+    }
     Tuliprox.instance.recordingsChanged.removeListener(_serverChanged);
     DispatcharrDvr.instance.recordingsChanged
         .removeListener(_dispatcharrChanged);
@@ -558,6 +581,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                 !_server.any(_serverHasItems) &&
                 !_dispatcharrHasItems(_dispatcharr) &&
                 !_netLoading &&
+                !_usbHere &&
                 !(serverOnly && _service.settings.network != null))
               Padding(
                 padding: const EdgeInsets.only(top: 40),
@@ -566,9 +590,9 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                       ? _serverRead && _dispatcharrRead
                           ? _server.isEmpty && _dispatcharr != null
                               ? tr(
-                                  'Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.')
+                                  'Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record > Record on the server.')
                               : tr(
-                                  'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.')
+                                  'Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record > Record on the server.')
                           : tr('Loading…')
                       : '${tr('Nothing recorded yet. Hold OK on a game in {tab} and pick Record, or hold OK on a live channel.', {
                               'tab': AppConstants.sportsTabName
@@ -586,6 +610,13 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
             if (done.isNotEmpty) section(tr('Recorded'), done),
             if (_service.settings.network != null)
               _networkSection(offered, autofocus: first),
+            if (_usbHere)
+              for (final (i, drive) in _usb.drives.indexed)
+                _usbSection(drive,
+                    // The page's first stop only when nothing is above it.
+                    autofocus: first &&
+                        i == 0 &&
+                        _service.settings.network == null),
             for (final at in _server)
               if (_serverSection(at,
                       autofocus: first, several: _server.length > 1)
@@ -1386,6 +1417,140 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
     unawaited(_loadNetwork());
   }
 
+  bool get _usbHere => UsbVideos.supported && _usb.drives.isNotEmpty;
+
+  /// "On SanDisk USB drive": the films someone put on it. OK plays, from
+  /// where it was left. Until Android lets VesperTV read videos (asked for
+  /// here, on OK), and on a kids profile until the PIN: one row to press.
+  Widget _usbSection(UsbDrive drive, {required bool autofocus}) {
+    final viewers = context.read<ViewerProfileService?>();
+    final locked = !_usbUnlocked && (viewers?.isActiveRestricted ?? false);
+    final videos = _usb.on(drive);
+    Widget row(IconData icon, String title, String? subtitle,
+            VoidCallback onTap) =>
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: 520,
+            child: TvMenuTile(
+                key: ValueKey('usb-row-${drive.id}'),
+                autofocus: autofocus,
+                icon: icon,
+                title: title,
+                subtitle: subtitle,
+                onTap: onTap),
+          ),
+        );
+    final Widget body;
+    if (locked) {
+      body = row(Icons.lock_outline, tr('Show the videos on it'), null,
+          () async {
+        if (await viewers!.requireUnlock(context) && mounted) {
+          setState(() => _usbUnlocked = true);
+        }
+      });
+    } else if (!_usb.granted) {
+      body = row(
+          Icons.usb,
+          tr('Show the videos on it'),
+          _usb.blocked
+              ? tr(
+                  "Android opens VesperTV's page: under Permissions, allow photos and videos (or files), then come back.")
+              : tr(
+                  'Android asks once if VesperTV may open photos and videos. Nothing on the drive is changed.'),
+          () => unawaited(_usb.allow()));
+    } else if (videos.isEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 6),
+        child: Text(
+            _usb.loading || _usb.scanning
+                ? tr('Reading the drive…')
+                : tr('No videos found on it.'),
+            style: const TextStyle(color: Colors.white38, fontSize: 12)),
+      );
+    } else {
+      final storage = context.read<StorageService>();
+      final left = {for (final v in videos) v: usbVideoLeft(storage, v)};
+      // Started ones first, then the newest on the drive.
+      int rank(UsbVideo v) => switch (left[v]) { null => 2, '' => 1, _ => 0 };
+      videos.sort((a, b) {
+        final r = rank(a).compareTo(rank(b));
+        return r != 0 ? r : b.modified.compareTo(a.modified);
+      });
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(children: [
+            for (final (i, v) in videos.take(_usbShown).indexed)
+              _DownloadCard(
+                key: ValueKey('usb-card-${v.path}'),
+                entry: _usbEntry(v),
+                autofocus: autofocus && i == 0,
+                status: (left[v] ?? '').isEmpty ? usbVideoFacts(v) : left[v]!,
+                icon: left[v] == null ? Icons.check_circle : Icons.usb,
+                onTap: () => _playUsb(v),
+                onHold: () => _playUsb(v),
+              ),
+          ]),
+          if (videos.length > _usbShown)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 520,
+                child: TvMenuTile(
+                  key: ValueKey('usb-all-${drive.id}'),
+                  icon: Icons.folder_open,
+                  title: tr('All {n} videos, by folder', {'n': videos.length}),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => UsbVideosScreen(drive: drive))),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('On {drive}', {'drive': drive.name}).toUpperCase(),
+              style: const TextStyle(
+                  fontSize: 12, letterSpacing: 1.2, color: Colors.white54)),
+          const SizedBox(height: 8),
+          body,
+        ],
+      ),
+    );
+  }
+
+  Future<void> _playUsb(UsbVideo v) async {
+    await playUsbVideo(context, v);
+    // Its place moved on.
+    if (mounted) setState(() {});
+  }
+
+  /// A video on the drive drawn like a download card.
+  static RecordingEntry _usbEntry(UsbVideo v) => RecordingEntry(
+        id: v.path,
+        title: v.title,
+        league: v.name.show,
+        gameKey: '',
+        leagueId: '',
+        gameStart: v.modified,
+        startAt: v.modified,
+        endAt: v.modified,
+        channelId: '',
+        channelName: '',
+        playlistId: '',
+        url: '',
+        path: v.path,
+        kind: 'download',
+        state: RecState.done,
+        bytes: v.size,
+        totalBytes: v.size,
+      );
+
   /// A network file drawn like a download card (poster, title, show).
   static RecordingEntry _displayEntry(NetworkFile f) => RecordingEntry(
         id: f.path,
@@ -1450,6 +1615,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
 /// A download in the Recordings tab: poster, title, how far it got.
 class _DownloadCard extends StatefulWidget {
   const _DownloadCard({
+    super.key,
     required this.entry,
     required this.status,
     required this.onTap,

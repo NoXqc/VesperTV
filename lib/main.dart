@@ -1,3 +1,4 @@
+import 'utils/system_bars.dart';
 import 'utils/refined_finish.dart';
 import 'utils/phone_layout.dart';
 import 'dart:async';
@@ -12,6 +13,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:video_player_android/video_player_android.dart'
+    show AndroidVideoPlayer;
 import 'package:window_manager/window_manager.dart';
 
 import 'services/stream_dashboard/stream_dashboard.dart';
@@ -24,6 +27,7 @@ import 'services/music/music_player.dart';
 import 'services/music/music_remote_keys.dart';
 import 'services/music/music_server_catalog.dart';
 import 'services/music_server/music_server.dart';
+import 'services/live_ts_care.dart';
 import 'services/mpv_tls_fallback.dart';
 import 'services/youtube_streams.dart';
 import 'services/music/music_rear_screen.dart';
@@ -58,6 +62,8 @@ import 'screens/settings/add_playlist_screen.dart';
 import 'screens/tv_home_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/archive_screen.dart';
+import 'models/archive_models.dart' show ArchiveType;
+import 'screens/on_demand_screen.dart';
 import 'screens/sports_screen.dart';
 import 'screens/welcome_add_playlist_screen.dart';
 import 'screens/walkthrough/first_time_screen.dart';
@@ -80,6 +86,7 @@ import 'services/remote_assist/assist_host.dart';
 import 'services/remote_buttons.dart';
 import 'services/channel_numbers.dart';
 import 'services/startup_jobs.dart';
+import 'services/supporters_lounge.dart';
 import 'services/streaming_logos.dart';
 import 'services/streaming_sort_job.dart';
 import 'services/watch_providers.dart';
@@ -112,6 +119,7 @@ import 'services/epg_service.dart';
 import 'services/parental_pin.dart';
 import 'services/persistent_image_cache.dart';
 import 'models/sports.dart';
+import 'services/for_you_viewer.dart';
 import 'services/playback_service.dart';
 import 'services/player_user_agent.dart';
 import 'services/guide_key.dart';
@@ -155,14 +163,18 @@ import 'services/viewer_profile_service.dart';
 import 'models/cyberpunk_palette.dart';
 import 'utils/app_store.dart';
 import 'utils/constants.dart';
+import 'utils/on_demand_look.dart';
 import 'utils/page_opening.dart';
 import 'utils/startup_routes.dart';
 import 'utils/route_observer.dart';
 import 'utils/splash_greeting.dart';
+import 'utils/touch_device.dart';
 import 'utils/tv_theme.dart';
 import 'widgets/desktop_live_resume_hint.dart';
 import 'widgets/live_resume_hint.dart';
+import 'widgets/app_zoom.dart';
 import 'widgets/splash_scene.dart';
+import 'widgets/supporter_tag.dart';
 import 'l10n/l10n.dart';
 import 'services/archive_service.dart';
 import 'services/hub_iptv_sources.dart';
@@ -215,6 +227,8 @@ import 'services/app_purchase.dart';
 import 'services/app_reset.dart';
 import 'services/manage/manage_host.dart';
 import 'services/manage/managing.dart';
+import 'services/web_manage/web_manage_api.dart';
+import 'services/web_manage/web_manage_host.dart';
 import 'widgets/managing_banner.dart';
 import 'screens/purchase/paywall_screen.dart';
 
@@ -316,8 +330,13 @@ Future<void> _main() async {
       final p = DesktopMiniPlayer.instance.player;
       return p != null && p.state.playing && !AppleTvRenderSize.isCovered(p);
     };
+    // Computers: the whole app's zoom, from the first frame on.
+    AppZoom.choice.value =
+        AppZoom.valid(prefs.getString(AppConstants.keyAppZoom));
     await L10n.apply(prefs.getString(AppConstants.keyLanguage) ?? 'auto');
     await SplashGreeting.pickNext(prefs);
+    // The splash thanks a founder or supporter by name.
+    SupportersLounge.instance.load(prefs);
   } catch (_) {
     await L10n.apply('auto');
   }
@@ -329,7 +348,12 @@ Future<void> _main() async {
   // from scratch on a cold start, not just the first one ever.
   CachedNetworkImageProvider.defaultCacheManager = persistentImageCacheManager;
   // Apple TV: drawn on an Android TV box's 960x540 canvas (TvCanvas).
-  runApp(isAppleTv ? const TvCanvas(child: NoxIptvApp()) : const NoxIptvApp());
+  // Computers: at the size picked in Settings (AppZoom, 100 % by default).
+  runApp(isAppleTv
+      ? const TvCanvas(child: NoxIptvApp())
+      : AppZoom.supported
+          ? const AppZoom(child: NoxIptvApp())
+          : const NoxIptvApp());
   // tvOS workflow only (a build constant): walks the app for screenshots.
   if (CiTour.enabled) unawaited(CiTour.run());
 }
@@ -1179,6 +1203,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
     _launcherLifecycle?.dispose();
     _comebackLifecycle?.dispose();
     McpBridge.instance.stop();
+    WebManage.instance.pause();
     _gameReminders?.dispose();
     _programmeReminders?.dispose();
     _sportsNotifications?.dispose();
@@ -1519,6 +1544,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       HdrChannels.init(_storage);
       AtmosTitles.init(_storage);
       MpvTlsFallback.init(_storage);
+      LiveTsCare.init(_storage);
       // Where catch-up programmes were left (per viewer).
       CatchupResume.init(_storage);
       ArchiveReadyWatch.instance.init(_storage);
@@ -1538,6 +1564,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       // DeviceTypeService for why screen width couldn't answer this.
       _preferences.isTelevision = await DeviceTypeService.isTelevision();
       if (_preferences.isTelevision) SiloApi.formFactor = 'tv';
+      unawaited(SystemBars.atLaunch());
       // A TV has no touch screen, so the focus highlight always shows.
       // Flutter's automatic mode hides it until it sees a "keyboard" event,
       // and a TV's own remote forwarded over HDMI-CEC (owner's Sony on the
@@ -1555,6 +1582,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       unawaited(StartupQuiet.after(const Duration(seconds: 6))
           .then((_) => _preferences.refreshDeviceDefaults()));
       PlaybackService.textureVideo = _preferences.compatVideo;
+      if (Platform.isAndroid && _preferences.swappedColours) {
+        AndroidVideoPlayer.swappedColours = true;
+        debugPrint('SwappedColours: on, videos drawn by the graphics chip '
+            'are put right');
+      }
       NativeVideoSurface.active =
           Platform.isAndroid && _preferences.nativeVideoSurface;
       if (NativeVideoSurface.active) {
@@ -1726,6 +1758,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _parentalPin = ParentalPin(_storage);
       _archiveService = ArchiveService(_storage)
         ..iptvStreams = HubIptvSources(_playlistManager).streams;
+      // Recommended for you, in the Media Hub too.
+      _archiveService.suggestions = ForYouViewer(
+          playlist: _playlistManager,
+          storage: _storage,
+          playback: _playbackService,
+          archive: _archiveService);
+      _playlistManager.forYou.addListener(_archiveService.suggestionsChanged);
       // Trakt/Simkl scrobbling reads the connected accounts from here.
       WatchTracker.instance
           .attach(_archiveService, tmdbKey: _storage.getTmdbApiKey);
@@ -2138,9 +2177,29 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       McpBridge.instance.attach(_storage);
       // Manage from phone (Media Hub sources) answers through the same link.
       HubRemote.instance.attach(_archiveService, _storage);
+      // Manage on the web: only on a sync's mother ship with a password.
+      WebManage.instance.attach(
+          storage: _storage,
+          sync: _cloudSync,
+          handler: WebManageApi(
+              storage: _storage,
+              sync: _cloudSync,
+              viewers: _viewerProfileService,
+              playlists: _playlistManager,
+              epg: _epgService,
+              nudge: (slots) async {
+                await PlayOnTv.instance.ensureName();
+                await PlayOnTv.instance.sender.nudge(slots);
+              }));
       _vesperLifecycle = AppLifecycleListener(
-        onHide: McpBridge.instance.pause,
-        onShow: McpBridge.instance.resume,
+        onHide: () {
+          McpBridge.instance.pause();
+          WebManage.instance.pause();
+        },
+        onShow: () {
+          McpBridge.instance.resume();
+          WebManage.instance.resume();
+        },
       );
 
       // Family photos (services/family_photos/): its switches; the album is
@@ -2632,6 +2691,14 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       StartupJobs.begin();
       UserActivity.begin();
       if (_preferences.isTelevision) KeyFloodLog.begin();
+      // A code another device's sync brought is in by now.
+      SupportersLounge.instance.load(await SharedPreferences.getInstance());
+      unawaited(StartupQuiet.after(const Duration(seconds: 20)).then((_) =>
+          SupportersLounge.instance.begin(
+              onAnswer: () => TopNotice.show(
+                  tr("NoX answered you: Settings > Supporters' lounge"),
+                  icon: Icons.forum_outlined,
+                  duration: const Duration(seconds: 8)))));
       if (FamilyPhotos.keepsAlbum && !AppPreferences.musicOnly) {
         unawaited(StartupQuiet.after(const Duration(seconds: 15)).then(
             (_) => StartupJobs.run('familyPhotos', _beginFamilyPhotos)));
@@ -2794,6 +2861,22 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         await StartupQuiet.after(const Duration(seconds: 14));
         await StartupJobs.run(
             'liveRefresh', _playlistManager.startEventChannelRefresh);
+        // Movies / TV Shows drawn like the Media Hub: their rows from the
+        // public lists, ready before the page is opened.
+        if (_preferences.onDemandLook != OnDemandLook.categories) {
+          await StartupJobs.run(
+              'onDemandLists', _playlistManager.refreshOnDemandLists);
+        }
+        // Recommended for you (Home, Movies, TV Shows): made again when due.
+        await StartupQuiet.after(const Duration(seconds: 10));
+        await StartupJobs.run(
+            'forYou',
+            ForYouViewer(
+                    playlist: _playlistManager,
+                    storage: _storage,
+                    playback: _playbackService,
+                    archive: _archiveService)
+                .refresh);
       }());
     } catch (e) {
       // Surfaces any unexpected startup failure as a retryable screen
@@ -3315,6 +3398,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
                             color: Color(0xFFF0C75E),
                             fontSize: 16,
                             fontStyle: FontStyle.italic)),
+                    const SplashThanks(),
                     const SizedBox(height: 20),
                     ValueListenableBuilder<String?>(
                       valueListenable: PlaylistSession.startupNote,
@@ -3451,6 +3535,15 @@ class _NoxIptvAppState extends State<NoxIptvApp>
               'home': (_) => const HomeScreen(),
               'hub': (_) => const ArchiveScreen(),
               'sports': (_) => const SportsScreen(),
+              // Open on Movies / TV Shows drawn like the Media Hub.
+              if (_onDemandPageAtStart(context, prefs)) ...{
+                'movies': (_) => const OnDemandScreen(
+                    type: ArchiveType.movie,
+                    onCategories: TvHomeScreen.openCategories),
+                'series': (_) => const OnDemandScreen(
+                    type: ArchiveType.series,
+                    onCategories: TvHomeScreen.openCategories),
+              },
               // Startup > Open on: V-Musik (owner, 2026-12-05).
               // Apple: from Media Hub's V-Musik server.
               if ((!kAppStoreBinary && MusicPlayer.supported) ||
@@ -3473,7 +3566,11 @@ class _NoxIptvAppState extends State<NoxIptvApp>
             key: AssistHost.captureKey,
             child: Stack(
               children: [
-                if (child != null) child,
+                // Phones / tablets: the walkthrough's bar under the app.
+                if (child != null)
+                  isTouchDevice(context)
+                      ? WalkthroughTouchFrame(child: child)
+                      : child,
                 Positioned.fill(
                   child: ValueListenableBuilder<bool>(
                     valueListenable: _resumeCover,
@@ -3553,6 +3650,10 @@ class _NoxIptvAppState extends State<NoxIptvApp>
   static final _appThemes = <(CyberpunkPalette, bool, PageOpening), ThemeData>{};
 
   /// Same rule as TvHomeScreen's one-column phone layout (`_compact`).
+  bool _onDemandPageAtStart(BuildContext context, AppPreferences prefs) =>
+      OnDemandScreen.wantedIn(MediaQueryData.fromView(View.of(context)).size,
+          prefs, _playlistManager);
+
   static bool _isPortraitPhone(BuildContext context) {
     final size = MediaQueryData.fromView(View.of(context)).size;
     return PhoneLayout.portrait(size);
@@ -3590,9 +3691,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
         if (prefs.sportsMode) {
           return SportsScreen(key: key, home: true);
         }
+        // The page over the home, like Media Hub at the start.
+        final onDemandPage = (section == 'movies' || section == 'series') &&
+            _onDemandPageAtStart(context, prefs);
         return TvHomeScreen(
           key: key,
           initialTab: switch (section) {
+            _ when onDemandPage => 'TV',
             'home' when prefs.hideLiveTv || _startupRoutes.homeInRoot => 'Home',
             'movies' => 'Movies',
             'series' => 'TV Shows',
@@ -3602,7 +3707,8 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           startupBrowseCovered: (section == 'home' &&
                   !prefs.hideLiveTv &&
                   !_startupRoutes.homeInRoot) ||
-              section == 'hub',
+              section == 'hub' ||
+              onDemandPage,
         );
       },
     );

@@ -129,6 +129,10 @@ class SportsLeague {
   /// The `{sport}` part of [espnPath]: "hockey", "rugby", "cricket"...
   String get sport => espnPath.split('/').first;
 
+  /// Football from ESPN, where a club has one id in every competition (its
+  /// league, the cups, Europe). TheSportsDB's ids are another numbering.
+  bool get espnFootball => soccer && !isCfl && sportsDbId == null;
+
   /// US college sports: channels and guides name the schools ("Jackson State
   /// vs. Saint Louis"), not the nicknames.
   bool get isCollege =>
@@ -1159,6 +1163,19 @@ const List<SportsLeague> kSportsLeagueBank = [
       shortName: 'BAIANO',
       logoUrl:
           'https://r2.thesportsdb.com/images/media/league/badge/ehk7hw1756631450.png',
+      region: 'Americas',
+      soccer: true),
+  // Minas Gerais' state championship (Char/Spardasa, Discord), checked
+  // 2026-12-30: ESPN has its games from Jan 6, 2027 and its group tables.
+  // No bare "mineiro" phrase: Atlético Mineiro and América Mineiro are clubs.
+  SportsLeague(
+      id: 'bra.camp.mineiro',
+      espnPath: 'soccer/bra.camp.mineiro',
+      homeTags: ['br'],
+      seriesPhrases: ['campeonato mineiro'],
+      name: 'Campeonato Mineiro',
+      shortName: 'MINEIRO',
+      logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2360.png',
       region: 'Americas',
       soccer: true),
   SportsLeague(

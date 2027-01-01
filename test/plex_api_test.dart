@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -159,7 +160,22 @@ void main() {
                         {
                           'streamType': 3,
                           'languageCode': 'fra',
+                          'codec': 'srt',
+                          'extendedDisplayTitle': 'French (SRT External)',
                           'key': '/library/streams/5'
+                        },
+                        // Only mpv reads this one, and nothing the next.
+                        {
+                          'streamType': 3,
+                          'languageCode': 'dan',
+                          'codec': 'ass',
+                          'key': '/library/streams/6'
+                        },
+                        {
+                          'streamType': 3,
+                          'languageCode': 'deu',
+                          'codec': 'vobsub',
+                          'key': '/library/streams/7'
                         },
                         {
                           'streamType': 3,
@@ -218,6 +234,12 @@ void main() {
     expect(streams.single.sizeBytes, 123456789);
     expect(streams.single.subtitles, hasLength(1));
     expect(streams.single.subtitles.single.language, 'fra');
+    expect(streams.single.subtitles.single.name, 'French (SRT External)');
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final onPc = await api.streams(source, '21');
+    expect([for (final s in onPc.single.subtitles) s.language], ['fra', 'dan']);
   });
 
   test(

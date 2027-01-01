@@ -151,8 +151,11 @@ class _ProfilePage extends StatelessWidget {
         MaterialPageRoute<void>(
             builder: (_) => SwallowHeldActivate(
                 child: ProfileDetailScreen(profileId: profile.id))),
-        coach: withWalkthroughLanHint(tr(
-            'Type your name and save it, then pick a picture: send one from your phone or choose a photo. Back when you are done.')));
+        coach: withWalkthroughLanHint(walkthroughCoachLine(context,
+            remote: tr(
+                'Type your name and save it, then pick a picture: send one from your phone or choose a photo. Back when you are done.'),
+            touch: tr('Type your name and save it, then choose a picture.'))),
+        nextButton: false);
   }
 
   Future<void> _add(BuildContext context) async {
@@ -160,8 +163,11 @@ class _ProfilePage extends StatelessWidget {
     if (!await viewers.requireUnlock(context) || !context.mounted) return;
     await host.openScreen(
         MaterialPageRoute<void>(builder: (_) => const AddProfileScreen()),
-        coach:
-            tr('Name the new profile and create it. Back when you are done.'));
+        coach: walkthroughCoachLine(context,
+            remote: tr(
+                'Name the new profile and create it. Back when you are done.'),
+            touch: tr('Name the new profile and create it.')),
+        nextButton: false);
   }
 
   @override
@@ -218,8 +224,12 @@ class _ProfileKidsPage extends StatelessWidget {
     await host.openScreen(
         MaterialPageRoute<void>(
             builder: (_) => const AddProfileScreen(kids: true)),
-        coach: tr(
-            'Name the kids profile and pick a colour, then create it. Back when you are done.'));
+        coach: walkthroughCoachLine(context,
+            remote: tr(
+                'Name the kids profile and pick a colour, then create it. Back when you are done.'),
+            touch: tr(
+                'Name the kids profile and pick a colour, then create it.')),
+        nextButton: false);
   }
 
   @override
@@ -364,8 +374,10 @@ class HomeRowsStep extends WalkthroughStep {
               tr('Choose rows'),
               () => host.openScreen(
                   MaterialPageRoute<void>(builder: (_) => const HomeRowsPage()),
-                  coach: tr(
-                      'Switch off the rows you do not want. Back when you are done.')),
+                  coach: walkthroughCoachLine(context,
+                      remote: tr(
+                          'Switch off the rows you do not want. Back when you are done.'),
+                      touch: tr('Switch off the rows you do not want.'))),
               primary: true),
           WalkthroughAction(tr('Next'), host.next),
         ],
@@ -429,8 +441,10 @@ class HomeWallpaperStep extends WalkthroughStep {
                   MaterialPageRoute<void>(
                       builder: (ctx) => withTvThemeIfNeeded(
                           ctx, (_) => const HomeWallpaperScreen())),
-                  coach: withWalkthroughLanHint(tr(
-                      'Pick a picture, or send one from your phone. Back when you are done.'))),
+                  coach: withWalkthroughLanHint(walkthroughCoachLine(context,
+                      remote: tr(
+                          'Pick a picture, or send one from your phone. Back when you are done.'),
+                      touch: tr('Pick a picture to put behind Home.')))),
               primary: true),
           WalkthroughAction(tr('Next'), host.next),
         ],

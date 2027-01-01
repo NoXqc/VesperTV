@@ -19,6 +19,7 @@ import '../../services/music/music_player.dart';
 import '../../services/profile_gate.dart';
 import '../../services/storage_service.dart';
 import '../../utils/constants.dart';
+import '../../utils/phone_layout.dart';
 import '../../utils/refined_finish.dart';
 import '../../widgets/phone_pill_bar.dart';
 import '../../widgets/tv_text_field_gate.dart';
@@ -436,7 +437,7 @@ class _MusicScreenState extends State<MusicScreen> {
     final prefs = context.watch<AppPreferences?>();
     final tv = prefs?.isTelevision ?? false;
     final size = MediaQuery.sizeOf(context);
-    final phone = !tv && size.width < 600;
+    final phone = !tv && PhoneLayout.slim(size);
     // Typing: the keyboard leaves little room, the mini player waits.
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final content = FocusScope(node: _content, child: _body(tv: tv));
@@ -477,6 +478,8 @@ class _MusicScreenState extends State<MusicScreen> {
                     TvPillItem(
                       id: 'music-settings',
                       icon: Icons.settings_outlined,
+                      // Music only: VesperTV's own Settings are in there.
+                      updateDot: widget.home,
                       label: tr('Settings'),
                       onTap: (_) => unawaited(openMusicSettings(context)),
                     ),

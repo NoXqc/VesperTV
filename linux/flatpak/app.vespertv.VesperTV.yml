@@ -30,6 +30,9 @@ finish-args:
   # Backups (Settings > Backup & restore): ~/Documents/VesperTV, as outside Flatpak.
   # Restore from a file goes through the file chooser portal.
   - --filesystem=xdg-documents/VesperTV:create
+  # Downloads: ~/Videos/VesperTV (Settings > Downloads). Another folder goes
+  # through the file chooser portal, the network folder over the network.
+  - --filesystem=xdg-videos/VesperTV:create
 
 cleanup:
   - /include

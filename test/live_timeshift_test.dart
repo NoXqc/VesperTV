@@ -157,6 +157,19 @@ void main() {
     expect(playback.timeshift.value?.available, const Duration(minutes: 10));
   });
 
+  // cillfog (2018 Fire TV Stick 4K, Android 7, LOG-7LABXE, 2026-12-29):
+  // "Timeshift: off (not the main player)" on every channel.
+  tsTest('Compatibility video: the copy is on there too', (tester) async {
+    PlaybackService.textureVideo = true;
+    addTearDown(() => PlaybackService.textureVideo = false);
+    await playback.play(plain);
+    await settle(tester);
+    expect(calls('setTimeshift'),
+        ['setTimeshift {playerId: 7, on: true, minutes: 30, tile: true}']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(playback.timeshift.value?.on, isTrue);
+  });
+
   // Owner's Homatics, build 1420 (2026-12-23): up to 11 of these questions
   // stood in Android's queue at once, answered after 3-7 s.
   tsTest('no second question while the last one is unanswered', (tester) async {

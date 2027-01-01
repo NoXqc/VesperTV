@@ -6,6 +6,7 @@ import '../widgets/update_prompt.dart';
 import 'app_update_service.dart';
 import 'startup_quiet.dart';
 import 'storage_service.dart';
+import 'update_reminder.dart';
 
 /// The launch update check, shared by the app's roots: the TV home and
 /// V-Musik when Music only is on (V-Musik settings > App).
@@ -17,7 +18,10 @@ class LaunchUpdate {
   static bool _checked = false;
 
   @visibleForTesting
-  static void reset() => _checked = false;
+  static void reset() {
+    _checked = false;
+    WaitingUpdate.reset();
+  }
 
   /// Tests: GitHub's answer.
   @visibleForTesting
@@ -25,7 +29,8 @@ class LaunchUpdate {
 
   /// The update to offer, quietly null when offline, rate-limited, up to
   /// date, already checked this launch, or the viewer skipped this exact
-  /// version. Apple installs App Store updates itself.
+  /// version. Apple installs App Store updates itself. Null too on a Quiet
+  /// device ([UpdateReminder]): the version waits behind a gold dot instead.
   static Future<UpdateInfo?> find(StorageService storage) async {
     if (_checked || appStoreBuild) return null;
     _checked = true;
@@ -43,6 +48,11 @@ class LaunchUpdate {
     }
     if (update == null) return null;
     if (storage.getSkippedUpdateVersion() == update.version) return null;
+    WaitingUpdate.note(storage, update);
+    if (WaitingUpdate.value != null) {
+      debugPrint('AppUpdate: ${update.version} is out, quiet (no window)');
+      return null;
+    }
     return update;
   }
 

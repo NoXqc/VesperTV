@@ -91,6 +91,10 @@ void main() {
     prefs.isTelevision = true;
     prefs.guideViewMode = 'live';
     prefs.keepGroupsOpen = true;
+    // Ivory's sign in the empty preview flares now and then: a frame asked
+    // for that isn't the style's.
+    prefs.setPalette(AppConstants.cyberpunkPalettes
+        .firstWhere((p) => p.rimLight == null));
     final playlist = _Groups(storage);
     await playlist.createUserGroup('Mine');
     final playback = PlaybackService(storage, playlist);

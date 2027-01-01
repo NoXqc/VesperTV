@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/refined_finish.dart';
 import 'package:nox_iptv/utils/tv_theme.dart';
 import 'package:nox_iptv/widgets/glass_menu.dart';
@@ -163,9 +164,10 @@ void main() {
       expect(find.byType(BackdropFilter), findsNothing);
       expect(Theme.of(tester.element(first)).colorScheme.brightness,
           Brightness.dark);
-      expect(Theme.of(tester.element(first)).colorScheme.primary, Colors.white,
+      expect(Theme.of(tester.element(first)).colorScheme.primary,
+          AppConstants.cyberpunkPalettes.first.primary,
           reason:
-              'Platinum needs a visible selector on the dark glass in either theme');
+              'Ivory needs a visible selector on the dark glass in either theme');
       expect(Theme.of(tester.element(first)).textTheme.bodyMedium!.color,
           Colors.white);
       update(() => refined = false);

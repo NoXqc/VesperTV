@@ -931,6 +931,29 @@ final class Timeshift {
     }
   }
 
+  /**
+   * On to the next keyframe after what the player shows: the picture froze again right after
+   * {@link #jump} by 0. That one starts at the keyframe before the picture, so with keyframes
+   * further apart than the freeze lasted it plays the same bad spot again, every time (Fire TV
+   * Cube, LOG-HJ9DVR: 259 times in 30 minutes, until the spot was too old for the copy). Returns
+   * as {@link #jump}; -1 also when no later keyframe has arrived yet.
+   */
+  long jumpPast(long bufferedMs) {
+    synchronized (lock) {
+      if (!armed || released || !started || index.isEmpty()) return -1;
+      long newest = index.newestUs();
+      long shown = shownUs(bufferedMs);
+      long start = index.keyAfter(shown, tail);
+      if (start < 0) return -1;
+      pendingStart = start;
+      readerPos = start;
+      long landed = index.timeAt(start);
+      Log.i(TAG, String.format(Locale.ROOT, "past a frozen spot, %.1f s ahead: %.1f s behind live",
+          (landed - shown) / 1e6, (newest - landed) / 1e6));
+      return Math.max(0, (newest - landed) / 1000);
+    }
+  }
+
   /** Under lock: the stream time on screen. */
   private long shownUs(long bufferedMs) {
     long at = index.timeAt(readerPos);
@@ -1327,6 +1350,15 @@ final class Timeshift {
         if (keys[j]) return offs[j];
       }
       return offs[i];
+    }
+
+    /** The first keyframe after time [us], at or after [tail]; -1 when there is none. */
+    long keyAfter(long us, long tail) {
+      if (keyCount == 0) return -1;
+      for (int j = first + count - 1, found = -1; ; j--) {
+        if (j < first || times[j] <= us || offs[j] < tail) return found < 0 ? -1 : offs[found];
+        if (keys[j]) found = j;
+      }
     }
 
     /** Where to start for time [us]: the last keyframe at or before it (within 8 s), else the

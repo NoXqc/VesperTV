@@ -133,16 +133,15 @@ void main() {
           'Borderless',
           'Group numbers',
           'Theme',
-          'Filament off',
           'Oxblood (very dark red)',
           'Forest (very dark green)',
           'Midnight (very dark blue)',
         ]) {
           expect(words[s], isNotNull, reason: '$code: $s');
         }
-        // The setting's text and first setup's.
+        // Setup's line, Settings' too.
         expect(words.keys.where((k) => k.startsWith('Thin lines and big type')),
-            hasLength(2),
+            hasLength(1),
             reason: code);
         expect(words.keys.where((k) => k.startsWith('Filament without its')),
             hasLength(1),
@@ -151,7 +150,8 @@ void main() {
     });
   });
 
-  test('its colours are darker than the Vesper theme\'s Deep blue all over', () {
+  test('its colours are darker than the Vesper theme\'s Deep blue all over',
+      () {
     for (final g in [
       FilamentGround.oxblood,
       FilamentGround.forest,
@@ -173,8 +173,7 @@ void main() {
     for (final p in palettes) {
       final light = Filament.lightOf(p);
       expect(light, p.primary);
-      expect(light == vesperGold, p.id == 'minimal' || p.id == 'dark_gold',
-          reason: p.id);
+      expect(light == vesperGold, p.id == 'dark_gold', reason: p.id);
     }
     expect(VesperSky.gold, vesperGold);
     expect(SportsTrakName.gold, vesperGold);
@@ -214,7 +213,8 @@ void main() {
       textDirection: TextDirection.ltr,
       child: Column(children: [
         page(
-            RefinedFinish.apply(base, true, line: true, rim: true),
+            RefinedFinish.apply(base, true,
+                line: true, rim: AppConstants.cyberpunkPalettes.first.rimLight),
             (c) => lit = RefinedFinish.decorate(
                 c,
                 BoxDecoration(

@@ -6,7 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// Settings > Appearance > Look > Page opening (per viewer, Android): how a
+/// Settings > Appearance > Menu & tabs > Page opening (per viewer, Android): how a
 /// page comes in when it opens, and goes away on Back.
 ///
 /// Flutter's own transition draws two whole pages, each faded and slid, on

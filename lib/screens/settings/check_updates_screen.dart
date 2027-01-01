@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 
 import '../../services/app_update_service.dart';
 import '../../services/storage_service.dart';
+import '../../services/update_reminder.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/mode_button.dart';
-import '../../widgets/release_notes_view.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../l10n/l10n.dart';
+import 'release_notes_screen.dart';
+import 'settings_places.dart' show swallowHeldOk;
 
 /// Settings > Check for Updates — the in-app replacement for a Play Store
 /// auto-update, since this is a sideloaded app with no store distribution.
@@ -21,6 +23,9 @@ import '../../l10n/l10n.dart';
 ///
 /// Update channel (2026-11-21): Stable = the weekly release, Test builds =
 /// GitHub pre-releases too ([UpdateChannel]); this device only.
+///
+/// Whether a window or a gold dot says that an update is out is a row in
+/// Settings, under this page's ([UpdateReminder]).
 class CheckUpdatesScreen extends StatefulWidget {
   const CheckUpdatesScreen({super.key, this.startWith, this.updateService});
 
@@ -78,6 +83,10 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
         if (!mounted) return;
         _updateService.downloadInBrowser ? _openWindowsDownload() : _download();
       });
+    } else if (WaitingUpdate.value case final waiting?) {
+      // Quiet: what the gold dot is about, without another check.
+      _update = waiting;
+      _status = _Status.updateAvailable;
     }
   }
 
@@ -89,6 +98,7 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
     try {
       final update = await _updateService.checkForUpdate(channel: _channel);
       if (!mounted) return;
+      WaitingUpdate.note(context.read<StorageService?>(), update);
       setState(() {
         _update = update;
         _status = update == null ? _Status.upToDate : _Status.updateAvailable;
@@ -211,12 +221,25 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
                 shrinkWrap: true,
                 padding: const EdgeInsets.all(16),
                 children: [
-                  Text(
-                    _currentVersion.isEmpty
-                        ? tr('Current version: —')
-                        : tr('Current version: {currentVersion}',
-                            {'currentVersion': _currentVersion}),
-                    style: Theme.of(context).textTheme.bodyMedium,
+                  // The version here and the one out, on one line (two on a
+                  // phone).
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 16,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        _currentVersion.isEmpty
+                            ? tr('Current version: —')
+                            : tr('Current version: {currentVersion}',
+                                {'currentVersion': _currentVersion}),
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      if (_news case final news?)
+                        Text(news,
+                            style: Theme.of(context).textTheme.titleSmall),
+                    ],
                   ),
                   if (_lastFailure != null) ...[
                     const SizedBox(height: 8),
@@ -227,146 +250,165 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
                           color: Theme.of(context).colorScheme.error),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  ..._buildStatusContent(context),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 12),
+                  ..._buildActions(context),
+                  const SizedBox(height: 20),
                   ..._buildChannel(context),
                 ],
               ),
             ));
   }
 
-  List<Widget> _buildStatusContent(BuildContext context) {
-    switch (_status) {
-      case _Status.idle:
-        return [
+  /// What the check says, beside the current version.
+  String? get _news => switch (_status) {
+        _Status.upToDate => tr('You\'re on the latest version.'),
+        _Status.readyToInstall => tr('Download complete.'),
+        _Status.updateAvailable || _Status.downloading => _update!.testBuild
+            ? tr('Test build {version} is available',
+                {'version': _update!.version})
+            : tr('Version {version} is available',
+                {'version': _update!.version}),
+        _Status.idle || _Status.checking || _Status.error => null,
+      };
+
+  /// The step's button, and the version's notes beside it. One window, no
+  /// scrolling, whatever the step (owner, 2026-12-31): the notes were a box
+  /// under the button and pushed the choices below the edge. The button stays
+  /// the same one through the steps, so the remote stays on it.
+  List<Widget> _buildActions(BuildContext context) {
+    final small = Theme.of(context).textTheme.bodySmall;
+    final browser = _updateService.downloadInBrowser;
+    final (IconData icon, String label, VoidCallback onTap) = switch (_status) {
+      _Status.idle => (
+          Icons.system_update,
+          tr('Check for Updates'),
+          _check
+        ),
+      _Status.checking => (Icons.hourglass_top, tr('Checking...'), () {}),
+      _Status.upToDate => (Icons.refresh, tr('Check Again'), _check),
+      _Status.updateAvailable when browser => (
+          Icons.open_in_browser,
+          tr('Open Download Page'),
+          _openWindowsDownload
+        ),
+      _Status.updateAvailable => (
+          Icons.download,
+          tr('Download & Install'),
+          _download
+        ),
+      _Status.downloading => (
+          Icons.download,
+          tr('Downloading update... {p}%',
+              {'p': (_downloadProgress * 100).toStringAsFixed(0)}),
+          () {}
+        ),
+      _Status.readyToInstall => (
+          Icons.install_mobile,
+          tr('Install'),
+          _install
+        ),
+      _Status.error => (Icons.refresh, tr('Try Again'), _check),
+    };
+    final notes = _status == _Status.error || _status == _Status.checking
+        ? null
+        : _update;
+    final note = switch (_status) {
+      _Status.updateAvailable when browser => switch (defaultTargetPlatform) {
+          // macOS gets the release's .dmg (since 1.0.73), Windows a zip,
+          // Linux the Flatpak or the tarball.
+          TargetPlatform.macOS => tr(
+              'Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.'),
+          TargetPlatform.linux => _updateService.flatpak
+              ? tr(
+                  'Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.')
+              : tr(
+                  'Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.'),
+          _ => tr(
+              'Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.'),
+        },
+      _Status.readyToInstall => tr(
+          'Android will ask you to confirm the install — that\'s normal, not every app can skip it.'),
+      _ => null,
+    };
+    return [
+      if (_status == _Status.error) ...[
+        Text(
+            tr('Something went wrong: {p}',
+                {'p': _errorMessage ?? tr('unknown error')}),
+            style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        const SizedBox(height: 8),
+      ],
+      _sideBySide([
+        ModeButton(
+          autofocus: true,
+          icon: icon,
+          label: label,
+          selected: false,
+          onTap: () {
+            // The rest of this press isn't for the button's next step.
+            swallowHeldOk();
+            onTap();
+          },
+        ),
+        if (notes != null && notes.releaseNotes.isNotEmpty)
           ModeButton(
-            autofocus: true,
-            icon: Icons.system_update,
-            label: tr('Check for Updates'),
+            icon: Icons.article_outlined,
+            label: tr('Release notes'),
             selected: false,
-            onTap: _check,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => ReleaseNoteScreen(
+                    release: ReleaseNote(
+                        version: notes.version,
+                        notes: notes.releaseNotes,
+                        testBuild: notes.testBuild)))),
           ),
-        ];
-      case _Status.checking:
-        return [
-          Row(
-            children: [
-              const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2)),
-              const SizedBox(width: 12),
-              Text(tr('Checking...')),
-            ],
-          ),
-        ];
-      case _Status.upToDate:
-        return [
-          Text(tr('You\'re on the latest version.')),
-          const SizedBox(height: 12),
-          ModeButton(
-              autofocus: true,
-              label: tr('Check Again'),
-              selected: false,
-              onTap: _check),
-        ];
-      case _Status.updateAvailable:
-        final update = _update!;
-        return [
-          Text(
-            update.testBuild
-                ? tr('Test build {version} is available',
-                    {'version': update.version})
-                : tr('Version {version} is available',
-                    {'version': update.version}),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 16),
-          if (_updateService.downloadInBrowser) ...[
-            ModeButton(
-              autofocus: true,
-              icon: Icons.open_in_browser,
-              label: tr('Open Download Page'),
-              selected: false,
-              onTap: _openWindowsDownload,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              // macOS gets the release's .dmg (since 1.0.73), Windows a zip.
-              defaultTargetPlatform == TargetPlatform.macOS
-                  ? tr(
-                      'Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.')
-                  : tr(
-                      'Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ] else
-            // ModeButton, not FilledButton: the solid pastel fill looked the
-            // same focused or not, so the remote's cursor was invisible.
-            ModeButton(
-              autofocus: true,
-              icon: Icons.download,
-              label: tr('Download & Install'),
-              selected: false,
-              onTap: _download,
-            ),
-          // After the button, in a box of its own: long release notes used
-          // to push the button below the fold of a lazy list, out of the
-          // remote's reach (1.0.40); then they were cut at 12 lines. Down
-          // from the button scrolls them (2026-12-04).
-          if (update.releaseNotes.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.4),
-              child: ScrollingNotes(
-                child: ReleaseNotesText(update.releaseNotes,
-                    style: Theme.of(context).textTheme.bodySmall),
-              ),
-            ),
-          ],
-        ];
-      case _Status.downloading:
-        return [
-          Text(tr('Downloading update... {p}%',
-              {'p': (_downloadProgress * 100).toStringAsFixed(0)})),
-          const SizedBox(height: 12),
-          LinearProgressIndicator(
-              value: _downloadProgress > 0 ? _downloadProgress : null),
-        ];
-      case _Status.readyToInstall:
-        return [
-          Text(tr('Download complete.')),
-          const SizedBox(height: 16),
-          ModeButton(
-            autofocus: true,
-            icon: Icons.install_mobile,
-            label: tr('Install'),
-            selected: false,
-            onTap: _install,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            tr('Android will ask you to confirm the install — that\'s normal, not every app can skip it.'),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ];
-      case _Status.error:
-        return [
-          Text(
-              tr('Something went wrong: {p}',
-                  {'p': _errorMessage ?? tr('unknown error')}),
-              style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          const SizedBox(height: 12),
-          ModeButton(
-              autofocus: true,
-              label: tr('Try Again'),
-              selected: false,
-              onTap: _check),
-        ];
-    }
+      ]),
+      if (_status == _Status.downloading) ...[
+        const SizedBox(height: 8),
+        LinearProgressIndicator(
+            value: _downloadProgress > 0 ? _downloadProgress : null),
+      ],
+      if (note != null) ...[
+        const SizedBox(height: 6),
+        Text(note, style: small),
+      ],
+    ];
   }
+
+  /// [buttons] next to each other, equally wide and as high as the highest
+  /// (a long name wraps on a phone).
+  Widget _sideBySide(List<Widget> buttons) => IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, b) in buttons.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(child: b),
+            ],
+          ],
+        ),
+      );
+
+  /// Two buttons of which one is on, side by side. The one in use has a check
+  /// mark: its outline alone is hard to tell from the other's.
+  Widget _choices(
+          List<
+                  ({
+                    IconData icon,
+                    String label,
+                    bool selected,
+                    VoidCallback onTap
+                  })>
+              choices) =>
+      _sideBySide([
+        for (final c in choices)
+          ModeButton(
+            icon: c.selected ? Icons.check_circle : c.icon,
+            label: c.label,
+            selected: c.selected,
+            onTap: c.onTap,
+          ),
+      ]);
 
   /// Stable / Test builds, under the check (the check button keeps the
   /// first focus).
@@ -374,26 +416,22 @@ class _CheckUpdatesScreenState extends State<CheckUpdatesScreen> {
     final small = Theme.of(context).textTheme.bodySmall;
     return [
       Text(tr('Update channel'), style: Theme.of(context).textTheme.titleSmall),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          ModeButton(
-            icon: Icons.verified_outlined,
-            label: tr('Stable'),
-            selected: _channel == UpdateChannel.stable,
-            onTap: () => _setChannel(UpdateChannel.stable),
-          ),
-          ModeButton(
-            icon: Icons.science_outlined,
-            label: tr('Test builds'),
-            selected: _channel == UpdateChannel.test,
-            onTap: () => _setChannel(UpdateChannel.test),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 6),
+      _choices([
+        (
+          icon: Icons.verified_outlined,
+          label: tr('Stable'),
+          selected: _channel == UpdateChannel.stable,
+          onTap: () => _setChannel(UpdateChannel.stable),
+        ),
+        (
+          icon: Icons.science_outlined,
+          label: tr('Test builds'),
+          selected: _channel == UpdateChannel.test,
+          onTap: () => _setChannel(UpdateChannel.test),
+        ),
+      ]),
+      const SizedBox(height: 6),
       Text(
         _channel == UpdateChannel.stable
             ? tr('One tested update a week.')

@@ -18,6 +18,7 @@ import '../services/device_memory_service.dart';
 import '../services/hub_search.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/hub_title_order.dart';
+import '../utils/poster_look.dart';
 import '../utils/reveal_on_screen.dart';
 import '../utils/title_search.dart';
 import '../utils/tv_theme.dart';
@@ -506,6 +507,7 @@ class _HubSearchScreenState extends State<HubSearchScreen> {
   Widget build(BuildContext context) {
     context.watch<AppPreferences?>();
     final wide = MediaQuery.sizeOf(context).width >= 700;
+    PosterLook.followText(context);
     return withTvThemeIfNeeded(
       context,
       (context) => Scaffold(

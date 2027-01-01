@@ -1027,6 +1027,14 @@ class MusicPlayer extends ChangeNotifier {
   @visibleForTesting
   bool get debugSavePending => _saveTimer?.isActive ?? false;
 
+  /// The app's own player on a test's engine, until [debugReset].
+  @visibleForTesting
+  set debugEngine(MusicEngine engine) {
+    unawaited(_events?.cancel());
+    _events = engine.events.listen(_onEvent);
+    _engine = engine;
+  }
+
   @visibleForTesting
   void debugReset() {
     _saveTimer?.cancel();

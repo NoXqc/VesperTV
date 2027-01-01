@@ -70,9 +70,9 @@ void main() {
 
     // Right: the first row; Down stays in the pane.
     await key(tester, LogicalKeyboardKey.arrowRight);
-    expect(focusedLabel(), 'Theme color');
+    expect(focusedLabel(), 'Theme');
     await key(tester, LogicalKeyboardKey.arrowDown);
-    expect(focusedLabel(), 'OLED black');
+    expect(focusedLabel(), 'Theme color');
 
     // Left: back on the same category.
     await key(tester, LogicalKeyboardKey.arrowLeft);
@@ -113,7 +113,7 @@ void main() {
     expect(focusedLabel(), 'Appearance');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
-    expect(focusedLabel(), 'Theme color');
+    expect(focusedLabel(), 'Theme');
     expect(tester.takeException(), isNull);
   });
 
@@ -121,9 +121,9 @@ void main() {
       (tester) async {
     await pump(tester);
     await key(tester, LogicalKeyboardKey.arrowDown); // Appearance
-    await key(tester, LogicalKeyboardKey.arrowRight); // Theme color
-    // OLED black, Vesper theme, Frost theme, Filament, Dunes, Refined finish.
-    for (var i = 0; i < 6; i++) {
+    await key(tester, LogicalKeyboardKey.arrowRight); // Theme
+    // Theme color, Focus style, Refined finish.
+    for (var i = 0; i < 3; i++) {
       await key(tester, LogicalKeyboardKey.arrowDown);
     }
     expect(focusedLabel(), 'Refined finish');
@@ -149,7 +149,8 @@ void main() {
   testWidgets('a choice rolls down and saves the pick', (tester) async {
     await pump(tester);
     await key(tester, LogicalKeyboardKey.arrowDown); // Appearance
-    await key(tester, LogicalKeyboardKey.arrowRight); // Theme color
+    await key(tester, LogicalKeyboardKey.arrowRight); // Theme
+    await key(tester, LogicalKeyboardKey.arrowDown); // Theme color
     expect(prefs.palette.id, isNot('dark_gold'));
     await key(tester, LogicalKeyboardKey.enter);
     expect(find.byType(GlassMenuSurface), findsOneWidget);

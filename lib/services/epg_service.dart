@@ -58,13 +58,14 @@ EpgProgram _toProgram(EpgRow r) => EpgProgram(
 /// titles drawn on top of each other in the Timeline guide). By start
 /// time, the earlier programme keeps its slot; a later one that starts
 /// inside it is trimmed to begin when it ends, or dropped if it ends
-/// inside it too.
+/// inside it too, or is only the same listing again ([_listedTwice]).
 List<EpgProgram> _untangle(List<EpgRow> rows) {
   final sorted = [...rows]..sort((a, b) => a.startMs.compareTo(b.startMs));
   final out = <EpgProgram>[];
   var lastStop = -1;
   for (final r in sorted) {
     if (r.stopMs <= lastStop) continue;
+    if (out.isNotEmpty && _listedTwice(out.last.title, lastStop, r)) continue;
     final p = _toProgram(r);
     out.add(r.startMs < lastStop
         ? EpgProgram(
@@ -76,6 +77,36 @@ List<EpgProgram> _untangle(List<EpgRow> rows) {
           )
         : p);
     lastStop = r.stopMs;
+  }
+  return out;
+}
+
+/// Whether [r] says nothing the programme before it ([title], until
+/// [stopMs]) didn't: under a minute of it is left after that one, or it is
+/// the same show again, a few minutes off. A guide that lists every show
+/// twice, seconds apart, had "Facteur A 16:00-16:00" after "Facteur A
+/// 15:00-16:00", down the whole channel: nothing to see in the guide, but
+/// Left and Right stopped on each (owner's film, 2026-12-29), "next" was the
+/// show on now, and a series recording took it for one more airing.
+bool _listedTwice(String title, int stopMs, EpgRow r) {
+  if (r.startMs >= stopMs) return false;
+  final left = r.stopMs - stopMs;
+  return left < Duration.millisecondsPerMinute ||
+      (r.title == title &&
+          left < 5 * Duration.millisecondsPerMinute &&
+          left * 2 <= r.stopMs - r.startMs);
+}
+
+/// [rows] (by start, any channels) without the ones [_listedTwice].
+List<EpgRow> _onceEach(List<EpgRow> rows) {
+  final last = <(String, String), int>{};
+  final out = <EpgRow>[];
+  for (final r in rows) {
+    final show = (r.channelId, r.title);
+    final stop = last[show];
+    if (stop != null && _listedTwice(r.title, stop, r)) continue;
+    last[show] = r.stopMs;
+    out.add(r);
   }
   return out;
 }
@@ -1838,7 +1869,7 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
         final rows = await _db.programmesOfTitles(
             picked, from, until.millisecondsSinceEpoch,
             limit: limit);
-        final found = rows.map(_toProgram).toList();
+        final found = _onceEach(rows).map(_toProgram).toList();
         debugPrint('EpgService: programme search (title list) '
             '${titles.length} titles, ${picked.length} kept, ${found.length} '
             'airings in ${watch.elapsedMilliseconds} ms');
@@ -1878,7 +1909,7 @@ class EpgService extends ChangeNotifier with BuildSafeNotifier {
       final rows = picked.isEmpty
           ? const <EpgRow>[]
           : await _db.programmesTitled(picked, from, to, limit: limit);
-      final found = rows.map(_toProgram).toList();
+      final found = _onceEach(rows).map(_toProgram).toList();
       debugPrint('EpgService: programme search ${titles.length} titles '
           'sieved, ${picked.length} kept, ${found.length} airings in '
           '${watch.elapsedMilliseconds} ms');

@@ -1,9 +1,7 @@
 package com.nox.nox_iptv
 
 import android.app.ActivityManager
-import android.app.UiModeManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.Intent
 import android.net.Uri
@@ -81,7 +79,8 @@ class MainActivity : FlutterActivity() {
                     ?: "no input device (id ${event.deviceId})"
             }
         }
-        return super.dispatchKeyEvent(event)
+        // A remote whose OK wears right Ctrl's scan code: Flutter lost its release.
+        return super.dispatchKeyEvent(ModifierScanCode.without(event))
     }
 
     /** No accessibility tree for services that only filter keys (SemanticsGate). */
@@ -93,6 +92,7 @@ class MainActivity : FlutterActivity() {
     private val BACKUP_CHANNEL = "com.nox.nox_iptv/backup"
     private val backupStore by lazy { BackupStore(this) }
     private val localImportStore by lazy { LocalImportStore(this) }
+    private val usbVideos by lazy { UsbVideos(this) }
     private val familyPhotoPicker by lazy { FamilyPhotoPicker(this) }
     private val recorderBridge by lazy { RecorderBridge(this) }
     private val displayModes by lazy { DisplayModes(this) }
@@ -124,23 +124,15 @@ class MainActivity : FlutterActivity() {
      * It is for TV boxes (washed-out HDR, green flashes under the guide); on phones the
      * surface moved under every scrolled frame made a scrolling page jump back to the top
      * (Sports Trak with a game in the small player, 2026-12-05; off fixed it). Dart's
-     * AppPreferences.nativeVideoSurface uses the same default (isTelevision).
+     * AppPreferences.nativeVideoSurface uses the same default. Layout > TV on a box Android calls
+     * no TV changes nothing here: its picture stays drawn as it was.
      */
     private fun nativeVideoSurfaceOn(): Boolean =
         getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            .getBoolean("flutter.vesper_native_video_surface", isTelevisionDevice())
+            .getBoolean("flutter.vesper_native_video_surface", TvDevice.androidSays(this))
 
-    /** TV UI mode, or the leanback / television feature (Fire TV reports its UI mode unevenly). */
-    private fun isTelevisionDevice(): Boolean {
-        val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-        val isTvUiMode = uiModeManager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
-        // Leanback is what a TV launcher requires of an app, and is present on Fire TV even
-        // where the UI mode is reported inconsistently, so either signal is enough.
-        val hasLeanback =
-            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-                packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
-        return isTvUiMode || hasLeanback
-    }
+    /** Android's word, or the viewer's (Settings > Layout > TV). */
+    private fun isTelevisionDevice(): Boolean = TvDevice.isTv(this)
 
     /**
      * A SurfaceView even when transparent (Flutter's default for a transparent background is a
@@ -172,7 +164,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (!voiceBridge.onPermissionResult(requestCode, grantResults) &&
-            !backupStore.onPermissionResult(requestCode, grantResults)) {
+            !backupStore.onPermissionResult(requestCode, grantResults) &&
+            !usbVideos.onPermissionResult(requestCode, grantResults)) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         }
     }
@@ -261,6 +254,7 @@ class MainActivity : FlutterActivity() {
         DownloadPolicy.clearStreams()
         assistBridge?.release()
         localImportStore.close()
+        usbVideos.close()
         familyPhotoPicker.close()
         externalPlayer.close()
         voiceBridge.dispose()
@@ -288,7 +282,8 @@ class MainActivity : FlutterActivity() {
      * can't show. Newest first, one line each, for Send log.
      */
     private fun lastExits(): List<String> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptyList()
+        // Older Android keeps no list of exits: the last Java crash as this app wrote it down.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return JavaCrashNote.lastLines(this)
         return try {
             val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val stamp = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US)
@@ -374,6 +369,9 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nox.nox_iptv/storage_import")
             .setMethodCallHandler(localImportStore::handle)
 
+        // Recordings > the videos on a USB drive.
+        usbVideos.connect(flutterEngine.dartExecutor.binaryMessenger)
+
         // Family photos > Send a photo: the system's photo picker.
         familyPhotoPicker.connect(flutterEngine.dartExecutor.binaryMessenger)
 
@@ -417,6 +415,10 @@ class MainActivity : FlutterActivity() {
         // The full-screen player's left / right swipes on a phone: the media volume (MediaVolume.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/media_volume")
             .setMethodCallHandler { call, result -> MediaVolume.handle(this, call, result) }
+
+        // Its brightness slider: this window's own brightness (PlayerBrightness.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/brightness")
+            .setMethodCallHandler { call, result -> PlayerBrightness.handle(this, call, result) }
 
         // Sports Trak through the "VesperTV Sports helper" add-on (SportsHelperLink.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/sports_helper")
@@ -521,6 +523,8 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DEVICE_CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "isTelevision") {
                 result.success(isTelevisionDevice())
+            } else if (call.method == "androidSaysTv") {
+                result.success(TvDevice.androidSays(this))
             } else if (call.method == "sdkInt") {
                 result.success(Build.VERSION.SDK_INT)
             } else if (call.method == "deviceName") {

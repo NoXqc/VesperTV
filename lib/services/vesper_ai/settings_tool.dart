@@ -23,6 +23,7 @@ class _AiSetting {
     this.androidOnly = false,
     this.appleTv = false,
     this.phoneOnly = false,
+    this.computerOnly = false,
     this.nextStart = false,
     this.shown,
     this.parse,
@@ -60,6 +61,9 @@ class _AiSetting {
   /// Phones only (Android phone, iPhone: [FrostedTabBar.device]): never
   /// offered on a TV box, an Apple TV or a computer.
   final bool phoneOnly;
+
+  /// Computers only (Windows, Mac, Linux).
+  final bool computerOnly;
 
   /// Read once at launch: a change applies at the next app start.
   final bool nextStart;
@@ -117,7 +121,7 @@ const _liveBuffers = [
 
 /// Colour themes: (key, palette id). The key is the name without accents.
 const _themes = [
-  ('platinum', 'minimal'),
+  ('ivory', 'ivory'),
   ('rose', 'red_blue'),
   ('neon_purple', 'purple_magenta'),
   ('neon_green', 'neon_green'),
@@ -127,7 +131,28 @@ const _themes = [
   ('graphite', 'graphite'),
   ('dark_gold', 'dark_gold'),
   ('eclipse', 'eclipse'),
+  // The Hero theme's four.
+  ('ink', 'ink'),
+  ('armour', 'armour'),
+  ('thunder', 'thunder'),
+  ('rage', 'rage'),
+  // The supporters' four (`AppPreferences.palettes`).
+  ('gold_dust', 'gold_dust'),
+  ('nebula', 'nebula'),
+  ('aurora', 'aurora'),
+  ('black_hole', 'black_hole'),
 ];
+
+/// Cosmos and its colours without a supporter's code.
+void _needsSupporter(String id) {
+  if (SupportersLounge.instance.unlocked ||
+      !AppConstants.supporterPalettes.any((p) => p.id == id)) {
+    return;
+  }
+  throw VesperToolError("That one belongs to Cosmos, the supporters' theme: "
+      "it opens with a personal code in Settings > Supporters' lounge. "
+      'Every other theme is free to use.');
+}
 
 final List<_AiSetting> _aiSettings = [
   // ---- playback
@@ -192,6 +217,11 @@ final List<_AiSetting> _aiSettings = [
       ],
       read: (b) => _subtitleSizeKey(b.prefs.subtitleScale),
       write: (b, v) async => b.prefs.setSubtitleScale(_subtitleScales[v]!)),
+  _AiSetting('subtitle_position', 'playback', 'Subtitle position',
+      'How high subtitles and captions sit.',
+      choices: [for (final c in SubtitlePosition.choices) c],
+      read: (b) => b.prefs.subtitlePosition,
+      write: (b, v) async => b.prefs.setSubtitlePosition('$v')),
   _AiSetting(
       'subtitle_background',
       'playback',
@@ -266,6 +296,15 @@ final List<_AiSetting> _aiSettings = [
       'Switches the TV to the video\'s resolution.',
       (b) => b.prefs.matchResolution,
       (b, on) => b.prefs.setMatchResolution(on),
+      androidOnly: true),
+  _switch(
+      'match_full_screen_only',
+      'playback',
+      'Only in full screen',
+      'With match_frame_rate / match_resolution: the small preview never '
+          'switches the TV, full screen does after about 2 seconds.',
+      (b) => b.prefs.matchFullScreenOnly,
+      (b, on) => b.prefs.setMatchFullScreenOnly(on),
       androidOnly: true),
   _switch(
       'dolby_vision_7',
@@ -562,13 +601,16 @@ final List<_AiSetting> _aiSettings = [
   _AiSetting('theme', 'look', 'Theme', 'The colour theme.',
       choices: [
         for (final (key, id) in _themes)
-          (
-            key,
-            AppConstants.cyberpunkPalettes
-                .firstWhere((p) => p.id == id,
-                    orElse: () => AppConstants.cyberpunkPalettes.first)
-                .label
-          )
+          if (SupportersLounge.available ||
+              !AppConstants.supporterPalettes.any((p) => p.id == id))
+            (
+              key,
+              [
+                ...AppConstants.cyberpunkPalettes,
+                ...AppConstants.heroPalettes,
+                ...AppConstants.supporterPalettes,
+              ].firstWhere((p) => p.id == id).label
+            )
       ],
       read: (b) => _themes
           .firstWhere((t) => t.$2 == b.prefs.palette.id,
@@ -576,8 +618,9 @@ final List<_AiSetting> _aiSettings = [
           .$1,
       write: (b, v) async {
         final id = _themes.firstWhere((t) => t.$1 == v).$2;
-        b.prefs.setPalette(
-            AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == id));
+        _needsSupporter(id);
+        b.prefs
+            .setPalette(AppPreferences.palettes.firstWhere((p) => p.id == id));
       }),
   // Owner, 2026-11-25: the colour by voice / AI app, like Settings.
   _AiSetting(
@@ -628,16 +671,50 @@ final List<_AiSetting> _aiSettings = [
           'the sky pure black, very dark red, very dark green or deep blue '
           '(blue was the "Deep blue" setting). Turns Frost, OLED black and '
           'Filament off; off puts back Frost or OLED black if it turned it '
-          'off (this profile).',
-      choices: const [
+          'off (this profile).'
+          '${SupportersLounge.available ? ' gold_dust, nebula, aurora and '
+              'black_hole (it moves slowly) are Cosmos, the theme of the people who support VesperTV: only '
+              'with their code.' : ''}',
+      choices: [
         ('off', 'Off'),
         ('black', 'OLED black'),
         ('oxblood', 'Oxblood (very dark red)'),
         ('forest', 'Forest (very dark green)'),
         ('blue', 'Deep blue'),
+        if (SupportersLounge.available)
+          for (final p in AppConstants.supporterPalettes) (p.id, p.label),
       ],
-      read: (b) => b.prefs.vesper.isEmpty ? 'off' : b.prefs.vesper,
-      write: (b, v) async => b.prefs.setVesper(v == 'off' ? '' : '$v')),
+      read: (b) => switch (b.prefs.vesperOn) {
+            final sky? when sky.hero == null => sky.id,
+            _ => 'off',
+          },
+      write: (b, v) async {
+        _needsSupporter('$v');
+        b.prefs.setVesper(v == 'off' ? '' : '$v');
+      }),
+  // Owner, 2026-12-30 (utils/hero_look.dart).
+  _AiSetting(
+      'hero_theme',
+      'look',
+      'Hero theme',
+      'Four looks, each with its own background, boxes, type and a short '
+          'animation when the remote rests: ink (black ink and spider webs, '
+          'white boxes), armour (red and gold plates), thunder (a storm, '
+          'steel and lightning), rage (cracked rock with green light, '
+          'violet). TV home, Home and Settings. Turns the other themes off; '
+          'off puts back the one it turned off (this profile).',
+      choices: [
+        ('off', 'Off'),
+        for (final p in AppConstants.heroPalettes) (p.id, p.label),
+      ],
+      read: (b) => b.prefs.vesperOn?.hero?.id ?? 'off',
+      write: (b, v) async {
+        if (v != 'off') {
+          b.prefs.setVesper('$v');
+        } else if (b.prefs.vesperOn?.hero != null) {
+          b.prefs.setVesper('');
+        }
+      }),
   // Owner, 2026-12-22 (utils/filament.dart).
   _AiSetting(
       'filament',
@@ -720,7 +797,7 @@ final List<_AiSetting> _aiSettings = [
       'look',
       'Theme brightness',
       'How light this device draws the theme that is on (Vesper, Frost, '
-          'Filament or Dunes, each colour on its own), in percent, 10 to 150 '
+          'Filament, Dunes or Hero, each colour on its own), in percent, 10 to 150 '
           'in steps of 10; 100 = as made, less is darker. This device only, '
           'every profile. Nothing to change with pure black or no theme.',
       min: ThemeLight.min,
@@ -733,7 +810,7 @@ final List<_AiSetting> _aiSettings = [
     }
     b.prefs.setThemeLight(v as int);
   }),
-  // Settings > Appearance > Look > Guide text (these rows on one page).
+  // Settings > Appearance > Live TV > Guide text (these rows on one page).
   _AiSetting(
       'guide_text_size',
       'look',
@@ -856,10 +933,19 @@ final List<_AiSetting> _aiSettings = [
       read: (b) => b.prefs.guideTransparency,
       write: (b, v) async => b.prefs.setGuideTransparency(v as int)),
   _switch(
+      'guide_larger',
+      'guide',
+      'Larger guide',
+      'TVs and computers: bigger text and logos in taller Timeline rows; '
+          'fewer channels fit.',
+      (b) => b.prefs.guideLarger,
+      (b, on) => b.prefs.setGuideLarger(on)),
+  _switch(
       'guide_compact',
       'guide',
       'Compact guide',
-      'Shorter Timeline rows: more channels fit.',
+      'Phones and tablets: shorter Timeline rows, more channels fit. '
+          'A TV or a computer has them already (guide_larger).',
       (b) => b.prefs.guideCompact,
       (b, on) => b.prefs.setGuideCompact(on)),
   _switch(
@@ -967,6 +1053,24 @@ final List<_AiSetting> _aiSettings = [
       ],
       read: (b) => b.prefs.uiSize,
       write: (b, v) async => b.prefs.setUiSize('$v')),
+  _AiSetting(
+      'app_zoom',
+      'tabs',
+      'Zoom',
+      'The whole app bigger, for a computer on a TV (per cent; tv = as big '
+          'as on an Android TV box, the most there is). This computer only.',
+      choices: const [
+        ('100', '100 %'),
+        ('125', '125 %'),
+        ('150', '150 %'),
+        ('175', '175 %'),
+        ('200', '200 %'),
+        ('250', '250 %'),
+        ('tv', 'Like a TV box'),
+      ],
+      computerOnly: true,
+      read: (b) => b.prefs.appZoom,
+      write: (b, v) async => b.prefs.setAppZoom('$v')),
   _switch(
       'compact_ui',
       'tabs',
@@ -1081,6 +1185,29 @@ final List<_AiSetting> _aiSettings = [
             'favourites' => AppPreferences.favouritesTab,
             _ => 'Movies',
           })),
+  _AiSetting(
+      'on_demand_look',
+      'tabs',
+      'Movies & TV Shows look',
+      'How Movies and TV Shows open (this profile): categories = the '
+          'provider\'s groups; full or slices = a page like the Media Hub with '
+          'Newest, Trending now, Popular, New releases, one row per genre and '
+          'All, only titles the playlists have (phones: posters under big '
+          'pictures, the same for both).',
+      choices: const [
+        ('categories', 'Categories'),
+        ('full', 'Full picture'),
+        ('slices', 'Slices'),
+      ],
+      read: (b) => b.prefs.onDemandLook.name,
+      write: (b, v) async {
+        final look = OnDemandLook.decode('$v');
+        b.prefs.setOnDemandLook(look);
+        // As the Settings row: the page's rows start now.
+        if (look != OnDemandLook.categories) {
+          unawaited(b.playlist.refreshOnDemandLists());
+        }
+      }),
   _switch(
       'hide_whats_new',
       'tabs',
@@ -1130,6 +1257,21 @@ final List<_AiSetting> _aiSettings = [
       (b) => b.prefs.hideBrowseHistory,
       (b, on) => b.prefs.setHideBrowseHistory(on)),
   _switch(
+      'recommendations',
+      'tabs',
+      'Recommended for you',
+      'Rows on Home, Movies and TV Shows with titles the playlists have, '
+          'picked from what this profile watched, starred and listed.',
+      (b) => b.prefs.forYou, (b, on) {
+    b.prefs.setForYou(on);
+    unawaited(ForYouViewer(
+            playlist: b.playlist,
+            storage: b.storage,
+            playback: b.playback,
+            archive: b.archive)
+        .setOn(on));
+  }),
+  _switch(
       'hide_catch_up_group',
       'tabs',
       'Hide Catch-up group',
@@ -1172,6 +1314,58 @@ final List<_AiSetting> _aiSettings = [
       ],
       read: (b) => b.prefs.homeContinueApart ? 'apart' : 'one',
       write: (b, v) async => b.prefs.setHomeContinueApart('$v' == 'apart')),
+  // Owner, 2026-12-29 (utils/home_page_look.dart).
+  _AiSetting(
+      'home_layout',
+      'tabs',
+      'Home layout',
+      'rows = every row on the page (default); full = the picture fills the '
+          'screen with one row along the bottom (TVs, computers, tablets).',
+      choices: const [('rows', 'All the rows'), ('full', 'Full picture')],
+      read: (b) => b.prefs.homeLayout.name,
+      write: (b, v) async => b.prefs.setHomeLayout(HomeLayout.decode('$v'))),
+  _AiSetting(
+      'home_down',
+      'tabs',
+      'Down from the first row',
+      'With home_layout full: one = the next row takes the first one\'s place '
+          '(default); all = the page with every row opens.',
+      choices: const [('one', 'Row by row'), ('all', 'All the rows')],
+      read: (b) => b.prefs.homeDown.name,
+      write: (b, v) async => b.prefs.setHomeDown(HomeDown.decode('$v'))),
+  _AiSetting(
+      'home_background',
+      'tabs',
+      'Home background',
+      'focus = the picture of the card the remote is on (default); titles = a '
+          'slideshow of movie and show art; wallpapers = the viewer\'s own '
+          'pictures; photos = the family photos sent to this TV; theme = only '
+          "the theme's own background (Cosmos, Hero...), no picture over it.",
+      choices: const [
+        ('focus', 'What you are on'),
+        ('titles', 'Movies and shows'),
+        ('wallpapers', 'My wallpapers'),
+        ('photos', 'Family photos'),
+        ('theme', 'Only the theme'),
+      ],
+      read: (b) => b.prefs.homeBackground.name,
+      write: (b, v) async =>
+          b.prefs.setHomeBackground(HomeBackground.decode('$v'))),
+  _AiSetting(
+      'home_row_size',
+      'tabs',
+      'Row size',
+      "How big the cards in Home's rows are (a row with its own size keeps "
+          'it).',
+      choices: const [
+        ('small', 'Small'),
+        ('standard', 'Standard'),
+        ('large', 'Large'),
+        ('xlarge', 'Extra large'),
+      ],
+      read: (b) => b.prefs.homeRowSizes.all,
+      write: (b, v) async =>
+          b.prefs.setHomeRowSizes(b.prefs.homeRowSizes.withAll('$v'))),
   _switch(
       'show_group_counts',
       'tabs',
@@ -1193,6 +1387,13 @@ final List<_AiSetting> _aiSettings = [
       'The TV tab\'s live groups from every playlist in one list ordered freely, instead of one block per playlist (this profile).',
       (b) => b.prefs.mixGroupPlaylists,
       (b, on) => b.prefs.setMixGroupPlaylists(on)),
+  _switch(
+      'playlists_menu_alone',
+      'tabs',
+      'Playlists menu with one playlist',
+      'The TV tab\'s Playlists menu with a single playlist too; there, Right on the playlist hides all its groups while its channels stay in Favourites and Search (this profile).',
+      (b) => b.prefs.playlistsMenuAlone,
+      (b, on) => b.prefs.setPlaylistsMenuAlone(on)),
   _switch(
       'open_groups_expanded',
       'tabs',
@@ -1413,6 +1614,7 @@ List<_AiSetting> get _visibleSettings => [
             (!s.phoneOnly ||
                 FrostedTabBar.device(
                     television: DeviceTypeService.television)) &&
+            (!s.computerOnly || isDesktopTarget) &&
             !(appStoreBuild && s.key == 'betting_odds'))
           s
     ];
@@ -1598,7 +1800,9 @@ Set<String> get vesperSettingTexts => {
           'goal_alert_delay',
         ].contains(s.key))
           for (final (_, name) in s.choices ?? const <(String, String)>[])
-            if (name != AppConstants.sportsTabName) name,
+            // "150 %" reads the same everywhere.
+            if (name != AppConstants.sportsTabName && !name.endsWith(' %'))
+              name,
       ],
       'Source default',
       'Any language',

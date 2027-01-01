@@ -165,7 +165,9 @@ class PosterCard extends StatefulWidget {
 
   /// Extra height a card needs when it shows a [sourceLabel] line.
   static double get sourceHeight =>
-      PosterLook.baseSourceHeight * PosterLook.current.scale;
+      PosterLook.baseSourceHeight *
+      PosterLook.current.scale *
+      PosterLook.textGrowth;
 
   /// The look this card draws with: [PosterLook.current] unless given
   /// (the poster look page's preview passes its draft).
@@ -369,11 +371,20 @@ class _PosterCardState extends State<PosterCard> {
         ? widget.cardPosterHeight /
             (PosterLook.basePosterHeight * look.heightFactor)
         : widget.cardWidth / (PosterLook.baseWidth * look.widthFactor);
+    // The device's larger text makes the title's room taller, as the rows
+    // and grids around it ([PosterLook.titleHeight]).
+    PosterLook.followText(context);
+    final growth = PosterLook.textGrowth;
     final titleHeight =
-        look.showTitles ? PosterLook.baseTitleHeight * scale : 0.0;
+        look.showTitles ? PosterLook.baseTitleHeight * scale * growth : 0.0;
     final sourceHeight = widget.sourceLabel == null
         ? 0.0
-        : PosterLook.baseSourceHeight * scale;
+        : PosterLook.baseSourceHeight * scale * growth;
+    // At the most the room grows, the text stops growing too.
+    Widget fitted(Widget text) => growth < PosterLook.maxTextGrowth
+        ? text
+        : MediaQuery.withClampedTextScaling(
+            maxScaleFactor: PosterLook.maxTextGrowth, child: text);
 
     final card = Padding(
       padding: EdgeInsets.symmetric(horizontal: look.gap / 2),
@@ -791,7 +802,7 @@ class _PosterCardState extends State<PosterCard> {
                   height: titleHeight,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: HighlightMarquee(
+                    child: fitted(HighlightMarquee(
                       widget.title,
                       active: widget.scrollText && _focused,
                       maxLines: 2,
@@ -804,13 +815,13 @@ class _PosterCardState extends State<PosterCard> {
                             focused ? FontWeight.bold : FontWeight.normal,
                         height: 1.15,
                       ),
-                    ),
+                    )),
                   ),
                 ),
                 if (widget.sourceLabel != null)
                   SizedBox(
                     height: sourceHeight,
-                    child: HighlightMarquee(
+                    child: fitted(HighlightMarquee(
                       widget.sourceLabel!,
                       active: widget.scrollText && _focused,
                       style: TextStyle(
@@ -818,7 +829,7 @@ class _PosterCardState extends State<PosterCard> {
                         fontSize: 9.5 * scale,
                         height: 1.2,
                       ),
-                    ),
+                    )),
                   ),
               ],
             ),

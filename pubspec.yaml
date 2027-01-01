@@ -1,7 +1,7 @@
 name: nox_iptv
 description: "VesperTV - an M3U/EPG IPTV player for Android phones, boxes, and Firesticks."
 publish_to: 'none'
-version: 1.0.79+1496
+version: 1.0.81+1561
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -23,6 +23,9 @@ dependencies:
   sqflite: ^2.3.0
   path: ^1.9.0
   wakelock_plus: ^1.8.0
+  # Linux: keeps the computer on (services/linux_awake.dart); wakelock_plus
+  # brings it too: the range keeps the version it has.
+  dbus: '>=0.7.10 <0.9.0'
   cached_network_image: ^3.4.1
   package_info_plus: ^10.2.1
   # Already pulled in transitively by cached_network_image — added
@@ -168,6 +171,10 @@ flutter:
     - assets/vesper_ai/phone.html
     # Dunes's desert and sand (utils/dunes.dart; made by tools/dunes).
     - assets/dunes/
+    # Cosmos' black hole (lib/widgets/black_hole.dart; made by tools/black_hole).
+    - assets/black_hole/
+    # The four grounds of the Hero theme (utils/hero_look.dart; made by tools/heroes).
+    - assets/heroes/
   # Filament's own typefaces (utils/filament.dart), cut down to Latin; the
   # licences are beside them (SIL OFL). Vesper Mono is IBM Plex Mono under
   # another name: its licence reserves "Plex" for the untouched font. Other

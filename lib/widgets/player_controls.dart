@@ -52,7 +52,10 @@ import '../l10n/l10n.dart';
 import 'radio_screen.dart';
 import '../utils/app_store.dart';
 import '../utils/scrub_steps.dart';
+import '../utils/seek_keys.dart';
+import '../utils/seek_step.dart';
 import '../utils/skip_step.dart';
+import 'seek_step_picker.dart';
 import 'skip_step_picker.dart';
 import 'sleep_timer_picker.dart';
 import 'player_pill.dart';
@@ -504,6 +507,12 @@ String friendlyPlaybackError(String raw) {
     return tr(
         'Couldn\'t reach the provider\'s server. Check your internet connection, or the server may be down.');
   }
+  // A file of this device: a video on a USB drive pulled out since (Continue
+  // Watching keeps it), or a recording deleted outside VesperTV.
+  if (raw.contains('[ERROR_CODE_IO_FILE_NOT_FOUND]')) {
+    return tr(
+        "This video's file isn't there any more. If it is on a USB drive, plug the drive in and try again.");
+  }
   // Details are printed in full below the message, so only name the code.
   final code = RegExp(r'\[(ERROR_CODE_\w+)\]').firstMatch(raw)?.group(1);
   return tr('Playback error:\n{raw}', {'raw': code ?? tr('unknown error')});
@@ -785,8 +794,11 @@ class PlayerControls extends StatelessWidget {
   List<(String, Widget)> _actionTiles(
       BuildContext context, PlaybackService? playback) {
     int? audioDelay;
+    var remote = false;
     try {
-      audioDelay = context.watch<AppPreferences>().audioDelayMs;
+      final prefs = context.watch<AppPreferences>();
+      audioDelay = prefs.audioDelayMs;
+      remote = prefs.isTelevision;
     } on ProviderNotFoundException {
       audioDelay = null;
     }
@@ -921,6 +933,20 @@ class PlayerControls extends StatelessWidget {
             onPressed: () {
               onActivity?.call();
               showSkipStepPicker(context);
+            },
+          )
+        ),
+      // How far the remote's Left / Right seek, on the picture and on the
+      // seek bar (Amr Mondy, Discord, 2026-12-31).
+      if (remote && (!isLive || playback?.catchup != null))
+        (
+          'seek_step',
+          LabeledIconButton(
+            icon: Icons.linear_scale,
+            label: tr('Seek'),
+            onPressed: () {
+              onActivity?.call();
+              showSeekStepPicker(context);
             },
           )
         ),
@@ -1928,6 +1954,7 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
     final focused = _focused;
     // Focus style Quiet (FocusLook): tint + off-white outline.
     final quiet = FocusLook.of(context);
+    final ring = focused ? 2.0 : 1.2;
     return Focus(
       focusNode: widget.focusNode,
       onKeyEvent: _onKey,
@@ -1941,9 +1968,10 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
           child: Container(
             width: widget.round ? 38 : null,
             height: widget.round ? 38 : 34,
+            // The thicker ring takes its room from here, not from the bar.
             padding: widget.round
                 ? null
-                : const EdgeInsets.symmetric(horizontal: 14),
+                : EdgeInsets.symmetric(horizontal: 14 + 1.2 - ring),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: widget.round ? BoxShape.circle : BoxShape.rectangle,
@@ -1959,7 +1987,7 @@ class _InfoBarButtonState extends State<_InfoBarButton> {
                       : widget.round
                           ? Colors.transparent
                           : Colors.white38,
-                  width: focused ? 2 : 1.2),
+                  width: ring),
             ),
             child: widget.child,
           ),
@@ -2582,9 +2610,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
   /// Movies/episodes can get subtitles from an add-on (Settings > Add-ons).
   bool get _canSearchOnline {
     final c = _channel;
-    return c != null &&
-        (c.subtitles.isNotEmpty ||
-            (AddonService.supports(c) && _addons.anyEnabled));
+    return c != null && AddonService.supports(c) && _addons.anyEnabled;
   }
 
   @override
@@ -2695,15 +2721,21 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     if (!mounted) return;
     setState(() => _tracks = tracks);
     final online = _canSearchOnline;
-    if (tracks.isEmpty && !online) return;
+    final own = AddonService.ownFiles(_channel);
+    if (tracks.isEmpty && own.isEmpty && !online) return;
     final external = SubtitleTracks.externalFor.value == id
         ? SubtitleTracks.externalLabel[id]
         : null;
+    final shownOwn = external == null
+        ? null
+        : own
+            .where((s) => s.url == SubtitleTracks.externalUrl[id])
+            .firstOrNull;
     final anySelected = external != null || tracks.any((t) => t.selected);
     final remembered = online
         ? context.read<StorageService>().getOnlineSubtitleLangs()
         : const <String>[];
-    // 'off', 'online', or a SubtitleTrack.
+    // 'off', 'online', a SubtitleTrack or one of the title's own files.
     final chosen = await _sheet<Object>(
       tr('Subtitles'),
       (sheet) => [
@@ -2714,7 +2746,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
             subtitle: _preferredName(),
             result: 'preferred'),
         _option(sheet, selected: !anySelected, title: tr('Off'), result: 'off'),
-        if (external != null)
+        if (external != null && shownOwn == null)
           _option(sheet,
               selected: true,
               title: external,
@@ -2725,11 +2757,21 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
               selected: external == null && t.selected,
               title: _trackLabel(t),
               result: t),
+        // The files the title brings along, as if they were in it.
+        for (final s in own)
+          _option(sheet,
+              selected: identical(s, shownOwn),
+              title: languageName(s.lang).isEmpty
+                  ? s.fileName ?? s.lang
+                  : languageName(s.lang),
+              subtitle: languageName(s.lang).isEmpty ? null : s.fileName,
+              result: identical(s, shownOwn) ? 'keep' : s),
         // Languages picked online before, one press each (owner,
         // 2026-10-18): the first match in that language for this title.
         if (online)
           for (final lang in remembered)
-            if (external != _langLabel(lang))
+            if (external != _langLabel(lang) &&
+                !own.any((s) => sameTrackLanguage(s.lang, lang)))
               _option(sheet,
                   selected: false,
                   icon: Icons.cloud_outlined,
@@ -2761,6 +2803,13 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
             result: 'size'),
         _option(sheet,
             selected: false,
+            icon: Icons.vertical_align_bottom,
+            title: tr('Subtitle position'),
+            subtitle: tr(SubtitlePosition.nameOf(
+                context.read<AppPreferences>().subtitlePosition)),
+            result: 'position'),
+        _option(sheet,
+            selected: false,
             icon: Icons.format_color_text,
             title: tr('Subtitle style'),
             subtitle: context.read<AppPreferences>().subtitleStyle.summary,
@@ -2775,10 +2824,14 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
       return;
     }
     if (chosen == 'size') return _pickSize();
+    if (chosen == 'position') return _pickPosition();
     if (chosen == 'style') return _pickStyle();
     if (chosen == 'preferred') return _pickPreferred();
     if (chosen == 'online') return _searchOnline();
     if (chosen is ({String lang})) return _applyOnlineLang(chosen.lang);
+    if (chosen is OnlineSubtitle) {
+      return _applyOnline(chosen, ScaffoldMessenger.of(context));
+    }
     final track = chosen is SubtitleTrack ? chosen : null;
     // An episode: the choice carries on to the rest of the series; Off
     // forgets it (SubtitleTracks.rememberForSeries).
@@ -2901,6 +2954,22 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     if (scale != null) prefs.setSubtitleScale(scale);
   }
 
+  /// How high they sit ([SubtitlePosition]).
+  Future<void> _pickPosition() async {
+    final prefs = context.read<AppPreferences>();
+    final picked = await _sheet<String>(
+      tr('Subtitle position'),
+      (sheet) => [
+        for (final (id, name) in SubtitlePosition.choices)
+          _option(sheet,
+              selected: id == prefs.subtitlePosition,
+              title: tr(name),
+              result: id),
+      ],
+    );
+    if (picked != null) prefs.setSubtitlePosition(picked);
+  }
+
   Future<void> _searchOnline() async {
     final channel = _channel;
     if (channel == null) return;
@@ -2960,9 +3029,10 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
     try {
       final text =
           await AddonService.download(chosen, automatic: automatic);
-      await SubtitleTracks.useExternal(widget.controller, text);
+      await SubtitleTracks.useExternal(widget.controller, text,
+          url: chosen.url);
       SubtitleTracks.externalLabel[_playerId] = _langLabel(chosen.lang);
-      await storage.addOnlineSubtitleLang(chosen.lang);
+      if (!chosen.own) await storage.addOnlineSubtitleLang(chosen.lang);
       await SubtitleTracks.rememberForSeries(storage, _channel,
           kind: 'online', lang: chosen.lang);
     } catch (_) {
@@ -2995,7 +3065,11 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (_tracks.isEmpty && !_canSearchOnline) return const SizedBox.shrink();
+    if (_tracks.isEmpty &&
+        !_canSearchOnline &&
+        (_channel?.subtitles.isEmpty ?? true)) {
+      return const SizedBox.shrink();
+    }
     return LabeledIconButton(
       icon: Icons.subtitles,
       label: tr('Subtitles'),
@@ -3854,7 +3928,9 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                  color: _focused ? FocusLook.focusedText(context, accent) : Colors.white,
+                  color: _focused
+                      ? FocusLook.focusedText(context, accent)
+                      : Colors.white,
                   fontSize: 10,
                   fontWeight: _focused ? FontWeight.w700 : FontWeight.w500),
             ),
@@ -3944,7 +4020,7 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
 /// technique used for the group-row long-press menu in TvHomeScreen.
 /// The VOD seek bar. Touch/mouse drag it as before; on a remote, Up from
 /// the buttons focuses it and Left/Right scrub a target marker — a tap is
-/// 10 s, jumps grow while the key is held ([ScrubSteps]) — then one seek
+/// [SeekStep.bar], jumps grow while the key is held ([ScrubSteps]) — then one seek
 /// lands 700 ms after the last press (or at once on OK). One seek instead
 /// of one per step: each seek re-buffers, and IPTV servers are slow to.
 class ScrubBar extends StatefulWidget {
@@ -3991,10 +4067,16 @@ class _ScrubBarState extends State<ScrubBar> {
 
   void _move(int sign, {required bool repeat}) {
     widget.onActivity?.call();
-    final step = _steps.next(repeat: repeat);
+    final step = _steps.next(repeat: repeat, tap: SeekStep.barTap);
     if (step == null) return;
     final from = _target ?? _landed ?? widget.position;
-    final next = from + step * sign;
+    var next = from + step * sign;
+    // A long step stops just before the end (one press in the last minutes
+    // closed the film as watched); pressed again there, it goes to the end.
+    final last = widget.duration - SeekKeys.endRoom;
+    if (sign > 0 && SeekStep.bar > SkipStep.seconds && from < last) {
+      if (next > last) next = last;
+    }
     setState(() => _target = next < Duration.zero
         ? Duration.zero
         : next > widget.duration
@@ -4505,7 +4587,7 @@ class _SkipButtonState extends State<SkipHoldButton> {
         onTapUp: (_) => _endHold(),
         onTapCancel: _endHold,
         child: Container(
-          padding: const EdgeInsets.all(8),
+          padding: _ringPadding(context, _focused),
           decoration: _ringDecoration(context, _focused),
           // `scheme.tertiary` — a dedicated icon/symbol-glyph accent,
           // separate from the border/gradient accent (`scheme.primary`)
@@ -4522,6 +4604,14 @@ class _SkipButtonState extends State<SkipHoldButton> {
     );
   }
 }
+
+/// The ring's room comes out of the button's padding: added to it, the whole
+/// bar grew 4 px with the remote on -10 / +10 (its biggest icons) and fell
+/// back beside them (Etherune's video, 2026-12-28).
+EdgeInsets _ringPadding(BuildContext context, bool focused) =>
+    FocusLook.inside(
+        _ringDecoration(context, focused), const EdgeInsets.all(8),
+        idle: 0);
 
 /// The bar's round-button focus look: accent ring, dark sheen and glow, on
 /// at once (no fade). [SkipHoldButton] and [RingIconButton] share it, so the
@@ -4622,7 +4712,7 @@ class _RingIconButtonState extends State<RingIconButton> {
             behavior: HitTestBehavior.opaque,
             onTap: widget.onPressed,
             child: Container(
-              padding: const EdgeInsets.all(8),
+              padding: _ringPadding(context, _focused),
               decoration: _ringDecoration(context, _focused),
               child: Icon(widget.icon,
                   color: _focused && rest == Colors.white

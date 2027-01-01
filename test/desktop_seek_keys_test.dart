@@ -23,6 +23,7 @@ import 'package:nox_iptv/services/remote_buttons.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/utils/route_observer.dart';
 import 'package:nox_iptv/utils/seek_keys.dart';
+import 'package:nox_iptv/utils/seek_step.dart';
 import 'package:nox_iptv/utils/skip_step.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -342,12 +343,42 @@ void main() {
     });
   }, variant: windows);
 
-  testWidgets("a TV remote's Right still opens the sources", (tester) async {
+  // Android's PlayerScreen does the same: seek_step_test.dart.
+  testWidgets("a TV remote's Left / Right seek, Right held = the sources",
+      (tester) async {
+    addTearDown(() => SeekStep.pictureChoice = null);
     final asked = <String>[];
     await run(tester, _title('xt_vod_1'), tv: true, sources: sources(asked),
         (player, storage) async {
+      SeekStep.pictureChoice = 30;
       await tester.sendKeyEvent(right);
-      await wait(tester, 500);
+      await tester.sendKeyEvent(right);
+      await wait(tester, 800);
+      expect(player.seeks, [hour + const Duration(minutes: 1)]);
+      await tester.sendKeyEvent(left);
+      await wait(tester, 800);
+      expect(player.seeks.last, hour + const Duration(seconds: 30));
+      expect(asked, isEmpty);
+
+      await tester.sendKeyDownEvent(right);
+      await wait(tester, 700);
+      await tester.sendKeyUpEvent(right);
+      await wait(tester, 800);
+      expect(asked, hasLength(1));
+      expect(player.seeks, hasLength(2), reason: 'the hold seeks nothing');
+    });
+  }, variant: windows);
+
+  testWidgets("a TV remote with the seek off: Right = the sources at once",
+      (tester) async {
+    addTearDown(() => SeekStep.pictureChoice = null);
+    final asked = <String>[];
+    await run(tester, _title('xt_vod_1'), tv: true, sources: sources(asked),
+        (player, storage) async {
+      SeekStep.pictureChoice = 0;
+      await tester.sendKeyEvent(left);
+      await tester.sendKeyEvent(right);
+      await wait(tester, 800);
       expect(asked, hasLength(1));
       expect(player.seeks, isEmpty);
     });

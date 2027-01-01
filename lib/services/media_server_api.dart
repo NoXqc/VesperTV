@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
+import '../models/media_subtitle.dart';
 import '../utils/app_store.dart';
 import 'archive_api_service.dart';
 import 'media_server_errors.dart';
@@ -392,10 +393,18 @@ class MediaServerApi {
         if (m['Type'] != 'Placeholder') m
     ];
     if (files.isEmpty) return aio ? const [] : plain;
-    if (!aio && files.length == 1) return plain;
+    if (!aio && files.length == 1) {
+      return [
+        ArchiveStream(
+            url: link(),
+            name: s.name,
+            title: login.kind.label,
+            subtitles: _besideFile(s, itemId, files.single)),
+      ];
+    }
     final versions = [
       for (final m in files)
-        if (_version(s, m, link) case final v?) v
+        if (_version(s, itemId, m, link) case final v?) v
     ];
     return versions.isEmpty && !aio ? plain : versions;
   }
@@ -427,8 +436,8 @@ class MediaServerApi {
   /// One version as a stream. An AIOStreams version plays its own link
   /// (followed once like any add-on link, `archive_playback._resolve`),
   /// named as the add-on names it; a server file plays through the server.
-  ArchiveStream? _version(
-      ArchiveSource s, Map m, String Function([String?]) link) {
+  ArchiveStream? _version(ArchiveSource s, String itemId, Map m,
+      String Function([String?]) link) {
     final id = _str(m['Id']);
     final aio = kAppStoreBinary ? null : m['aiostreams'];
     if (aio is Map) {
@@ -459,9 +468,43 @@ class MediaServerApi {
         if (_str(m['Name']) case final name?) name,
         if (container != null) container.toUpperCase(),
       ].join(' · '),
-      fileName: _str(m['Path'])?.split(RegExp(r'[/\\]')).last,
+      fileName: _fileName(m['Path']),
       sizeBytes: _bytes(m['Size']),
+      subtitles: _besideFile(s, itemId, m),
     );
+  }
+
+  static String? _fileName(Object? path) =>
+      _str(path)?.split(RegExp(r'[/\\]')).last;
+
+  /// The subtitle files the server keeps beside file [m] (`Film.dan.srt`):
+  /// its original video, which plays here, holds only the ones inside it
+  /// (GitHub #83: they were missing from the player's Subtitles). The server
+  /// hands out any text one as SRT; picture ones (VobSub, PGS) it can't.
+  static List<MediaSubtitle> _besideFile(
+      ArchiveSource s, String itemId, Map m) {
+    final login = s.server!;
+    final key = login.kind == MediaServerKind.jellyfin ? 'ApiKey' : 'api_key';
+    final streams = m['MediaStreams'];
+    // The preferred language takes the first: a forced one (a few lines) last.
+    return [
+      if (streams is List)
+        for (final forced in [false, true])
+          for (final t in streams.whereType<Map>())
+            if (t['Type'] == 'Subtitle' &&
+                t['IsExternal'] == true &&
+                t['IsTextSubtitleStream'] != false &&
+                (t['IsForced'] == true) == forced)
+              if (t['Index'] case final int index)
+                MediaSubtitle(
+                  url: '${s.baseUrl}/Videos/${Uri.encodeComponent(itemId)}'
+                      '/${Uri.encodeComponent(_str(m['Id']) ?? itemId)}'
+                      '/Subtitles/$index/0/Stream.srt'
+                      '?$key=${Uri.encodeComponent(login.token)}',
+                  language: _str(t['Language']) ?? 'und',
+                  name: _fileName(t['Path']) ?? _str(t['DisplayTitle']),
+                ),
+    ];
   }
 
   static int? _bytes(Object? v) {

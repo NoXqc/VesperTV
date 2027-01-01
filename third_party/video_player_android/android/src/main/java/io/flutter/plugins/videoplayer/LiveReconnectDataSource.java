@@ -39,8 +39,9 @@ import java.util.Map;
 @OptIn(markerClass = UnstableApi.class)
 final class LiveReconnectDataSource implements DataSource {
   private static final String TAG = "VesperReconnect";
-  /** Waits before each open attempt of a reconnect copy. */
-  private static final long[] ATTEMPT_DELAYS_MS = {0, 500, 1000, 2000, 3000, 3000};
+  private static final String FALLBACK_HEADER = "x-tuliprox-fallback";
+  /** Waits before each open attempt of a reconnect copy (shorter in the tests). */
+  static long[] attemptDelaysMs = {0, 500, 1000, 2000, 3000, 3000};
 
   private final DataSource upstream;
   private final StreamStats stats;
@@ -90,11 +91,12 @@ final class LiveReconnectDataSource implements DataSource {
     // a reconnect (this stream already delivered data) gets a few tries.
     boolean retry = live() && stats.bytes.get() > 0 && dataSpec.position == 0;
     IOException last = null;
-    int attempts = retry ? ATTEMPT_DELAYS_MS.length : 1;
+    String refused = null;
+    int attempts = retry ? attemptDelaysMs.length : 1;
     for (int i = 0; i < attempts; i++) {
-      if (ATTEMPT_DELAYS_MS[i] > 0 && i > 0) {
+      if (attemptDelaysMs[i] > 0 && i > 0) {
         try {
-          Thread.sleep(ATTEMPT_DELAYS_MS[i]);
+          Thread.sleep(attemptDelaysMs[i]);
         } catch (InterruptedException e) {
           Thread.currentThread().interrupt();
           throw new InterruptedIOException();
@@ -102,8 +104,21 @@ final class LiveReconnectDataSource implements DataSource {
       }
       try {
         long length = upstream.open(dataSpec);
+        String notChannel =
+            live() ? StreamStats.headerValue(upstream.getResponseHeaders(), FALLBACK_HEADER) : null;
+        if (notChannel == null) {
+          stats.channelPlayed = true;
+        } else if (retry && stats.channelPlayed && passes(notChannel)) {
+          refused = notChannel;
+          Log.w(TAG, "reconnect refused (Tuliprox " + notChannel + "), attempt " + (i + 1));
+          throw new HttpDataSource.InvalidResponseCodeException(
+              503, null, null, upstream.getResponseHeaders(), dataSpec, new byte[0]);
+        }
         unknownLength = liveRetry || (length == C.LENGTH_UNSET && dataSpec.position == 0);
-        if (retry && i > 0) note("reopened on attempt " + (i + 1));
+        if (retry && i > 0) {
+          note("reopened on attempt " + (i + 1)
+              + (refused == null ? "" : " (refused before: Tuliprox " + refused + ")"));
+        }
         // The same stream from "now" into the same extractor: the provider's server may start
         // it seconds back (its buffer), seconds the player already has. A live MPEG-TS that
         // lost its connection is reopened from position 0 (ProgressiveMediaPeriod's deferred
@@ -126,8 +141,24 @@ final class LiveReconnectDataSource implements DataSource {
         }
       }
     }
-    if (retry) note("reopen failed: " + reasonOf(last));
+    if (retry) {
+      note("reopen failed: " + reasonOf(last)
+          + (refused == null ? "" : " (Tuliprox " + refused + ")"));
+    }
     throw last;
+  }
+
+  /**
+   * Whether a Tuliprox fallback [reason] is a provider that may let the stream in again in a
+   * moment. Its answer is then a refusal, not the channel: Tuliprox sends HTTP 200 and its "This
+   * Channel is Currently Unavailable" video, which the player took for the channel and stayed on
+   * until the viewer changed channel (owner's server, 2026-12-29: the provider cut TSN every 4 to
+   * 20 min and refused three reconnects in an hour). The tries go on while the buffered picture
+   * plays. Every other reason (the viewer's own limit, an expired account, maintenance) is shown,
+   * and so is the video on a channel that never played.
+   */
+  private static boolean passes(@NonNull String reason) {
+    return reason.equals("channel_unavailable") || reason.equals("provider_connections_exhausted");
   }
 
   @Override

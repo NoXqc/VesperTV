@@ -2,13 +2,11 @@ package com.nox.nox_iptv
 
 import android.Manifest
 import android.app.Activity
-import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -357,14 +355,7 @@ class VoiceBridge(private val activity: Activity) {
     }
 
     /** Same TV check as MainActivity: TV boxes never request audio focus or start NewsReadService. */
-    private fun isTelevisionDevice(): Boolean {
-        val uiMode = appContext.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
-        val isTvUiMode = uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
-        val pm = appContext.packageManager
-        val hasLeanback = pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-            pm.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
-        return isTvUiMode || hasLeanback
-    }
+    private fun isTelevisionDevice(): Boolean = TvDevice.isTv(appContext)
 
     private fun speechAudioAttributes(): AudioAttributes =
         AudioAttributes.Builder()

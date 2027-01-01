@@ -32,6 +32,7 @@ import 'package:media_kit/src/player/native/core/initializer.dart';
 import 'package:media_kit/src/player/native/core/native_library.dart';
 import 'package:media_kit/src/player/native/utils/android_asset_loader.dart';
 import 'package:media_kit/src/player/native/utils/android_helper.dart';
+import 'package:media_kit/src/player/native/utils/ignored_log.dart';
 import 'package:media_kit/src/player/native/utils/isolates.dart';
 import 'package:media_kit/src/player/native/utils/native_reference_holder.dart';
 import 'package:media_kit/src/player/native/utils/temp_file.dart';
@@ -2072,7 +2073,8 @@ class NativePlayer extends PlatformPlayer {
       final prefix = eventLogMessage.prefix.cast<Utf8>().toDartString().trim();
       final level = eventLogMessage.level.cast<Utf8>().toDartString().trim();
       final text = eventLogMessage.text.cast<Utf8>().toDartString().trim();
-      if (!logController.isClosed) {
+      // Changed by VesperTV contributors: [isIgnoredMpvLog].
+      if (!logController.isClosed && !isIgnoredMpvLog(prefix, text)) {
         logController.add(
           PlayerLog(
             prefix: prefix,

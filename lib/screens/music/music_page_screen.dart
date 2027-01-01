@@ -24,6 +24,7 @@ import '../../widgets/tv_dialog_option.dart';
 import 'music_downloads_ui.dart';
 import 'music_ground.dart';
 import 'music_menus.dart';
+import 'music_now_playing.dart';
 import 'music_screen.dart' show MusicHoldKeys, MusicMiniPlayer, MusicTvMiniBar;
 import 'music_widgets.dart';
 
@@ -588,7 +589,8 @@ class _MusicPageScreenState extends State<MusicPageScreen> {
                     song: songs[i],
                     number: _numbered ? i + 1 : null,
                     focusNode: handle.node(0),
-                    onTap: () => _play(start: i),
+                    onTap: () =>
+                        pressSong(context, songs[i], () => _play(start: i)),
                     onHold: () => showSongMenu(context, songs[i],
                         playlistId: widget.local == MusicLocalKind.playlist
                             ? widget.playlistId
@@ -1035,7 +1037,8 @@ Widget musicItemCard(BuildContext context, Object item,
       icon: Icons.music_note,
       onTap: () {
         onOpen?.call();
-        unawaited(MusicPlayer.instance.playSong(item));
+        pressSong(context, item,
+            () => unawaited(MusicPlayer.instance.playSong(item)));
       },
       onHold: () => unawaited(showSongMenu(context, item)),
     );

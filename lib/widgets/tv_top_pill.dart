@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../utils/dunes.dart';
@@ -9,10 +10,14 @@ import '../utils/eclipse_glow.dart';
 import '../utils/filament.dart';
 import '../utils/focus_look.dart';
 import '../utils/frost_look.dart';
+import '../utils/hero_look.dart';
 import 'dunes_sand.dart';
+import 'filament_light.dart';
 import 'frost_glass.dart';
+import 'hero_box.dart';
 import 'hold_to_activate.dart';
 import 'phone_pill_bar.dart';
+import 'update_dot.dart';
 
 /// One slot of the [TvTopPill]: a tab (selected when it's the one on
 /// screen) or a button (Search, Settings, More...). [onTap] gets the
@@ -27,7 +32,11 @@ class TvPillItem {
     this.focusNode,
     this.onHold,
     this.onMoveStep,
+    this.updateDot = false,
   });
+
+  /// The way to Settings: a gold dot while an update waits.
+  final bool updateDot;
 
   /// Stable id ('TV', 'search', 'more'...): keys the slot and its focus node.
   final String id;
@@ -77,7 +86,43 @@ class TopPillSpec {
   final Widget? trailing;
 }
 
-/// Settings > Appearance > Look > Main tabs > Top pill (owner, 2026-11-29:
+/// What the top pill stands on: with Filament or Dunes its words are a bar
+/// across the screen, 56 px high, Filament's on a thin line; else nothing.
+/// The TV home and Home, a page over it, draw the same bar at the same place
+/// (owner, 2026-12-28: Home had the round pill with Filament on).
+class TopPillGround extends StatelessWidget {
+  const TopPillGround(
+      {super.key,
+      required this.filament,
+      required this.dunes,
+      required this.borderless,
+      required this.child});
+
+  final bool filament, dunes;
+
+  /// Filament's Borderless: no line.
+  final bool borderless;
+  final Widget child;
+
+  static const height = 56.0;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: !filament
+            ? const BoxDecoration()
+            : FilamentLines(
+                bottom: true, color: borderless ? null : Filament.rule),
+        // As tall as the pill it replaces: the guide below keeps its whole
+        // rows (a shorter bar left the last one half cut).
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(minHeight: filament || dunes ? height : 0),
+          child: child,
+        ),
+      );
+}
+
+/// Settings > Appearance > Menu & tabs > Main tabs > Top pill (owner, 2026-11-29:
 /// "our left tab becomes a top pill style (similar to our bottom one on
 /// phone) with all our left tab options sitting at the top scrollable if
 /// too long"): the tabs column's entries in one pill along the top, the
@@ -368,31 +413,98 @@ class _TvTopPillState extends State<TvTopPill> {
                   fit: Filament.isOn(context) || Dunes.isOn(context)
                       ? FlexFit.tight
                       : FlexFit.loose,
-                  child: SingleChildScrollView(
-                    controller: _scroll,
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final item in widget.items)
-                          _anchored(
-                              item,
-                              _TvPillSlot(
-                                key: ValueKey('top-pill-${item.id}'),
-                                item: item,
-                                node: _nodeOf(item),
-                                width: widget.slotWidth,
-                              )),
-                      ],
-                    ),
-                  ),
+                  // The Quiet focus style draws its own slots.
+                  child: !FocusLook.of(context) &&
+                          (Filament.isOn(context) || Dunes.isOn(context))
+                      ? _barWords(context)
+                      : _slots(),
                 ),
                 if (widget.trailing case final trailing?) trailing,
               ]),
         )),
       ),
     );
+  }
+
+  /// The slots in a row, scrolled when they are too long. [room] and [words]:
+  /// a bar's ([_barWords]).
+  Widget _slots({double? room, List<double>? words}) =>
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: _onRoomChanged,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: _ends),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, item) in widget.items.indexed)
+                _anchored(
+                    item,
+                    _TvPillSlot(
+                      key: ValueKey('top-pill-${item.id}'),
+                      item: item,
+                      node: _nodeOf(item),
+                      width: widget.slotWidth,
+                      wordWidth: words?[i],
+                      room: room,
+                    )),
+            ],
+          ),
+        ),
+      );
+
+  /// Left and right of the slots.
+  static const _ends = 4.0;
+
+  /// Filament's and Dunes' bar: its words stand a little closer when the
+  /// clock and a supporter's tag need the room (owner's photos, 2026-12-30:
+  /// the tag was its icon alone there, and More cut off). It says how little
+  /// it can do with ([_Needs]), so the tag knows whether its word fits.
+  Widget _barWords(BuildContext context) {
+    final dunes = Dunes.of(context) != null;
+    final words = [
+      for (final item in widget.items) _TvPillSlot.wordWidthOf(context, item)
+    ];
+    final (least, most) = _TvPillSlot.roomOf(dunes);
+    final bare = words.fold(
+        _ends * 2, (sum, w) => sum + w + _TvPillSlot.margin * 2);
+    return _Needs(
+      width: bare + least * words.length,
+      child: LayoutBuilder(
+        builder: (context, box) => _slots(
+          words: words,
+          room: words.isEmpty
+              ? most
+              // Whole pixels: a rounding error made it scroll by a hair.
+              : ((box.maxWidth - bare) / words.length)
+                  .floorToDouble()
+                  .clamp(least, most),
+        ),
+      ),
+    );
+  }
+
+  /// What [_onRoomChanged] saw last: the room and how much doesn't fit.
+  (double, double)? _room;
+
+  /// The slots got more or less room (the tag, the Updating spinner, another
+  /// clock): the one the remote is on stays in sight.
+  bool _onRoomChanged(ScrollMetricsNotification change) {
+    final room = (
+      change.metrics.viewportDimension,
+      change.metrics.maxScrollExtent,
+    );
+    // Only scrolled (a mouse, a finger): left where it is.
+    if (room == _room) return false;
+    _room = room;
+    final at = _focusedIndex;
+    if (at < 0) return false;
+    final slot = _nodeOf(widget.items[at]).context;
+    if (slot != null && slot.mounted) {
+      Scrollable.ensureVisible(slot, alignment: 0.5, duration: Duration.zero);
+    }
+    return false;
   }
 
   /// The anchor is wrapped with or without a sub-pill: a wrapper that came
@@ -478,6 +590,37 @@ class _TvTopPillState extends State<TvTopPill> {
   }
 }
 
+/// The least width [child] can do with, for a parent that asks before it
+/// lays it out (its LayoutBuilder can't be asked).
+class _Needs extends SingleChildRenderObjectWidget {
+  const _Needs({required this.width, required super.child});
+
+  final double width;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderNeeds(width);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderNeeds render) =>
+      render.width = width;
+}
+
+class _RenderNeeds extends RenderProxyBox {
+  _RenderNeeds(this._width);
+
+  double _width;
+  set width(double value) {
+    if (value == _width) return;
+    _width = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => _width;
+  @override
+  double computeMaxIntrinsicWidth(double height) => _width;
+}
+
 class _TvPillSlot extends StatefulWidget {
   const _TvPillSlot({
     super.key,
@@ -485,7 +628,66 @@ class _TvPillSlot extends StatefulWidget {
     required this.node,
     required this.width,
     this.small = false,
+    this.wordWidth,
+    this.room,
   });
+
+  /// Around every slot, left and right.
+  static const margin = 2.0;
+
+  /// Filament, Dunes: the room beside a word, both sides together (Filament's
+  /// lines too), from the least (a full bar) to its own.
+  static (double, double) roomOf(bool dunes) => dunes ? (9, 23) : (10, 32);
+
+  /// [wordWidthOf] when the bar has measured it, and the room it gives the
+  /// word ([roomOf]); null = measured here, the look's own room.
+  final double? wordWidth;
+  final double? room;
+
+  static double _size(bool small, bool dunes) => dunes
+      ? (small ? _TvTopPillState._subFontSize - 0.5 : 11.0)
+      : small
+          ? _TvTopPillState._subFontSize
+          : 11.5;
+
+  static TextStyle _heroText(HeroLook hero, bool small,
+          {Color color = Colors.white}) => hero
+      .type(small ? _TvTopPillState._subFontSize - 0.5 : 11, color: color)
+      .copyWith(height: small ? 14 / 12 : 13 / 11);
+
+  /// The width a slot's word gets: its boldest, so nothing moves with the
+  /// remote.
+  static double wordWidthOf(BuildContext context, TvPillItem item,
+      {bool small = false}) {
+    final filament = FocusLook.of(context) ? null : Filament.of(context);
+    final dunes = FocusLook.of(context) ? null : Dunes.of(context);
+    final hero = FocusLook.of(context) ? null : HeroLook.of(context);
+    final size = _size(small, dunes != null);
+    final painter = TextPainter(
+      text: TextSpan(
+          text: filament != null || dunes != null
+              ? item.label.toUpperCase()
+              : item.label,
+          style: DefaultTextStyle.of(context).style.merge(dunes != null
+              ? Dunes.text(size,
+                  weight: 600, spacing: size * 0.13, color: dunes.ink)
+              : filament != null
+                  // The open tab's weight, the widest: nothing moves.
+                  ? Filament.text(size, weight: 800, spacing: 0.5)
+                  : hero != null
+                  ? _heroText(hero, small)
+                  : TextStyle(
+                      fontSize: small ? _TvTopPillState._subFontSize : 11,
+                      height: small ? 14 / 12 : 13 / 11,
+                      fontWeight: FontWeight.w700))),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width.ceilToDouble();
+    painter.dispose();
+    return width;
+  }
 
   final TvPillItem item;
   final FocusNode node;
@@ -546,7 +748,11 @@ class _TvPillSlotState extends State<_TvPillSlot> {
     // Dunes: words only, a crest under the open tab, sand under the remote's.
     final dunes = FocusLook.of(context) ? null : Dunes.of(context);
     final plain = widget.small || filament != null || dunes != null;
-    final dunesSize = widget.small ? _TvTopPillState._subFontSize - 0.5 : 11.0;
+    // Hero: the open tab in its colour from edge to edge, the remote's on its
+    // plate.
+    final hero = FocusLook.of(context) ? null : HeroLook.of(context);
+    final dunesSize = _TvPillSlot._size(widget.small, true);
+    final room = widget.room ?? _TvPillSlot.roomOf(dunes != null).$2;
     final labelText = Text(
       filament != null || dunes != null
           ? item.label.toUpperCase()
@@ -563,7 +769,7 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                       ? dunes.mark
                       : dunes.ink)
           : filament != null
-          ? Filament.text(widget.small ? _TvTopPillState._subFontSize : 11.5,
+          ? Filament.text(_TvPillSlot._size(widget.small, false),
               weight: block ? 800 : 700,
               spacing: 0.5,
               color: block
@@ -571,6 +777,13 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                   : _focused
                       ? const Color(0xFFFFF7EA)
                       : Filament.cream)
+          : hero != null
+          ? _TvPillSlot._heroText(hero, widget.small,
+              color: _focused
+                  ? hero.on
+                  : item.selected
+                      ? hero.onTab
+                      : const Color(0xFFD9DFE8))
           : TextStyle(
               color: _focused
                   ? (frost ? Frost.onFocus : accent)
@@ -587,25 +800,9 @@ class _TvPillSlotState extends State<_TvPillSlot> {
     // one Text), a sub-pill slot doesn't widen (its neighbours shifting)
     // and a main slot's shrink-to-fit scale (its height) doesn't change as
     // focus moves.
-    final boldPainter = TextPainter(
-      text: TextSpan(
-          text: labelText.data,
-          style: DefaultTextStyle.of(context).style.merge(dunes != null
-              ? Dunes.text(dunesSize,
-                  weight: 600, spacing: dunesSize * 0.13, color: dunes.ink)
-              : filament != null
-              // The open tab's weight, the widest: nothing moves.
-              ? Filament.text(labelText.style!.fontSize!,
-                  weight: 800, spacing: 0.5)
-              : labelText.style!.copyWith(fontWeight: FontWeight.w700))),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final boldWidth = boldPainter.width;
-    boldPainter.dispose();
     final centred = SizedBox(
-      width: boldWidth.ceilToDouble(),
+      width: widget.wordWidth ??
+          _TvPillSlot.wordWidthOf(context, item, small: widget.small),
       child: Center(child: labelText),
     );
     final steadyLabel = dunes == null
@@ -635,14 +832,14 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                 frost,
                 AnimatedContainer(
                   // Sand has nothing between here and there.
-                  duration: dunes != null
+                  duration: dunes != null || hero != null
                       ? Duration.zero
                       : const Duration(milliseconds: 120),
                   width: plain ? null : widget.width,
                   margin: frost
                       ? EdgeInsets.zero
                       : EdgeInsets.symmetric(
-                          horizontal: 2,
+                          horizontal: hero != null ? 1 : _TvPillSlot.margin,
                           vertical: filament != null || dunes != null ? 3 : 2),
                   // The border is 1 px at rest and 2 focused: the padding gives
                   // the difference back, so a slot is the same size either way
@@ -650,11 +847,15 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                   // along it.
                   padding: dunes != null
                       // The slab's loose end is past the word.
-                      ? const EdgeInsets.fromLTRB(
-                          10, _dunesPad, 13, _dunesPad)
+                      ? EdgeInsets.fromLTRB((room - 3) / 2, _dunesPad,
+                          (room + 3) / 2, _dunesPad)
+                      : hero != null
+                      // As much as the others' line and padding.
+                      ? EdgeInsets.symmetric(
+                          horizontal: plain ? 16 : 3, vertical: plain ? 7 : 4)
                       : plain
                       ? EdgeInsets.symmetric(
-                          horizontal: _focused ? 14 : 15,
+                          horizontal: room / 2 - (_focused ? 2 : 1),
                           vertical: (filament != null ? 7 : 6) -
                               (_focused ? 1 : 0))
                       : EdgeInsets.fromLTRB(_focused ? 0 : 1, _focused ? 2 : 3,
@@ -674,6 +875,17 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                               color: item.onMoveStep != null
                                   ? accent.withValues(alpha: 0.2)
                                   : null))
+                      : hero != null
+                      ? _focused
+                          ? HeroBox(hero, HeroPart.plate, fine: true)
+                          : item.selected
+                              ? HeroBox(hero, HeroPart.tab,
+                                  inset: const EdgeInsets.symmetric(
+                                      vertical: -2))
+                              : BoxDecoration(
+                                  color: item.onMoveStep != null
+                                      ? accent.withValues(alpha: 0.2)
+                                      : null)
                       : block
                           ? BoxDecoration(
                               color: Filament.cream,
@@ -710,18 +922,27 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                                     ),
                                   )),
                   child: plain
-                      ? steadyLabel
+                      ? WithUpdateDot(on: item.updateDot, child: steadyLabel)
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              item.icon,
-                              size: 18,
-                              color: frost && _focused
-                                  ? Frost.ink(accent)
-                                  : lit
-                                      ? accent
-                                      : Colors.white.withValues(alpha: 0.8),
+                            WithUpdateDot(
+                              on: item.updateDot,
+                              child: Icon(
+                                item.icon,
+                                size: 18,
+                                color: frost && _focused
+                                    ? Frost.ink(accent)
+                                    : hero != null
+                                    ? (_focused
+                                        ? hero.on
+                                        : item.selected
+                                            ? hero.tabIcon
+                                            : const Color(0xFFD9DFE8))
+                                    : lit
+                                        ? accent
+                                        : Colors.white.withValues(alpha: 0.8),
+                              ),
                             ),
                             const SizedBox(height: 1),
                             Padding(

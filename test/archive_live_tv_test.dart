@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/models/channel.dart';
-import 'package:nox_iptv/screens/archive_live_tv_screen.dart';
+import 'package:nox_iptv/services/hub_live_channels.dart';
 
 ArchiveCatalog _catalog(String type, {List<String> genres = const []}) =>
     ArchiveCatalog.fromJson({

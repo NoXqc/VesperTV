@@ -713,7 +713,19 @@ public abstract class VideoPlayer implements VideoPlayerInstanceApi {
   Map<String, Object> timeshiftJump(long deltaMs) {
     Timeshift t = timeshift();
     if (t == null || isDisposed) return null;
-    long behind = t.jump(deltaMs, exoPlayer.getTotalBufferedDuration());
+    return timeshiftLand(t, t.jump(deltaMs, exoPlayer.getTotalBufferedDuration()));
+  }
+
+  /** On past a spot where the picture freezes ({@link Timeshift#jumpPast}); null = can't yet. */
+  @Nullable
+  Map<String, Object> timeshiftJumpPast() {
+    Timeshift t = timeshift();
+    if (t == null || isDisposed) return null;
+    return timeshiftLand(t, t.jumpPast(exoPlayer.getTotalBufferedDuration()));
+  }
+
+  @Nullable
+  private Map<String, Object> timeshiftLand(Timeshift t, long behind) {
     if (behind < 0) return null;
     // A live progressive stream can't seek: any seek resets its load, which reopens the copy at
     // the jump's offset. At position 0 the seek would be dropped as "already there" (just after

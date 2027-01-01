@@ -1,10 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
@@ -13,7 +11,7 @@ import '../models/channel.dart';
 import '../utils/desktop_platform.dart' show isAppleTv;
 import 'aether/aether_timeshift.dart';
 import 'aether/player_engine.dart' show isAetherPlayer;
-import 'desktop_recorder.dart' show DesktopRecorder;
+import 'disk_space.dart';
 import 'live_timeshift.dart';
 
 /// Live pause & rewind on the media_kit player (Windows, Mac, Linux,
@@ -655,39 +653,8 @@ class DesktopTimeshift {
     }
   }
 
-  /// Free bytes on the disk holding [path], -1 when unknown. Windows:
-  /// GetDiskFreeSpaceExW; macOS / Linux / iOS / tvOS: statvfs.
-  static int freeBytes(String path) {
-    if (Platform.isWindows) return DesktopRecorder.diskSpace(path).$1;
-    if (!(Platform.isMacOS || Platform.isLinux || Platform.isIOS)) return -1;
-    try {
-      final statvfs = DynamicLibrary.process().lookupFunction<
-          Int32 Function(Pointer<Utf8>, Pointer<Uint8>),
-          int Function(Pointer<Utf8>, Pointer<Uint8>)>('statvfs');
-      final p = path.toNativeUtf8(allocator: calloc);
-      final buf = calloc<Uint8>(512);
-      try {
-        if (statvfs(p, buf) != 0) return -1;
-        final data = buf.asTypedList(512).buffer.asByteData();
-        // Both: f_bsize, f_frsize (unsigned long) first. Darwin's block
-        // counts are 32-bit (f_bavail at 24), 64-bit Linux's 64-bit (at 32).
-        final frsize = data.getUint64(8, Endian.host);
-        final avail = Platform.isLinux
-            ? data.getUint64(32, Endian.host)
-            : data.getUint32(24, Endian.host);
-        final free = frsize * avail;
-        // Garbage (a wrong layout) reads as unknown.
-        return frsize > 0 && frsize <= (1 << 24) && free < (1 << 50)
-            ? free
-            : -1;
-      } finally {
-        calloc.free(p);
-        calloc.free(buf);
-      }
-    } catch (_) {
-      return -1;
-    }
-  }
+  /// Free bytes on the disk holding [path], -1 when unknown.
+  static int freeBytes(String path) => diskSpaceOf(path).$1;
 
   // ----------------------------------------------------------- helpers
 

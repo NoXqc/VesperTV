@@ -132,6 +132,9 @@ class NewsPrefs {
       });
 }
 
+List<NewsStory> _parseFeed((String, String, String) feed) =>
+    NewsFeedParser.parse(feed.$1, outletId: feed.$2, topic: feed.$3);
+
 /// News: the feed bank, the viewer's choices and the stories (owner,
 /// 2026-12-15). Android + computers; never in an App Store build (callers
 /// gate on `kAppStoreBinary`). Feeds are public RSS / Atom: headline,
@@ -168,6 +171,17 @@ class NewsService extends ChangeNotifier {
     _chipOf.clear();
     _tags.clear();
     _stories.clear();
+    notifyListeners();
+  }
+
+  /// Settings > News > News layout (per viewer): [listLayout] (the stories
+  /// beside the one in use) or [fullPicture]. Anything else = the list.
+  static const listLayout = 'list';
+  static const fullPicture = 'picture';
+  String get layout => _storage.getNewsLayout();
+
+  Future<void> setLayout(String value) async {
+    await _storage.setNewsLayout(value);
     notifyListeners();
   }
 
@@ -421,6 +435,11 @@ class NewsService extends ChangeNotifier {
   List<NewsStory>? stories(String? outletId, String topic, {String? region}) =>
       _stories[_key(region, outletId, topic)];
 
+  /// Read again the next time it is asked for (Refresh, for the rows out of
+  /// sight).
+  void forget(String? outletId, String topic, {String? region}) =>
+      _stories.remove(_key(region, outletId, topic));
+
   bool loading(String? outletId, String topic, {String? region}) =>
       _loading.contains(_key(region, outletId, topic));
 
@@ -481,8 +500,11 @@ class NewsService extends ChangeNotifier {
     }
     final body = await _get(url);
     if (body == null) return cached?.stories ?? const [];
-    final stories =
-        NewsFeedParser.parse(body, outletId: outletId, topic: topic);
+    // Off the UI isolate: a feed is 50-300 KB of XML and a page of rows
+    // reads dozens of them while the remote moves.
+    final stories = debugFetch != null
+        ? NewsFeedParser.parse(body, outletId: outletId, topic: topic)
+        : await compute(_parseFeed, (body, outletId, topic));
     _feedCache[url] = (at: DateTime.now(), stories: stories);
     return stories;
   }

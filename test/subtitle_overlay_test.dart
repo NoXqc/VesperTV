@@ -8,6 +8,7 @@ import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/subtitle_tracks.dart';
+import 'package:nox_iptv/utils/subtitle_style.dart';
 import 'package:nox_iptv/widgets/subtitle_overlay.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,7 +42,8 @@ void main() {
       {Size size = const Size(1920, 1080),
       double subtitleScale = 1,
       double textScale = 1,
-      double? overlayWidth}) async {
+      double? overlayWidth,
+      Widget Function(Widget overlay)? page}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -64,12 +66,15 @@ void main() {
                     data: MediaQuery.of(context)
                         .copyWith(textScaler: TextScaler.linear(textScale)),
                     child: Scaffold(
-                        body: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: SizedBox(
-                          width: overlayWidth,
-                          child: SubtitleOverlay(controller: controller)),
-                    )),
+                        body: page?.call(
+                                SubtitleOverlay(controller: controller)) ??
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: SizedBox(
+                                  width: overlayWidth,
+                                  child:
+                                      SubtitleOverlay(controller: controller)),
+                            )),
                   )),
         )));
     await tester.pump();
@@ -103,6 +108,56 @@ void main() {
     // EventChannel delivery schedules a rebuild after the first frame.
     await tester.pump();
   }
+
+  // GitHub #52: "a big TV and the subtitles by default sit way too up high".
+  testWidgets('Subtitle position: up and down, never under a bar',
+      (tester) async {
+    var over = 0.0;
+    var fixed = false;
+    late StateSetter redraw;
+    await pump(tester,
+        size: const Size(960, 540),
+        page: (overlay) => StatefulBuilder(builder: (context, setState) {
+              redraw = setState;
+              return Stack(children: [
+                SubtitlePlace(over: over, fixed: fixed, child: overlay)
+              ]);
+            }));
+    await cue(tester, 'Placed caption', cc: false);
+    final prefs =
+        tester.element(find.byType(SubtitleOverlay)).read<AppPreferences>();
+    Future<double> below(String position) async {
+      prefs.setSubtitlePosition(position);
+      await tester.pumpAndSettle();
+      return 540 - tester.getRect(find.byType(SubtitleOverlay)).bottom;
+    }
+
+    expect(prefs.subtitlePosition, 'normal');
+    expect(await below('normal'), 48, reason: 'where it always was');
+    expect(await below('lowest'), 6);
+    expect(await below('low'), 24);
+    expect(await below('high'), 102);
+    expect(await below('highest'), 156);
+    expect(await below('from a newer app'), 48);
+
+    over = 120;
+    redraw(() {});
+    expect(await below('lowest'), 120);
+    expect(await below('highest'), 156);
+    over = 0;
+    fixed = true;
+    redraw(() {});
+    expect(await below('lowest'), 48);
+  });
+
+  test("media_kit's players: Normal is their own 24", () {
+    double bottom(String id) =>
+        SubtitlePosition.mediaKit(id, height: 540).bottom;
+    expect([for (final (id, _) in SubtitlePosition.choices) bottom(id)],
+        [6, 12, 24, 78, 132]);
+    expect(SubtitlePosition.nameOf('high'), 'Higher');
+    expect(SubtitlePosition.nameOf('?'), 'Normal');
+  });
 
   testWidgets('the Subtitle size choice scales the text', (tester) async {
     await pump(tester);

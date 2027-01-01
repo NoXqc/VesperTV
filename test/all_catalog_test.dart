@@ -116,6 +116,37 @@ void main() {
       });
     });
 
+    // 2027-01-01, the owner's Homatics: one question went through the 124,000
+    // movies two turned-off playlists had left, 20 s, and every other read
+    // of the catalog waited behind it.
+    test('a page of title lines stops in what a turned-off playlist left',
+        () async {
+      await catalog.upsertVodCategory('off', 'Old', [
+        for (var i = 100; i < 130; i++) _movie('off', 'Old', i, 'Old $i'),
+      ]);
+      await catalog.upsertVodCategory('q', 'Late', [
+        _movie('q', 'Late', 200, 'Ronin'),
+      ]);
+      final names = <String>[];
+      var pages = 0, after = 0, empty = 0;
+      while (true) {
+        final page =
+            await catalog.titleLines(['p', 'q'], after: after, limit: 5);
+        if (page == null) break;
+        pages++;
+        expect(page.last - after, lessThanOrEqualTo(5));
+        after = page.last;
+        final lines = page.lines.isEmpty ? <String>[] : page.lines.split('\n');
+        expect(page.rows, lines.length);
+        if (lines.isEmpty) empty++;
+        names.addAll([for (final l in lines) l.split(' ').skip(2).join(' ')]);
+      }
+      expect(names,
+          ['zulu1964', 'alien', 'heat', 'secret', 'brazil1985', 'ronin']);
+      expect(pages, 8, reason: '36 rows, 5 at a time');
+      expect(empty, greaterThan(3));
+    });
+
     Future<List<String>> namesIn(CatalogSort sort) async {
       final keys =
           await catalog.allCatalogKeys(series: false, orderBy: sort.orderBy);

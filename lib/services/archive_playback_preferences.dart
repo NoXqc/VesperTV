@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 import '../l10n/l10n.dart';
 import 'archive_service.dart';
 import 'archive_playback_sources.dart';
@@ -89,23 +88,27 @@ class ArchivePlaybackPreferences {
     return true;
   }
 
-  /// How well [o]'s label fits the viewer's language: 2 = it has it (only
-  /// that language or among others, see [streamLanguageFit]), 1 = maybe,
-  /// 0 = only other languages; 1 for every stream when no language
-  /// applies. Having it is enough: the player picks that audio track, so
-  /// an English + Russian remux counts like an English-only one (owner,
-  /// 2026-11-09: largest file = largest with English, not English only).
+  /// How well [o]'s label fits the viewer's language: 3 = it names it (only
+  /// that language or among others, see [streamLanguageFit]; for English
+  /// also an untagged release), 2 = it says several without naming any
+  /// ("Multi"), 1 = maybe, 0 = only other languages; 1 for every stream when
+  /// no language applies. Naming it is enough: the player picks that audio
+  /// track, so an English + Russian remux counts like an English-only one
+  /// (owner, 2026-11-09: largest file = largest with English, not English
+  /// only). A bigger "Multi" file (often French and English) no longer goes
+  /// before the ones that say German (2026-12-31).
   int languageTier(ArchiveStreamOption o) {
-    final text =
-        archiveStreamLabel('${o.stream.name ?? ''} ${o.stream.title ?? ''}');
-    if (language.isNotEmpty) return min(streamLanguageFit(text, language), 2);
-    if (audioLanguage.isNotEmpty) {
-      return min(streamLanguageFit(text, audioLanguage), 2);
+    final wanted = language.isNotEmpty ? language : audioLanguage;
+    if (wanted.isEmpty && appLanguage.isEmpty) return 1;
+    final found = archiveStreamLanguages(o);
+    if (wanted.isEmpty) {
+      return streamLanguageFitOf(found, appLanguage) == 0 ? 0 : 1;
     }
-    if (appLanguage.isNotEmpty) {
-      return streamLanguageFit(text, appLanguage) == 0 ? 0 : 1;
-    }
-    return 1;
+    final fit = streamLanguageFitOf(found, wanted);
+    if (fit < 2) return fit;
+    return found.codes.isEmpty && !wanted.toLowerCase().startsWith('en')
+        ? 2
+        : 3;
   }
 
   /// The acceptable streams, best first: language fit, preferred source,

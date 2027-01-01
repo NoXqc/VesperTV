@@ -1,0 +1,7 @@
+name: aot_null_check
+description: Finds the null checks the release compiler reads past (dev-notes/aot-null-check.md).
+publish_to: none
+environment:
+  sdk: ^3.9.0
+dependencies:
+  analyzer: ^14.5.0

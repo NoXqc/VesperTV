@@ -156,12 +156,37 @@ void main() {
           isNull);
     });
 
-    test('Linux: never asked', () async {
-      final linux = AppUpdateService(
-          operatingSystem: 'linux',
-          installedVersion: () async => '1.0.71',
-          apiClient: MockClient((r) async => throw StateError('asked')));
-      expect(await linux.checkForUpdate(channel: UpdateChannel.test), isNull);
+    test(
+        'Linux: offered once the release has its Linux files, the one it was '
+        'installed from', () async {
+      var files = ['app-release.apk', 'VesperTV-windows-x64.zip'];
+      Future<UpdateInfo?> check(String os) => AppUpdateService(
+          operatingSystem: os,
+          installedVersion: () async => '1.0.79',
+          apiClient: MockClient((r) async => http.Response(
+              jsonEncode({
+                ...release('1.0.80'),
+                'assets': [
+                  for (final f in files)
+                    {
+                      'name': f,
+                      'browser_download_url': 'https://example.com/$f',
+                      'size': 1000,
+                    },
+                ],
+              }),
+              200))).checkForUpdate();
+      expect(await check('linux'), isNull);
+      expect(await check('flatpak'), isNull);
+      files = [
+        ...files,
+        'VesperTV-linux-x64.tar.gz',
+        'VesperTV-linux-x86_64.flatpak'
+      ];
+      expect((await check('linux'))?.downloadUrl,
+          endsWith('/VesperTV-linux-x64.tar.gz'));
+      expect((await check('flatpak'))?.downloadUrl,
+          endsWith('/VesperTV-linux-x86_64.flatpak'));
     });
 
     test("macOS: the Sunday release's DMG, never a test build", () async {

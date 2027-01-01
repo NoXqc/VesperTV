@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/transfer_parts.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -69,7 +70,8 @@ void main() {
   });
 
   test('transfer without Media Hub data still carries Sports Trak', () async {
-    final payload = (await sender()).exportForTransfer(includeArchive: false);
+    final payload =
+        (await sender()).exportForTransfer(leaveOut: {TransferPart.mediaHub});
     final r = await receiver();
     await r.importForTransfer(payload);
     expectSportsCopied(r);

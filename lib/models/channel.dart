@@ -117,7 +117,7 @@ class Channel {
   int? numberOverride;
 
   /// The channel's number: the editor's, else the provider's. Shown and
-  /// typed with Settings > Appearance > Live TV > Your provider's channel
+  /// typed with Settings > Appearance > Live TV > More for the guide > Your provider's channel
   /// numbers (`services/channel_numbers.dart`).
   int? get number => numberOverride ?? sourceNumber;
 

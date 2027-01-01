@@ -25,6 +25,7 @@ import 'live_timeshift.dart';
 import 'linux_render_size.dart';
 import 'mpv_live_cushion.dart';
 import 'playback_speed.dart';
+import 'live_ts_care.dart';
 import 'playlist_dns_relay.dart';
 import 'playlist_user_agent.dart';
 import 'rebuffer_count.dart';
@@ -194,12 +195,24 @@ void _reportStreams() {
 /// stopped players as streams this device used. Its next [openDesktopStream]
 /// counts it again.
 void forgetDesktopStream(Player player) {
+  _leaveRelay(player);
   if (_streamAccounts.remove(player) != null) _reportStreams();
+}
+
+/// The live channel each player has on the app's relay ([LiveTsCare]).
+final _relayOpens = Expando<LiveTsOpen>('desktopRelayOpen');
+
+/// [player] leaves it: the relay opens no new connection for it, which would
+/// take the account's place from what plays next.
+void _leaveRelay(Player player) {
+  _relayOpens[player]?.left = true;
+  _relayOpens[player] = null;
 }
 
 /// Disposes [player] once: a screen closing after quitting already
 /// disposed it does nothing (media_kit throws on a second dispose).
 Future<void> disposeDesktopPlayer(Player player) async {
+  _leaveRelay(player);
   if (_streamAccounts.remove(player) != null) _reportStreams();
   if (!_openPlayers.remove(player)) return;
   // Apple TV: mpv lets go of the native video plane first.
@@ -530,9 +543,18 @@ MpvFailureStep mpvFailureStep({
 /// above don't reach HLS segment and playlist requests: ffmpeg's HLS reader
 /// passes only headers, user agent, cookies and rw_timeout to them, and one
 /// failed playlist reload ends the stream; [DesktopLiveRecovery] reopens it.)
+///
+/// No `reconnect_at_eof`: an HLS / DASH link is the one connection these
+/// options do reach. mpv leaves those to ffmpeg, which opens the first
+/// `.m3u8` with them, and at the playlist's normal end it asked for it
+/// again. A server that sends a length and no Range support answered each
+/// time, so the playlist was read forever and the first segment never
+/// asked for: no picture, "hls: Error when loading first segment" at every
+/// reconnect, while other players played it (GitHub #90, LOG-3DYP6N, M3U
+/// .m3u8 channels on Windows). With Range support it cost 4 s of waits.
+/// It did nothing for .ts (mpv's own http, see above).
 String desktopLavfOptions({required bool apple}) => [
       'reconnect=1',
-      'reconnect_at_eof=1',
       'reconnect_streamed=1',
       'reconnect_delay_max=5',
       'rw_timeout=30000000',
@@ -812,6 +834,7 @@ Future<void> openDesktopStream(Player player, Channel channel,
   // Null: an AetherEngine player ([_openAether]).
   final native = mpvOf(player);
   _openedChannels[player] = channel;
+  _leaveRelay(player);
   // DRM (StreamDrm): only the Android player decrypts it. The bundled
   // libmpv (FFmpeg 6.0) crashed in its DASH reader on these live manifests,
   // with or without the key (2026-11-22, RTP / SIC from m3upt.com), so the
@@ -889,11 +912,12 @@ Future<void> openDesktopStream(Player player, Channel channel,
   // opens on the app's loopback relay, which reaches the provider by that
   // DNS (PlaylistDnsRelay). Anything else opens as before.
   // mpv: a server its own TLS can't reach (MpvTlsFallback) goes through
-  // the relay too.
+  // the relay too, and so do the live channels LiveTsCare names.
   final openUrl = downloaded
       ? formatted
-      : await PlaylistDnsRelay.instance
-          .urlFor(channel, formatted, mpv: native != null);
+      : await PlaylistDnsRelay.instance.urlFor(channel, formatted,
+          mpv: native != null,
+          live: live ? (open) => _relayOpens[player] = open : null);
   if (native != null) _tlsStates[player] = _TlsState(openUrl != formatted);
   // The title's speed ([PlaybackSpeed]): the title asked for, before a
   // Connection check copy replaced it.
@@ -910,6 +934,8 @@ Future<void> openDesktopStream(Player player, Channel channel,
         force: speed != PlaybackSpeed.normal, startsPlaying: play));
     return;
   }
+  // Dolby sound as loud as AetherEngine's full screen.
+  await DesktopAudio.applyDolbyLevel(player, native.setProperty);
   // mpv keeps `speed` between files: this one's before it opens.
   if (player.state.rate != speed) await _applyRate(player, speed);
   // The title asked for (a Connection check copy plays the same title).

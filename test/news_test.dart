@@ -110,6 +110,14 @@ const _bankJson = '''{
  }
 }''';
 
+/// Up from the first story: the filters open, the remote on the topics.
+Future<void> _openFilters(WidgetTester tester) async {
+  await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+  await tester.pump();
+  await tester.pump();
+  expect(FocusManager.instance.primaryFocus?.debugLabel, 'news-topics');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -427,6 +435,11 @@ void main() {
       await tester.pumpWidget(ChangeNotifierProvider.value(
           value: prefs, child: MaterialApp(home: NewsScreen(service: news))));
       await tester.pumpAndSettle();
+      String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
+      // The stories first, the filters folded into one line.
+      expect(focused(), 'news-list');
+      expect(find.text('La Presse'), findsNothing);
+      await _openFilters(tester);
       expect(find.text('CBC News'), findsWidgets);
       expect(find.text('La Presse'), findsOneWidget);
       expect(find.text('Top stories'), findsOneWidget);
@@ -436,7 +449,8 @@ void main() {
       expect(find.text('Storm knocks out power to 200,000 in Quebec'),
           findsWidgets);
 
-      String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
       expect(focused(), 'news-outlets');
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
@@ -450,9 +464,7 @@ void main() {
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-      await tester.pump();
-      expect(focused(), 'news-topics');
+      await _openFilters(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
@@ -696,6 +708,9 @@ void main() {
     await tester.pumpWidget(ChangeNotifierProvider.value(
         value: prefs, child: MaterialApp(home: NewsScreen(service: news))));
     await tester.pumpAndSettle();
+    await _openFilters(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
     expect(find.text('Québec'), findsWidgets);
     expect(find.text('Ontario'), findsWidgets);
     // Up from the outlets = the place chips (All, Canada, Québec, Ontario),
@@ -768,6 +783,9 @@ void main() {
         return tester.getRect(f.first);
       }
 
+      await _openFilters(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
       // Walk the outlet row right to its end, then back to its start.
       checkFocusedChipWhole();
       for (var i = 0; i < 12; i++) {
@@ -892,6 +910,9 @@ void main() {
     await tester.pumpWidget(ChangeNotifierProvider.value(
         value: prefs, child: MaterialApp(home: NewsScreen(service: news))));
     await tester.pumpAndSettle();
+    await _openFilters(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
     expect(find.text('Canada'), findsWidgets);
     expect(find.text('United States'), findsWidgets);
     expect(find.text('Québec'), findsWidgets);

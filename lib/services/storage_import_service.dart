@@ -12,6 +12,7 @@ import 'm3u_parser.dart';
 import 'addon_import.dart';
 import 'local_playlist_files.dart';
 import '../utils/app_store.dart';
+import '../utils/desktop_platform.dart' show inFlatpak;
 
 class StorageItem {
   const StorageItem(
@@ -59,15 +60,16 @@ class StorageImportService {
       ];
     }
     // macOS: the sandbox only opens folders the user picks (Choose a
-    // folder); listing '/' from here only shows permission errors.
-    if (Platform.isMacOS) return const [];
+    // folder); listing '/' from here only shows permission errors. A Flatpak
+    // sees its own '/', not the computer's.
+    if (Platform.isMacOS || inFlatpak) return const [];
     return [StorageItem(uri: Directory('/').uri, name: '/', folder: true)];
   }
 
   /// Android: the system folder picker. macOS: the open panel, which grants
   /// the sandbox access to that folder for this session.
   Future<StorageItem?> pickFolder() async {
-    if (Platform.isMacOS) {
+    if (Platform.isMacOS || Platform.isLinux) {
       final path = await getDirectoryPath();
       return path == null
           ? null

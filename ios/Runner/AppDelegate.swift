@@ -23,6 +23,7 @@ import StoreKit
   private var icloud: VesperICloud?
   private var remoteShortcut: VesperRemoteShortcut?
   private var photoPicker: VesperPhotoPicker?
+  private var brightness: VesperBrightness?
 
   override func application(
     _ application: UIApplication,
@@ -51,6 +52,9 @@ import StoreKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VesperPhotoPicker") {
       photoPicker = VesperPhotoPicker(messenger: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VesperBrightness") {
+      brightness = VesperBrightness(messenger: registrar.messenger())
+    }
     VesperNowPlaying.register(engineBridge.pluginRegistry)
     #if VESPER_PAYWALL
     VesperPurchase.register(engineBridge.pluginRegistry)
@@ -59,6 +63,96 @@ import StoreKit
       let shortcut = VesperRemoteShortcut(messenger: registrar.messenger())
       registrar.addSceneDelegate(shortcut)
       remoteShortcut = shortcut
+    }
+  }
+}
+
+/// The full-screen player's brightness slider (Dart ScreenBrightness), channel
+/// `vespertv/brightness`: "get", "set" level, "release". iOS has one brightness for the whole
+/// iPhone, so the viewer's own is put back when the player closes ("release") and whenever
+/// VesperTV isn't in front (Control Centre, the app switcher, another app), and ours comes
+/// back with VesperTV. Moved meanwhile (Control Centre's slider): the viewer's choice stays
+/// and Dart is told ("changed"). iPhone / iPad only (tvOS has no brightness).
+final class VesperBrightness: NSObject {
+  private let channel: FlutterMethodChannel
+  /// The iPhone's brightness before ours; nil = ours isn't on.
+  private var own: CGFloat?
+  /// The player's level; nil = none.
+  private var level: CGFloat?
+
+  init(messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "vespertv/brightness", binaryMessenger: messenger)
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call, result: result)
+    }
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(leaving), name: UIApplication.willResignActiveNotification,
+      object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(back), name: UIApplication.didBecomeActiveNotification,
+      object: nil)
+  }
+
+  /// The iPhone's own screen, not a connected display.
+  private var screen: UIScreen {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    return scenes.first { $0.session.role == .windowApplication }?.screen ?? UIScreen.main
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "get":
+      result(Double(own ?? screen.brightness))
+    case "set":
+      let arguments = call.arguments as? [String: Any]
+      let wanted = (arguments?["level"] as? NSNumber)?.doubleValue ?? 0.5
+      level = CGFloat(min(max(wanted, 0), 1))
+      if UIApplication.shared.applicationState == .active { apply() }
+      result(nil)
+    case "release":
+      putBack()
+      level = nil
+      parked = nil
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func apply() {
+    guard let level = level else { return }
+    if own == nil { own = screen.brightness }
+    screen.brightness = level
+  }
+
+  /// The iPhone's own brightness again, unless something else (automatic
+  /// brightness) moved it since.
+  private func putBack() {
+    guard let own = own, let level = level else { return }
+    if abs(screen.brightness - level) < 0.05 { screen.brightness = own }
+    self.own = nil
+  }
+
+  /// What the iPhone was left at while VesperTV isn't in front.
+  private var parked: CGFloat?
+
+  @objc private func leaving() {
+    guard own != nil else { return }
+    putBack()
+    parked = screen.brightness
+  }
+
+  @objc private func back() {
+    guard level != nil else { return }
+    let left = parked ?? screen.brightness
+    parked = nil
+    // Automatic brightness moves it a little; a finger more.
+    if abs(screen.brightness - left) < 0.1 {
+      apply()
+    } else {
+      level = nil
+      channel.invokeMethod("changed", arguments: Double(screen.brightness))
     }
   }
 }
@@ -218,9 +312,13 @@ final class VesperPip: NSObject, AVPictureInPictureControllerDelegate {
             self.startPosition = 0
           }
           self.player?.play()
+          // Loaded, so PiP is possible within a second; never when Apple's
+          // player has no picture for it (HEVC in a .ts stream). The channel
+          // stands still meanwhile: not the whole 15 s.
+          self.giveUp(after: 8, error: "no-picture")
           self.tryStart()
         case .failed:
-          self.finishStart(error: "load-failed: \(item.error?.localizedDescription ?? "?")")
+          self.finishStart(error: "load-failed: \(Self.describe(item.error))")
         default:
           break
         }
@@ -230,9 +328,28 @@ final class VesperPip: NSObject, AVPictureInPictureControllerDelegate {
       [weak self] _, _ in
       DispatchQueue.main.async { self?.tryStart() }
     }
-    let timeout = DispatchWorkItem { [weak self] in self?.finishStart(error: "timeout") }
-    self.timeout = timeout
-    DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: timeout)
+    giveUp(after: 15, error: "timeout")
+  }
+
+  /// Ends a start that hasn't come to PiP after [seconds]; a later call
+  /// takes the place of the earlier one.
+  private func giveUp(after seconds: Double, error: String) {
+    timeout?.cancel()
+    let work = DispatchWorkItem { [weak self] in self?.finishStart(error: error) }
+    timeout = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+  }
+
+  /// An error with its codes, for Send log: "unsupported URL" alone doesn't
+  /// say what Apple's player got.
+  private static func describe(_ error: Error?) -> String {
+    guard let error = error else { return "?" }
+    let outer = error as NSError
+    var text = "\(outer.localizedDescription) [\(outer.domain) \(outer.code)]"
+    if let inner = outer.userInfo[NSUnderlyingErrorKey] as? NSError {
+      text += " [\(inner.domain) \(inner.code)]"
+    }
+    return text
   }
 
   private func tryStart() {

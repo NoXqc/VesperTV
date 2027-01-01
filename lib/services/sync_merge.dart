@@ -213,6 +213,20 @@ class _SyncPlaylistRemap {
       ? {for (final e in data.entries) composite(e.key as String): e.value}
       : data;
 
+  /// `HomeRowSizes`: only a category row (`cat|<playlist id>::...`) names a
+  /// playlist.
+  Object? _homeRowSizes(Object? data) => data is Map && data['rows'] is Map
+      ? {
+          ...data,
+          'rows': {
+            for (final e in (data['rows'] as Map).entries)
+              '${e.key}'.startsWith('cat|')
+                  ? 'cat|${composite('${e.key}'.substring(4))}'
+                  : '${e.key}': e.value,
+          },
+        }
+      : data;
+
   Object? _list(Object? data, {bool plain = false}) => data is List
       ? data
           .map((v) => v is String ? (plain ? playlist(v) : composite(v)) : v)
@@ -254,6 +268,7 @@ class _SyncPlaylistRemap {
       : data;
 
   Object? _json(String bare, Object? data) {
+    if (bare == AppConstants.keyHomeRowSizes) return _homeRowSizes(data);
     // The watch list: the playlist ids inside its movies and shows.
     if (bare == AppConstants.keyVesperWatchList && data is List) {
       Object? title(Object? t) => t is Map ? (_history([t]) as List).single : t;

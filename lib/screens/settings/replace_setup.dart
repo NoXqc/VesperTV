@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/catalog_database.dart';
+import '../../services/cloud_sync_service.dart';
 import '../../services/epg_service.dart';
 import '../../services/playback_service.dart';
 import '../../services/storage_service.dart';
@@ -14,21 +15,26 @@ import '../../utils/alpha_build.dart';
 /// the app — shared by Transfer (receive) and Backup & restore. Old caches
 /// go first (clearCache also drops watch positions, which the import then
 /// brings back). Every service still holds the old setup in memory, so a
-/// fresh start is the only clean way to load the new one.
+/// fresh start is the only clean way to load the new one. [keep]: this
+/// device's own settings a transfer came without
+/// ([StorageService.transferKeeps]), null = everything is replaced.
 Future<void> replaceSetupAndExit(
   BuildContext context, {
   required String title,
   required Future<void> Function(StorageService storage) importer,
+  bool Function(String key)? keep,
 }) async {
   final storage = context.read<StorageService>();
   final catalogDb = context.read<CatalogDatabase>();
   final epg = context.read<EpgService>();
+  final sync = context.read<CloudSyncService?>();
   // Nothing playing may write its history / position over the new setup
   // while the dialog below waits for OK.
   await context.read<PlaybackService>().stop();
-  await storage.clearCache();
+  await storage.clearCache(keep: keep);
   await epg.clearAll();
   await catalogDb.clearAll();
+  await sync?.forgetLeft();
   await importer(storage);
   if (!context.mounted) return;
   await showDialog<void>(

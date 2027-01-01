@@ -161,7 +161,7 @@ void main() {
     }
     expect(find.text('Remove from Netflix'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Remove from Netflix')).dy,
-        lessThan(tester.getTopLeft(find.text('Add to Favourites')).dy));
+        lessThan(tester.getTopLeft(find.text('Add to watch list')).dy));
     await tester.tap(find.text('Remove from Netflix'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 300));

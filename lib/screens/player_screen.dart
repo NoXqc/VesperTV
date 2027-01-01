@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/system_bars.dart';
 import '../utils/phone_layout.dart';
 import 'dart:math' as math;
 
@@ -48,6 +49,7 @@ import '../utils/constants.dart';
 import '../utils/data_overlay_options.dart';
 import '../utils/scrub_steps.dart';
 import '../utils/seek_keys.dart';
+import '../utils/seek_step.dart';
 import '../utils/tv_theme.dart';
 import '../utils/video_fit.dart';
 import '../widgets/channel_schedule_panel.dart';
@@ -64,6 +66,7 @@ import '../widgets/skip_segment_button.dart';
 import '../widgets/watch_game_button.dart';
 import '../widgets/subtitle_overlay.dart';
 import '../widgets/player_side_panel.dart';
+import '../widgets/player_brightness.dart';
 import '../widgets/player_swipes.dart';
 import 'multiview_screen.dart';
 import 'remote_button_actions.dart';
@@ -1925,8 +1928,9 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   ///
   /// [by] = a jump of its own length instead (a button set to Back 1
-  /// minute...), signed.
-  void _skipKey(int sign, {Duration? by}) {
+  /// minute...), signed. [repeat] null = not known (a shortcut); [tap] =
+  /// another step than the Skip buttons setting ([SeekStep]).
+  void _skipKey(int sign, {Duration? by, bool? repeat, Duration? tap}) {
     if (_panelOpen || _scheduleOpen) return;
     final controller = _playback.controller;
     if (controller == null) return;
@@ -1938,7 +1942,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       _skipLive = false;
       // The shortcut can't tell a held key's repeat from a new press:
       // ScrubSteps guesses from the time between them.
-      final step = by?.abs() ?? _scrubSteps.next();
+      final step = by?.abs() ?? _scrubSteps.next(repeat: repeat, tap: tap);
       if (step == null) return;
       final from = _skipTarget ?? controller.value.position;
       _skipTarget = by != null
@@ -1953,7 +1957,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       // Live pause & rewind: steps inside the copy (a tap = the Skip
       // buttons setting, held = bigger), one jump 700 ms after the last
       // press; past the copy, catch-up on a catch-up channel.
-      final step = by?.abs() ?? _scrubSteps.next();
+      final step = by?.abs() ?? _scrubSteps.next(repeat: repeat);
       if (step == null) return;
       _playback.timeshiftNudge(step * sign);
       _resetHideTimer();
@@ -1961,6 +1965,8 @@ class _PlayerScreenState extends State<PlayerScreen>
     } else {
       final live = _playback.liveChannel ?? channel;
       if (sign > 0 || !live.isLive || !live.hasCatchup) return;
+      // An arrow's repeats (up to 20 a second): at most 5 steps of them.
+      if (repeat != null && _scrubSteps.next(repeat: repeat) == null) return;
       if (!_skipLive) _skipTarget = null;
       _skipLive = true;
       final own = Duration(minutes: _liveStepMinutes(_skipSteps++));
@@ -2015,6 +2021,8 @@ class _PlayerScreenState extends State<PlayerScreen>
           channel.isLive && !_scheduleOpen && !_panelOpen ? _openPanel : null,
       onPanelClose: _closePanel,
       panelOpen: _panelOpen,
+      volumeTop:
+          PlayerBrightness.noteTop(context, usual: 24, visible: _bottomVisible),
       child: child,
     );
   }
@@ -2082,6 +2090,10 @@ class _PlayerScreenState extends State<PlayerScreen>
       return;
     }
     final action = buttons.arrowAction(arrow);
+    if (PlayerArrow.seekOf(action) case final sign when sign != 0) {
+      _skipKey(sign);
+      return;
+    }
     // Runs on the key-down: a press held a little longer must not repeat
     // into what it opened (Back to the guide stepped into catch-up). A
     // zap keeps its repeats: a held Up / Down zaps on.
@@ -2109,11 +2121,105 @@ class _PlayerScreenState extends State<PlayerScreen>
     _arrowHoldTimer = Timer(_arrowHoldTime, () {
       if (!mounted || _heldArrow != arrow) return;
       _arrowHoldRan = true;
+      final hold = RemoteButtons.instance.arrowHold(arrow);
       // The arrow is still down: its repeats and release must not reach
       // what the hold opens (the guide stepped hours back into catch-up).
-      HeldKeySwallow.restOfPress(_arrowKey(arrow));
-      _runArrowAction(RemoteButtons.instance.arrowHold(arrow));
+      // Rewind / Fast forward go on with them ([_onPictureArrow]).
+      if (PlayerArrow.seekOf(hold) == 0) {
+        HeldKeySwallow.restOfPress(_arrowKey(arrow));
+      }
+      _runArrowAction(hold);
     });
+  }
+
+  /// A movie or an episode the arrows can seek in now: not while it loads
+  /// or failed (Right is its Sources then, as with the setting off).
+  bool get _pictureSeeks {
+    final value = _playback.controller?.value;
+    return SeekStep.onPicture &&
+        value != null &&
+        _playback.error == null &&
+        value.duration > Duration.zero;
+  }
+
+  /// Left / Right that began on the picture, and Right's wait for the
+  /// Sources of a Media Hub title.
+  PlayerArrow? _seekArrow;
+  Timer? _sourcesHold;
+
+  /// An arrow on the picture (nothing on screen has the remote), before the
+  /// shortcuts: only here a repeat is told from a press.
+  ///
+  /// Movie / episode: Left / Right seek by [SeekStep.picture] (Amr Mondy,
+  /// Discord, 2026-12-31: "skip few seconds from your remote right arrow",
+  /// remotes without Rewind / Fast forward), held they go faster; Right held
+  /// on a Media Hub title opens its Sources, as on a live channel. Live and
+  /// catch-up: an arrow (or a hold) set to Rewind / Fast forward.
+  bool _onPictureArrow(KeyEvent event) {
+    final arrow = PlayerArrow.values
+        .where((a) => _arrowKey(a) == event.logicalKey)
+        .firstOrNull;
+    if (arrow == null) return false;
+    if (event is KeyUpEvent) {
+      if (_seekArrow == arrow) _endSeekArrow();
+      return false;
+    }
+    if (!_rootFocus.hasPrimaryFocus ||
+        _panelOpen ||
+        _scheduleOpen ||
+        _sourceDrawerOpen) {
+      return false;
+    }
+    final repeat = event is KeyRepeatEvent;
+    final sideways = arrow == PlayerArrow.left || arrow == PlayerArrow.right;
+    final channel = _playback.currentChannel ?? widget.channel;
+    if (channel.isLive || _playback.catchup != null) {
+      if (!sideways && (_touch || _bottomVisible || _optionsVisible)) {
+        return false;
+      }
+      final buttons = RemoteButtons.instance;
+      final hold = buttons.arrowHold(arrow);
+      final held = _heldArrow == arrow && _arrowHoldRan;
+      if (!held && hold != PlayerArrow.defaultHold) return false;
+      final sign =
+          PlayerArrow.seekOf(held ? hold : buttons.arrowAction(arrow));
+      if (sign == 0) return false;
+      _skipKey(sign, repeat: repeat);
+      return true;
+    }
+    if (!sideways || !_pictureSeeks) return false;
+    final sources = arrow == PlayerArrow.right && widget.sources != null;
+    final before = _skipTarget;
+    // The rest of a press that began on another page, or Right waiting for
+    // the Sources.
+    if (repeat && (_seekArrow != arrow || sources)) return true;
+    _skipKey(arrow == PlayerArrow.left ? -1 : 1,
+        repeat: repeat, tap: SeekStep.pictureTap);
+    if (repeat) return true;
+    _endSeekArrow();
+    _seekArrow = arrow;
+    if (sources) {
+      _sourcesHold = Timer(_arrowHoldTime, () {
+        if (!mounted ||
+            !HardwareKeyboard.instance
+                .isLogicalKeyPressed(LogicalKeyboardKey.arrowRight)) {
+          return;
+        }
+        // A hold, not a seek: this press's step is taken back (the ones
+        // before it land now).
+        _skipTarget = before;
+        _commitSkip();
+        HeldKeySwallow.restOfPress(LogicalKeyboardKey.arrowRight);
+        unawaited(_openSources());
+      });
+    }
+    return true;
+  }
+
+  void _endSeekArrow() {
+    _sourcesHold?.cancel();
+    _sourcesHold = null;
+    _seekArrow = null;
   }
 
   static LogicalKeyboardKey _arrowKey(PlayerArrow arrow) => switch (arrow) {
@@ -2146,6 +2252,10 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   void _runArrowAction(String action) {
     if (_sourceDrawerOpen) return;
+    if (PlayerArrow.seekOf(action) case final sign when sign != 0) {
+      _skipKey(sign, repeat: false);
+      return;
+    }
     if (action == 'channel_up') {
       _zapChannel(-1);
       return;
@@ -2448,7 +2558,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       // the sensor/app defaults decide instead.
       await SystemChrome.setPreferredOrientations([]);
     }
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    await SystemChrome.setEnabledSystemUIMode(SystemBars.usual);
   }
 
   @override
@@ -2492,6 +2602,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       if (shouldStopVod) unawaited(_playback.stop());
       _playback.setFullscreenActive(false);
     });
+    _endSeekArrow();
     _endArrowHold();
     _hideTimer?.cancel();
     _zapInfoTimer?.cancel();
@@ -2676,10 +2787,14 @@ class _PlayerScreenState extends State<PlayerScreen>
                       _zapChannel(1),
                   if (!_focusInBar) ...{
                     // Back is the only way out now; Left opens the side
-                    // panel on a live channel (a no-op on movies/episodes).
+                    // panel on a live channel, and seeks back in a movie or
+                    // an episode ([_onPictureArrow] has it first; here when
+                    // the remote isn't on the picture).
                     const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
                       if (channel.isLive || playback.catchup != null) {
                         _runArrow(PlayerArrow.left);
+                      } else if (_pictureSeeks) {
+                        _skipKey(-1, tap: SeekStep.pictureTap);
                       }
                     },
                     // Right never had any established purpose here — it simply had
@@ -2706,6 +2821,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                         includeRepeats: false): () {
                       if (channel.isLive || playback.catchup != null) {
                         _runArrow(PlayerArrow.right);
+                      } else if (_pictureSeeks) {
+                        _skipKey(1, tap: SeekStep.pictureTap);
                       } else {
                         _openSources();
                       }
@@ -2727,6 +2844,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   // keeps them up; only 6 s without a key hides them.
                   onKeyEvent: (_, event) {
                     if (pulseKey(event)) return KeyEventResult.handled;
+                    if (_onPictureArrow(event)) return KeyEventResult.handled;
                     if (event is! KeyUpEvent &&
                         (_bottomVisible || _optionsVisible)) {
                       _resetHideTimer();
@@ -2773,7 +2891,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                             ),
                             if (!inPip)
                               Positioned(
-                                top: 56,
+                                top: PlayerBrightness.noteTop(context,
+                                    usual: 56,
+                                    visible: _touch && _bottomVisible),
                                 left: 0,
                                 right: 0,
                                 child: IgnorePointer(
@@ -2999,10 +3119,13 @@ class _PlayerScreenState extends State<PlayerScreen>
                               if (channel.mediaFileInfo case final info?)
                                 MediaFileInfoOverlay(
                                   key: ValueKey('file-info-${channel.id}'),
-                                  top: (_touch ? 72 : 16) +
-                                      (prefs.playerClock && !_touch
-                                          ? PlayerClockPill.height
-                                          : 0),
+                                  top: _touch
+                                      ? PlayerBrightness.noteTop(context,
+                                          usual: 72, visible: true)
+                                      : 16 +
+                                          (prefs.playerClock
+                                              ? PlayerClockPill.height
+                                              : 0),
                                   info: info,
                                   requests: _fileInfoRequests,
                                 ),
@@ -3045,13 +3168,13 @@ class _PlayerScreenState extends State<PlayerScreen>
                               // build the Data pool while visible (it polls the player).
                               // Over the info bar while it shows.
                               if (controller != null)
-                                AnimatedPositioned(
-                                  duration: const Duration(milliseconds: 200),
-                                  left: 0,
-                                  right: 0,
-                                  bottom: infoBarShown
+                                SubtitlePlace(
+                                  over: infoBarShown
                                       ? PlayerControls.liveInfoBarHeight + 8
-                                      : 48,
+                                      : 0,
+                                  // The Data pool sits in the same column: it
+                                  // keeps its place.
+                                  fixed: _dataPoolVisible,
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -3228,6 +3351,20 @@ class _PlayerScreenState extends State<PlayerScreen>
                                       ),
                                     ),
                                   ),
+                                ),
+
+                              // Touch: the brightness slider, with the bars
+                              // (owner, 2026-12-31). There while the player
+                              // is, channel changes included: it holds the
+                              // viewer's level, picture-in-picture lets go.
+                              if (_touch)
+                                PlayerBrightness(
+                                  key: const ValueKey('player-brightness'),
+                                  visible: _bottomVisible &&
+                                      controller != null &&
+                                      !touchLocked &&
+                                      !_zapInfoVisible,
+                                  onActivity: _resetHideTimer,
                                 ),
 
                               // Remote: the options row (Down from the bar),

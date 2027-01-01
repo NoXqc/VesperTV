@@ -141,11 +141,8 @@ class PlayOnTvSender {
 
   /// TVs on the Wi-Fi: every TV answering the probe within [wait].
   ///
-  /// No await sits inside a try / finally here, and the socket is closed
-  /// in plain order: TestFlight 1245 (iPhone) died with a garbage value
-  /// right where `targets` took this function's result, after the old
-  /// try / finally version returned (cause unproven: memory went bad
-  /// between the return and the resume; this keeps the code simple).
+  /// The iPhone crash right after this search (TestFlight 1245, App Store
+  /// 1512) was in [targets], not here: see [_onSync].
   Future<List<PlayOnTvTv>> discover(
       {Duration wait = const Duration(milliseconds: 1500),
       String probe = PlayOnTvBeacon.playProbe}) async {
@@ -394,12 +391,7 @@ class PlayOnTvSender {
     // The probe's answers in a local of their own before the loop.
     final onWifi = await wifi;
     for (final tv in onWifi) {
-      if (access != null &&
-          tv.id != null &&
-          tv.syncTag.isNotEmpty &&
-          tv.syncTag == access.keys.tagFor(tv.id!)) {
-        tv.synced = true;
-      }
+      if (_onSync(tv, access)) tv.synced = true;
       merge(tv);
     }
     await profiles;
@@ -419,6 +411,20 @@ class PlayOnTvSender {
         '${result.where((t) => t.slot != null).length} on the sync, '
         '${result.where((t) => t.relayOnline).length} open through the sync');
     return result;
+  }
+
+  /// The TV's Wi-Fi tag is of this phone's sync.
+  ///
+  /// A function of its own, never folded into the loop of [targets]: there
+  /// the release compiler read `access.keys`' tag key before the loop, ahead
+  /// of the null check. With Sync off that reads through null, and iPhones,
+  /// computers and 32-bit Android closed the app (dev-notes/
+  /// aot-null-check.md; play_on_tv_compiled_test.dart).
+  @pragma('vm:never-inline')
+  static bool _onSync(PlayOnTvTv tv, PlayOnTvSyncAccess? access) {
+    final id = tv.id;
+    if (access == null || id == null || tv.syncTag.isEmpty) return false;
+    return tv.syncTag == access.keys.tagFor(id);
   }
 
   /// [PlayOnTvTv.onWifi] when [tv] answers at its last known address.

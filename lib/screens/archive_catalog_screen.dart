@@ -564,6 +564,7 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    PosterLook.followText(context);
     final service = context.watch<ArchiveService>();
     final folder = widget.folder;
     final (
@@ -702,56 +703,61 @@ class _ArchiveCatalogScreenState extends State<ArchiveCatalogScreen> {
                 ],
               ),
             ),
-            body: items.isEmpty
-                ? Center(
-                    child: loading || _loadingRest
-                        ? const SizedBox(
-                            width: 28,
-                            height: 28,
-                            child: CircularProgressIndicator(strokeWidth: 2.5))
-                        : Text(all.isEmpty
-                            ? tr('No items in this group.')
-                            : tr('No titles match these filters.')))
-                : Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    // Up to the buttons, a title page, a hold menu: the
-                    // card's trailer stops (a page under another stays
-                    // built and would play on).
-                    onFocusChange: (has) {
-                      if (!has) _cardTrailer.stop();
-                    },
-                    onKeyEvent: (_, e) => _onGridKey(e, hasType),
-                    child: LayoutBuilder(builder: (context, box) {
-                      if (wide &&
-                          PosterLook.phoneWideGridScreen(
-                              MediaQuery.sizeOf(context),
-                              handheld: !DeviceTypeService.television &&
-                                  !isDesktopTarget)) {
-                        // A phone: wide cards fill their cells at their
-                        // own shape, two a line upright.
-                        final fitted = PosterLook.phoneWideGrid(
-                            width: box.maxWidth - 48,
-                            cardWidth: PosterCard.wideStyleWidth,
-                            gap: PosterCard.gap,
-                            spacing: 8);
-                        _columns = fitted.columns;
-                        return _grid(context, items, sources, rows, wide,
-                            touchPreview, folder,
-                            fit: fitted.fit, columns: fitted.columns);
-                      }
-                      // SliverGridDelegateWithMaxCrossAxisExtent's columns.
-                      final extent = (wide
-                              ? PosterCard.wideStyleWidth
-                              : PosterCard.width) +
-                          PosterCard.gap;
-                      _columns = ((box.maxWidth - 48) / (extent + 8))
-                          .ceil()
-                          .clamp(1, 1000);
-                      return _grid(context, items, sources, rows, wide,
-                          touchPreview, folder);
-                    }),
-                  ),
+            body: SafeArea(
+// Beside the clock strip of a closed iPhone Duo, a notch on its side.
+                top: false,
+                bottom: false,
+                child: items.isEmpty
+                    ? Center(
+                        child: loading || _loadingRest
+                            ? const SizedBox(
+                                width: 28,
+                                height: 28,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2.5))
+                            : Text(all.isEmpty
+                                ? tr('No items in this group.')
+                                : tr('No titles match these filters.')))
+                    : Focus(
+                        canRequestFocus: false,
+                        skipTraversal: true,
+                        // Up to the buttons, a title page, a hold menu: the
+                        // card's trailer stops (a page under another stays
+                        // built and would play on).
+                        onFocusChange: (has) {
+                          if (!has) _cardTrailer.stop();
+                        },
+                        onKeyEvent: (_, e) => _onGridKey(e, hasType),
+                        child: LayoutBuilder(builder: (context, box) {
+                          if (wide &&
+                              PosterLook.phoneWideGridScreen(
+                                  MediaQuery.sizeOf(context),
+                                  handheld: !DeviceTypeService.television &&
+                                      !isDesktopTarget)) {
+                            // A phone: wide cards fill their cells at their
+                            // own shape, two a line upright.
+                            final fitted = PosterLook.phoneWideGrid(
+                                width: box.maxWidth - 48,
+                                cardWidth: PosterCard.wideStyleWidth,
+                                gap: PosterCard.gap,
+                                spacing: 8);
+                            _columns = fitted.columns;
+                            return _grid(context, items, sources, rows, wide,
+                                touchPreview, folder,
+                                fit: fitted.fit, columns: fitted.columns);
+                          }
+                          // SliverGridDelegateWithMaxCrossAxisExtent's columns.
+                          final extent = (wide
+                                  ? PosterCard.wideStyleWidth
+                                  : PosterCard.width) +
+                              PosterCard.gap;
+                          _columns = ((box.maxWidth - 48) / (extent + 8))
+                              .ceil()
+                              .clamp(1, 1000);
+                          return _grid(context, items, sources, rows, wide,
+                              touchPreview, folder);
+                        }),
+                      )),
           ),
         ],
       ),

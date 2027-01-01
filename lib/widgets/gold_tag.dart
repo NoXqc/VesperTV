@@ -9,7 +9,8 @@ class GoldTag extends StatelessWidget {
       required this.label,
       this.compact = false,
       this.margin,
-      this.fontSize});
+      this.fontSize,
+      this.lineHeight = 1.1});
 
   final String label;
   final bool compact;
@@ -17,6 +18,9 @@ class GoldTag extends StatelessWidget {
 
   /// Bigger text (the live player's info bar); null = compact / normal.
   final double? fontSize;
+
+  /// 1.0: a flatter tag, for a label without descenders.
+  final double lineHeight;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -39,6 +43,6 @@ class GoldTag extends StatelessWidget {
                 color: vesperGold,
                 fontSize: fontSize ?? (compact ? 9 : 11),
                 fontWeight: FontWeight.bold,
-                height: 1.1)),
+                height: lineHeight)),
       );
 }

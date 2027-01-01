@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/archive_models.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/transfer_parts.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,7 +79,8 @@ void main() {
     });
 
     test('unchecked: left out, and the receiver keeps its own', () async {
-      final payload = (await sender()).exportForTransfer(includeArchive: false);
+      final payload =
+          (await sender()).exportForTransfer(leaveOut: {TransferPart.mediaHub});
       expect(payload.keys, isNot(contains(AppConstants.keyArchiveSources)));
       expect(payload.keys, isNot(contains(progressKey)));
       expect(payload.keys, contains(otherProgress));

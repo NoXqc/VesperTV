@@ -16,7 +16,7 @@ import 'storage_service.dart';
 /// has its own; they go with Transfer, backups and sync (channel ids are
 /// remapped like favourites: `SyncIds._json`).
 class MultiviewPresetScreen {
-  const MultiviewPresetScreen({required this.id, required this.name});
+  const MultiviewPresetScreen({required this.id, required this.name, this.hub});
 
   /// The channel's composite id (`playlistId::rawId`).
   final String id;
@@ -25,14 +25,23 @@ class MultiviewPresetScreen {
   /// added again, an event channel renumbered).
   final String name;
 
-  Map<String, Object?> toJson() => {'id': id, 'name': name};
+  /// A Media Hub channel (a TV add-on's): what finds it again
+  /// (`ArchiveService.liveChannelRef`), no playlist lists it.
+  final Map<String, Object?>? hub;
+
+  Map<String, Object?> toJson() =>
+      {'id': id, 'name': name, if (hub != null) 'hub': hub};
 
   static MultiviewPresetScreen? fromJson(Object? json) {
     if (json is! Map) return null;
     final id = json['id'];
     if (id is! String || id.isEmpty) return null;
     final name = json['name'];
-    return MultiviewPresetScreen(id: id, name: name is String ? name : '');
+    final hub = json['hub'];
+    return MultiviewPresetScreen(
+        id: id,
+        name: name is String ? name : '',
+        hub: hub is Map ? Map<String, Object?>.from(hub) : null);
   }
 }
 
@@ -189,6 +198,7 @@ class MultiviewPresets {
     bool nine = false,
     String? id,
     String? name,
+    Map<String, Object?>? Function(String channelId)? hubRef,
   }) {
     if (nine) {
       main = false;
@@ -221,7 +231,10 @@ class MultiviewPresets {
       nine: nine,
       screens: [
         for (final c in placed)
-          c == null ? null : MultiviewPresetScreen(id: c.id, name: c.name),
+          c == null
+              ? null
+              : MultiviewPresetScreen(
+                  id: c.id, name: c.name, hub: hubRef?.call(c.id)),
       ],
       audio: sound,
     );
@@ -231,9 +244,12 @@ class MultiviewPresets {
       DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
   /// The preset's channels among [live] (the channels Multiview's picker
-  /// lists): by id, else by the saved name (case and spacing aside).
+  /// lists): by id, else by the saved name (case and spacing aside). A Media
+  /// Hub channel comes from [hubChannel] (`ArchiveService.liveChannelFrom`),
+  /// never from a playlist's channel of the same name.
   static MultiviewPresetChannels resolve(
-      MultiviewPreset preset, List<Channel> live) {
+      MultiviewPreset preset, List<Channel> live,
+      {Channel? Function(Map<String, Object?> ref)? hubChannel}) {
     final wanted = preset.screens.whereType<MultiviewPresetScreen>();
     final ids = {for (final s in wanted) s.id};
     final byId = <String, Channel>{};
@@ -248,8 +264,9 @@ class MultiviewPresets {
         channels.add(null);
         continue;
       }
-      var found = byId[s.id];
-      if (found == null && s.name.trim().isNotEmpty) {
+      final hub = s.hub;
+      var found = hub != null ? hubChannel?.call(hub) : byId[s.id];
+      if (found == null && hub == null && s.name.trim().isNotEmpty) {
         byName ??= {
           for (final c in live.reversed) _nameKey(c.name): c,
         };

@@ -4062,6 +4062,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           icon: icon,
           focusNode: _chipNode('mode:$id'),
           enabled: _movingLeague == null,
+          updateDot: settings,
           onTap: () => _openModePage(page,
               settings: settings, stopPlayback: stopPlayback),
         );
@@ -4121,7 +4122,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
         if (!prefs.hideShows)
           app('series', tr('TV Shows'), Icons.video_library_outlined,
               const TvHomeScreen(initialTab: 'TV Shows')),
-        // Settings > Appearance > Tabs > Favourites (off by default).
+        // Settings > Appearance > Menu & tabs > Which tabs show > Favourites (off by default).
         if (!prefs.isTabHidden(AppPreferences.favouritesTab))
           app('favourites_tab', tr('Favourites'), Icons.star_outline,
               const TvHomeScreen(initialTab: AppPreferences.favouritesTab)),
@@ -5530,7 +5531,7 @@ class _EventHero extends StatelessWidget {
 
 /// Soft glow of the focused game's two team colours behind everything —
 /// the screen takes on the matchup's identity instead of a flat panel.
-/// Settings > Appearance > Show clock in Sports Trak's top row: the TV
+/// Settings > Appearance > Size, language & clock > Show clock in Sports Trak's top row: the TV
 /// home's time, same size and colour. Its own widget: the row is built
 /// inside LayoutBuilders, where `context.select` asserts (CLAUDE.md §10).
 class _SportsClock extends StatefulWidget {

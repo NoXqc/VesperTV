@@ -15,6 +15,7 @@ class TrailerRequest {
       this.tmdbId,
       this.supplied = const [],
       this.suppliedStreams = const [],
+      this.last = const [],
       this.language = 'en',
       this.tmdbKey = ''});
   final String title;
@@ -24,6 +25,10 @@ class TrailerRequest {
   final String? tmdbId;
   final List<String> supplied;
   final List<ArchiveStream> suppliedStreams;
+
+  /// Video ids used only when neither [supplied] nor any add-on has one
+  /// (TMDB's, `TitleInfoLoader.lastTrailers`).
+  final List<String> last;
   final String language;
   final String tmdbKey;
   String get cacheKey => jsonEncode([
@@ -34,6 +39,7 @@ class TrailerRequest {
         tmdbId,
         supplied,
         [for (final stream in suppliedStreams) stream.identity],
+        last,
         language,
         tmdbKey.hashCode
       ]);
@@ -76,7 +82,8 @@ class TrailerService {
         () => _resolve(request, addons, quick)
                 .timeout(const Duration(seconds: 15), onTimeout: () => null)
                 .catchError((_) => null)
-                .then((url) {
+                .then((found) {
+              final url = found ?? _firstVideo(request.last);
               if (_cache.length >= 128) _cache.remove(_cache.keys.first);
               _cache[key] = (
                 until: _now().add(Duration(minutes: url == null ? 10 : 360)),
@@ -96,11 +103,16 @@ class TrailerService {
   }
 
   Uri _youtube(String id) => Uri.https('www.youtube.com', '/watch', {'v': id});
-  Future<Uri?> _resolve(
-      TrailerRequest r, List<ArchiveSource> addons, bool quick) async {
-    for (final raw in r.supplied) {
+  Uri? _firstVideo(List<String> videos) {
+    for (final raw in videos) {
       if (TrailerLinks.videoId(raw) case final id?) return _youtube(id);
     }
+    return null;
+  }
+
+  Future<Uri?> _resolve(
+      TrailerRequest r, List<ArchiveSource> addons, bool quick) async {
+    if (_firstVideo(r.supplied) case final url?) return url;
     for (final stream in r.suppliedStreams) {
       final uri = stream.playbackUri;
       if (uri != null &&

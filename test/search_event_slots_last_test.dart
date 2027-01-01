@@ -3,9 +3,9 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/models/channel.dart';
-import 'package:nox_iptv/screens/search_screen.dart';
 import 'package:nox_iptv/services/channel_name_events.dart';
 import 'package:nox_iptv/services/vesper_ai/vesper_tools.dart';
+import 'package:nox_iptv/utils/channel_names.dart';
 import 'package:nox_iptv/utils/title_search.dart';
 
 /// Search: "TSN" / "ESPN" lists the real networks before the event slots
@@ -39,9 +39,8 @@ void main() {
   ];
   final all = [...slots, ...real];
 
-  List<Channel> search(String q) => rankSearchChannels(all, TitleSearch(q),
-      slotsLast: !queryNamesEventSlot(q),
-      named: (c) => (TitleSearch.prepare(c.name), isEventSlotName(c.name)));
+  List<Channel> search(String q) => ChannelNames()
+      .rankNow(all, TitleSearch(q), slotsLast: !queryNamesEventSlot(q));
 
   test('which names are slots', () {
     expect(isEventSlotName('CA| TSN+ 05'), isTrue);

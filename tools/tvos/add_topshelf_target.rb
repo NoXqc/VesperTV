@@ -30,6 +30,8 @@ group.new_reference('Info.plist')
 group.new_reference('TopShelf.entitlements')
 xcconfig = group.new_reference('TopShelf.xcconfig')
 ext.add_file_references([source])
+# Why it reads the app group's settings (App Store privacy manifest).
+ext.add_resources([group.new_reference('PrivacyInfo.xcprivacy')])
 
 ext.build_configurations.each do |config|
   config.base_configuration_reference = xcconfig

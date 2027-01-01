@@ -10,7 +10,7 @@ import 'storage_service.dart';
 /// What the screen saver shows.
 enum ScreenSaverPictures { off, photos, art, both }
 
-/// Settings > Appearance > Screen saver, for this device whatever the
+/// Settings > Appearance > Size, language & clock > Screen saver, for this device whatever the
 /// profile. It began as Family photos' own show, whose two times it keeps
 /// (and their saved names): pictures from the Media Hub came later (owner,
 /// 2026-12-24: "I don't see a specific *screen saver*. Something that could

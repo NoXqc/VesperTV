@@ -109,7 +109,7 @@ void main() {
       'row scroll starts with each selection and exposes upcoming posters',
       (tester) async {
     final service = await _open(tester, size: const Size(960, 720));
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     final anchor = tester.getRect(_focusedPoster).left;
     final slot = PosterCard.width + PosterCard.gap + 8;
@@ -134,7 +134,7 @@ void main() {
   testWidgets('moving at 1.9 seconds starts a complete new dwell period',
       (tester) async {
     final service = await _open(tester);
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pump(const Duration(milliseconds: 1900));
     await _press(tester, LogicalKeyboardKey.arrowRight);
     await tester.pump(const Duration(milliseconds: 100));
@@ -153,10 +153,10 @@ void main() {
     service.dispose();
   });
 
-  testWidgets('the floating bar and rail cancel pending or expanded cards',
+  testWidgets('the top bar, by Up or Back, cancels pending or expanded cards',
       (tester) async {
     final service = await _open(tester);
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pump(const Duration(seconds: 1));
     await _press(tester, LogicalKeyboardKey.arrowUp);
     await tester.pump(const Duration(seconds: 5));
@@ -164,7 +164,8 @@ void main() {
     await _press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pump(const Duration(seconds: 2));
     expect(_wideCards(tester).length, 1);
-    await _press(tester, LogicalKeyboardKey.arrowLeft);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
     await tester.pump(const Duration(seconds: 5));
     expect(_wideCards(tester), isEmpty);
     await tester.pumpWidget(const SizedBox());
@@ -174,7 +175,7 @@ void main() {
   testWidgets('background cancels the dwell; returning waits two seconds again',
       (tester) async {
     final service = await _open(tester);
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pump(const Duration(seconds: 1));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump(const Duration(seconds: 10));
@@ -192,7 +193,7 @@ void main() {
   testWidgets('covering the Hub cancels expansion until a fresh return dwell',
       (tester) async {
     final service = await _open(tester);
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pump(const Duration(seconds: 1));
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.push(MaterialPageRoute<void>(
@@ -212,7 +213,7 @@ void main() {
   testWidgets('a replaced title cannot inherit the old pending expansion',
       (tester) async {
     final service = await _open(tester);
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     await tester.pump(const Duration(seconds: 1));
     service.entries.first.items[0] = const ArchiveMeta(
         id: 'replacement',
@@ -247,7 +248,7 @@ void main() {
     // The rail has focus: no wide card yet.
     expect(_wideCards(tester), isEmpty);
 
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focusedCard(tester).title, 'Title 0-0');
     expect(_focusedCard(tester).wideWidth, isNull,
         reason: 'moving focus must leave posters compact');

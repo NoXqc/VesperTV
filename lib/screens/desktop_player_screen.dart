@@ -18,9 +18,11 @@ import '../services/archive_playback_sources.dart';
 import '../services/live_sources.dart';
 import '../widgets/bottom_taken.dart';
 import '../widgets/live_buffer_picker.dart';
+import '../widgets/player_brightness.dart';
 import '../widgets/player_swipes.dart';
 import '../widgets/live_source_drawer.dart';
 import '../widgets/episode_drawer.dart';
+import '../widgets/seek_step_picker.dart';
 import '../widgets/skip_step_picker.dart';
 import '../widgets/sleep_timer_picker.dart';
 import '../widgets/archive_source_drawer.dart';
@@ -87,6 +89,7 @@ import '../widgets/player_overlays.dart';
 import '../widgets/desktop_video_status.dart';
 import '../utils/scrub_steps.dart';
 import '../utils/seek_keys.dart';
+import '../utils/seek_step.dart';
 import '../utils/skip_step.dart';
 import '../utils/tv_player_arrows.dart';
 import '../widgets/live_channel_info_card.dart';
@@ -108,6 +111,7 @@ import '../widgets/skip_segment_button.dart';
 import '../widgets/watch_game_button.dart';
 import '../services/watch_game_offer.dart';
 import '../services/desktop_player_control.dart';
+import '../services/desktop_window.dart';
 import '../services/pulse_picture_watch.dart';
 import '../services/stream_open_check.dart';
 import '../services/skip_segments.dart';
@@ -118,6 +122,7 @@ import '../services/tuliprox.dart';
 import '../widgets/top_notice_overlay.dart';
 import '../utils/desktop_controls_auto_hide.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/subtitle_style.dart' show SubtitlePosition;
 import '../utils/video_fit.dart';
 import 'desktop_multiview_screen.dart';
 import '../services/ci_tour.dart';
@@ -748,6 +753,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           _isLive && !_inCatchup && !_panelOpen ? () => _openPanel() : null,
       onPanelClose: _closePanel,
       panelOpen: _panelOpen,
+      volumeTop: PlayerBrightness.noteTop(context,
+          usual: 24, visible: _controlsVisible),
       child: child,
     );
   }
@@ -1400,6 +1407,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     if (isAppleTv) GlassBlur.videoScreenOpened();
     // Someone is using VesperTV: no on-screen content update meanwhile.
     BoxInUse.playerScreens++;
+    if (isDesktop) DesktopWindow.video.opened(this);
     _currentChannel = widget.channel;
     // Another copy becomes the main one: what plays stays what was opened.
     _streamOwner = context.read<PlaylistManager>()
@@ -1941,8 +1949,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _progressReady = false;
     DesktopLiveRecovery.of(_player).stop();
     await _player.stop();
+    final openUrl = await IosPip.openUrlFor(channel, url);
     final error = await IosPip.start(
-      url: url,
+      url: openUrl,
       live: live,
       position: position.inMilliseconds / 1000,
       // A source's own headers (Media Hub), else the playlist's User-Agent
@@ -2052,6 +2061,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _touchHide = Timer(const Duration(seconds: 4), () {
       if (!mounted || !_player.state.playing || _sourceDrawerOpen) return;
       if (_dragMs != null) return;
+      // Audio's or Subtitles' menu is open: its button is in this bar and
+      // has to be there to take the pick.
+      if (ModalRoute.isCurrentOf(context) == false) return _armTouchHide();
       setState(() => _controlsVisible = false);
     });
   }
@@ -2114,8 +2126,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           Positioned.fill(
               child: DesktopRadioLayer(player: _player, full: true)),
           SubtitleView(
+              key: ValueKey('subtitles-${prefs.subtitlePosition}'),
               controller: _videoController,
               configuration: SubtitleViewConfiguration(
+                  padding: SubtitlePosition.mediaKit(prefs.subtitlePosition,
+                      height: MediaQuery.sizeOf(context).height),
                   style: prefs.subtitleStyle.mediaKit(),
                   textScaler: TextScaler.linear(prefs.subtitleScale))),
         ],
@@ -2172,8 +2187,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         ),
         // Settings: the player's Subtitles menu > size.
         SubtitleView(
+            key: ValueKey('subtitles-${prefs.subtitlePosition}'),
             controller: _videoController,
             configuration: SubtitleViewConfiguration(
+                padding: SubtitlePosition.mediaKit(prefs.subtitlePosition,
+                    height: MediaQuery.sizeOf(context).height),
                 style: prefs.subtitleStyle.mediaKit(),
                 textScaler: TextScaler.linear(prefs.subtitleScale))),
       ],
@@ -2488,10 +2506,12 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     ChannelNumberKeys.instance.unregister(this);
     RemoteButtons.instance.unregisterPlayer(this);
     BoxInUse.playerScreens--;
+    DesktopWindow.video.closed(this);
     if (isAppleTv) GlassBlur.videoScreenClosed();
     _comeback?.dispose();
     unawaited(_mpvFailuresSub?.cancel());
     MpvTlsFallback.added.removeListener(_onTlsServerNoted);
+    _endSeekArrow();
     _endArrowHold();
     Tuliprox.instance.fallbackNotice.removeListener(_onTuliproxFallback);
     Tuliprox.instance.eventNotice.removeListener(_onTuliproxEvent);
@@ -2825,7 +2845,9 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     final action = buttons.arrowAction(arrow);
     debugPrint('RemoteArrow: ${arrow.name} press -> $action');
     // What it opens must not get the rest of a longer press.
-    if (action != 'channel_up' && action != 'channel_down') {
+    if (action != 'channel_up' &&
+        action != 'channel_down' &&
+        PlayerArrow.seekOf(action) == 0) {
       HeldKeySwallow.restOfPress(_arrowKey(arrow));
     }
     _runArrowAction(action);
@@ -2840,8 +2862,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _arrowHoldTimer = Timer(_arrowHoldTime, () {
       if (!mounted || _heldArrow != arrow) return;
       _arrowHoldRan = true;
-      HeldKeySwallow.restOfPress(_arrowKey(arrow));
       final hold = RemoteButtons.instance.arrowHold(arrow);
+      if (PlayerArrow.seekOf(hold) == 0) {
+        HeldKeySwallow.restOfPress(_arrowKey(arrow));
+      }
       debugPrint('RemoteArrow: ${arrow.name} held -> $hold');
       _runArrowAction(hold);
     });
@@ -2870,8 +2894,65 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     _heldArrow = null;
   }
 
+  /// The repeats of an arrow whose press or hold is Rewind / Fast forward
+  /// (the other actions run once per press); catch-up takes its presses
+  /// here too. 0 = not one of those.
+  int _arrowSeeks(PlayerArrow arrow) {
+    final buttons = RemoteButtons.instance;
+    final hold = buttons.arrowHold(arrow);
+    if (_heldArrow == arrow && _arrowHoldRan) return PlayerArrow.seekOf(hold);
+    if (hold != PlayerArrow.defaultHold && !_inCatchup) return 0;
+    return PlayerArrow.seekOf(buttons.arrowAction(arrow));
+  }
+
+  /// A movie or an episode the remote's arrows can seek in now (Android's
+  /// PlayerScreen).
+  bool get _pictureSeeks =>
+      SeekStep.onPicture && !_isLive && _seekRange != null;
+
+  /// Left / Right that began on the picture, and Right's wait for the
+  /// Sources of a Media Hub title.
+  PlayerArrow? _seekArrow;
+  Timer? _sourcesHold;
+
+  /// Remote, movie / episode, nothing on screen: Left / Right seek by
+  /// [SeekStep.picture]; Right held on a Media Hub title opens its Sources.
+  void _onSeekArrow(PlayerArrow arrow, {required bool repeat}) {
+    final sources = arrow == PlayerArrow.right && widget.sources != null;
+    final before = _skipTarget;
+    if (repeat && (_seekArrow != arrow || sources)) return;
+    _tvSkipKey(arrow == PlayerArrow.left ? -1 : 1,
+        repeat: repeat, tap: SeekStep.pictureTap);
+    if (repeat) return;
+    _endSeekArrow();
+    _seekArrow = arrow;
+    if (!sources) return;
+    _sourcesHold = Timer(_arrowHoldTime, () {
+      if (!mounted ||
+          !HardwareKeyboard.instance
+              .isLogicalKeyPressed(LogicalKeyboardKey.arrowRight)) {
+        return;
+      }
+      // A hold, not a seek: this press's step is taken back.
+      _skipTarget = before;
+      _commitTvSkip();
+      HeldKeySwallow.restOfPress(LogicalKeyboardKey.arrowRight);
+      _openSources();
+    });
+  }
+
+  void _endSeekArrow() {
+    _sourcesHold?.cancel();
+    _sourcesHold = null;
+    _seekArrow = null;
+  }
+
   void _runArrowAction(String action) {
     if (!mounted) return;
+    if (PlayerArrow.seekOf(action) case final sign when sign != 0) {
+      _tvSkipKey(sign);
+      return;
+    }
     if (action == 'channel_up') {
       _zapChannel(-1);
       return;
@@ -3696,6 +3777,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             // The TV's own remote sets the volume; the slider would also
             // keep Left / Right for itself.
             if (!_tv) _DesktopVolume(player: _player),
+            if (_desktopBar) const _WindowFullScreenButton(),
           ],
         );
         final ring = Theme.of(context).colorScheme.primary;
@@ -4183,14 +4265,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               ? 5
               : 15;
 
-  /// See [_skipTarget].
-  void _tvSkipKey(int sign, {bool repeat = false}) {
+  /// See [_skipTarget]. [tap] = another step than the Skip buttons setting
+  /// ([SeekStep]).
+  void _tvSkipKey(int sign, {bool repeat = false, Duration? tap}) {
     if (_panelOpen || _scheduleOpen) return;
     final range = _seekRange;
     if (range != null) {
       if (_skipLive) _skipTarget = null;
       _skipLive = false;
-      final step = _scrubSteps.next(repeat: repeat);
+      final step = _scrubSteps.next(repeat: repeat, tap: tap);
       if (step == null) return;
       final next = (_skipTarget ?? range.position) + step * sign;
       _skipTarget = next < Duration.zero
@@ -4209,6 +4292,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     } else {
       final live = _currentChannel;
       if (sign > 0 || !live.isLive || !live.hasCatchup) return;
+      // A held key: at most 5 of these steps a second.
+      if (_scrubSteps.next(repeat: repeat) == null) return;
       if (!_skipLive) _skipTarget = null;
       _skipLive = true;
       final back = (_skipTarget ?? Duration.zero) +
@@ -4527,6 +4612,14 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                   if (mounted) setState(() {});
                 }, shortLabel: tr('Skip'))
               ),
+            // Android's Seek tile (same id): the remote's Left / Right and
+            // the seek bar.
+            if (!live && _tv)
+              (
+                'seek_step',
+                tile(Icons.linear_scale, tr('Seek'),
+                    () => showSeekStepPicker(context))
+              ),
             // Android's Speed tile (same id): what isn't live.
             if (_speedOffered)
               (
@@ -4572,6 +4665,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
   /// back, title, Sources and Rotate on top; big play/pause and +-10 s in
   /// the middle; seek bar, badges and the other buttons at full touch size
   /// along the bottom. No volume slider: the phone has its own buttons.
+  /// The brightness slider is [PlayerBrightness], beside this list.
   List<Widget> _touchControls(PlaylistManager playlist) {
     final seekable = !_isLive || _inCatchup || _liveShift;
     final prefs = context.watch<AppPreferences>();
@@ -5166,6 +5260,24 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 _keyboardSkip(event)) {
               return KeyEventResult.handled;
             }
+            // Remote, movie / episode: Left / Right seek (Android's
+            // PlayerScreen._onPictureArrow).
+            if (_tvRemote) {
+              final arrow = _arrowOf(event.logicalKey);
+              if (arrow == PlayerArrow.left || arrow == PlayerArrow.right) {
+                if (event is KeyUpEvent) {
+                  if (_seekArrow == arrow) _endSeekArrow();
+                } else if (_rootFocus.hasPrimaryFocus &&
+                    _pictureSeeks &&
+                    !_panelOpen &&
+                    !_scheduleOpen &&
+                    !_inPip &&
+                    !_pipStarting) {
+                  _onSeekArrow(arrow!, repeat: event is KeyRepeatEvent);
+                  return KeyEventResult.handled;
+                }
+              }
+            }
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.arrowRight &&
                 _rootFocus.hasPrimaryFocus &&
@@ -5189,7 +5301,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 !_pipStarting) {
               final arrow = _arrowOf(event.logicalKey);
               if (arrow != null) {
-                if (event is KeyDownEvent) _runArrow(arrow);
+                if (event is KeyDownEvent) {
+                  _runArrow(arrow);
+                } else if (_arrowSeeks(arrow) case final sign when sign != 0) {
+                  _tvSkipKey(sign, repeat: true);
+                }
                 return KeyEventResult.handled;
               }
             }
@@ -5211,6 +5327,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.keyZ) {
               _cycleFit();
+              return KeyEventResult.handled;
+            }
+            // F11 = true full screen, and back (VesperTV in a window).
+            if (event is KeyDownEvent &&
+                _desktopBar &&
+                event.logicalKey == LogicalKeyboardKey.f11 &&
+                DesktopWindow.windowed.value) {
+              DesktopWindow.toggleVideoFullScreen();
+              _flashControls();
               return KeyEventResult.handled;
             }
             // S = Sources (the bar's button).
@@ -5261,10 +5386,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               return KeyEventResult.handled;
             }
             // Remote, on the picture (Android's arrows): a movie / episode
-            // = Left goes back like Rewind (the Siri Remote has none; owner,
-            // 2026-11-20), Right = its sources (above) or nothing; catch-up
-            // = Left the side panel, Right the last channel; Up / Down on a
-            // movie open the bar like OK.
+            // = Left / Right seek (above; off, or a title that can't seek =
+            // Right its sources or nothing); catch-up = Left the side panel,
+            // Right the last channel, unless Settings > Remote has them on
+            // Rewind / Fast forward; Up / Down on a movie open the bar like
+            // OK.
             if (_tv &&
                 event is! KeyUpEvent &&
                 _rootFocus.hasPrimaryFocus &&
@@ -5272,12 +5398,16 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 !_scheduleOpen) {
               final key = event.logicalKey;
               final press = event is KeyDownEvent;
-              if (!_isLive && key == LogicalKeyboardKey.arrowLeft) {
-                _tvSkipKey(-1, repeat: event is KeyRepeatEvent);
+              final arrow = _arrowOf(key);
+              if (!_isLive &&
+                  (arrow == PlayerArrow.left || arrow == PlayerArrow.right)) {
                 return KeyEventResult.handled;
               }
-              if (!_isLive && key == LogicalKeyboardKey.arrowRight) {
-                return KeyEventResult.handled;
+              if (_inCatchup && arrow != null) {
+                if (_arrowSeeks(arrow) case final sign when sign != 0) {
+                  _tvSkipKey(sign, repeat: !press);
+                  return KeyEventResult.handled;
+                }
               }
               if (_inCatchup && key == LogicalKeyboardKey.arrowLeft) {
                 if (press) _openPanel();
@@ -5394,7 +5524,8 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                     child: _video(context.watch<AppPreferences>())),
                 if (!_inPip && !_pipStarting)
                   Positioned(
-                    top: 64,
+                    top: PlayerBrightness.noteTop(context,
+                        usual: 64, visible: _touch && _controlsVisible),
                     left: 0,
                     right: 0,
                     child: IgnorePointer(
@@ -5467,6 +5598,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                 // would do nothing ([_pipNotice] has Back and Watch here).
                 if (_controlsVisible && _touch && !_inPip && !_pipStarting)
                   ..._touchControls(playlist),
+                // The brightness slider, with the controls (Android's
+                // player too). There while the player is: it holds the
+                // viewer's level.
+                if (_touch && !_inPip && !_pipStarting)
+                  PlayerBrightness(
+                    key: const ValueKey('player-brightness'),
+                    visible: _controlsVisible,
+                    onActivity: _armTouchHide,
+                  ),
                 if (_controlsVisible && !_touch && !_tvRemote) ...[
                   // Not on a TV: the remote's Back (Menu) does it, and
                   // Up from the bar landed on it.
@@ -5643,10 +5783,10 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
                       info: info,
                       requests: _fileInfoRequests,
                       // Touch: below the top bar's Sources / Rotate.
-                      top: (_touch ? 64 : 16) +
-                          (playerClock && !_touch
-                              ? PlayerClockPill.height
-                              : 0)),
+                      top: _touch
+                          ? PlayerBrightness.noteTop(context,
+                              usual: 64, visible: true)
+                          : 16 + (playerClock ? PlayerClockPill.height : 0)),
                 // Touch: the top bar already names the title.
                 if (_currentChannel.mediaFileInfo != null && !_touch)
                   MediaTitleCue.forChannel(
@@ -5760,6 +5900,28 @@ class _MpvSwipeVolume implements PlayerSwipeVolume {
     unawaited(storage.setDesktopMuted(false));
     unawaited(storage.setDesktopVolume(v));
   }
+}
+
+/// VesperTV in a window: true full screen while a video plays, and back to
+/// the window (F11 does the same; GitHub #87). Nothing in full screen mode.
+class _WindowFullScreenButton extends StatelessWidget {
+  const _WindowFullScreenButton();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge(
+          [DesktopWindow.windowed, DesktopWindow.video.wanted]),
+      builder: (context, _) {
+        if (!DesktopWindow.windowed.value) return const SizedBox.shrink();
+        final full = DesktopWindow.video.wanted.value;
+        return IconButton(
+          icon: Icon(full ? Icons.fullscreen_exit : Icons.fullscreen,
+              color: Colors.white),
+          tooltip:
+              '${full ? tr('Exit full screen') : tr('Full screen')} (F11)',
+          onPressed: DesktopWindow.toggleVideoFullScreen,
+        );
+      });
 }
 
 class _DesktopVolume extends StatelessWidget {

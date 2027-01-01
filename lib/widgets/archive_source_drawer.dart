@@ -227,7 +227,9 @@ class _ArchiveSourceDrawerState extends State<_ArchiveSourceDrawer> {
         key: const ValueKey('archive-drawer-search-again'),
         onTap: _searchAgain,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          // Less by what the ring takes: the box keeps its size.
+          padding: EdgeInsets.symmetric(
+              horizontal: focused ? 15 : 16, vertical: focused ? 9 : 10),
           decoration: BoxDecoration(
               color: focused
                   ? scheme.primary.withValues(alpha: 0.2)

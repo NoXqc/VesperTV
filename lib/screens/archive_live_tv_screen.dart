@@ -7,44 +7,29 @@ import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../models/channel.dart';
+import '../services/app_preferences.dart';
 import '../services/archive_playback_sources.dart';
 import '../services/archive_service.dart';
 import '../services/desktop_mini_player.dart';
 import '../services/external_player.dart';
+import '../services/hub_live_channels.dart';
 import '../services/playback_service.dart';
+import '../widgets/glass_menu.dart';
+import '../widgets/sports_mode_live_panel.dart';
+import '../widgets/tv_dialog_option.dart';
+import 'desktop_multiview_screen.dart';
 import 'desktop_player_screen.dart';
+import 'multiview_screen.dart';
 import 'player_screen.dart';
 import '../utils/desktop_platform.dart';
-
-/// One row of Media Hub > Live TV: a TV add-on catalog, or one genre of it.
-class LiveTvRow {
-  const LiveTvRow(this.source, this.title, this.metas);
-  final ArchiveSource source;
-  final String title;
-  final List<ArchiveMeta> metas;
-}
-
-/// [catalog]'s channels as rows: one per genre the manifest offers (in its
-/// order; a channel can sit in several), then all of them. A catalog
-/// without genre options (or with one row's worth) stays a single row.
-List<LiveTvRow> liveTvRowsFor(
-    ArchiveSource source, ArchiveCatalog catalog, List<ArchiveMeta> metas) {
-  if (metas.isEmpty) return const [];
-  final all = LiveTvRow(source, catalog.name, metas);
-  if (catalog.genres.isEmpty || metas.length <= 30) return [all];
-  return [
-    for (final genre in catalog.genres)
-      if (metas.where((m) => m.genres.contains(genre)).toList() case final list
-          when list.isNotEmpty)
-        LiveTvRow(source, '${catalog.name} · $genre', list),
-    all,
-  ];
-}
 
 /// Media Hub > Live TV (owner, 2026-11-05): the channels of the user's TV
 /// add-ons ([ArchiveSource.isLiveTv]: Stremio `tv`/`channel` types, or the
 /// "TV add-on" switch), as rows of channel tiles. OK plays full screen as a
-/// live channel: Up/Down zap through the row, no resume or history.
+/// live channel: Up/Down zap through the row, no resume or history. Hold OK
+/// on one, or the Multiview button above the rows (Up from the first one):
+/// Multiview, whose picker lists these channels beside the playlists' ones
+/// (owner, 2026-12-29: "so they can choose where to start").
 ///
 /// One focus target with a virtual cursor (row, column) instead of a node
 /// per tile: a TV add-on can list well over a thousand channels, and lazy
@@ -57,7 +42,7 @@ class ArchiveLiveTvScreen extends StatefulWidget {
 }
 
 class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
-  static const _rowExtent = 168.0;
+  static const _rowExtent = 172.0;
   static const _tileExtent = 188.0;
 
   List<LiveTvRow>? _rows;
@@ -67,6 +52,14 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
   final Map<int, ScrollController> _horizontal = {};
   String? _starting;
 
+  /// The rows' focus; [_multiviewNode] is the button above them.
+  final _gridNode = FocusNode(debugLabel: 'hub-live-grid');
+  final _multiviewNode = FocusNode(debugLabel: 'hub-live-multiview');
+
+  /// OK plays on its release, so that holding it opens the menu instead.
+  bool _okDown = false;
+  bool _okHeld = false;
+
   /// Bumped on every cursor step: the tiles and row titles redraw their
   /// highlight, not the whole grid (frame-cost audit, 2026-11-13).
   final _cursor = ValueNotifier<int>(0);
@@ -75,7 +68,13 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
   void initState() {
     super.initState();
     _playback = context.read<PlaybackService>();
+    _gridNode.addListener(_onGridFocus);
     unawaited(_load());
+  }
+
+  void _onGridFocus() {
+    if (!_gridNode.hasFocus) _okDown = _okHeld = false;
+    _cursor.value++;
   }
 
   late final PlaybackService _playback;
@@ -96,6 +95,10 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
   @override
   void dispose() {
     _stopLiveTv();
+    _gridNode
+      ..removeListener(_onGridFocus)
+      ..dispose();
+    _multiviewNode.dispose();
     _cursor.dispose();
     _vertical.dispose();
     for (final c in _horizontal.values) {
@@ -105,21 +108,9 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
   }
 
   Future<void> _load() async {
-    final service = context.read<ArchiveService>();
-    final jobs = [
-      for (final s in service.liveTvSources)
-        for (final c in s.catalogs)
-          if (!c.searchOnly)
-            service
-                .liveCatalog(s, c)
-                .timeout(const Duration(seconds: 25))
-                .then((metas) => liveTvRowsFor(s, c, metas))
-                .catchError((Object e) {
-              debugPrint('HubLive: catalog failed ${e.runtimeType}');
-              return const <LiveTvRow>[];
-            }),
-    ];
-    final rows = [for (final r in await Future.wait(jobs)) ...r];
+    // Read again on every visit: live lists change through the day.
+    final rows = await HubLiveChannels.instance
+        .rows(context.read<ArchiveService>(), again: true);
     if (mounted) setState(() => _rows = rows);
   }
 
@@ -145,13 +136,111 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
     keep(_hFor(_row), _col(_row) * _tileExtent, _tileExtent);
   }
 
+  bool get _canMultiview =>
+      !(context.read<AppPreferences?>()?.hideMultiview ?? false);
+
+  /// Multiview with [first] on screen 1, or with its channel picker open on
+  /// this row's group. Nothing plays here meanwhile (every screen is a
+  /// player of its own).
+  Future<void> _openMultiview({Channel? first}) async {
+    final rows = _rows;
+    if (_starting != null) return;
+    if (rows != null && rows.isNotEmpty) {
+      SportsModeLivePanelState.startOnHub(
+          HubLiveGroup.keyOf(rows[_row].source, rows[_row].title));
+    }
+    _stopLiveTv();
+    if (usesMediaKit) {
+      DesktopMiniPlayer.instance.clear();
+    } else if (_playback.currentChannel != null) {
+      await _playback.stop();
+      if (!mounted) return;
+    }
+    await Navigator.of(context).push<Object?>(MaterialPageRoute(
+        builder: (_) => usesMediaKit
+            ? DesktopMultiviewScreen(
+                initialChannel: first, pickFirst: first == null)
+            : MultiviewScreen(
+                initialChannel: first, pickFirst: first == null)));
+    if (mounted) _gridNode.requestFocus();
+  }
+
+  /// Hold OK (touch: a long press) on a channel.
+  Future<void> _channelMenu(LiveTvRow row, int index) async {
+    if (_starting != null || index >= row.metas.length) return;
+    final meta = row.metas[index];
+    final action = await showGlassMenu<String>(
+      context: context,
+      builder: (context) => GlassMenuDialog(
+        title: Text(meta.name),
+        children: [
+          TvDialogOption(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop('play'),
+            child: Text(tr('Play')),
+          ),
+          TvDialogOption(
+            onPressed: () => Navigator.of(context).pop('multiview'),
+            child: Text(tr('Play in Multiview')),
+          ),
+          TvDialogOption(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(tr('Cancel')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    _gridNode.requestFocus();
+    if (action == 'play') {
+      await _play(row, index);
+    } else if (action == 'multiview') {
+      await _openMultiview(
+          first: context
+              .read<ArchiveService>()
+              .liveChannelFor(row.source, meta, group: row.title));
+    }
+  }
+
+  static bool _isOk(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.select ||
+      key == LogicalKeyboardKey.enter ||
+      key == LogicalKeyboardKey.numpadEnter ||
+      key == LogicalKeyboardKey.gameButtonA;
+
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     final rows = _rows;
-    if (event is KeyUpEvent || rows == null || rows.isEmpty) {
+    if (!_gridNode.hasPrimaryFocus || rows == null) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
-    final count = rows[_row].metas.length;
+    // The button is there with no rows too.
+    if (key == LogicalKeyboardKey.arrowUp &&
+        event is KeyDownEvent &&
+        (rows.isEmpty || _row == 0) &&
+        _canMultiview) {
+      _multiviewNode.requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (rows.isEmpty) return KeyEventResult.ignored;
+    if (_isOk(key)) {
+      if (event is KeyDownEvent) {
+        _okDown = true;
+        _okHeld = false;
+      } else if (event is KeyRepeatEvent) {
+        if (_okDown && !_okHeld && _canMultiview) {
+          _okHeld = true;
+          unawaited(_channelMenu(rows[_row], _col(_row)));
+        }
+      } else {
+        // Only a press that started here: the one that opened this page
+        // ends here too.
+        if (_okDown && !_okHeld) unawaited(_play(rows[_row], _col(_row)));
+        _okDown = _okHeld = false;
+      }
+      return KeyEventResult.handled;
+    }
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
     void move(int row, int col) {
       _row = row.clamp(0, rows.length - 1);
       _cols[_row] = col.clamp(0, rows[_row].metas.length - 1);
@@ -167,12 +256,6 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
       move(_row + 1, _col(_row + 1));
     } else if (key == LogicalKeyboardKey.arrowUp) {
       move(_row - 1, _col(_row - 1));
-    } else if (event is KeyDownEvent &&
-        (key == LogicalKeyboardKey.select ||
-            key == LogicalKeyboardKey.enter ||
-            key == LogicalKeyboardKey.numpadEnter ||
-            key == LogicalKeyboardKey.gameButtonA)) {
-      if (count > 0) unawaited(_play(rows[_row], _col(_row)));
     } else {
       return KeyEventResult.ignored;
     }
@@ -244,35 +327,72 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
   @override
   Widget build(BuildContext context) {
     final rows = _rows;
+    final multiview =
+        !(context.watch<AppPreferences?>()?.hideMultiview ?? false);
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
         title: Text(tr('Live TV')),
-      ),
-      body: Focus(
-        autofocus: true,
-        onKeyEvent: _onKey,
-        child: rows == null
-            ? const Center(child: CircularProgressIndicator())
-            : rows.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        tr('No live channels. In Media Hub sources, turn on TV add-on for a source of live channels.'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white70),
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _vertical,
-                    itemExtent: _rowExtent,
-                    itemCount: rows.length,
-                    itemBuilder: (context, i) => _buildRow(rows[i], i),
+        actions: [
+          if (multiview)
+            CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.arrowDown):
+                    _gridNode.requestFocus,
+              },
+              child: Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: TextButton.icon(
+                  focusNode: _multiviewNode,
+                  // The channels' own ring: the plain focus tint couldn't be
+                  // seen from a couch. Painted inside the button, so nothing
+                  // moves.
+                  style: ButtonStyle(
+                    side: WidgetStateProperty.resolveWith((states) =>
+                        states.contains(WidgetState.focused)
+                            ? BorderSide(
+                                color: Theme.of(context).colorScheme.primary,
+                                width: 3)
+                            : null),
                   ),
+                  onPressed:
+                      rows == null ? null : () => unawaited(_openMultiview()),
+                  icon: const Icon(Icons.grid_view, size: 18),
+                  label: Text(tr('Multiview')),
+                ),
+              ),
+            ),
+        ],
       ),
+      body: SafeArea(
+// Beside the clock strip of a closed iPhone Duo, a notch on its side.
+          top: false,
+          bottom: false,
+          child: Focus(
+            focusNode: _gridNode,
+            autofocus: true,
+            onKeyEvent: _onKey,
+            child: rows == null
+                ? const Center(child: CircularProgressIndicator())
+                : rows.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            tr('No live channels. In Media Hub sources, turn on TV add-on for a source of live channels.'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: _vertical,
+                        itemExtent: _rowExtent,
+                        itemCount: rows.length,
+                        itemBuilder: (context, i) => _buildRow(rows[i], i),
+                      ),
+          )),
     );
   }
 
@@ -320,10 +440,22 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
         _cursor.value++;
         unawaited(_play(row, i));
       },
+      onLongPress: !_canMultiview
+          ? null
+          : () {
+              _row = rowIndex;
+              _cols[rowIndex] = i;
+              _cursor.value++;
+              unawaited(_channelMenu(row, i));
+            },
       child: ValueListenableBuilder<int>(
         valueListenable: _cursor,
         builder: (context, _, __) => _tileBody(
-            meta, accent, image, rowIndex == _row && i == _col(rowIndex)),
+            meta,
+            // The remote is on the button above: the place stays, quietly.
+            _multiviewNode.hasFocus ? accent.withValues(alpha: .35) : accent,
+            image,
+            rowIndex == _row && i == _col(rowIndex)),
       ),
     );
   }

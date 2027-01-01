@@ -7,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../models/channel.dart';
 import '../widgets/data_pool_card.dart';
 import 'aether/aether_player.dart';
+import 'aether/player_engine.dart';
 import 'audio_track_preferences.dart';
 import 'storage_service.dart';
 import 'subtitle_tracks.dart';
@@ -51,6 +52,38 @@ class DesktopAudio {
   }
 
   static void forget(Player player) => _players.remove(player);
+
+  /// mpv's `ad-lavc-o` (its audio decoder's options). Dolby Digital (Plus)
+  /// says how loud its voices are (dialnorm). AetherEngine hands that sound
+  /// to the Apple TV / iPhone, which turns it down to that level; mpv's
+  /// decoder ignores it, so the preview was up to 7 dB louder than the same
+  /// channel in full screen (owner, ESPN 4K, 2026-12-31). -31 = Dolby's own
+  /// reference, the level the device plays. Only where AetherEngine can
+  /// play full screen: a computer, an older iPhone / Apple TV and a viewer
+  /// who picked mpv keep the level they have. Any other sound (AAC, DTS...)
+  /// is untouched.
+  static String dolbyLevelOption(
+          {required bool aetherAvailable,
+          required PlayerEngineChoice choice}) =>
+      aetherAvailable && choice != PlayerEngineChoice.mpv
+          ? 'target_level=-31'
+          : '';
+
+  static final _dolbyLevel = Expando<String>();
+
+  /// Before each open (the decoder reads it when it starts); a player that
+  /// never needed it is never touched.
+  static Future<void> applyDolbyLevel(Player player,
+      Future<void> Function(String name, String value) setProperty) async {
+    final option = dolbyLevelOption(
+        aetherAvailable: PlayerEngine.aetherAvailable,
+        choice: PlayerEngine.choice);
+    if ((_dolbyLevel[player] ?? '') == option) return;
+    _dolbyLevel[player] = option;
+    await setProperty('ad-lavc-o', option);
+    debugPrint('DesktopAudio: Dolby sound '
+        '${option.isEmpty ? 'at full level' : 'at its own level'} (mpv)');
+  }
 
   /// The stream players tracked now (Subtitle sync reaches the ones showing
   /// a title: `desktopSubtitleDelayChanged`).

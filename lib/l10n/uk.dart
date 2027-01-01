@@ -60,6 +60,9 @@ const Map<String, String> kUk = {
   "Movies and TV Shows groups open the full poster grid instead of the rows.":
       "Групи фільмів і серіалів відкривають повну сітку постерів замість рядків.",
   "Compact guide": "Компактний телегід",
+  "Larger guide": "Більший телегід",
+  "Bigger text and logos in the Timeline guide, easier to read from the couch. Fewer channels fit. Just for this profile.":
+      "Більший текст і логотипи на шкалі часу, їх легше читати з дивана. Вміщується менше каналів. Лише для цього профілю.",
   "Shorter Timeline rows so more channels fit in the same space.":
       "Нижчі рядки шкали часу, щоб у тому ж місці вміщалося більше каналів.",
   // The Live guide over the player (2026-12-24).
@@ -83,6 +86,8 @@ const Map<String, String> kUk = {
       "Віддавати перевагу якіснішим каналам серед збігів гри",
   "On by default. Your saved channel choices still come first. Turn this off to keep the usual match order. Saved for this viewer.":
       "Увімкнено за замовчуванням. Ваш збережений вибір каналів усе одно йде першим. Вимкніть, щоб залишити звичайний порядок збігів. Зберігається для цього глядача.",
+  "Brightness": "Яскравість",
+  "Back to normal brightness": "Повернути звичайну яскравість",
   "Lock touch controls": "Заблокувати сенсорне керування",
   "Unlock touch controls": "Розблокувати сенсорне керування",
   "Touch controls locked": "Сенсорне керування заблоковано",
@@ -244,6 +249,9 @@ const Map<String, String> kUk = {
   "Only switch between 50 and 60 Hz": "Перемикати лише між 50 і 60 Гц",
   "Films at 24 frames per second keep the current rate, so fewer switches.":
       "Фільми з 24 кадрами на секунду зберігають поточну частоту, тож перемикань менше.",
+  "Only in full screen": "Лише на весь екран",
+  "The small preview (guide, Home, Sports Trak) never switches the TV. In full screen it switches after about 2 seconds, so channels you skip past quickly don't.":
+      "Малий попередній перегляд (телегід, Головна, Sports Trak) ніколи не перемикає телевізор. На весь екран він перемикається приблизно через 2 секунди, тож канали, які ви швидко гортаєте, його не перемикають.",
   "Match resolution": "Підлаштовувати роздільність",
   "Switches the TV to the video's resolution (1080p, 4K…) so the TV does the upscaling. Off: this device scales every video to its current resolution.":
       "Перемикає телевізор на роздільність відео (1080p, 4K…), щоб масштабував телевізор. Вимкнено: цей пристрій масштабує кожне відео до своєї поточної роздільності.",
@@ -252,9 +260,8 @@ const Map<String, String> kUk = {
   "Home": "Головна",
   "Today's games": "Сьогоднішні ігри",
   "Recent channels": "Нещодавні канали",
-  "Recent recordings": "Нещодавні записи",
-  "Your latest recordings in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
-      "Ваші останні записи в рядку на Головній. OK відтворює запис, утримуйте OK, щоб відтворити або видалити його. Лише для цього профілю.",
+  "Your latest recordings and finished downloads in a row on Home. OK plays one, hold OK to play or delete it. Just for this profile.":
+      "Ваші останні записи та готові завантаження в рядку на Головній. OK відтворює, утримуйте OK, щоб відтворити або видалити. Лише для цього профілю.",
   "Favourite channels": "Улюблені канали",
   "New movies": "Нові фільми",
   "New TV shows": "Нові серіали",
@@ -448,6 +455,11 @@ const Map<String, String> kUk = {
   "{section}. Where the app opens after starting. With \"Resume last channel in full screen\" on, the channel then plays in the background instead.":
       "{section}. Де відкривається застосунок після запуску. Якщо ввімкнено «Продовжувати останній канал на весь екран», канал тоді грає у фоні.",
   "Subtitle size": "Розмір субтитрів",
+  "Subtitle position": "Розташування субтитрів",
+  "At the very bottom": "У самому низу",
+  "A little lower": "Трохи нижче",
+  "Higher": "Вище",
+  "Much higher": "Значно вище",
   "Enter a name first": "Спершу введіть назву",
   "Dolby Vision (profile {p}, no HDR10 fallback)":
       "Dolby Vision (профіль {p}, без резерву HDR10)",
@@ -541,6 +553,9 @@ const Map<String, String> kUk = {
   "Season {season}": "Сезон {season}",
   "Expand catalog": "Розгорнути каталог",
   "Expand collection": "Розгорнути колекцію",
+  "Fix blue or purple faces": "Виправити сині або фіолетові обличчя",
+  "For a box that shows people blue or purple in Multiview or trailers, or flashes blue when you change channels (seen on a Fire TV Stick 4K Max). Applies from the next video. Leave it off if the colours look right.":
+      "Для пристрою, який показує людей синіми або фіолетовими у мультиперегляді чи трейлерах або блимає синім під час перемикання каналів (помічено на Fire TV Stick 4K Max). Діє з наступного відео. Залиште вимкненим, якщо кольори правильні.",
   "Draw the menus inside the app window": "Малювати меню у вікні застосунку",
   "On by default. Off gives the menus their own layer, which some boxes draw more smoothly, but others then show half-drawn frames (a black lower part with a jagged edge) while a channel plays in the guide or on Home. Restart the app after changing it.":
       "Увімкнено за замовчуванням. Вимкнення дає меню окремий шар, який деякі пристрої малюють плавніше, але інші тоді показують недомальовані кадри (чорна нижня частина з нерівним краєм), коли канал грає в телегіді чи на головній. Перезапустіть застосунок після зміни.",
@@ -551,6 +566,8 @@ const Map<String, String> kUk = {
       "Показувати канали під час переходу між групами",
   "The channels of the group you move onto show right away, without pressing OK.":
       "Канали групи, на яку ви переходите, показуються одразу, без натискання OK.",
+  'For your TVs and computers: Sync takes it there. It changes nothing on this touch screen.':
+      'Для ваших телевізорів і комп’ютерів: синхронізація перенесе це туди. На цьому сенсорному екрані нічого не зміниться.',
   "Quality on the preview": "Якість у попередньому перегляді",
   "HD, FHD or 4K and the frame rate in a corner of the guide's preview.":
       "HD, FHD або 4K і частота кадрів у куті попереднього перегляду телегіда.",
@@ -783,6 +800,8 @@ const Map<String, String> kUk = {
   "Hidden here · {n} groups": "Приховано тут · груп: {n}",
   "At least one playlist stays shown.":
       "Принаймні один плейлист залишається показаним.",
+  "Playlists menu with one playlist": "Меню «Плейлисти» з одним плейлистом",
+  "The TV tab's Playlists menu, with a single playlist too. In it, Right on the playlist hides all its groups; its channels stay in Favourites and Search. Each profile has its own.": "Меню «Плейлисти» на вкладці TV навіть з одним плейлистом. У ньому «Вправо» на плейлисті приховує всі його групи; його канали лишаються в Улюбленому та Пошуку. Кожен профіль має своє налаштування.",
   "{name} hidden in {tab}": "{name} приховано в {tab}",
   "{name} shown in {tab}": "{name} показано в {tab}",
   "Playlists": "Плейлисти",
@@ -867,6 +886,8 @@ const Map<String, String> kUk = {
   "Move to Top": "Перемістити нагору",
   "Unhide this channel": "Показати цей канал",
   "Hide this channel": "Приховати цей канал",
+  "Show this group": "Показати цю групу",
+  "{group} is back in Live TV": "{group} знову в розділі «Ефір»",
   "Double": "Подвійний",
   "for groups": "для груп",
   "Exit": "Вийти",
@@ -1037,6 +1058,10 @@ const Map<String, String> kUk = {
   "Check Again": "Перевірити ще раз",
   "Version {version} is available": "Доступна версія {version}",
   "Open Download Page": "Відкрити сторінку завантаження",
+  "Opens in your browser — close VesperTV, then open the downloaded file with your software app and install it. Your setup stays.":
+      "Відкриється у браузері: закрийте VesperTV, потім відкрийте завантажений файл у своєму центрі програм і встановіть його. Ваші налаштування залишаться.",
+  "Opens in your browser — extract the download and run vespertv inside it, replacing the old folder.":
+      "Відкриється у браузері: розпакуйте завантаження і запустіть vespertv усередині замість старої теки.",
   "Opens in your browser — unzip the download and run VesperTV.exe to update, replacing the old folder.":
       "Відкривається в браузері — розпакуйте завантаження й запустіть VesperTV.exe, щоб оновити, замінивши стару папку.",
   "Opens in your browser — open the downloaded file and drag VesperTV into Applications, replacing the old one.":
@@ -1098,7 +1123,6 @@ const Map<String, String> kUk = {
       "Відтворює останній канал у малому попередньому перегляді разом зі списком каналів.",
   "Both off: nothing plays at startup (a \"Hold > to resume\" reminder instead).":
       "Обидва вимкнено: під час запуску нічого не грає (натомість нагадування «Утримуйте >, щоб продовжити»).",
-  "Tabs": "Вкладки",
   "Hide Movies and TV Shows": "Приховати фільми та серіали",
   "Removes both tabs and their search results, e.g. if you watch movies and shows elsewhere.":
       "Прибирає обидві вкладки та їхні результати пошуку, напр. якщо ви дивитеся фільми й серіали деінде.",
@@ -1275,8 +1299,6 @@ const Map<String, String> kUk = {
   "Auto-refresh, channel matching & pairing, clear cache":
       "Автооновлення, зіставлення та з'єднання каналів, очищення кешу",
   "TMDB (Release Dates)": "TMDB (дати виходу)",
-  "Optional key for sorting by real release date":
-      "Необов'язковий ключ для сортування за справжньою датою виходу",
   "Download and install the latest release":
       "Завантажити та встановити найновішу версію",
   "Version —": "Версія —",
@@ -1296,12 +1318,12 @@ const Map<String, String> kUk = {
   "Timeline shows every channel at once, on a scrollable schedule grid, instead of one channel's now/next at a time.":
       "Шкала часу показує всі канали одночасно на сітці розкладу, яку можна прокручувати, замість «зараз/далі» одного каналу.",
   "Full-screen video behind the guide": "Відео на весь екран за телегідом",
-  "The live channel fills the screen behind a see-through guide showing 3 rows":
-      "Канал в ефірі заповнює екран за прозорим телегідом із 3 рядками",
+  "The live channel fills the screen behind a see-through guide at the bottom":
+      "Канал наживо заповнює екран за напівпрозорим телегідом унизу",
   "Auto": "Авто",
   "Phone": "Телефон",
   "Timeline": "Шкала часу",
-  "Platinum": "Платина",
+  "Ivory": "Слонова кістка",
   "Rosé": "Розе",
   "Neon Purple": "Неоновий фіолетовий",
   "Neon Green": "Неоновий зелений",
@@ -1386,6 +1408,7 @@ const Map<String, String> kUk = {
   "League manager": "Менеджер ліг",
   "Your leagues": "Ваші ліги",
   "League bank": "Банк ліг",
+  "Search leagues": "Пошук ліг",
   "Every league is added.": "Усі ліги додано.",
   "Added · hold to send back": "Додано · утримуйте, щоб повернути",
   "{name} is back in the league bank": "{name} повернуто до банку ліг",
@@ -1445,8 +1468,8 @@ const Map<String, String> kUk = {
   "Times show as 21:30": "Час показується як 21:30",
   "Times show as 9:30 PM": "Час показується як 9:30 PM",
   "Welcome back, legend": "З поверненням, легендо",
-  "No favourites yet. Hold Select on a poster or a group to add one.":
-      "Улюбленого ще немає. Утримуйте Select на постері чи групі, щоб додати.",
+  "No favourites yet. Hold Select on a group to add one.":
+      "Улюбленого ще немає. Утримуйте Select на групі, щоб додати.",
   "Rotate": "Обертати",
   "You have great taste": "У вас чудовий смак",
   "Looking sharp today": "Сьогодні ви неперевершені",
@@ -1723,11 +1746,19 @@ const Map<String, String> kUk = {
   "Clear Media Hub?": "Очистити Media Hub?",
   "Clear Media Hub": "Очистити Media Hub",
   "Media Hub cleared.": "Media Hub очищено.",
-  "Include Media Hub tab data": "Включити дані вкладки Media Hub",
-  "Media Hub sources and their watch progress are sent too":
-      "Джерела Media Hub і їхній прогрес перегляду теж надсилаються",
-  "The other device keeps its own Media Hub sources":
-      "Інший пристрій зберігає власні джерела Media Hub",
+  // Transfer > Customize (TransferPart).
+  "Everything is sent. Choose parts to leave out.": "Надсилається все. Виберіть, що не надсилати.",
+  "Left out: {parts}": "Не надсилається: {parts}",
+  "What to send": "Що надіслати",
+  "Everything is on by default. A part that is off isn't sent, and the other device keeps its own. Sync is never part of a transfer: the other device doesn't join yours.": "За замовчуванням увімкнено все. Вимкнена частина не надсилається, а інший пристрій зберігає свою. Синхронізація ніколи не входить до перенесення: інший пристрій не приєднується до вашої.",
+  "Your playlists with their logins, their guides, channel links and content updates.": "Ваші плейлисти з даними входу, їхні телегіди, зв'язки каналів і оновлення вмісту.",
+  "Media Hub sources with their links and logins, rows and favourites. A source's link can hold your own key.": "Джерела Media Hub з посиланнями й даними входу, ряди й обране. Посилання джерела може містити ваш власний ключ.",
+  "Your other profiles, names and photos, and the PINs. When off, only {name}'s setup is sent.": "Інші ваші профілі, імена й фото, а також PIN-коди. Якщо вимкнено, надсилаються лише налаштування профілю {name}.",
+  "Accounts & keys": "Облікові записи й ключі",
+  "Trakt & Simkl, your TMDB and Vesper AI keys, the Dispatcharr and Tuliprox sign-ins and the network folder's login.": "Trakt і Simkl, ваші ключі TMDB і Vesper AI, входи в Dispatcharr і Tuliprox та дані входу до мережевої папки.",
+  "Continue Watching and the watch list aren't sent without it. Favourites and groups then only match playlists added the same way.": "Без цього не надсилаються «Продовжити перегляд» і список перегляду. Обране й групи тоді збігаються лише з плейлистами, доданими так само.",
+  "What was sent replaces what's on this device. Not sent, so this device keeps its own: {parts}.": "Надіслане замінює те, що є на цьому пристрої. Не надіслано, тож цей пристрій зберігає своє: {parts}.",
+  "Anyone with this code can copy it. Changes made after this upload aren't in it — upload again to update it.": "Будь-хто з цим кодом може це скопіювати. Зміни після цього завантаження до нього не входять — завантажте знову, щоб оновити.",
   "Add a source to browse films and series. Any source that follows the catalog/stream add-on format works.":
       "Додайте джерело, щоб переглядати фільми й серіали. Підійде будь-яке джерело у форматі додатків catalog/stream.",
   "That link isn't a Media Hub source (it needs movie or series streams).":
@@ -1873,8 +1904,8 @@ const Map<String, String> kUk = {
       "Menu на першому екрані показує підказку, а друге Menu переходить на головний екран Apple TV, тож зайве Menu не закриває застосунок.",
   "Opens the app without waiting for Movies and TV Shows to load; they fill in a few seconds later. For fast devices — leave it off on an older box if the app closes by itself right after starting. Applies from the next start.":
       "Відкриває застосунок, не чекаючи завантаження фільмів і серіалів; вони з'являються за кілька секунд. Для швидких пристроїв — залиште вимкненим на старішому пристрої, якщо застосунок закривається сам одразу після запуску. Діє з наступного запуску.",
-  "{group} created. Hold OK on a channel > Move to group… to add channels.":
-      "Групу {group} створено. Утримуйте OK на каналі > «Перемістити до групи…», щоб додати канали.",
+  "{group} created. Hold OK on a channel > Edit > Move to group… to add channels.":
+      "Групу {group} створено. Утримуйте OK на каналі > «Змінити» > «Перемістити до групи…», щоб додати канали.",
   "Remove from {group}": "Прибрати з {group}",
   "Send log": "Надіслати журнал",
   "Send the app's log to the developer":
@@ -1994,8 +2025,8 @@ const Map<String, String> kUk = {
   "How you can help": "Як ви можете допомогти",
   "VesperTV is free and always will be: no ads, no tracking, no paid features. The support page shows how you can help pay for the server, the website and development.":
       "VesperTV безкоштовний і завжди таким буде: без реклами, без стеження, без платних функцій. Сторінка підтримки показує, як допомогти оплатити сервер, вебсайт і розробку.",
-  "Supporting is a thank-you, never a paywall: everyone gets the same app.":
-      "Підтримка — це подяка, а не платний доступ: усі отримують той самий застосунок.",
+  "Supporting is a thank-you, never a paywall: every feature is free for everyone.":
+      "Підтримка — це подяка, а не платний доступ: усі функції безкоштовні для всіх.",
   "Language and clock, what plays when the app starts, Fast startup, your Home wallpaper, clearing your history, and remote tips.":
       "Мова й годинник, що грає під час запуску застосунку, швидкий запуск, шпалери головної, очищення історії та поради щодо пульта.",
   "Remote tips": "Поради щодо пульта",
@@ -2185,6 +2216,14 @@ const Map<String, String> kUk = {
   "Choose a folder": "Вибрати папку",
   "Choose a folder…": "Вибрати папку…",
   "On a tall screen, like a car's": "На вертикальному екрані, як в авто",
+  "For a TV box that shows the phone version": "Для ТВ-приставки, яка показує версію для телефону",
+  // Zoom: the whole app bigger on a computer (2027-01-01).
+  "Zoom": "Масштаб",
+  "Like a TV box": "Як на ТВ-приставці",
+  "Makes the whole app bigger, for a computer on a TV: text, posters, menus and the player. It stops at the size VesperTV has on a TV box. Only on this computer.":
+      "Збільшує весь застосунок для комп'ютера, підключеного до телевізора: текст, постери, меню та плеєр. Не більше, ніж на ТВ-приставці. Лише на цьому комп'ютері.",
+  "VesperTV restarts as the TV version, made for a remote.": "VesperTV перезапуститься у версії для телевізора, зробленій для пульта.",
+  "VesperTV restarts as the phone version.": "VesperTV перезапуститься у версії для телефону.",
   "Resume the last channel": "Продовжити останній канал",
   "Full screen on the channel playing in the background": "Повний екран для каналу, що грає у фоні",
   "Nothing to resume.": "Немає чого продовжувати.",
@@ -3022,6 +3061,7 @@ const Map<String, String> kUk = {
       "З вашим ШІ або з Claude / ChatGPT:",
   "\"make me a movie night list for Friday\" (it goes on your watch list on Home) · \"hide every Turkish group\" · \"what crime shows do I have?\" · \"is the Leafs game on, and on which channel?\" · \"play the newest episode of something like Severance\" · \"pause the TV\" · \"tell the TV dinner is ready\"":
       "\"make me a movie night list for Friday\" (з'явиться у списку перегляду на головній) · \"hide every Turkish group\" · \"what crime shows do I have?\" · \"is the Leafs game on, and on which channel?\" · \"play the newest episode of something like Severance\" · \"pause the TV\" · \"tell the TV dinner is ready\"",
+  "Add to watch list": "Додати до списку перегляду",
   "Added to watch list": "Додано до списку перегляду",
   "Removed from watch list": "Видалено зі списку перегляду",
   "This title's Media Hub source is not available.":
@@ -3036,6 +3076,7 @@ const Map<String, String> kUk = {
   "Hold OK on a title to mark it done or take it off the list.":
       "Утримуйте OK на назві, щоб позначити її як переглянуту або прибрати зі списку.",
   "Watch list": "Список перегляду",
+  "Watch List": "Список перегляду",
   "Remove from watch list": "Видалити зі списку перегляду",
   "turn on": "увімкнути",
   "turn off": "вимкнути",
@@ -3201,6 +3242,10 @@ const Map<String, String> kUk = {
   "Interrupted · {pct}": "Перервано · {pct}",
   "Stopped · {pct}": "Зупинено · {pct}",
   "This episode: {code}": "Цей епізод: {code}",
+  "Choose episodes…": "Вибрати епізоди…",
+  "OK: tick · Right: download · Back: cancel":
+      "OK: позначити · праворуч: завантажити · «Назад»: скасувати",
+  "Tick the episodes to download": "Позначте епізоди, які треба завантажити",
   "{season}: all {n} episodes": "{season}: усі епізоди ({n})",
   "{season}: the {n} not downloaded yet": "{season}: ще не завантажені ({n})",
   "{n} without a downloadable stream, left out.":
@@ -3311,7 +3356,6 @@ const Map<String, String> kUk = {
   "Look": "Оформлення",
   "The colour of the focus outline, the selected tab and badges. Each profile has its own.":
       "Колір рамки фокуса, вибраної вкладки та позначок. У кожного профілю свій.",
-  "Language and clock": "Мова та годинник",
   "A picture of your own behind Home and Settings, just for this profile.":
       "Власне зображення за головною та налаштуваннями, лише для цього профілю.",
   "Profiles row on Home": "Рядок профілів на головній",
@@ -4187,8 +4231,8 @@ const Map<String, String> kUk = {
       "Скопійовано",
   "Copy code":
       "Копіювати код",
-  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record on the server.":
-      "На сервері Tuliprox ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати на сервері».",
+  "Nothing on the Tuliprox server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "На сервері Tuliprox ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати» > «Записати на сервері».",
   // Pause & rewind live TV on computers / iPhone / Apple TV (mpv).
   "Live channels keep their last minutes on this device while you watch in full screen, on the same connection: Pause stops the picture, not the stream, and Play carries on where you paused. The back / ahead buttons go back and forward in it, LIVE jumps to now; with a remote, Up from the buttons reaches the timeline (Left / Right, then OK). Uses storage while you watch: the copy grows while the channel plays (about 3 GB an hour for an HD channel) up to {gb} GB on this device, then the channel opens again at live for a moment. It is deleted when you change channel or stop. Applies from the next channel.":
       "Канали прямого ефіру зберігають останні хвилини на цьому пристрої, поки ви дивитеся на весь екран, через те саме з'єднання: Пауза зупиняє зображення, а не потік, і Відтворення продовжує з місця паузи. Кнопки назад / вперед рухаються в ньому, НАЖИВО повертає до зараз; з пультом Вгору від кнопок веде до шкали часу (Ліворуч / Праворуч, потім OK). Займає пам'ять пристрою під час перегляду: копія росте, поки канал грає (близько 3 ГБ на годину HD-каналу), до {gb} ГБ на цьому пристрої, потім канал на мить відкривається знову в прямому ефірі. Видаляється при зміні каналу або зупинці. Діє з наступного каналу.",
@@ -4432,8 +4476,6 @@ const Map<String, String> kUk = {
       "Новий сезон {n}",
   "More info":
       "Докладніше",
-  "What's New on Home":
-      "«Що нового» на Головній",
   "A slideshow of new movies and shows":
       "Слайд-шоу нових фільмів і серіалів",
   "The Media Hub's What's New slideshow at the top of Home: films just out on digital (rent, buy or streaming) and shows with a new season, most watched first. Play or More info on each; they play from your Media Hub stream add-ons.":
@@ -4600,10 +4642,8 @@ const Map<String, String> kUk = {
   "Settings & Sources": "Налаштування та джерела",
   "How the Media Hub looks and plays.":
       "Який вигляд має Media Hub і як він відтворює.",
-  "What's New slideshow":
-      "Слайд-шоу «Що нового»",
-  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows.":
-      "Слайд-шоу нових фільмів і серіалів угорі «Фільмів» і «Серіалів» у Media Hub. Вимкнено: вони відкриваються на своїх рядах.",
+  "The slideshow of new movies and shows at the top of the Media Hub's Movies and TV Shows. Off: they open on their rows. On phones, also the one at the top of the Movies and TV Shows tabs.":
+      "Слайд-шоу нових фільмів і серіалів угорі «Фільмів» і «Серіалів» у Media Hub. Вимкнено: вони відкриваються на своїх рядах. На телефонах також те, що вгорі вкладок «Фільми» і «Серіали».",
   // Sync on your own Tuliprox (Tuliprox 3.3.215+).
   "Couldn't reach your Tuliprox server ({host}). Check this device's internet connection and try again.":
       "Не вдалося зв'язатися з вашим сервером Tuliprox ({host}). Перевірте підключення цього пристрою до інтернету й спробуйте ще раз.",
@@ -4646,8 +4686,8 @@ const Map<String, String> kUk = {
       "Цей комп'ютер приймає лише SMB 3, який VesperTV поки не може використовувати на цьому пристрої",
   "Saved. Its videos show in Recordings.":
       "Збережено. Його відео показано в Записах.",
-  "Watch what another VesperTV device (an Android box) records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
-      "Дивіться те, що інший пристрій VesperTV (приставка Android) записує або завантажує до спільної папки на комп'ютері чи NAS. Використовуйте ту саму папку, ім'я користувача й пароль, що й на тому пристрої.",
+  "Watch what another VesperTV device records or downloads to a shared folder on a computer or NAS. Use the same folder, user name and password as on that device.":
+      "Дивіться те, що інший пристрій VesperTV записує або завантажує до спільної папки на комп'ютері чи NAS. Використовуйте ту саму папку, ім'я користувача й пароль, що й на тому пристрої.",
   "The user name and password stay on this device. The videos show in Recordings > On the network folder.":
       "Ім'я користувача й пароль залишаються на цьому пристрої. Відео показано в Записах > У мережевій папці.",
   "Folder inside it":
@@ -5021,8 +5061,8 @@ const Map<String, String> kUk = {
   "What this playlist's list, guide and channels tell the provider they are. Some providers only play, or only play without ads, in apps they know. A channel's own user agent from the playlist still wins. Applies from the next channel.":
       "Ким список, гід і канали цього плейлиста представляються провайдеру. Деякі провайдери відтворюють, або відтворюють без реклами, лише в застосунках, які знають. Власний агент користувача каналу з плейлиста й надалі має перевагу. Діє з наступного каналу.",
   "Logos only": "Лише логотипи",
-  "The guide shows each channel's logo without its name, bigger, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
-      "Телегід показує логотип кожного каналу без назви, більшим, у вужчій колонці, що лишає більше місця для передач. Канал без логотипа зберігає свою назву.",
+  "The guide shows each channel's logo without its name, in a narrower column that leaves the programmes more room. A channel without a logo keeps its name.":
+      "Телегід показує логотип кожного каналу без назви, у вужчій колонці, що лишає більше місця для передач. Канал без логотипа зберігає свою назву.",
   // Settings > Appearance > Live TV > Channel name width; Release notes.
   "Channel name width": "Ширина назв каналів",
   "How wide the Timeline's channel column is. Wider fits long channel names; the programmes get less room.":
@@ -5546,8 +5586,8 @@ const Map<String, String> kUk = {
       "Dispatcharr не має телегіда для цього каналу, тож не може знайти епізоди.",
   "On the Dispatcharr server":
       "На сервері Dispatcharr",
-  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record on the server.":
-      "На сервері Dispatcharr ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати на сервері».",
+  "Nothing on the Dispatcharr server yet. Hold OK on a live channel and pick Record > Record on the server.":
+      "На сервері Dispatcharr ще нічого немає. Утримуйте OK на каналі в ефірі й виберіть «Записати» > «Записати на сервері».",
   "A recording on the Dispatcharr server is ready.":
       "Запис на сервері Dispatcharr готовий.",
   "A recording on the Dispatcharr server stopped early. What it recorded is in Recordings.":
@@ -5635,6 +5675,26 @@ const Map<String, String> kUk = {
   '{phone} wants to play something. Pick a profile first.':
       '{phone} хоче щось відтворити. Спершу виберіть профіль.',
   // Programme pictures from TMDB (2026-12-07).
+  "Title info":
+      "Інформація про назви",
+  "Fill in what's missing":
+      "Доповнити те, чого бракує",
+  "TMDB first":
+      "Спочатку TMDB",
+  "Your provider only":
+      "Лише ваш провайдер",
+  "On the page of a movie or show from your playlists: description, pictures, genre, episode names and trailer. Fill in what's missing: your provider's stay, TMDB adds what it doesn't send. TMDB first: TMDB's in the language you pick, your provider's where TMDB has none.":
+      "На сторінці фільму чи серіалу з ваших плейлистів: опис, зображення, жанр, назви серій і трейлер. Доповнити те, чого бракує: дані провайдера залишаються, TMDB додає те, чого він не надсилає. Спочатку TMDB: дані TMDB вибраною мовою, а дані провайдера там, де в TMDB нічого немає.",
+  "Title info language":
+      "Мова інформації",
+  "Same as the app":
+      "Як у застосунку",
+  "The language of TMDB's descriptions, episode names and trailers. When TMDB has none in it, you get your provider's or English.":
+      "Мова описів, назв серій і трейлерів із TMDB. Якщо цією мовою в TMDB нічого немає, ви бачите дані провайдера або англійською.",
+  "Optional key for release dates, descriptions and pictures":
+      "Необов'язковий ключ для дат виходу, описів і зображень",
+  "It also completes the pages of your movies and shows: description, pictures, episode names and trailer, in the language you pick. See Title info under this row in Settings.":
+      "Він також доповнює сторінки ваших фільмів і серіалів: опис, зображення, назви серій і трейлер вибраною мовою. Дивіться «Інформація про назви» під цим рядком у Налаштуваннях.",
   "Programme pictures from TMDB": "Зображення програм із TMDB",
   "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
       "Вікно попереднього перегляду показує зображення програми замість логотипа каналу, коли нічого не відтворюється, так само й записи на сервері Dispatcharr. Знаходяться за вашим ключем TMDB, за точною назвою програми.",
@@ -5743,8 +5803,6 @@ const Map<String, String> kUk = {
   "{name} is helping you · Stop it in Settings > Help": "{name} допомагає вам · Зупиніть у Налаштування > Допомога",
   // Settings > Appearance > Theme > OLED black (2026-12-09).
   "OLED black": "Чорний OLED",
-  "A pure black background, no boxes behind the rows: just the icon and text, until the remote is on a row. Just for this profile.":
-      "Чисто чорне тло, без рамок за рядками: лише значок і текст, доки пульт не опиниться на рядку. Лише для цього профілю.",
   // Sports Trak: open on All leagues instead of the favourite league.
   "Open on my favourite league": "Відкривати на моїй улюбленій лізі",
   "Off: Sports Trak opens on All leagues. Your favourite league keeps its star.":
@@ -5780,6 +5838,9 @@ const Map<String, String> kUk = {
       "Клавіатура, що з'являється, коли ви натискаєте OK у текстовому полі. Клавіатура VesperTV: для телевізора, чия клавіатура не реагує на пульт. Лише цей пристрій.",
   "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
       "Клавіатура, що з'являється, коли ви натискаєте на текстове поле. Типово — повноекранна клавіатура Apple. Клавіатура VesperTV друкує пультом поверх сторінки, без диктування (Siri) і без введення зі сповіщення клавіатури на iPhone. Лише цей пристрій.",
+  "For a computer on your TV with only a remote. VesperTV's keyboard comes up when you press OK on a text field or click it: the arrows move, OK types, Back closes. Typing on a real keyboard still works: the first letter closes it. This device only.":
+      "Для комп'ютера, під'єднаного до телевізора лише з пультом. Клавіатура VesperTV відкривається, коли ви натискаєте OK на текстовому полі або клацаєте по ньому: стрілки пересувають, OK вводить, Назад закриває. Звичайна клавіатура працює й далі: перша літера закриває її. Лише цей пристрій.",
+  "Your own keyboard": "Ваша власна клавіатура",
   "TV keyboard":
       "Клавіатура телевізора",
   "VesperTV's keyboard":
@@ -6006,8 +6067,8 @@ const Map<String, String> kUk = {
       "Телегід і ваші плейлисти оновлюються вночі, готові, коли ви відкриєте застосунок.",
   "Your own media server: Jellyfin, Emby, Plex or Silo.":
       "Ваш власний медіасервер: Jellyfin, Emby, Plex або Silo.",
-  "A V-Musik server: an Android box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
-      "Сервер V-Musik: приставка Android або комп'ютер із VesperTV ділиться своїм V-Musik. Додайте його адресу як сервер Jellyfin.",
+  "A V-Musik server: a box or computer with VesperTV shares its V-Musik. Add its address like a Jellyfin server.":
+      "Сервер V-Musik: приставка або комп'ютер із VesperTV ділиться своїм V-Musik. Додайте його адресу як сервер Jellyfin.",
   "Trakt or Simkl: your watch list and what you watched, as rows.":
       "Trakt або Simkl: ваш список для перегляду й те, що ви дивилися, рядками.",
   "Media Hub plays films and shows from sources you add yourself. VesperTV comes with no content of its own. You can add them now or later in Settings > Media Hub sources.":
@@ -6075,8 +6136,8 @@ const Map<String, String> kUk = {
       "Оновлювати, коли VesperTV не використовується",
   "While VesperTV stays on screen with nobody using it, the guide and your playlists update on their usual schedule, so they are ready when you come back. Never while something plays, records or V-Musik plays, or for 30 minutes after the remote.":
       "Коли VesperTV лишається на екрані й ніхто ним не користується, телегід і ваші плейлисти оновлюються за звичним розкладом і будуть готові, коли ви повернетеся. Ніколи під час відтворення, запису чи музики V-Musik і протягом 30 хвилин після пульта.",
-  "The latest recordings in your network folder, in a row on Home. OK plays one. Just for this profile.":
-      "Найновіші записи з вашої мережевої теки, у рядку на Головній. OK відтворює один. Лише для цього профілю.",
+  "The latest recordings and downloads in your network folder, in a row on Home. OK plays one. Just for this profile.":
+      "Найновіші записи та завантаження з вашої мережевої теки, у рядку на Головній. OK відтворює. Лише для цього профілю.",
   // Posters > Make it your own (2026-12-12).
   "Posters":
       "Постери",
@@ -6231,8 +6292,6 @@ const Map<String, String> kUk = {
       "Літери, цифри та символи. Fire TV не дає застосункам голосового введення: для мікрофона пульта залиште клавіатуру телевізора",
   // Frost theme (2026-12-14).
   "Frost theme": "Тема «Іній»",
-  "Frosted glass panels over a soft glow in your theme colours, or over your Home wallpaper. Just for this profile.":
-      "Панелі з матового скла на м’якому сяйві в кольорах вашої теми або на шпалерах головної. Лише для цього профілю.",
   "Remote: {phone}":
       "Пульт: {phone}",
   "Allow {phone} to control VesperTV on this TV?":
@@ -6435,6 +6494,15 @@ const Map<String, String> kUk = {
       "Відтворення/Пауза: прочитати або дивитися наживо",
   "National":
       "Країна",
+  // News layout (2027-01-01).
+  "News layout":
+      "Вигляд новин",
+  "List: the stories beside the one you are on. Full picture: that story fills the page, with a row of cards per topic under it; a story several of your outlets have is one card. On TVs, computers and tablets; phones keep the list. Just for this profile.":
+      "Список: новини поруч із тією, на якій ви зараз. Повна картинка: ця новина заповнює сторінку, а під нею — ряд карток для кожної теми; новина з кількох ваших видань — одна картка. На телевізорах, комп'ютерах і планшетах; на телефонах лишається список. Лише для цього профілю.",
+  "Also at":
+      "Також у",
+  "Also at {outlets}":
+      "Також у {outlets}",
   "News tab":
       "Вкладка Новини",
   "No channel for this story in your playlists.":
@@ -7213,14 +7281,8 @@ const Map<String, String> kUk = {
   // Settings > Appearance > Theme > Filament (2026-12-22).
   "Filament":
       "Нитка розжарення",
-  "Thin lines and big type instead of boxes, on black, very dark red, green or blue. When the remote rests, a spark runs along the lines to what you are on. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Тонкі лінії та великі літери замість рамок, на чорному або дуже темному червоному, зеленому чи синьому. Коли пульт відпочиває, іскра біжить лініями до вибраного. Для телевізорів і комп’ютерів. Вимикає інші вигляди. Лише для цього профілю.",
   "Dunes":
       "Дюни",
-  "A desert at night: what the remote is on is a strip of rippled sand, and when the remote rests the wind blows its end away. Pick the sand's colour. For TVs and computers. Turns the other looks off. Just for this profile.":
-      "Пустеля вночі: вибраний елемент — смуга хвилястого піску, а коли пульт відпочиває, вітер здуває її край. Виберіть колір піску. Для телевізорів і комп’ютерів. Вимикає інші вигляди. Лише для цього профілю.",
-  "Dunes off":
-      "Вимкнено",
   "Night, tan sand":
       "Ніч, світлий пісок",
   "Night, blue sand":
@@ -7229,8 +7291,6 @@ const Map<String, String> kUk = {
       "Ніч, білий пісок",
   "Black sun, white sand":
       "Чорне сонце, білий пісок",
-  "Filament off":
-      "Вимкнено",
   "Oxblood (very dark red)":
       "Бордо (дуже темний червоний)",
   "Forest (very dark green)":
@@ -7247,14 +7307,10 @@ const Map<String, String> kUk = {
       "Номери поруч із групами в темі «Нитка розжарення». Вимкнено: лише назви. Лише для цього профілю.",
   // Settings > Appearance > Theme > Vesper theme (2026-12-23; its blue was
   // "Deep blue").
-  "Vesper theme off":
-      "Вимкнено",
   "Vesper theme":
       "Тема Vesper",
   "Deep blue":
       "Глибокий синій",
-  "The original look under a night sky with golden stars, and now and then a shooting star: pure black, very dark red, very dark green or deep blue. Turns the other looks off. Just for this profile.":
-      "Початковий вигляд під нічним небом із золотими зірками та час від часу падаючою зіркою: чистий чорний, дуже темний червоний, дуже темний зелений або глибокий синій. Вимикає інші вигляди. Лише для цього профілю.",
   "ESPN refused the VPN helper too: in your VPN app, leave VesperTV VPN helper out of the VPN (split tunneling).":
       "ESPN відхилив і помічника VPN: у застосунку VPN виключіть VesperTV VPN helper з VPN (розділене тунелювання).",
   "ESPN refused this connection. VPNs are often blocked: try another VPN server, turn the VPN off, or add the VPN helper (Settings > Sports Trak) and leave it out of the VPN.":
@@ -7659,12 +7715,12 @@ const Map<String, String> kUk = {
       "Пустеля вночі: вибраний елемент — смуга піску, і вітер здуває її край.",
   "How should the guide look?":
       "Яким має бути телегід?",
-  "Compact rows fit more channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
-      "Компактні рядки вміщують більше каналів. Те, що ви дивитеся, може грати в малому вікні над телегідом або заповнювати екран за ним.",
+  "Larger rows have bigger text and fit fewer channels. What you watch can play in a small picture above the guide, or fill the screen behind it.":
+      "Більші рядки мають більший текст і вміщують менше каналів. Те, що ви дивитеся, може грати в малому вікні над телегідом або заповнювати екран за ним.",
   "Normal rows":
       "Звичайні рядки",
-  "Compact rows":
-      "Компактні рядки",
+  "Larger rows":
+      "Більші рядки",
   "A desert at night, behind every page.":
       "Нічна пустеля позаду кожної сторінки.",
   "Small picture":
@@ -7993,12 +8049,325 @@ const Map<String, String> kUk = {
       "{count} у каналі {channel}. Під час перегляду виберіть основне в «Джерелах».",
   "Which one stays in the list?":
       "Який залишиться у списку?",
+  // Movies / TV Shows like the Media Hub (2026-12-27).
+  "Movies & TV Shows look":
+      "Вигляд Фільмів і Серіалів",
+  "Categories: the groups your provider made. Full picture and Slices: a page like the Media Hub, with rows such as Newest, Trending now, Popular, New releases, one per genre and All, holding only titles your playlists have. Your categories stay one press away. Phones: big pictures on top, then posters. Just for this profile.":
+      "Категорії: групи вашого провайдера. Повна картинка і Смуги: сторінка як Media Hub, з рядами на кшталт Найновіші, Зараз у тренді, Популярне, Нові релізи, по одному на жанр і Усе, лише з назвами, які є у ваших плейлистах. Ваші категорії лишаються за одне натискання. Телефони: великі картинки вгорі, далі постери. Лише для цього профілю.",
+  "Categories":
+      "Категорії",
+  "Trending now":
+      "Зараз у тренді",
+  "New releases":
+      "Нові релізи",
+  "All categories":
+      "Усі категорії",
+  "Looking for titles in your playlists…":
+      "Пошук назв у ваших плейлистах…",
+  "No titles here yet.":
+      "Тут ще немає назв.",
+  "This title is no longer in your playlists.":
+      "Цієї назви більше немає у ваших плейлистах.",
+  "Hold OK: Expand catalog":
+      "Утримувати OK: розгорнути каталог",
+  // Settings > Appearance in six places (2026-12-28).
+  'A plain dark colour. Its thin lines and big type are for TVs and computers.': "Простий темний колір. Тонкі лінії та великі літери — для телевізорів і комп'ютерів.",
+  "This kind of device can't be controlled from here.": "Пристроєм цього типу не можна керувати звідси.",
+  "It needs this version of VesperTV there.": "Там потрібна ця версія VesperTV.",
+  "{device} can't be controlled from here, or needs this version of VesperTV.": "Пристроєм {device} не можна керувати звідси, або йому потрібна ця версія VesperTV.",
+  'What would you like to change?': "Що ви хочете змінити?",
+  'Menu & tabs': "Меню та вкладки",
+  'Size, language & clock': "Розмір, мова та годинник",
+  'More options': "Більше параметрів",
+  'More for the guide': "Більше для телегіда",
+  'Groups and lists': "Групи та списки",
+  'Which tabs show': "Які вкладки показувати",
+  'Which tabs show, and where they sit.': "Які вкладки видно та де вони розташовані.",
+  'Turn each tab on or off.': "Увімкніть або вимкніть кожну вкладку.",
+  'Standard dark': "Стандартна темна",
+  'Shade': "Відтінок",
+  'How VesperTV looks. Just for this profile.': "Вигляд VesperTV. Лише для цього профілю.",
+  "How VesperTV looks, just for this profile. Each theme remembers its own colors and focus.":
+      "Вигляд VesperTV, лише для цього профілю. Кожна тема пам’ятає свої кольори й фокус.",
+  'Soft dark boxes behind the lists.': "М'які темні рамки за списками.",
+  'Pure black: no boxes, just the icon and the text.': "Чистий чорний: без рамок, лише значок і текст.",
+  "The theme's own colour. Just for this profile.": "Власний колір теми. Лише для цього профілю.",
+  'The guide, its channels and your groups.': "Телегід, його канали та ваші групи.",
+  'How the movie and show pages look.': "Вигляд сторінок фільмів і серіалів.",
+  'Reading size, language, times and the screen saver.': "Розмір тексту, мова, час і екранна заставка.",
+  'Every place new movies and shows can appear.': "Усі місця, де можуть з'являтися нові фільми та серіали.",
+  'In Movies and TV Shows': "У Фільмах і Серіалах",
+  'Row in the Media Hub': "Ряд у Media Hub",
+  'Slideshow in the Media Hub': "Слайд-шоу в Media Hub",
+  '{count} of {total}': "{count} із {total}",
+  "On the web": "У браузері",
+  "Manage on the web": "Керування в браузері",
+  "Change playlists, channels, profiles and devices from any browser. This device saves every change.": "Змінюйте плейлисти, канали, профілі та пристрої в будь-якому браузері. Цей пристрій зберігає кожну зміну.",
+  "No browser can manage your devices after this. The password and the browsers you let in are forgotten.": "Після цього жоден браузер не зможе керувати вашими пристроями. Пароль і браузери з доступом буде забуто.",
+  "Create a password": "Створити пароль",
+  "Change password": "Змінити пароль",
+  "Password again": "Пароль ще раз",
+  "Show the password": "Показати пароль",
+  "Save and show the code": "Зберегти й показати код",
+  "At least {n} characters.": "Щонайменше {n} символів.",
+  "The two passwords aren't the same.": "Паролі не збігаються.",
+  "You type it on the web page to manage your devices.": "Ви вводите його на вебсторінці, щоб керувати своїми пристроями.",
+  "It stays on this device and never goes to our server. Forgot it? Make a new one here.": "Він лишається на цьому пристрої й ніколи не потрапляє на наш сервер. Забули? Створіть тут новий.",
+  "On a computer or phone, open": "На комп'ютері або телефоні відкрийте",
+  "Type this code": "Введіть цей код",
+  "Type your password": "Введіть свій пароль",
+  "Works once, until {time}.": "Діє один раз, до {time}.",
+  "Press New code to let a browser in.": "Натисніть Новий код, щоб дати доступ браузеру.",
+  "Next time, the password is enough.": "Наступного разу достатньо пароля.",
+  "VesperTV's server doesn't answer. Check this device's internet connection.": "Сервер VesperTV не відповідає. Перевірте інтернет-з'єднання цього пристрою.",
+  "Too many wrong passwords: no login until {time}.": "Забагато неправильних паролів: вхід закрито до {time}.",
+  "For a browser you haven't used before. It works once.": "Для браузера, яким ви ще не користувалися. Діє один раз.",
+  "A page that is logged in has to log in again.": "Сторінці, що вже ввійшла, доведеться ввійти знову.",
+  "Browsers you let in": "Браузери з доступом",
+  "A page is logged in now.": "Зараз сторінка ввійшла.",
+  "None yet.": "Поки жодного.",
+  "Keep VesperTV open here. The screen doesn't change while someone manages from the web, so you can go on watching.": "Не закривайте тут VesperTV. Екран не змінюється, поки хтось керує в браузері, тож можна дивитися далі.",
+  "Browser": "Браузер",
+  "Used {when}": "Використано {when}",
+  "It needs a new code to come back in.": "Щоб повернутися, йому потрібен новий код.",
+  "A parental PIN was set since. Enter it to open the web page again.": "Відтоді встановлено батьківський PIN. Введіть його, щоб знову відкрити сторінку.",
+  // Home: layout, background, row sizes, several wallpapers (2026-12-29).
+  "Home layout": "Вигляд головної",
+  "All the rows: every row under the words of the card you are on. Full picture: the picture fills the screen, with one row along the bottom. On TVs, computers and tablets. Just for this profile.":
+      "Усі ряди: кожен ряд під описом картки, на якій ви стоїте. Повне зображення: зображення на весь екран, з одним рядом унизу. На телевізорах, комп'ютерах і планшетах. Лише для цього профілю.",
+  "All the rows": "Усі ряди",
+  "Down from the first row": "Вниз із першого ряду",
+  "Row by row: the next row takes its place. All the rows: the page with every row opens; Up on the first row brings the picture back. Just for this profile.":
+      "Ряд за рядом: наступний ряд стає на його місце. Усі ряди: відкривається сторінка з усіма рядами; Вгору в першому ряду повертає зображення. Лише для цього профілю.",
+  "Row by row": "Ряд за рядом",
+  "Home background": "Тло головної",
+  "What is behind Home. What you are on: the picture of the card the remote is on. The next ones change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Only the theme: your theme's own background, with no picture over it. Just for this profile.":
+      "Що видно за головною. Те, на чому ви стоїте: зображення вибраної картки. Інші змінюються самі кожні 25 секунд: кадри з фільмів і серіалів, ваші шпалери або фото від родини. Якщо на цьому пристрої їх немає, головна показує те, на чому ви стоїте. Лише тема: власне тло вашої теми, без зображення поверх нього. Лише для цього профілю.",
+  "Only the theme": "Лише тема",
+  "What you are on": "Те, на чому ви стоїте",
+  "Movies and shows": "Фільми та серіали",
+  "My wallpapers": "Мої шпалери",
+  "Row size": "Розмір рядів",
+  "How big the cards in Home's rows are. A row can have its own size: hold OK on one of its cards > Row size…. Just for this profile.":
+      "Наскільки великі картки в рядах головної. Ряд може мати власний розмір: утримуйте OK на одній із його карток > Розмір ряду…. Лише для цього профілю.",
+  "Its layout, its background and its rows.": "Її вигляд, тло та ряди.",
+  "Layout, background and rows": "Вигляд, тло та ряди",
+  "Row size…": "Розмір ряду…",
+  "Like all the rows ({size})": "Як усі ряди ({size})",
+  "Size of all the rows…": "Розмір усіх рядів…",
+  "Use as my wallpaper": "Зробити моїми шпалерами",
+  "OK on a picture to use it or remove it. {n} at most.":
+      "OK на зображенні, щоб використати або прибрати його. Щонайбільше {n}.",
+  "You have {n} pictures, the most there can be. Remove one first.":
+      "У вас {n} зображень, це найбільше. Спершу приберіть одне.",
+  "Show them one after the other": "Показувати їх по черзі",
+  "Behind Home, a new one every 25 seconds. The same as Home background > My wallpapers.":
+      "За головною, нове кожні 25 секунд. Те саме, що Тло головної > Мої шпалери.",
+  // The channel menu: Edit > Select…, Move, groups, Rename…
+  "Edit": "Змінити",
+  "Search for this show": "Шукати цю передачу",
+
+  // Supporters' lounge (supporters_lounge_screen.dart, 2026-12-30).
+  "Founder":
+      "Засновник",
+  "Supporter":
+      "Меценат",
+  "That code isn't right. Check it and try again.":
+      "Код неправильний. Перевірте його та спробуйте ще раз.",
+  "This code was turned off. Write to NoX on Discord for a new one.":
+      "Цей код вимкнено. Напишіть NoX у Discord, щоб отримати новий.",
+  "This code is already used on 8 devices. Write to NoX on Discord.":
+      "Цей код уже використовується на 8 пристроях. Напишіть NoX у Discord.",
+  "Too many tries for now. Try again later.":
+      "Поки що забагато спроб. Спробуйте пізніше.",
+  "Couldn't reach the VesperTV server. Check the internet connection and try again.":
+      "Не вдалося зв’язатися із сервером VesperTV. Перевірте підключення до інтернету та спробуйте ще раз.",
+  "NoX answered you: Settings > Supporters' lounge":
+      "NoX відповів вам: Налаштування > Вітальня меценатів",
+  "Open the lounge":
+      "Відкрити вітальню",
+  "Enter your supporter code":
+      "Введіть свій код мецената",
+  "Thank you, {name}. VesperTV is here because of founders like you.":
+      "Дякуємо, {name}. VesperTV існує завдяки таким засновникам, як ви.",
+  "Thank you for supporting VesperTV, {name}.":
+      "Дякуємо за підтримку VesperTV, {name}.",
+  "Supporters' lounge":
+      "Вітальня меценатів",
+  "A thank-you for the people who help keep VesperTV running.":
+      "Подяка людям, завдяки яким працює VesperTV.",
+  "You're not missing any features: every one of them is free for everyone.":
+      "Ви не втрачаєте жодної функції: усі вони безкоштовні для всіх.",
+  "Your supporter code":
+      "Ваш код мецената",
+  "Unlock":
+      "Розблокувати",
+  "How to support":
+      "Як підтримати",
+  "Got an idea? Anyone can send one on Discord with /suggest.":
+      "Маєте ідею? Будь-хто може надіслати її в Discord через /suggest.",
+  "No code yet? After supporting, write to NoX on Discord to get yours.":
+      "Ще не маєте коду? Після підтримки напишіть NoX у Discord, щоб отримати свій.",
+  "Moderator":
+      "Модератор",
+  "Thank you, {name}, for everything you do for VesperTV.":
+      "Дякуємо, {name}, за все, що ви робите для VesperTV.",
+  "For founders and supporters":
+      "Для засновників і меценатів",
+  "Write to NoX directly and read the answers here":
+      "Пишіть напряму NoX і читайте відповіді тут",
+  "A Founder or Supporter tag beside the VesperTV name":
+      "Позначка «Засновник» або «Меценат» поруч із назвою VesperTV",
+  "A thank-you when VesperTV starts":
+      "Подяка під час запуску VesperTV",
+  "Your name on the founders wall":
+      "Ваше ім’я на стіні засновників",
+  "Founders wall":
+      "Стіна засновників",
+  "No names yet.":
+      "Імен поки немає.",
+  "These people help keep VesperTV free for everyone. Thank you!":
+      "Ці люди допомагають VesperTV залишатися безкоштовним для всіх. Дякуємо!",
+  "Show my name on the founders wall":
+      "Показувати моє ім’я на стіні засновників",
+  "Show my tag beside the VesperTV name":
+      "Показувати мою позначку поруч із назвою VesperTV",
+  "Remove my code from VesperTV":
+      "Видалити мій код із VesperTV",
+  "An idea, a wish, a question…":
+      "Ідея, побажання, запитання…",
+  "Nothing here yet. What would make VesperTV better for you?":
+      "Тут поки нічого немає. Що зробило б VesperTV кращим для вас?",
+  "Since {month}. Thank you!":
+      "Відколи: {month}. Дякуємо!",
+  "Scan it with your phone to write and read the answers there. It signs that phone in with your code.":
+      "Відскануйте телефоном, щоб писати й читати відповіді там. Телефон увійде з вашим кодом.",
+  "A thank-you for the people who support VesperTV":
+      "Подяка людям, які підтримують VesperTV",
+  "Every feature of VesperTV is free for everyone. This is only a thank-you: a direct line to the developer, a tag, a theme and a wall of names.":
+      "Усі функції VesperTV безкоштовні для всіх. Це лише подяка: прямий зв’язок із розробником, позначка, тема та стіна імен.",
+  // Cosmos, the supporters' theme (2026-12-30).
+  "Cosmos":
+      "Cosmos",
+  "Gold dust":
+      "Золотий пил",
+  "Nebula":
+      "Туманність",
+  "Aurora":
+      "Полярне сяйво",
+  "Black hole": "Чорна діра",
+  "The supporters' own: a galaxy in gold dust, a nebula, northern lights or a black hole that moves.":
+      "Тема меценатів: галактика із золотого пилу, туманність, полярне сяйво або чорна діра, що рухається.",
+  "The supporters' own: gold dust, a nebula, northern lights or a black hole. Pick it to see how to get it.":
+      "Тема меценатів: золотий пил, туманність, полярне сяйво або чорна діра. Виберіть її, щоб дізнатися, як її отримати.",
+  // The Hero theme (utils/hero_look.dart).
+  "Hero": "Герої",
+  "Hero theme": "Тема «Герої»",
+  "Ink": "Чорнило",
+  "Armour": "Обладунки",
+  "Thunder": "Грім",
+  "Rage": "Лють",
+  "Ink and webs, red and gold armour, a storm or cracked rock, behind every page.":
+      "Чорнило й павутиння, червоно-золоті обладунки, гроза або потріскана скеля за кожною сторінкою.",
+  "Four looks: ink and webs, red and gold armour, thunder, or cracked rock. Each one comes alive when you stop.":
+      "Чотири стилі: чорнило й павутиння, червоно-золоті обладунки, грім або потріскана скеля. Кожен оживає, коли ви зупиняєтеся.",
+  "Cosmos, a theme of its own: gold dust, a nebula, northern lights or a black hole":
+      "Cosmos, власна тема: золотий пил, туманність, полярне сяйво або чорна діра",
+  "Tick the countries you want, then tap Add.":
+      "Позначте потрібні країни, потім торкніться Додати.",
+  "Add a source, then tap Next.":
+      "Додайте джерело, потім торкніться Наступний.",
+  "Tap Next when you are done here.":
+      "Торкніться Наступний, коли закінчите тут.",
+  "Start a sync here, or join one with its link code.":
+      "Почніть синхронізацію тут або приєднайтеся до неї за кодом зв'язування.",
+  "Type your name and save it, then choose a picture.":
+      "Введіть своє ім'я та збережіть його, потім виберіть зображення.",
+  "Name the new profile and create it.":
+      "Назвіть новий профіль і створіть його.",
+  "Name the kids profile and pick a colour, then create it.":
+      "Назвіть дитячий профіль, виберіть колір і створіть його.",
+  "Switch off the rows you do not want.":
+      "Вимкніть рядки, які вам не потрібні.",
+  "Pick a picture to put behind Home.":
+      "Виберіть зображення для тла головної.",
+  "Tap a league to show or hide it. Hold it to make it your favourite. Add more from the league bank.":
+      "Торкніться ліги, щоб показати або сховати її. Утримуйте її, щоб зробити улюбленою. Інші ліги додайте з банку ліг.",
+  "Tap Add team, pick a league, then tap a team in the standings to follow it.":
+      "Торкніться Додати команду, виберіть лігу, потім торкніться команди в таблиці, щоб стежити за нею.",
+  "Tap: show/hide or add · Hold: favourite league, or send an added league back to the bank":
+      "Торкнутися: показати/приховати або додати · Утримувати: улюблена ліга або повернути додану лігу до банку",
+  "Pick a league above, then tap a team to follow it.":
+      "Виберіть лігу вгорі, а потім торкніться команди, щоб стежити за нею.",
+  "Tap a team to follow it (My Teams)":
+      "Торкніться команди, щоб стежити за нею (Мої команди)",
+  "Hold a team for schedule, preferred channel or unfollow · a game to pick the channel":
+      "Утримуйте команду для розкладу, бажаного каналу чи відписки · гру, щоб вибрати канал",
+  "Add team opens Standings: tap a team to follow it.":
+      "«Додати команду» відкриває турнірну таблицю: торкніться команди, щоб стежити за нею.",
+  // The Media Hub stream list's language and sort.
+  "Largest first": "Спочатку найбільші",
+  "Smallest first": "Спочатку найменші",
+  "Best quality first": "Спочатку найкраща якість",
+  "Several languages": "Кілька мов",
+  // Videos on a USB drive (Recordings tab)
+  "This video's file isn't there any more. If it is on a USB drive, plug the drive in and try again.":
+      "Файлу цього відео більше немає. Якщо він на USB-накопичувачі, підключіть його й спробуйте ще раз.",
+  "On {drive}":
+      "На {drive}",
+  "Show the videos on it":
+      "Показати відео на ньому",
+  "Android asks once if VesperTV may open photos and videos. Nothing on the drive is changed.":
+      "Android один раз запитає, чи може VesperTV відкривати фото й відео. На диску нічого не змінюється.",
+  "Android opens VesperTV's page: under Permissions, allow photos and videos (or files), then come back.":
+      "Android відкриє сторінку VesperTV: у Дозволах дозвольте фото й відео (або файли) і поверніться.",
+  "Reading the drive…":
+      "Читання диска…",
+  "No videos found on it.":
+      "Відео на ньому не знайдено.",
+  "All {n} videos, by folder":
+      "Усі відео ({n}), за папками",
+  "The drive isn't plugged in any more.":
+      "Диск більше не під'єднано.",
+  "{n} video":
+      "{n} відео",
+  // Settings > Backup & devices > When an update is out
+  '1 update': "1 оновлення",
+  'When an update is out': "Коли виходить оновлення",
+  'Pop-up': "Вікно",
+  'Just a gold dot': "Лише золота крапка",
+  'Just a gold dot: no window to answer when {appName} opens. A gold dot shows on Settings and the new version waits in Check for Updates. Updates bring fixes, so look there now and then. This device only.':
+      "Лише золота крапка: жодного вікна, коли відкривається {appName}. На Налаштуваннях з’являється золота крапка, а нова версія чекає в «Перевірити оновлення». Оновлення містять виправлення, тож зазирайте туди час від часу. Лише на цьому пристрої.",
+  "Seek": "Перемотування",
+  "Left / Right": "Ліворуч / Праворуч",
+  "Seek bar": "Смуга перемотування",
+  "Seek with Left / Right": "Перемотування кнопками Ліворуч / Праворуч",
+  "How far one press of Left or Right seeks in a movie or an episode, with nothing on screen. Hold it to go faster; on a Media Hub title, holding Right opens its Sources. Off: Right opens the Sources at once.":
+      "На скільки одне натискання Ліворуч або Праворуч перемотує фільм чи серію, коли на екрані нічого немає. Утримуйте, щоб перемотувати швидше; для назви з Media Hub утримання Праворуч відкриває її Джерела. Вимк.: Праворуч одразу відкриває Джерела.",
+  "How far one press of Left or Right moves on the player's seek bar (OK, then Up). Hold it to go faster.":
+      "На скільки одне натискання Ліворуч або Праворуч пересуває смугу перемотування програвача (OK, потім Вгору). Утримуйте, щоб перемотувати швидше.",
+  // Recommended for you (2027-01-01).
+  "Recommended for you":
+      "Рекомендовано для вас",
+  "Because you watched {title}":
+      "Бо ви дивилися: {title}",
+  "Because you watched…":
+      "Бо ви дивилися…",
+  "Not interested":
+      "Не цікавить",
+  "They can be recommended again.":
+      "Їх знову можна рекомендувати.",
+  "On Home, Movies, TV Shows and in the Media Hub: titles picked from what you watched, starred and put on your watch list. VesperTV asks Trakt which titles are similar, one title at a time, with no account and no name. Just for this profile.":
+      "На Головній, у Фільмах, Серіалах і Media Hub: назви, підібрані за тим, що ви дивилися, додали в обране та до списку перегляду. VesperTV питає Trakt, які назви схожі, по одній за раз, без облікового запису та без імені. Лише для цього профілю.",
+  "Titles you sent away with hold OK > Not interested. OK here lets all of them be recommended again.":
+      "Назви, які ви прибрали утриманням OK > Не цікавить. OK тут дозволяє знову рекомендувати їх усі.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
 /// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
 /// App Review 2.5.19, 2026-12-03).
 const Map<String, String> kUkStreams = {
+  "Trakt & Simkl, debrid and TMDB keys, Vesper AI's key, the Dispatcharr and Tuliprox sign-ins, the network folder's login and your supporter code.": "Trakt і Simkl, ключі debrid і TMDB, ключ Vesper AI, входи в Dispatcharr і Tuliprox, дані входу до мережевої папки та ваш код мецената.",
   "Catalogs from Cinemeta": "Каталоги з Cinemeta",
   "Posters and episode details may still use Cinemeta when this is off.":
       "Постери та дані епізодів можуть і далі використовувати Cinemeta, коли це вимкнено.",
@@ -8184,4 +8553,5 @@ const Map<String, String> kUkStreams = {
       "V-Musik — вкладка з музикою. Під'єднайте свій обліковий запис YouTube Music, щоб перенести швидкі добірки, плейлисти, вподобане та бібліотеку, або імпортуйте свої плейлисти зі Spotify. Обидва кроки необов'язкові й залишаються в налаштуваннях V-Musik.",
   "Connect YouTube Music":
       "Під'єднати YouTube Music",
+
 };

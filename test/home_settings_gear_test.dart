@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nox_iptv/screens/home_screen.dart';
 import 'package:nox_iptv/screens/music/music_screen.dart';
 import 'package:nox_iptv/services/app_preferences.dart';
+import 'package:nox_iptv/services/app_update_service.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/home_rows.dart';
@@ -12,6 +13,7 @@ import 'package:nox_iptv/services/music/music_player.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/update_reminder.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/widgets/profile_card.dart';
 import 'package:provider/provider.dart';
@@ -211,5 +213,27 @@ void main() {
     // Left again leaves Home: there is no V-Musik button to land on.
     await press(tester, LogicalKeyboardKey.arrowLeft);
     expect(find.byType(HomeScreen), findsNothing);
+  });
+
+  testWidgets('an update waits (Just a gold dot): a dot on the gear alone',
+      (tester) async {
+    await openHome(tester);
+    final dot = find.byKey(const ValueKey('update-dot'));
+    expect(dot, findsNothing);
+    WaitingUpdate.notifier.value = const UpdateInfo(
+        version: '9.9.9',
+        releaseNotes: '',
+        downloadUrl: 'https://example.test/a.apk',
+        apkSizeBytes: 1);
+    addTearDown(() => WaitingUpdate.notifier.value = null);
+    await tester.pumpAndSettle();
+    expect(dot, findsOneWidget);
+    expect(tabWidth(tester, Icons.settings_outlined), lessThan(10));
+    await press(tester, LogicalKeyboardKey.arrowUp);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focused(), 'home settings');
+    expect(tabWidth(tester, Icons.settings_outlined), greaterThan(40));
+    expect(dot, findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

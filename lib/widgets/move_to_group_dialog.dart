@@ -1,7 +1,11 @@
 import 'glass_menu.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
+import '../models/channel.dart';
+import '../services/playlist_manager.dart';
+import '../services/user_groups.dart';
 import 'mode_button.dart';
 import 'tv_dialog_option.dart';
 import 'tv_text_field_gate.dart';
@@ -69,6 +73,37 @@ Future<MoveToGroupChoice?> showMoveToGroupDialog(
   if (choice.startsWith('g:')) return MoveToGroupChoice(choice.substring(2));
   final name = await askGroupName(context);
   return name == null ? null : MoveToGroupChoice(name);
+}
+
+/// Hold OK on a channel (the TV tab, Search) → "Add to group…": a copy in one
+/// of the viewer's own groups (or a new one), the channel stays where it is
+/// too. What to tell the viewer, or null when cancelled.
+Future<String?> addChannelToOwnGroup(
+    BuildContext context, Channel channel) async {
+  final playlist = context.read<PlaylistManager>();
+  final picked = await showMoveToGroupDialog(
+    context,
+    channelName: channel.name,
+    userGroups: playlist.userGroups,
+    currentGroup: '',
+    providerGroup: '',
+    title: tr('Add {name} to', {'name': channel.name}),
+    inGroups: {
+      for (final g in playlist.userGroups)
+        if (playlist.liveGroupOf(channel) == g || playlist.isCopyIn(channel, g))
+          g
+    },
+  );
+  final name = picked?.title;
+  if (name == null) return null;
+  final title = playlist.userGroups.contains(name)
+      ? name
+      : await playlist.createUserGroup(name);
+  final r =
+      await playlist.placeChannels([channel], GroupRef.own(title), copy: true);
+  return r.changed > 0
+      ? tr('Added to {group}', {'group': title})
+      : tr('Already in {group}', {'group': title});
 }
 
 /// The new group's name; null = cancelled or left empty. Also used by the

@@ -8,7 +8,29 @@ import 'package:provider/provider.dart';
 
 import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
+import '../widgets/app_zoom.dart';
 import 'constants.dart';
+import 'dunes.dart';
+import 'filament.dart';
+
+/// The TV home's theme, before Refined finish and the focus style: the
+/// viewer's palette, or the look's own colours and type (Filament, Dunes).
+/// Home's top pill wears it too.
+ThemeData lookTheme(
+    CyberpunkPalette palette, FilamentGround? filament, DunesLook? dunes) {
+  final scheme = buildPaletteColorScheme(palette, Brightness.dark);
+  return switch ((filament, dunes)) {
+    (_, final look?) => ThemeData(
+        colorScheme: Dunes.scheme(look, scheme),
+        useMaterial3: true,
+        fontFamily: 'Jost'),
+    (null, _) => ThemeData(colorScheme: scheme, useMaterial3: true),
+    (final ground?, _) => ThemeData(
+        colorScheme: Filament.scheme(ground, palette, scheme),
+        useMaterial3: true,
+        fontFamily: 'Archivo'),
+  };
+}
 
 /// Shared by both `main.dart`'s root `MaterialApp.theme` and
 /// [withTvThemeIfNeeded] below — having two separate copies of the
@@ -21,9 +43,10 @@ ColorScheme buildPaletteColorScheme(
     CyberpunkPalette palette, Brightness brightness) {
   final isDark = brightness == Brightness.dark;
   if (palette.trueBlack) {
-    // Same reasoning as the isMinimal branch below (its own comment has the
-    // full story): skip ColorScheme.fromSeed entirely rather than let its
-    // HCT tonal derivation mute a saturated accent, and keep surfaceTint
+    // Skip ColorScheme.fromSeed entirely: its HCT tonal derivation mutes a
+    // saturated accent, and a near-white seed has no hue for it to derive
+    // from, so it picks one anyway (a stray blue in primaryContainer and
+    // surfaceTint: "still very gray" everywhere). surfaceTint stays
     // transparent so no elevated surface picks up a stray hue wash.
     //
     // Deliberately `primary: palette.primary`, NOT `palette.highlight` —
@@ -49,7 +72,10 @@ ColorScheme buildPaletteColorScheme(
       primaryContainer: palette.primary,
       onPrimaryContainer: palette.primary,
       secondary: palette.secondary,
-      onSecondary: Colors.white,
+      // Ivory's is a light grey: dark on it.
+      onSecondary: palette.secondary.computeLuminance() > 0.35
+          ? onFocus
+          : Colors.white,
       secondaryContainer: palette.secondary.withValues(alpha: 0.18),
       onSecondaryContainer: palette.secondary,
       // `tertiary` is this app's dedicated icon/symbol-glyph accent (kept
@@ -85,78 +111,42 @@ ColorScheme buildPaletteColorScheme(
       surfaceTint: Colors.transparent,
     );
   }
-  if (!palette.isMinimal) {
-    final seeded =
-        ColorScheme.fromSeed(seedColor: palette.primary, brightness: brightness)
-            .copyWith(secondary: palette.secondary);
-    final hasHighlight = palette.highlight != null;
-    if (palette.vivid) {
-      return seeded.copyWith(
-        primary: palette.primary,
-        onPrimary: Colors.black,
-        tertiary: palette.primary,
-        primaryContainer: palette.primary,
-      );
-    }
-    // A palette using `highlight` (currently only Habs) used to have
-    // `primary` substituted with that neutral stand-in (white) for the
-    // focus border/gradient/text — reverted per direct feedback: "make
-    // the selector red all along with the contour, there is already a
-    // lot of white... red contour and inside gradient red." Explicitly
-    // `palette.primary` (the raw hex), not `seeded.primary` (the
-    // HCT-derived tone `ColorScheme.fromSeed` would otherwise give it) —
-    // same reasoning as Dark/Gold's own fix: HCT tonal derivation can
-    // mute a saturated accent in dark mode.
+  final seeded =
+      ColorScheme.fromSeed(seedColor: palette.primary, brightness: brightness)
+          .copyWith(secondary: palette.secondary);
+  final hasHighlight = palette.highlight != null;
+  if (palette.vivid) {
     return seeded.copyWith(
-      primary: hasHighlight ? palette.primary : seeded.primary,
-      onPrimary: hasHighlight ? Colors.white : seeded.onPrimary,
-      // `tertiary`: this app's dedicated icon/symbol-glyph accent — for a
-      // highlight palette, icons carry the palette's *other* brand color
-      // (secondary) instead, so they read distinctly from the
-      // border/gradient/text (still primary/red) — confirmed directly:
-      // "the symbols and logos blue." For every palette without a
-      // highlight substitute, this still matches `primary` exactly (no
-      // visible change).
-      tertiary: hasHighlight ? palette.secondary : seeded.primary,
-      // `primaryContainer`: this app's dedicated gradient-sheen accent —
-      // now the same color as `primary` everywhere (border and gradient
-      // both red for Habs), per the direct feedback above.
-      primaryContainer: hasHighlight ? palette.primary : seeded.primary,
+      primary: palette.primary,
+      onPrimary: Colors.black,
+      tertiary: palette.primary,
+      primaryContainer: palette.primary,
     );
   }
-  // Deliberately NOT `ColorScheme.fromSeed(seedColor: Colors.white, ...)`
-  // — a fully desaturated seed has no real hue for Material's HCT
-  // algorithm to derive from, so it silently picked one anyway (a stray
-  // blue), which leaked into every color this override doesn't touch:
-  // `primaryContainer` rendered as a solid blue "TV" button on the Layout
-  // row, and `surfaceTint` washed every elevated Card/AppBar/Scaffold in
-  // that same stray hue — reported directly as "still very gray"
-  // everywhere, not just an isolated fill. Building from the plain
-  // Material baseline scheme and overriding every field real widgets in
-  // this app actually read is the only way to guarantee no hidden hue
-  // survives.
-  final neutral = isDark ? Colors.white : Colors.black;
-  final neutralDim = isDark ? Colors.white70 : Colors.black54;
-  final onNeutral = isDark ? Colors.black : Colors.white;
-  final base = isDark ? const ColorScheme.dark() : const ColorScheme.light();
-  return base.copyWith(
-    primary: neutral,
-    onPrimary: onNeutral,
-    // Same dedicated gradient-sheen accent as every other palette — see
-    // the non-minimal branch's own comment. Matches `primary` here too
-    // (no highlight substitute for Minimalist to diverge from).
-    primaryContainer: neutral,
-    onPrimaryContainer: neutral,
-    secondary: neutralDim,
-    onSecondary: onNeutral,
-    secondaryContainer: neutral.withValues(alpha: 0.12),
-    onSecondaryContainer: neutral,
-    // Same dedicated icon/symbol-glyph accent as every other palette —
-    // see the non-minimal branch's own comment. Matches `primary` here
-    // too (no highlight substitute for Minimalist to diverge from).
-    tertiary: neutral,
-    surface: isDark ? Colors.black : Colors.white,
-    surfaceTint: Colors.transparent,
+  // A palette using `highlight` (currently only Habs) used to have
+  // `primary` substituted with that neutral stand-in (white) for the
+  // focus border/gradient/text — reverted per direct feedback: "make
+  // the selector red all along with the contour, there is already a
+  // lot of white... red contour and inside gradient red." Explicitly
+  // `palette.primary` (the raw hex), not `seeded.primary` (the
+  // HCT-derived tone `ColorScheme.fromSeed` would otherwise give it) —
+  // same reasoning as Dark/Gold's own fix: HCT tonal derivation can
+  // mute a saturated accent in dark mode.
+  return seeded.copyWith(
+    primary: hasHighlight ? palette.primary : seeded.primary,
+    onPrimary: hasHighlight ? Colors.white : seeded.onPrimary,
+    // `tertiary`: this app's dedicated icon/symbol-glyph accent — for a
+    // highlight palette, icons carry the palette's *other* brand color
+    // (secondary) instead, so they read distinctly from the
+    // border/gradient/text (still primary/red) — confirmed directly:
+    // "the symbols and logos blue." For every palette without a
+    // highlight substitute, this still matches `primary` exactly (no
+    // visible change).
+    tertiary: hasHighlight ? palette.secondary : seeded.primary,
+    // `primaryContainer`: this app's dedicated gradient-sheen accent —
+    // now the same color as `primary` everywhere (border and gradient
+    // both red for Habs), per the direct feedback above.
+    primaryContainer: hasHighlight ? palette.primary : seeded.primary,
   );
 }
 
@@ -202,7 +192,8 @@ class MinimalGlassFocus extends StatelessWidget {
             // behind a group row it only blurred the column's own smooth
             // glass (native video can't be blurred at all). CLAUDE.md §10
             // rule 13, 2026-11-13.
-            // Eclipse: its own light is under the child (EclipseGlow).
+            // Eclipse, Ivory: their own light is under the child
+            // (EclipseGlow).
             child: active && !FocusLook.rimOf(context)
                 ? DecoratedBox(
                     // Focus style Quiet never gets here with Refined finish
@@ -242,7 +233,9 @@ Widget withTvThemeIfNeeded(BuildContext context, WidgetBuilder builder) {
   final isTv = prefs.layoutMode == 'tv' ||
       (prefs.layoutMode != 'tv' &&
           !PhoneLayout.portrait(MediaQuery.of(context).size) &&
-          MediaQuery.of(context).size.width >=
+          // Zoomed (computers): the screen's own width, or the buttons
+          // changed their look with the zoom.
+          MediaQuery.of(context).size.width * AppZoom.drawn >=
               AppConstants.tvLayoutWidthThreshold);
   if (!isTv) return Builder(builder: builder);
   return Theme(
@@ -271,16 +264,6 @@ final _tvThemes = <(CyberpunkPalette, bool, bool, PageOpening), ThemeData>{};
 
 ThemeData _tvTheme(CyberpunkPalette palette, bool refinedFinish, bool quiet,
     PageOpening opening) {
-  // The Minimalist palette deliberately does NOT seed the app's whole
-  // ColorScheme from its own primary/secondary the way every other
-  // palette does — those two colors are reserved for the wordmark alone
-  // (see `_TvTopBar`, which reads them from the palette directly, not
-  // from this theme). Every other widget in the app that reads
-  // `colorScheme.primary`/`.secondary` for a focus/selected-state fill
-  // (20+ call sites, from checkboxes to poster borders to the live list)
-  // gets this neutral white/light-gray pair instead, for free — the
-  // "black background, white lettering" look applies everywhere at once
-  // without hand-editing every one of those call sites individually.
   final scheme = buildPaletteColorScheme(palette, Brightness.dark);
   return RefinedFinish.apply(
       ThemeData(

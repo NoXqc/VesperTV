@@ -9,6 +9,7 @@ import '../services/app_preferences.dart';
 import '../services/sports_channel_matcher.dart';
 import '../services/sports_follows.dart';
 import '../services/sports_service.dart';
+import '../utils/touch_device.dart';
 import '../utils/tv_theme.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/settings_scaffold.dart';
@@ -549,7 +550,9 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-                tr('Pick a league above, then hold OK on a team to follow it. Back returns to My Teams.'),
+                isTouchDevice(context)
+                    ? tr('Pick a league above, then tap a team to follow it.')
+                    : tr('Pick a league above, then hold OK on a team to follow it. Back returns to My Teams.'),
                 style: const TextStyle(color: Colors.white, fontSize: 14)),
           ),
         ],
@@ -674,7 +677,10 @@ class _SportsStandingsScreenState extends State<SportsStandingsScreen> {
                   if (_canFollow) ...[
                     const Icon(Icons.star, size: 14, color: Colors.white38),
                     const SizedBox(width: 4),
-                    Text(tr('Hold OK on a team to follow it (My Teams)'),
+                    Text(
+                        isTouchDevice(context)
+                            ? tr('Tap a team to follow it (My Teams)')
+                            : tr('Hold OK on a team to follow it (My Teams)'),
                         style: const TextStyle(
                             color: Colors.white38, fontSize: 12)),
                   ],

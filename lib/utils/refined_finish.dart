@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-
+import '../models/cyberpunk_palette.dart' show RimLight;
 import 'desktop_platform.dart' show isAppleTv;
 import 'eclipse_glow.dart';
 import 'focus_look.dart';
@@ -97,7 +97,8 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
   @override
   int get hashCode => enabled.hashCode;
 
-  static final _applied = <(ThemeData, bool, bool, bool, bool), ThemeData>{};
+  static final _applied =
+      <(ThemeData, bool, bool, RimLight?, bool), ThemeData>{};
 
   /// [base] with the finish. The same inputs give the same ThemeData object:
   /// the button styles below hold closures, which never compare equal, so a
@@ -111,7 +112,7 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
   /// colour's rim light (`CyberpunkPalette.rimLight`), [line] = Filament's
   /// lit outline; neither with [quiet].
   static ThemeData apply(ThemeData base, bool enabled,
-      {bool quiet = false, bool rim = false, bool line = false}) {
+      {bool quiet = false, RimLight? rim, bool line = false}) {
     final key = (base, enabled, quiet, rim, line);
     final cached = _applied[key];
     if (cached != null) return cached;
@@ -120,13 +121,15 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
   }
 
   static ThemeData _apply(
-      ThemeData base, bool enabled, bool quiet, bool rim, bool line) {
+      ThemeData base, bool enabled, bool quiet, RimLight? rim, bool line) {
     final result = base.copyWith(extensions: [
       ...base.extensions.values
           .where((value) => value is! RefinedFinish && value is! FocusLook),
       RefinedFinish(enabled: enabled),
       FocusLook(
-          quiet: quiet, rim: rim && !quiet && !line, line: line && !quiet),
+          quiet: quiet,
+          rim: quiet || line ? null : rim,
+          line: line && !quiet),
     ]);
     if (quiet) return _quietButtons(result);
     if (!enabled) return result;
@@ -210,13 +213,13 @@ class RefinedFinish extends ThemeExtension<RefinedFinish> {
   /// Brighter top reflections, bevelled rims and layered depth. Original
   /// border padding/radii are retained; dense guide cells stay focus-only.
   /// [keepFill]: a focused box whose own colour means something (RedZone)
-  /// keeps it under Eclipse's light.
+  /// keeps it under Eclipse's or Ivory's light.
   static BoxDecoration decorate(BuildContext context, BoxDecoration original,
       {bool focused = false,
       bool artwork = false,
       bool focusOnly = false,
       bool keepFill = false}) {
-    // Eclipse: the focused box is lit from behind, no glass on it.
+    // Eclipse, Ivory: the focused box is lit from behind, no glass on it.
     if (focused && FocusLook.rimOf(context)) {
       return EclipseGlow.over(context, original,
           artwork: artwork || keepFill || original.image != null);

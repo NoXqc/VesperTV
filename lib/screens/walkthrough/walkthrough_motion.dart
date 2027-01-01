@@ -135,7 +135,10 @@ class _WalkthroughSkyState extends State<WalkthroughSky>
   /// The stars show in the look in use.
   bool _shown = true;
   static bool _starry(AppLook? look) =>
-      look == null || look == AppLook.standard || look == AppLook.vesper;
+      look == null ||
+      look == AppLook.standard ||
+      look == AppLook.vesper ||
+      look == AppLook.cosmos;
 
   void _wake() {
     if (!_reduce) _c.forward(from: 0);
@@ -172,8 +175,11 @@ class _WalkthroughSkyState extends State<WalkthroughSky>
     final version = prefs.lookVersion;
     return switch (prefs.look) {
       AppLook.standard => null,
-      AppLook.vesper =>
-        VesperBackdrop(VesperGround.of(version)!, shootingStars: false),
+      AppLook.vesper ||
+      AppLook.cosmos ||
+      AppLook.hero =>
+        VesperBackdrop(VesperGround.of(version)!,
+            shootingStars: false, dim: 0.35),
       AppLook.frost => RepaintBoundary(
           child: FrostBackdrop(
               primary: prefs.palette.primary,

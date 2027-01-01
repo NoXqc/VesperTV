@@ -11,7 +11,7 @@ import 'package:nox_iptv/utils/poster_look.dart';
 import 'package:nox_iptv/widgets/poster_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Settings > Appearance > Look > Posters > Make it your own (owner,
+/// Settings > Appearance > Movies & TV Shows > Posters > Make it your own (owner,
 /// 2026-12-12): card size, rounded corners, spacing and titles, per profile.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

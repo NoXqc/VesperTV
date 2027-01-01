@@ -1,7 +1,7 @@
 // Copyright (C) 2026 VesperTV contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Settings > Appearance > Look > Page opening: Standard / Slide / Instant
+// Settings > Appearance > Menu & tabs > Page opening: Standard / Slide / Instant
 // (interface speed audit, SHELL-2).
 
 import 'dart:io';

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0907">
+<title>VesperTV · Supporters' lounge</title>
+<!--
+  Supporters' lounge in a browser (tools/pair_relay/lounge.py,
+  dev-notes/supporters-lounge.md). The app's QR opens /lounge#<code>: the
+  part after the # never reaches the server, the page takes it out of the
+  address and keeps it in this browser. Everything people typed is written
+  with textContent, never as HTML.
+-->
+<style>
+  :root { --bg:#0b0907; --card:#17130e; --line:#33291a; --gold:#f0c75e; --deep:#c9781a; --text:#f5efe3; --dim:#a89c86; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .page { max-width:640px; min-height:100dvh; margin:0 auto; padding:18px 16px calc(16px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; }
+  h1 { font-size:23px; line-height:1.2; margin:0; }
+  h1 span { color:var(--gold); }
+  p { margin:10px 0 0; }
+  .dim { color:var(--dim); }
+  .small { font-size:14px; }
+  button { font:inherit; font-weight:650; color:#1a1204; background:var(--gold); border:0; border-radius:12px; padding:12px 18px; min-height:46px; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  button.plain { background:none; color:var(--gold); padding:8px 4px; min-height:0; font-weight:600; }
+  :focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+  input[type=text], textarea { width:100%; padding:13px 12px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text); font:inherit; }
+  textarea { resize:none; min-height:50px; max-height:40dvh; display:block; }
+  #code { margin:16px 0 12px; letter-spacing:.09em; text-transform:uppercase; font-variant-numeric:tabular-nums; }
+  #code::placeholder { letter-spacing:.09em; color:#6d6350; }
+  .err { color:#ff9d86; min-height:1.45em; margin-top:10px; }
+  header.me { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .tag { border:1.5px solid var(--gold); color:var(--gold); border-radius:6px; padding:1px 8px; font-size:13px; font-weight:700; }
+  .log { flex:1; display:flex; flex-direction:column; gap:10px; padding:18px 0; }
+  .m { max-width:86%; padding:10px 13px; border-radius:16px; background:var(--card); border:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .m time { display:block; margin-top:4px; font-size:12px; color:var(--dim); }
+  .m b { display:block; font-size:13px; color:var(--gold); }
+  .m.me { align-self:flex-end; background:#2a200f; border-color:#4a3917; }
+  .write { display:grid; grid-template-columns:1fr auto; gap:10px; align-items:end; position:sticky; bottom:0; background:var(--bg); padding:8px 0 4px; }
+  label.switch { display:flex; gap:10px; align-items:center; margin-top:14px; cursor:pointer; }
+  label.switch input { width:20px; height:20px; accent-color:var(--gold); flex:none; }
+  footer { display:flex; gap:18px; margin-top:6px; }
+  .wall { margin-top:22px; border-top:1px solid var(--line); padding-top:16px; }
+  .wall h2 { font-size:16px; margin:0 0 8px; color:var(--gold); }
+  .names { display:flex; flex-wrap:wrap; gap:6px 16px; margin-bottom:14px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <section id="door">
+    <h1>Supporters' <span>lounge</span></h1>
+    <p class="dim">A thank-you for the people who help keep VesperTV running: write to NoX directly and read the answers here. Every feature of VesperTV is free for everyone.</p>
+    <form id="door-form" autocomplete="off">
+      <input type="text" id="code" aria-label="Your supporter code" placeholder="VESPER-XXXX-XXXX" autocapitalize="characters" spellcheck="false" maxlength="24">
+      <button id="open" type="submit">Open</button>
+      <div class="err" id="door-err" role="alert"></div>
+    </form>
+    <p class="small dim">Lost your code? Write to NoX on Discord.</p>
+  </section>
+
+  <section id="room" hidden style="flex:1; display:flex; flex-direction:column">
+    <header class="me"><h1 id="name"></h1><span class="tag" id="kind"></span></header>
+    <p class="small dim" id="since"></p>
+    <div class="log" id="log" aria-live="polite"></div>
+    <form class="write" id="write">
+      <textarea id="text" rows="1" maxlength="1500" aria-label="Your message" placeholder="An idea, a wish, a question…"></textarea>
+      <button id="send" type="submit">Send</button>
+    </form>
+    <div class="err" id="err" role="alert"></div>
+    <label class="switch"><input type="checkbox" id="show"> <span>Show my name on the founders wall</span></label>
+    <footer><button class="plain" id="leave" type="button">Forget my code on this browser</button></footer>
+  </section>
+
+  <section class="wall" id="wall" hidden></section>
+</div>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var HDR = { "X-VesperTV-App": "1" };
+  var mem = {};
+  // A private window can refuse storage: the page still works until it closes.
+  function keep(k, v) { mem[k] = v; try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function kept(k) { if (k in mem) return mem[k]; try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function deviceId() {
+    var id = kept("lounge-device");
+    if (!id) {
+      var a = crypto.getRandomValues(new Uint8Array(16));
+      id = "web-" + Array.prototype.map.call(a, function (b) { return (b + 256).toString(16).slice(1); }).join("");
+      keep("lounge-device", id);
+    }
+    return id;
+  }
+  var last = 0, timer = null, busy = false;
+
+  var WORDS = {
+    code: "That code isn't right. Check it and try again.",
+    off: "This code was turned off. Write to NoX on Discord for a new one.",
+    devices: "This code is already used on 8 devices. Write to NoX on Discord.",
+    "too-many": "Too many tries or messages for now. Try again later."
+  };
+  function call(method, path, body) {
+    var h = { "X-Lounge-Code": kept("lounge-code") || "", "X-Lounge-Device": deviceId() };
+    for (var k in HDR) h[k] = HDR[k];
+    if (body) h["Content-Type"] = "application/json";
+    return fetch(path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: "no-store" })
+      .then(function (r) {
+        if (r.ok) return r.status === 204 ? null : r.json();
+        var why = r.headers.get("X-Lounge-Error") || (r.status === 429 ? "too-many" : "");
+        var e = new Error(WORDS[why] || "Something went wrong (" + r.status + "). Try again in a moment.");
+        e.why = why;
+        throw e;
+      }, function () { throw new Error("No connection. Check your internet and try again."); });
+  }
+
+  function add(m) {
+    var d = document.createElement("div");
+    d.className = "m " + (m.from === "me" ? "me" : "nox");
+    if (m.from !== "me") { var b = document.createElement("b"); b.textContent = "NoX"; d.appendChild(b); }
+    d.appendChild(document.createTextNode(m.text));
+    var t = document.createElement("time");
+    var at = new Date(m.at * 1000);
+    t.dateTime = at.toISOString();
+    t.textContent = at.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    d.appendChild(t);
+    $("log").appendChild(d);
+  }
+  function month(since) {
+    var p = since.split("-");
+    return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString([], { year: "numeric", month: "long" });
+  }
+  function fill(s) {
+    $("name").textContent = s.name;
+    $("kind").textContent = { moderator: "Moderator", founder: "Founder" }[s.kind] || "Supporter";
+    $("since").textContent = "Since " + month(s.since) + ". Thank you!";
+    if (document.activeElement !== $("show")) $("show").checked = s.wall;
+    var fresh = s.messages.filter(function (m) { return m.n > last; });
+    fresh.forEach(add);
+    if (s.last > last) last = s.last;
+    if (!$("log").children.length) {
+      var p = document.createElement("p");
+      p.className = "dim"; p.id = "empty";
+      p.textContent = "Nothing here yet. What would make VesperTV better for you?";
+      $("log").appendChild(p);
+    } else if ($("empty") && $("log").children.length > 1) $("empty").remove();
+    if (fresh.length) $("log").lastElementChild.scrollIntoView({ block: "nearest" });
+  }
+  function refresh() {
+    if (busy) return Promise.resolve();
+    busy = true;
+    return call("GET", "/api/lounge?after=" + last).then(function (s) {
+      $("door").hidden = true; $("room").hidden = false;
+      fill(s);
+    }).finally(function () { busy = false; });
+  }
+  function watch() {
+    clearInterval(timer);
+    timer = setInterval(function () {
+      if (document.hidden) return;
+      refresh().then(function () { $("err").textContent = ""; }, function (e) { if (e.why === "off") leave(e.message); });
+    }, 15000);
+  }
+  function leave(why) {
+    clearInterval(timer);
+    keep("lounge-code", null);
+    last = 0; $("log").textContent = "";
+    $("room").hidden = true; $("door").hidden = false;
+    $("door-err").textContent = why || "";
+  }
+  function enter(code) {
+    keep("lounge-code", code);
+    $("door-err").textContent = ""; $("open").disabled = true;
+    return refresh().then(watch, function (e) { leave(e.message); }).finally(function () { $("open").disabled = false; });
+  }
+
+  $("door-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = $("code").value.trim();
+    if (c) enter(c); else $("code").focus();
+  });
+  $("write").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var text = $("text").value.trim();
+    if (!text) return;
+    $("send").disabled = true; $("err").textContent = "";
+    call("POST", "/api/lounge/say", { text: text, app: "Web page" }).then(function () {
+      $("text").value = ""; grow();
+      return refresh();
+    }).catch(function (e) { $("err").textContent = e.message; })
+      .finally(function () { $("send").disabled = false; });
+  });
+  function grow() { var t = $("text"); t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
+  $("text").addEventListener("input", grow);
+  $("show").addEventListener("change", function () {
+    var on = this.checked;
+    call("POST", "/api/lounge/wall", { show: on }).then(wall, function (e) {
+      $("show").checked = !on; $("err").textContent = e.message;
+    });
+  });
+  $("leave").addEventListener("click", function () { leave(""); });
+
+  function wall() {
+    fetch("/api/lounge/wall", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (w) {
+      var box = $("wall");
+      box.textContent = "";
+      [["Moderators", w && w.moderators], ["Founders", w && w.founders], ["Supporters", w && w.supporters]].forEach(function (g) {
+        if (!g[1] || !g[1].length) return;
+        var h = document.createElement("h2"); h.textContent = g[0]; box.appendChild(h);
+        var d = document.createElement("div"); d.className = "names";
+        g[1].forEach(function (p) { var s = document.createElement("span"); s.textContent = p.name; d.appendChild(s); });
+        box.appendChild(d);
+      });
+      box.hidden = !box.children.length;
+    }).catch(function () {});
+  }
+
+  var given = decodeURIComponent((location.hash || "").slice(1));
+  if (given) history.replaceState(null, "", location.pathname);
+  wall();
+  if (given || kept("lounge-code")) enter(given || kept("lounge-code"));
+})();
+</script>
+</body>
+</html>

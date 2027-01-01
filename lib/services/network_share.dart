@@ -49,6 +49,9 @@ class SmbPlace {
 /// replies: `networkFolder` (the saved login), `testNetworkFolder`,
 /// `networkList`, `playUrl`, `deleteFile`; anything else answers null.
 ///
+/// Linux: DesktopRecorder's network folder, saving included ([openToWrite],
+/// [writeText], [read]): Linux has no `\\host\share` paths of its own.
+///
 /// The share is read with [Smb2Client]. A file plays through a local web
 /// server (`http://127.0.0.1:<port>/smb/<token>.<ext>`) that answers byte
 /// ranges from the share, so mpv plays and seeks it like any web file.
@@ -216,14 +219,27 @@ class NetworkShare {
   // ---------------------------------------------------------------- calls
 
   /// Settings' Test button: signs in, finds the folder, reads the space.
-  /// Nothing is written (these devices only read the folder).
-  Future<Map<String, Object?>> test(Map<String, dynamic> c) async {
+  /// [save]: this device also saves there, so the folder is made when it
+  /// isn't there and a small file is written and removed; else nothing is.
+  Future<Map<String, Object?>> test(Map<String, dynamic> c,
+      {bool save = false}) async {
     final p = SmbPlace.parse(baseOf(c));
     if (p == null) return {'ok': false, 'error': 'failed'};
     Smb2Client? client;
     try {
       client = await _connectWith(p, c);
-      if (p.path.isNotEmpty && !await client.folderExists(p.path)) {
+      if (save) {
+        await client.makeFolders(p.path);
+        final probe =
+            p.path.isEmpty ? '.vespertv-test' : '${p.path}\\.vespertv-test';
+        final h = await client.openToWrite(probe);
+        try {
+          await client.write(h, 0, utf8.encode('ok'));
+        } finally {
+          await client.closeFile(h);
+        }
+        await client.delete(probe);
+      } else if (p.path.isNotEmpty && !await client.folderExists(p.path)) {
         return {'ok': false, 'error': folderMissing};
       }
       final s = await client.space();
@@ -242,8 +258,10 @@ class NetworkShare {
   }
 
   /// Every video in the folder (3 folders deep) with the details another
-  /// device wrote beside it: `{files: json}` or `{error: reason}`.
-  Future<Map<String, Object?>> list() async {
+  /// device wrote beside it: `{files: json}` or `{error: reason}`. [save]:
+  /// this device makes the folder with the first file it saves, so none yet =
+  /// nothing in it.
+  Future<Map<String, Object?>> list({bool save = false}) async {
     final c = _config;
     if (c == null) return {'error': 'No network folder'};
     final base = baseOf(c);
@@ -294,6 +312,7 @@ class NetworkShare {
         }
 
         if (p.path.isNotEmpty && !await client.folderExists(p.path)) {
+          if (save) return out;
           throw SmbException('folder', status: 0xC0000034);
         }
         await walk(p.path, base, 0);
@@ -334,6 +353,74 @@ class NetworkShare {
     } catch (e) {
       debugPrint('NetworkShare: delete failed: ${logReason(e)}');
       return false;
+    }
+  }
+
+  // --------------------------------------------------------------- saving
+
+  static SmbPlace _placeOf(String url) =>
+      SmbPlace.parse(url) ?? (throw SmbException('path', status: 0xC0000034));
+
+  static String _folderOf(String path) =>
+      path.contains('\\') ? path.substring(0, path.lastIndexOf('\\')) : '';
+
+  /// The length of [url]'s file, null when it isn't there.
+  Future<int?> lengthOf(String url) async {
+    final p = _placeOf(url);
+    try {
+      return await _with(p, (c) async {
+        final h = await c.openFile(p.path);
+        await c.closeFile(h);
+        return h.size;
+      });
+    } on SmbException catch (e) {
+      if (e.notFound) return null;
+      rethrow;
+    }
+  }
+
+  /// Free bytes on the disk [url] is on, -1 when the share doesn't say.
+  Future<int> freeIn(String url) async =>
+      (await _with(_placeOf(url), (c) => c.space()))?.free ?? -1;
+
+  /// Opens [url] to write to, its folders made; at its end with [append],
+  /// else emptied. The connection stays until [NetworkWriter.close].
+  Future<NetworkWriter> openToWrite(String url, {bool append = false}) {
+    final p = _placeOf(url);
+    return _with(p, (c) async {
+      await c.makeFolders(_folderOf(p.path));
+      final h = await c.openToWrite(p.path, append: append);
+      final pooled = _clients[p.key];
+      pooled?.leases++;
+      return NetworkWriter._(c, h, append ? h.size : 0, () {
+        pooled?.leases--;
+        pooled?.lastUse = DateTime.now();
+      });
+    });
+  }
+
+  Future<void> writeText(String url, String text) async {
+    final w = await openToWrite(url);
+    try {
+      await w.add(utf8.encode(text));
+    } finally {
+      await w.close();
+    }
+  }
+
+  /// The bytes of [url]'s file from [from] on.
+  Stream<List<int>> read(String url, int from) async* {
+    final p = _placeOf(url);
+    final (client, handle) =
+        await _with(p, (c) async => (c, await c.openFile(p.path)));
+    final pooled = _clients[p.key];
+    pooled?.leases++;
+    try {
+      yield* _bytes(p, client, handle, from, handle.size);
+    } finally {
+      if (!client.isClosed) unawaited(client.closeFile(handle));
+      pooled?.leases--;
+      pooled?.lastUse = DateTime.now();
     }
   }
 
@@ -592,6 +679,7 @@ class NetworkShare {
         return 'No shared folder with that name';
       }
       if (e.notFound) return folderMissing;
+      if (e.status == SmbException.diskFull) return 'Not enough storage space';
       if (e.wrongLogin) {
         return 'Wrong user name or password, or no access to this folder';
       }
@@ -617,6 +705,32 @@ class NetworkShare {
       : e is SocketException
           ? 'SocketException(${e.osError?.errorCode ?? ''} ${e.message})'
           : '${e.runtimeType}';
+}
+
+/// A file of the network folder open to write to ([NetworkShare.openToWrite]).
+class NetworkWriter {
+  NetworkWriter._(this._client, this._handle, this._at, this._done);
+
+  final Smb2Client _client;
+  final SmbHandle _handle;
+  int _at;
+  final void Function() _done;
+  bool _closed = false;
+
+  Future<void> add(List<int> data) async {
+    await _client.write(_handle, _at, data);
+    _at += data.length;
+  }
+
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    try {
+      await _client.closeFile(_handle);
+    } finally {
+      _done();
+    }
+  }
 }
 
 class _Pooled {

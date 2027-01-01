@@ -29,7 +29,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'wide_guide_back_test.dart' show GuideEpg, MovieGuidePlaylist;
 
-/// Settings > Appearance > Look > Frosted tab bar (owner, 2026-12-03, a
+/// Settings > Appearance > Menu & tabs > More options > Frosted tab bar (owner, 2026-12-03, a
 /// photo of a music app on an iPhone: "frosted but see through ... both our
 /// phone platforms as an option in appearance"): phones only, off by
 /// default; on, the bottom tab pills are a clipped BackdropFilter and the
@@ -84,7 +84,7 @@ void main() {
           .firstOrNull;
     }
 
-    testWidgets('a phone has it in Look, off by default', (tester) async {
+    testWidgets('a phone has it in Menu & tabs, off by default', (tester) async {
       final toggle = await row(tester, const Size(390, 844));
       expect(toggle, isNotNull);
       expect(toggle!.value, isFalse);
@@ -95,7 +95,7 @@ void main() {
               .sections
               .firstWhere((s) => s.items.contains(toggle))
               .title,
-          'Look');
+          'Menu & tabs › More options');
       // On its side too.
       expect(await row(tester, const Size(844, 390)), isNotNull);
       toggle.onChanged(true);

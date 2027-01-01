@@ -6,7 +6,10 @@
 /// too so add this part also"). What the remote is on goes dark and is lit
 /// from behind: a ring of copper with a bright spot, a soft halo around it,
 /// and once the remote rests a glint runs one turn along the ring.
-/// [EclipseSign] is the eclipse in the empty preview box.
+/// [EclipseSign] is the eclipse in the empty preview box. Ivory has the same
+/// in white, with silver around the bright spot (owner, 2026-12-29: "Same
+/// pattern as Eclipse but in bright white shades", "white with silver
+/// effects"): the colours are the palette's [RimLight].
 ///
 /// Cost (CLAUDE.md §10): the halo is painted once per size into a small
 /// image and drawn in three slices, never a live blur (so Apple TV shows it
@@ -22,6 +25,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../models/cyberpunk_palette.dart' show RimLight;
 import 'focus_look.dart';
 import 'refined_finish.dart';
 
@@ -33,19 +37,15 @@ class EclipseGlow {
   static const glint = Duration(milliseconds: 900);
   static const _tick = Duration(milliseconds: 33);
 
-  /// The copper's hot spot and its ember (the halo's far part).
-  static const light = Color(0xFFFFF3E8);
-  static const near = Color(0xFFFFB078);
-  static const far = Color(0xFFFF8C50);
-
   /// [box] lit as the focused one, or [box] itself when the theme colour
   /// has no rim light or it isn't [focused]. [artwork]: a poster or card
   /// (its fill stays); [ringWidth] for a box whose ring a child draws.
   static BoxDecoration over(BuildContext context, BoxDecoration box,
       {bool focused = true, bool artwork = false, double ringWidth = 2.5}) {
-    if (!focused || !FocusLook.rimOf(context)) return box;
+    if (!focused) return box;
+    final look = Theme.of(context).extension<FocusLook>();
     final scheme = Theme.of(context).colorScheme;
-    if (FocusLook.lineOf(context)) {
+    if (look?.line ?? false) {
       // Filament: a square outline in its light, a breath of it inside, the
       // halo; its spark is FilamentStage's. A poster keeps its corners.
       final light = scheme.primary;
@@ -62,16 +62,16 @@ class EclipseGlow {
             gradient: artwork ? box.gradient : null,
             borderRadius: artwork ? box.borderRadius : null,
             shape: box.shape),
-        color: light,
+        light: RimLight(ring: light, spot: light, near: light, far: light),
         ringWidth: artwork ? 2 : 1,
-        near: light,
-        far: light,
         flat: true,
       );
     }
+    final rim = look?.rim;
+    if (rim == null) return box;
     return EclipseDecoration(
       artwork ? _plain(box) : _dark(box, scheme),
-      color: scheme.primary,
+      light: rim,
       ringWidth: switch (box.border) {
         final Border b when b.top.width > 0 => b.top.width,
         _ => ringWidth,
@@ -159,15 +159,14 @@ class EclipseGlow {
   /// Draws the halo around [rect]; wide boxes share one image per height,
   /// its middle stretched.
   static void paintHalo(Canvas canvas, Rect rect, double radius,
-      {double strength = 1, Color? near, Color? far}) {
+      {double strength = 1, required Color near, required Color far}) {
     if (rect.isEmpty || strength <= 0) return;
     final h = rect.height.round().clamp(1, 1200);
     final r = math.min(radius, rect.shortestSide / 2).round();
     final cap = math.max(r, 24) + 24;
     final sliced = rect.width > 2 * cap + 2;
     final w = sliced ? 2 * cap + 2 : rect.width.round().clamp(1, 1200);
-    final image =
-        _halo(w, h, r, near ?? EclipseGlow.near, far ?? EclipseGlow.far);
+    final image = _halo(w, h, r, near, far);
     final paint = strength >= 1
         ? _paint
         : (Paint()
@@ -196,15 +195,12 @@ class EclipseGlow {
 /// border keeps its place in the layout.
 class EclipseDecoration extends BoxDecoration {
   EclipseDecoration(this.base,
-      {required Color color,
+      {required this.light,
       required this.ringWidth,
       this.glint = false,
       this.strength = 1,
-      this.near = EclipseGlow.near,
-      this.far = EclipseGlow.far,
       this.flat = false})
-      : ring = color,
-        super(
+      : super(
             color: base.color,
             image: base.image,
             border: base.border,
@@ -214,12 +210,11 @@ class EclipseDecoration extends BoxDecoration {
             shape: base.shape);
 
   final BoxDecoration base;
-  final Color ring;
+  final RimLight light;
   final double ringWidth;
   final bool glint;
 
-  /// The halo's colours, and a ring without the bright spot (Filament).
-  final Color near, far;
+  /// A ring without the bright spot (Filament).
   final bool flat;
 
   /// The light's share while an animated card fades it in (leaving, it goes
@@ -228,10 +223,8 @@ class EclipseDecoration extends BoxDecoration {
 
   EclipseDecoration _at(BoxDecoration other, double t) =>
       EclipseDecoration(BoxDecoration.lerp(other, base, t)!,
-          color: ring,
+          light: light,
           ringWidth: ringWidth,
-          near: near,
-          far: far,
           flat: flat,
           strength: strength * t);
 
@@ -251,17 +244,15 @@ class EclipseDecoration extends BoxDecoration {
       other is EclipseDecoration &&
       super == other &&
       other.base == base &&
-      other.ring == ring &&
+      other.light == light &&
       other.ringWidth == ringWidth &&
       other.glint == glint &&
-      other.near == near &&
-      other.far == far &&
       other.flat == flat &&
       other.strength == strength;
 
   @override
   int get hashCode => Object.hash(
-      super.hashCode, base, ring, ringWidth, glint, near, far, flat, strength);
+      super.hashCode, base, light, ringWidth, glint, flat, strength);
 }
 
 class _EclipsePainter extends BoxPainter {
@@ -279,8 +270,10 @@ class _EclipsePainter extends BoxPainter {
 
   /// Where the bright spot sits at rest (share of the width).
   static const _home = 0.2;
-  static const _half = 0.24;
   double _spot = _home;
+
+  /// How far its light reaches to each side (share of the width).
+  double get _half => look.light.sheen == null ? 0.24 : 0.42;
 
   void _run() {
     final last =
@@ -291,7 +284,7 @@ class _EclipsePainter extends BoxPainter {
         _spot = _home;
       } else {
         // One turn: off the right end, in again from the left, home.
-        const turn = 1 + 2 * _half;
+        final turn = 1 + 2 * _half;
         final v = Curves.easeInOut.transform(timer.tick / last);
         _spot = (_home + _half + v * turn) % turn - _half;
       }
@@ -318,8 +311,8 @@ class _EclipsePainter extends BoxPainter {
         : rect;
     EclipseGlow.paintHalo(canvas, box, corners.topLeft.x,
         strength: look.flat ? look.strength * 0.62 : look.strength,
-        near: look.near,
-        far: look.far);
+        near: look.light.near,
+        far: look.light.far);
     _base.paint(canvas, offset, configuration);
     if (look.flat) {
       canvas.drawRRect(
@@ -327,26 +320,26 @@ class _EclipsePainter extends BoxPainter {
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = look.ringWidth
-            ..color = look.ring.withValues(alpha: look.strength));
+            ..color = look.light.ring.withValues(alpha: look.strength));
       return;
     }
     final at = box.left + _spot * box.width;
     final reach = _half * box.width;
+    final ring = look.light.ring.withValues(alpha: look.strength);
+    final spot = look.light.spot.withValues(alpha: look.strength);
+    final sheen = look.light.sheen?.withValues(alpha: look.strength);
     canvas.drawRRect(
         corners.toRRect(box).deflate(look.ringWidth / 2),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = look.ringWidth
-          ..shader = ui.Gradient.linear(Offset(at - reach, box.top),
-              Offset(at + reach, box.top + box.height * 0.18), [
-            look.ring.withValues(alpha: look.strength),
-            EclipseGlow.light.withValues(alpha: look.strength),
-            look.ring.withValues(alpha: look.strength),
-          ], const [
-            0,
-            0.5,
-            1
-          ]));
+          ..shader = ui.Gradient.linear(
+              Offset(at - reach, box.top),
+              Offset(at + reach, box.top + box.height * 0.18),
+              sheen == null
+                  ? [ring, spot, ring]
+                  : [ring, sheen, spot, sheen, ring],
+              sheen == null ? const [0, 0.5, 1] : const [0, 0.3, 0.5, 0.7, 1]));
   }
 
   @override
@@ -361,7 +354,9 @@ class _EclipsePainter extends BoxPainter {
 /// light, a star of light on its edge, which flares now and then as Deep
 /// blue's shooting star crosses (same pace, same length, one timer).
 class EclipseSign extends StatefulWidget {
-  const EclipseSign({super.key, this.size = 62});
+  const EclipseSign({super.key, required this.light, this.size = 62});
+
+  final RimLight light;
 
   /// The disc's width.
   final double size;
@@ -413,19 +408,21 @@ class _EclipseSignState extends State<EclipseSign>
   Widget build(BuildContext context) => RepaintBoundary(
         child: CustomPaint(
           size: Size.square(widget.size),
-          painter: _SignPainter(_flare),
+          painter: _SignPainter(_flare, widget.light),
         ),
       );
 }
 
 class _SignPainter extends CustomPainter {
-  _SignPainter(this.flare) : super(repaint: flare);
+  _SignPainter(this.flare, this.light) : super(repaint: flare);
   final Animation<double> flare;
+  final RimLight light;
 
-  static final _corona = <int, ui.Image>{};
+  static final _corona = <(int, RimLight), ui.Image>{};
 
   /// The light around the disc, painted once per size at twice the size.
-  static ui.Image _light(double d) => _corona[d.round()] ??= () {
+  static ui.Image _lit(double d, RimLight light) =>
+      _corona[(d.round(), light)] ??= () {
         final recorder = ui.PictureRecorder();
         final side = d * 2.8;
         final canvas = Canvas(recorder)..scale(2);
@@ -436,9 +433,9 @@ class _SignPainter extends CustomPainter {
             Paint()
               ..color = color
               ..maskFilter = MaskFilter.blur(BlurStyle.normal, sigma));
-        glow(d * 0.60, d * 0.26, EclipseGlow.far.withValues(alpha: 0.42));
-        glow(d * 0.53, d * 0.09, EclipseGlow.near.withValues(alpha: 0.75));
-        canvas.drawCircle(c, d / 2 + 1, Paint()..color = EclipseGlow.light);
+        glow(d * 0.60, d * 0.26, light.far.withValues(alpha: 0.42));
+        glow(d * 0.53, d * 0.09, light.near.withValues(alpha: 0.75));
+        canvas.drawCircle(c, d / 2 + 1, Paint()..color = light.spot);
         canvas.drawCircle(c, d / 2, Paint()..color = Colors.black);
         final picture = recorder.endRecording();
         final px = (side * 2).ceil();
@@ -451,7 +448,7 @@ class _SignPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final d = size.shortestSide;
     final c = size.center(Offset.zero);
-    final image = _light(d);
+    final image = _lit(d, light);
     canvas.drawImageRect(
         image,
         Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
@@ -474,5 +471,5 @@ class _SignPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SignPainter old) => false;
+  bool shouldRepaint(_SignPainter old) => light != old.light;
 }

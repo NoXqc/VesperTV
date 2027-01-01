@@ -276,6 +276,12 @@ class AppConstants {
   /// Fast-forward jumps (5, 10, 15, 30 or 60; 10 by default).
   static const String keySkipSeconds = 'vesper_skip_seconds';
 
+  /// A TV remote in a movie or an episode, seconds ([SeekStep]): Left /
+  /// Right on the picture (0 = off) and one press on the seek bar. Not set =
+  /// [keySkipSeconds].
+  static const String keySeekPictureSeconds = 'vesper_seek_picture_seconds';
+  static const String keySeekBarSeconds = 'vesper_seek_bar_seconds';
+
   /// Computers: how far Up / Down and Page Up / Page Down skip in a movie or
   /// an episode, seconds ([SeekKeys]).
   static const String keySeekArrowSeconds = 'vesper_seek_arrow_seconds';
@@ -596,10 +602,14 @@ class AppConstants {
   static const String keyHideHistoryGroup = 'vesper_hide_history_group';
   // Movies and TV Shows' History row (per viewer, shown by default).
   static const String keyHideBrowseHistory = 'vesper_hide_browse_history';
+  // Recommended for you (`ForYou`; per viewer, on by default), and the titles
+  // the viewer isn't interested in (IMDb ids).
+  static const String keyForYou = 'vesper_for_you';
+  static const String keyForYouNot = 'vesper_for_you_not';
   static const String keyHideMultiview = 'vesper_hide_multiview';
   static const String keyHideHome = 'vesper_hide_home';
 
-  /// Settings > Appearance > Tabs > Favourites: the opt-in tab of favourite
+  /// Settings > Appearance > Menu & tabs > Which tabs show > Favourites: the opt-in tab of favourite
   /// movies and shows (owner, 2026-12-05). Per viewer, off by default.
   static const String keyShowFavouritesTab = 'vesper_show_favourites_tab';
   // News (per viewer): the tab, and the country / region / outlets / topics /
@@ -607,6 +617,8 @@ class AppConstants {
   static const String keyShowNewsTab = 'vesper_show_news_tab';
   static const String keyHideFamilyPhotos = 'vesper_hide_family_photos';
   static const String keyNewsPrefs = 'vesper_news';
+  /// News layout: 'list' (default) or 'picture' (per viewer).
+  static const String keyNewsLayout = 'vesper_news_layout';
   // News, this device only: the site's feed list and when it was fetched,
   // and the Breaking news stories already shown.
   static const String keyNewsBank = 'vesper_news_bank';
@@ -640,7 +652,7 @@ class AppConstants {
   /// own). Unset = 1.0.75's order.
   static const String keyColumnTabOrder = 'vesper_tab_order_column';
 
-  /// Settings > Appearance > Minimalist, and the settings it changed (as
+  /// Settings > Appearance > Menu & tabs > Minimalist, and the settings it changed (as
   /// they were), put back when it's turned off. Per viewer, like the Tabs
   /// switches above (2026-11-25).
   static const String keyMinimalist = 'vesper_minimalist';
@@ -650,10 +662,15 @@ class AppConstants {
   /// A-Z, instead of one block per playlist.
   static const String keyMixFavoritePlaylists = 'vesper_mix_favorite_playlists';
 
-  /// Settings > Appearance > Live TV > Mix playlists in groups (per viewer,
+  /// Settings > Appearance > Live TV > Groups and lists > Mix playlists in groups (per viewer,
   /// off): the TV tab's live groups as one list across playlists, ordered
   /// freely ([keyMixedGroupOrder]) instead of one run per playlist.
   static const String keyMixGroupPlaylists = 'vesper_mix_group_playlists';
+
+  /// Settings > Appearance > Live TV > Groups and lists > Playlists menu with one playlist (per
+  /// viewer, off): the groups column's Playlists row, there with 2+ playlists
+  /// anyway, to hide the only one's groups ([keyHiddenPlaylistGroups]).
+  static const String keyPlaylistsMenuAlone = 'vesper_playlists_menu_alone';
 
   /// That mixed order (per viewer, synced): `<playlistId>::<group title>`
   /// entries; groups not in it follow in their playlist's place.
@@ -765,6 +782,11 @@ class AppConstants {
   /// goes back to profile b (Managing). Device-only; a start clears it.
   static const String keyManaging = 'vesper_managing_now';
 
+  /// Manage on the web (services/web_manage/): what checks the password, the
+  /// room's secret and the browsers let in. This device's alone: never
+  /// synced, transferred or backed up.
+  static const String keyWebManage = 'vesper_web_manage';
+
   /// Family photos (services/family_photos/): this device's switches, never
   /// transferred, synced or backed up like every `family_photos_dev_` key.
   static const String keyFamilyPhotosOn = 'family_photos_dev_on';
@@ -818,16 +840,25 @@ class AppConstants {
   /// something it draws changed (dev-notes/tv-home-redraws.md).
   static const String keyRedrawHomeAlways = 'vesper_redraw_home_always';
 
+  /// Advanced > Device fixes > Fix blue or purple faces (Android,
+  /// device-only, off): this box's graphics chip swaps a video's two colour
+  /// channels (AppPreferences.swappedColours).
+  static const String keySwappedColours = 'vesper_swapped_colours';
+
   /// Settings > Playback > Frame rate & resolution (device-only; DisplayMatch).
   static const String keyMatchFrameRate = 'vesper_match_frame_rate';
   static const String keyMatch5060Only = 'vesper_match_5060_only';
   static const String keyMatchResolution = 'vesper_match_resolution';
+  static const String keyMatchFullScreenOnly = 'vesper_match_full_screen_only';
 
   /// Subtitle size picked in the player's Subtitles menu (device-only;
   /// AppPreferences.subtitleScale).
   static const String keyLiveGroupSort = 'vesper_live_group_sort';
 
   static const String keySubtitleScale = 'vesper_subtitle_scale';
+
+  /// How high subtitles sit (device-only; SubtitlePosition's ids).
+  static const String keySubtitlePosition = 'vesper_subtitle_position';
 
   /// Subtitle background / colour / font (device-only like the size;
   /// `SubtitleStyle`): 'box' / 'faded' / 'outline' / 'shadow', 'white' /
@@ -1017,6 +1048,9 @@ class AppConstants {
   // Servers mpv's own TLS can't reach (MpvTlsFallback: their streams open
   // through the app's relay), host names. Device-only.
   static const String keyMpvTlsHosts = 'vesper_mpv_tls_hosts';
+  // Live channels whose Dolby track mpv can't see by itself (LiveTsCare),
+  // hashes of their addresses. Device-only.
+  static const String keyMpvSoundFixes = 'vesper_mpv_sound_fixes';
   // Media Hub placeholder clips re-asked + titles tagged Ready
   // (ArchiveReadyWatch), JSON. Device-only.
   static const String keyArchiveReadyWatch = 'vesper_hub_ready_watch';
@@ -1066,9 +1100,17 @@ class AppConstants {
   /// Home's mini player (top right), per viewer; null = on.
   static const String keyHomeMiniPlayer = 'vesper_home_mini_player';
   static const String keyKeepLiveOnPages = 'vesper_keep_live_on_pages';
-  // Settings > Appearance > Home > What's New on Home (per viewer, off).
+  // Settings > Appearance > Home > What's New > On Home (per viewer, off).
   static const String keyHomeWhatsNew = 'vesper_home_whats_new';
   static const String keyHomeContinueApart = 'vesper_home_continue_apart';
+
+  /// Settings > Appearance > Home (per viewer, utils/home_page_look.dart):
+  /// Home layout, Full picture's Going down, Background, and the rows' sizes
+  /// (JSON, `HomeRowSizes`).
+  static const String keyHomeLayout = 'vesper_home_layout';
+  static const String keyHomeDown = 'vesper_home_down';
+  static const String keyHomeBackground = 'vesper_home_background';
+  static const String keyHomeRowSizes = 'vesper_home_row_sizes';
   // Search's Sort chip per category (view id -> SearchSort id); per viewer.
   static const String keySearchSorts = 'vesper_search_sorts';
   // Movies' / TV Shows' own search: its results as a grid (+ '_movies' /
@@ -1087,6 +1129,15 @@ class AppConstants {
   /// Settings > Appearance > Movies & TV Shows > Media Hub look (per viewer,
   /// a `HubLook` name; TVs, computers and tablets).
   static const String keyHubLook = 'vesper_hub_look';
+
+  /// Settings > Appearance > Movies & TV Shows > Movies & TV Shows look (per
+  /// viewer, an `OnDemandLook` name; TVs, computers and tablets).
+  static const String keyOnDemandLook = 'vesper_on_demand_look';
+
+  /// The rows of that page the viewer moved or hid (`OnDemandRows`; per
+  /// viewer), Movies' and TV Shows' own.
+  static const String keyOnDemandMovieRows = 'vesper_on_demand_rows_vod';
+  static const String keyOnDemandShowRows = 'vesper_on_demand_rows_series';
 
   /// Per viewer, null = off: Who's watching shows this viewer's Home
   /// wallpaper while their card is highlighted. Not transferred (the
@@ -1133,7 +1184,7 @@ class AppConstants {
   static const String keyPaletteId = 'nox_palette_id';
   static const String keyRefinedFinish = 'vesper_refined_finish';
 
-  /// Settings > Appearance > Theme > Focus style (per viewer): 'standard' or
+  /// Settings > Appearance > Theme > More options > Focus style (per viewer): 'standard' or
   /// 'quiet' (`FocusLook`).
   static const String keyFocusStyle = 'vesper_focus_style';
   static const String keyViewerPalettesMigrated =
@@ -1148,6 +1199,12 @@ class AppConstants {
   /// one included) aren't officially certified Android TV devices, so
   /// there's no fully reliable automatic signal for "this is a TV".
   static const String keyLayoutMode = 'nox_layout_mode';
+
+  /// Layout > TV picked on an Android device that says it's no TV (a box with
+  /// a tablet's Android): treated as a TV box from the next launch on. Read
+  /// by TvDevice.kt as "flutter.vesper_tv_box": keep both in step. This
+  /// device only.
+  static const String keyTvBox = 'vesper_tv_box';
 
   /// This device's pending internet transfer (`cloud_transfer.dart`), JSON
   /// `{"code": "...", "expires": <ms>}` — so Send can show it again and
@@ -1213,6 +1270,10 @@ class AppConstants {
   /// bounds ("x,y,w,h") — see DesktopWindow. This PC only.
   static const String keyWindowsWindowed = 'vesper_windows_windowed';
   static const String keyWindowsBounds = 'vesper_windows_bounds';
+
+  /// Windowed: a playing video makes the window truly full screen (F11).
+  static const String keyWindowsVideoFullScreen =
+      'vesper_windows_video_full_screen';
   // Windows player volume 0-100 and mute (device-only, like the bounds).
   static const String keyDesktopVolume = 'vesper_desktop_volume';
   static const String keyDesktopMuted = 'vesper_desktop_muted';
@@ -1234,9 +1295,20 @@ class AppConstants {
   /// release) or 'test' (GitHub pre-releases too). This device only.
   static const String keyUpdateChannel = 'vesper_update_channel';
 
+  /// Settings' When an update is out: 'popup' (default) or 'quiet'
+  /// (`services/update_reminder.dart`). This device only.
+  static const String keyUpdateReminder = 'vesper_update_reminder';
+
   /// Apple TV: how eagerly the Siri Remote's touch surface moves the
   /// selection ('low' / 'normal' / 'high', AppleTvRemote). This device only.
   static const String keyAppleTvTouch = 'vesper_tvos_touch';
+
+  /// Supporters' lounge (services/supporters_lounge.dart): the code, kind and
+  /// name. Synced: one device unlocks the others.
+  static const String keySupporter = 'vesper_supporter';
+
+  /// This install's own place on that code; never carried anywhere.
+  static const String keyLoungeDevice = 'vesper_lounge_device';
 
   /// Next splash greeting to show (index into SplashGreeting.bank).
   static const String keySplashGreeting = 'vesper_splash_greeting';
@@ -1269,6 +1341,7 @@ class AppConstants {
 
   static const String keyGuideExpanded = 'vesper_guide_expanded';
   static const String keyGuideCompact = 'vesper_guide_compact';
+  static const String keyGuideLarger = 'vesper_guide_larger';
 
   /// Full-video Timeline: resting on a programme opens its details under
   /// the row (per viewer, on by default).
@@ -1279,7 +1352,7 @@ class AppConstants {
   static const String keyGuideFade = 'vesper_guide_fade';
   static const String keyGuideChannelNumbers = 'vesper_guide_channel_numbers';
 
-  /// Settings > Appearance > Live TV > Your provider's channel numbers (per
+  /// Settings > Appearance > Live TV > More for the guide > Your provider's channel numbers (per
   /// viewer, off): the provider's numbers in the guide + the number keys.
   static const String keyProviderChannelNumbers =
       'vesper_provider_channel_numbers';
@@ -1297,6 +1370,11 @@ class AppConstants {
   /// Programme pictures from TMDB (per viewer, on; needs a TMDB key).
   static const String keyProgrammeArt = 'vesper_programme_art';
 
+  /// Title info (per viewer, `TitleInfoMode`, 'fill'; needs a TMDB key) and
+  /// its language ('' = the app's, else a `kTitleInfoLanguages` tag).
+  static const String keyTitleInfo = 'vesper_title_info';
+  static const String keyTitleInfoLanguage = 'vesper_title_info_language';
+
   /// ProgrammeArt's saved matches (this device only, never transferred).
   static const String keyProgrammeArtCache = 'vesper_programme_art_cache';
 
@@ -1304,7 +1382,7 @@ class AppConstants {
   /// list (this device only, never transferred).
   static const String keyStreamingLogos = 'vesper_streaming_logos';
 
-  /// Settings > Appearance > Live TV > Channel name width (per viewer,
+  /// Settings > Appearance > Live TV > More for the guide > Channel name width (per viewer,
   /// 'normal' / 'wide' / 'wider'): the Timeline's channel column 1x / 1.3x /
   /// 1.6x so long names fit (Discord suggestion, owner's photo 2026-12-04).
   static const String keyGuideNameWidth = 'vesper_guide_name_width';
@@ -1313,16 +1391,20 @@ class AppConstants {
   /// channel rows in the TV home (per viewer, like the guide layout).
   static const String keyCompactUi = 'vesper_compact_ui';
 
-  /// Settings > Appearance > Interface size: compact / normal / large (per
+  /// Settings > Appearance > Size, language & clock > Interface size: compact / normal / large (per
   /// viewer). Supersedes [keyCompactUi], which still seeds it when unset.
   static const String keyUiSize = 'vesper_ui_size';
 
-  /// Settings > Appearance > Look > Main tabs (per viewer): 'column' (the
+  /// Settings > Appearance > Size, language & clock > Zoom (computers): the
+  /// whole app's size, per cent or 'tv' (`AppZoom`). This computer only.
+  static const String keyAppZoom = 'vesper_app_zoom';
+
+  /// Settings > Appearance > Menu & tabs > Main tabs (per viewer): 'column' (the
   /// left column), 'pill' (a pill along the top) or 'pill_auto' (the pill
   /// slides away while the remote is below it).
   static const String keyMainTabs = 'vesper_main_tabs';
 
-  /// Settings > Appearance > Look > Page opening (per viewer, Android):
+  /// Settings > Appearance > Menu & tabs > Page opening (per viewer, Android):
   /// 'standard', 'short_fade' or 'instant' (`PageOpening`).
   static const String keyPageOpening = 'vesper_page_opening';
 
@@ -1334,7 +1416,7 @@ class AppConstants {
   /// 'profiles' (`SyncMapStart`).
   static const String keySyncMapStart = 'vesper_sync_map_start';
 
-  /// Settings > Appearance > Column lines (per viewer; owner, 2026-11-25:
+  /// Settings > Appearance > Theme > More options > Column lines (per viewer; owner, 2026-11-25:
   /// users want the lines between the TV home's columns in a colour, not
   /// background colours): '' = the theme's, 'accent' = the palette colour,
   /// 'white', or a `GroupColor` id.
@@ -1398,22 +1480,26 @@ class AppConstants {
   /// 'filament:' and its ground; Dunes off puts it back.
   static const String keyDunesBefore = 'vesper_dunes_before';
 
-  /// Settings > Appearance > Guide text (per viewer): the Timeline guide's
+  /// What each theme keeps for itself while another is on (per viewer, JSON
+  /// by `AppPreferences.themeId`): `ThemeOwn`.
+  static const String keyThemesOwn = 'vesper_themes_own';
+
+  /// Settings > Appearance > Live TV > Guide text (per viewer): the Timeline guide's
   /// programme titles and channel names. '' = white, 'accent' = the
   /// palette colour, or a `GroupColor` id (`guideTextColorOf`).
   static const String keyGuideTextColor = 'vesper_guide_text_color';
 
-  /// Settings > Appearance > Guide font (per viewer, JSON): the size, the
+  /// Settings > Appearance > Live TV > Guide text (per viewer, JSON): the size, the
   /// typeface and bold of the guide's writing (`GuideFont`); absent = as it
   /// always was.
   static const String keyGuideFont = 'vesper_guide_font';
 
-  /// Settings > Appearance > Now playing tag (per viewer): the Timeline
+  /// Settings > Appearance > Live TV > More for the guide > Now playing tag (per viewer): the Timeline
   /// guide's NOW PLAYING tag. '' = the theme's colour, 'white', or a
   /// `GroupColor` id (`nowPlayingTagColorOf`).
   static const String keyNowPlayingTagColor = 'vesper_now_playing_tag_color';
 
-  /// Settings > Appearance > Look > Frosted tab bar (per viewer, off;
+  /// Settings > Appearance > Menu & tabs > More options > Frosted tab bar (per viewer, off;
   /// phones only: `FrostedTabBar`): the bottom tab pills are see-through
   /// frosted glass and the page scrolls on under them.
   static const String keyFrostedTabBar = 'vesper_frosted_tab_bar';
@@ -1429,7 +1515,7 @@ class AppConstants {
   /// Movies / TV Shows rows as 16:9 cards (backdrops), device-only look.
   static const String keyWideCards = 'vesper_wide_cards';
 
-  /// Settings > Appearance > Look > Posters > Make it your own (per viewer,
+  /// Settings > Appearance > Movies & TV Shows > Posters > Make it your own (per viewer,
   /// JSON: `PosterLook.encode`).
   static const String keyPosterLook = 'vesper_poster_look';
 
@@ -1451,22 +1537,29 @@ class AppConstants {
   /// restrained of the four — muted rather than neon — so there's a safe
   /// option for a shared device an older user might also use.
   static const List<CyberpunkPalette> cyberpunkPalettes = [
-    // First entry is the fresh-install default — see
-    // StorageService.getPaletteId's fallback and AppPreferences._paletteById's
-    // orElse, both of which fall back to cyberpunkPalettes.first.
+    // First entry: what an install from before 1.0.77 that never picked a
+    // colour has, and what an unknown id falls back to
+    // (AppPreferences._paletteOf).
     //
-    // primary/secondary here are VesperTV's brand gold/amber (this used to
-    // be the Neon Purple pair, from before the rename) — not shown as a
-    // colored gradient/fill anywhere (see CyberpunkPalette.isMinimal), just
-    // kept as the wordmark's own accent (and the small section-header
-    // accent bars) so the default theme reads as the brand rather than
-    // plain white.
+    // Owner, 2026-12-29: "replace platinum with Ivory. Same pattern as
+    // Eclipse but in bright white shades". Platinum's id was 'minimal': who
+    // has it saved, or never picked one, has Ivory.
     CyberpunkPalette(
-      id: 'minimal',
-      label: 'Platinum',
-      primary: vesperGold,
-      secondary: Color(0xFFC9781A),
-      isMinimal: true,
+      id: 'ivory',
+      label: 'Ivory',
+      primary: Color(0xFFFAF4E8),
+      secondary: Color(0xFFB8B0A2),
+      highlight: Colors.white,
+      trueBlack: true,
+      // Owner, 2026-12-29: "we can't really see the dynamic that eclipse
+      // has maybe add a bit of grey silver", then of a silver ring: "I'd
+      // prefer it to be white with silver effects".
+      rimLight: RimLight(
+          ring: Colors.white,
+          spot: Colors.white,
+          sheen: Color(0xFF727780),
+          near: Color(0xFFF6F1E7),
+          far: Color(0xFFBDBEC2)),
     ),
     CyberpunkPalette(
       id: 'red_blue',
@@ -1552,7 +1645,128 @@ class AppConstants {
       secondary: Color(0xFF9A5330),
       highlight: Color(0xFFFFE9D6),
       trueBlack: true,
-      rimLight: true,
+      rimLight: RimLight(
+          ring: Color(0xFFE0A070),
+          spot: Color(0xFFFFF3E8),
+          near: Color(0xFFFFB078),
+          far: Color(0xFFFF8C50)),
+    ),
+  ];
+
+  /// The accents of Cosmos, the supporters' theme (`VesperGround.cosmos`, by
+  /// the same ids; owner, 2026-12-30). In Theme color with a supporter's code
+  /// (`AppPreferences.palettes`), lit from behind like Eclipse.
+  static const List<CyberpunkPalette> supporterPalettes = [
+    CyberpunkPalette(
+      id: 'gold_dust',
+      label: 'Gold dust',
+      primary: vesperGold,
+      secondary: Color(0xFF7A5A22),
+      highlight: Color(0xFFFFF1D6),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFFFFB347),
+          spot: Color(0xFFFFF8E8),
+          near: Color(0xFFFFC46B),
+          far: Color(0xFFFF8A1E)),
+    ),
+    CyberpunkPalette(
+      id: 'nebula',
+      label: 'Nebula',
+      primary: Color(0xFFFF9AD5),
+      secondary: Color(0xFF7A3BE0),
+      highlight: Color(0xFFFFE6F5),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFFFF9AD5),
+          spot: Color(0xFFFFF4FB),
+          near: Color(0xFFFF6FC2),
+          far: Color(0xFF8A4DFF)),
+    ),
+    CyberpunkPalette(
+      id: 'aurora',
+      label: 'Aurora',
+      primary: Color(0xFF7DF5CF),
+      secondary: Color(0xFF6A3BFF),
+      highlight: Color(0xFFE6FFF7),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFF7DF5CF),
+          spot: Color(0xFFF4FFFC),
+          near: Color(0xFF4FF0BE),
+          far: Color(0xFF7A4DFF)),
+    ),
+    CyberpunkPalette(
+      id: 'black_hole',
+      label: 'Black hole',
+      primary: Color(0xFFC4E6FF),
+      secondary: Color(0xFF8C4A3A),
+      highlight: Color(0xFFF2FAFF),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFFBFE4FF),
+          spot: Color(0xFFFFFFFF),
+          near: Color(0xFF8FC9F2),
+          far: Color(0xFFB4553A)),
+    ),
+  ];
+
+  /// The accents of the Hero theme (`VesperGround.hero`, by the same ids;
+  /// owner, 2026-12-30: "Build them for everyone"), lit from behind like
+  /// Eclipse on the pages without the theme's own boxes.
+  static const List<CyberpunkPalette> heroPalettes = [
+    CyberpunkPalette(
+      id: 'ink',
+      label: 'Ink',
+      primary: Color(0xFFF1EFE8),
+      secondary: Color(0xFF6D7090),
+      highlight: Color(0xFFFFFFFF),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFFF1EFE8),
+          spot: Color(0xFFFFFFFF),
+          near: Color(0xFFAEB3D6),
+          far: Color(0xFF6D7090),
+          sheen: Color(0xFF8D91AC)),
+    ),
+    CyberpunkPalette(
+      id: 'armour',
+      label: 'Armour',
+      primary: Color(0xFFF6BE52),
+      secondary: Color(0xFFA5141C),
+      highlight: Color(0xFFFFF2CF),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFFF6BE52),
+          spot: Color(0xFFFFF2CF),
+          near: Color(0xFF9CEBFF),
+          far: Color(0xFFC8232B)),
+    ),
+    CyberpunkPalette(
+      id: 'thunder',
+      label: 'Thunder',
+      primary: Color(0xFF9CCBFF),
+      secondary: Color(0xFF3C6CA8),
+      highlight: Color(0xFFEAF5FF),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFF9CCBFF),
+          spot: Color(0xFFFFFFFF),
+          near: Color(0xFF6FB4FF),
+          far: Color(0xFF3F7FD0)),
+    ),
+    CyberpunkPalette(
+      id: 'rage',
+      label: 'Rage',
+      primary: Color(0xFF9DF24C),
+      secondary: Color(0xFF7437B8),
+      highlight: Color(0xFFE6FFC2),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFF9DF24C),
+          spot: Color(0xFFF2FFDD),
+          near: Color(0xFF8CFF3C),
+          far: Color(0xFF7A45C8)),
     ),
   ];
 
@@ -1570,6 +1784,10 @@ class AppConstants {
   static const String cacheFileM3uCatalog = 'm3u_catalog';
   static const String cacheFileLiveChannels = 'xtream_live_channels';
   static const String cacheFileLiveCategories = 'xtream_live_categories';
+
+  /// Which version of the server's list the saved live channels are
+  /// (`PlaylistSession._savedLiveVersion`); only from a server that names one.
+  static const String cacheFileLiveVersion = 'xtream_live_version';
   static const String cacheFileVodCategories = 'xtream_vod_categories';
   static const String cacheFileSeriesCategories = 'xtream_series_categories';
   // Per-category VOD/series *items* (not just the category list above) live

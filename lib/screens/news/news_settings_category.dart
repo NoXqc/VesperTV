@@ -11,7 +11,7 @@ import '../../services/news/news_bank.dart';
 import '../../services/news/news_service.dart';
 import '../../services/news/news_speech.dart';
 import '../settings/settings_catalog.dart';
-import 'news_screen.dart' show newsTopicLabel;
+import 'news_labels.dart';
 
 /// Settings > News (never in an App Store build): the tab, Breaking news,
 /// the country and region (state, province...), the outlets and the topics.
@@ -50,6 +50,20 @@ SettingsCategory newsSettingsCategory(
                 'Adds a News tab: headlines, summaries and pictures from public news feeds (no full articles). OK on a story shows a code to read it on your phone and the live channels from your playlists that carry it.'),
             value: prefs.showNewsTab,
             onChanged: prefs.setShowNewsTab),
+        SettingsChoice(
+            id: 'news_layout',
+            icon: Icons.view_carousel_outlined,
+            title: tr('News layout'),
+            help: tr(
+                'List: the stories beside the one you are on. Full picture: that story fills the page, with a row of cards per topic under it; a story several of your outlets have is one card. On TVs, computers and tablets; phones keep the list. Just for this profile.'),
+            options: [
+              SettingsOption(NewsService.listLayout, tr('List')),
+              SettingsOption(NewsService.fullPicture, tr('Full picture')),
+            ],
+            selected: news.layout == NewsService.fullPicture
+                ? NewsService.fullPicture
+                : NewsService.listLayout,
+            onPick: (v) => unawaited(news.setLayout(v).then((_) => refresh()))),
         SettingsToggle(
             id: 'news_breaking',
             icon: Icons.campaign_outlined,

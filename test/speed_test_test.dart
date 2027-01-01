@@ -200,6 +200,21 @@ void main() {
             res.write('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000\n'
                 'low.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=4000000\nhigh.m3u8\n');
             break;
+          case '/hls/zipped.m3u8':
+            // GitHub #90: a server that gzips its playlist for anyone asking.
+            final text = utf8.encode('#EXTM3U\n#EXT-X-TARGETDURATION:1\n'
+                '#EXT-X-MEDIA-SEQUENCE:7\n'
+                '${[
+              for (var i = 7; i < 12; i++) '#EXTINF:1.0,\ns$i.ts\n'
+            ].join()}'
+                '#EXT-X-ENDLIST\n');
+            if ((req.headers.value('accept-encoding') ?? '').contains('gzip')) {
+              res.headers.set('content-encoding', 'gzip');
+              res.add(gzip.encode(text));
+            } else {
+              res.add(text);
+            }
+            break;
           case '/hls/high.m3u8':
             res.write('#EXTM3U\n#EXT-X-TARGETDURATION:1\n'
                 '#EXT-X-MEDIA-SEQUENCE:7\n'
@@ -263,6 +278,13 @@ void main() {
           await make().provider(live('$base/live/gone.ts'), headers: const {});
       expect(r.failure, ProviderFailure.refused);
       expect(r.status, 403);
+    });
+
+    test('provider: a playlist the server would gzip', () async {
+      final r = await make()
+          .provider(live('$base/hls/zipped.m3u8'), headers: const {});
+      expect(r.format, StreamFormat.hls);
+      expect(r.failure, isNull);
     });
 
     test('HLS: the best variant, its segments', () async {

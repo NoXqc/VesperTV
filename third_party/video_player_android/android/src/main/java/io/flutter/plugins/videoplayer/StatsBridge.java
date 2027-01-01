@@ -132,7 +132,10 @@ final class StatsBridge implements MethodChannel.MethodCallHandler {
         result.success(r);
       } else if ("timeshiftJump".equals(call.method)) {
         Number ms = call.argument("deltaMs");
-        result.success(player.timeshiftJump(ms == null ? 0 : ms.longValue()));
+        result.success(
+            Boolean.TRUE.equals(call.argument("past"))
+                ? player.timeshiftJumpPast()
+                : player.timeshiftJump(ms == null ? 0 : ms.longValue()));
       } else {
         result.success(player.timeshiftState());
       }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
@@ -14,7 +15,9 @@ import '../utils/title_search.dart';
 import 'app_database_open.dart';
 import 'db_busy.dart';
 import 'db_maintenance.dart';
+import 'on_demand_match.dart' show CatalogTitle;
 import 'perf_diagnostics.dart';
+import 'xtream_list_delta.dart' show CategoryListMark;
 
 /// A catalog title as What's New's matching needs it.
 typedef TitleCandidate = ({
@@ -116,6 +119,58 @@ class CatalogDatabase {
     if (identical(_trackedOf, db)) return _tracked!;
     _trackedOf = db;
     return _tracked = DbBusy.track('catalog', db);
+  }
+
+  // ---- the long reads' own connection (Android) ----------------------------
+
+  /// Android: reads that walk the whole catalog in the background go through
+  /// a second, read-only connection, as the guide's do (`EpgDatabase`).
+  /// sqflite runs one connection's calls one after another, so every category
+  /// of every page waited behind On Demand's All (27 s), then behind the
+  /// trackers' film list (37 s), after each launch (owner's Homatics, 258k
+  /// films, 2027-01-01). The write-ahead log lets it read beside a write. Off
+  /// elsewhere; a reader that won't open or fails hands back to the main one.
+  bool _readerOff = kIsWeb || !Platform.isAndroid;
+  Database? _reader;
+  Future<Database?>? _readerOpening;
+
+  /// Tests (only Android has the second connection).
+  @visibleForTesting
+  set debugReader(Database reader) {
+    _reader = reader;
+    _readerOff = false;
+  }
+
+  @visibleForTesting
+  bool get debugReaderOff => _readerOff;
+
+  Future<Database?> _openReader() async {
+    try {
+      final reader = await databaseFactory.openDatabase(await path,
+          options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
+      debugPrint('CatalogDatabase: long reads on their own connection');
+      return _reader = DbBusy.track('catalog read', reader);
+    } catch (e) {
+      _readerOff = true;
+      debugPrint('CatalogDatabase: read connection unavailable: $e');
+      return null;
+    }
+  }
+
+  /// [read] on the read connection; on any error there, once more on the
+  /// main one (and the reader is left alone for the rest of the run).
+  Future<T> _onReader<T>(Future<T> Function(Database db) read) async {
+    final main = await _database;
+    if (_readerOff) return read(main);
+    final reader = _reader ?? await (_readerOpening ??= _openReader());
+    if (reader == null) return read(main);
+    try {
+      return await read(reader);
+    } catch (e) {
+      _readerOff = true;
+      debugPrint('CatalogDatabase: read connection failed ($e): main one');
+      return read(await _database);
+    }
   }
 
   Future<Database> _openOnce() async {
@@ -709,6 +764,10 @@ class CatalogDatabase {
           sig TEXT NOT NULL,
           PRIMARY KEY (playlist_id, kind, category_name)
         )''');
+      // Which version of the server's list the rows are ([CategoryListMark]).
+      await _addColumnIfMissing(db, 'category_sigs', 'tag', 'TEXT');
+      await _addColumnIfMissing(db, 'category_sigs', 'category_id', 'TEXT');
+      await _addColumnIfMissing(db, 'category_sigs', 'ids', 'BLOB');
       return true;
     } catch (e) {
       debugPrint('CatalogDatabase: category_sigs skipped: $e');
@@ -738,9 +797,11 @@ class CatalogDatabase {
   }
 
   /// In the category's write: its new [sig], or none (a write without one
-  /// is never skipped next time).
+  /// is never skipped next time), and its [mark]. A write without a mark
+  /// takes the old one off: the rows aren't that list's any more.
   void _noteSig(Batch batch, String kind, String playlistId,
-      String categoryName, String? sig) {
+      String categoryName, String? sig,
+      [CategoryListMark? mark]) {
     if (!_sigsReady) return;
     if (sig == null) {
       batch.delete('category_sigs',
@@ -754,9 +815,171 @@ class CatalogDatabase {
             'kind': kind,
             'category_name': categoryName,
             'sig': sig,
+            if (mark != null) ..._markValues(mark),
           },
           conflictAlgorithm: ConflictAlgorithm.replace);
     }
+  }
+
+  /// A category that came back the same: only its [mark] is new.
+  Future<void> _markOnly(Database db, String kind, String playlistId,
+      String categoryName, CategoryListMark? mark) async {
+    if (mark == null || !_sigsReady) return;
+    await db.update('category_sigs', _markValues(mark),
+        where: _oneSig, whereArgs: [playlistId, kind, categoryName]);
+  }
+
+  static Map<String, Object?> _markValues(CategoryListMark mark) =>
+      {'tag': mark.tag, 'category_id': mark.categoryId, 'ids': mark.blob};
+
+  static const _oneSig =
+      'playlist_id = ? AND kind = ? AND category_name = ?';
+
+  /// The categories of [kind] (`vod` / `series`) saved from a list the
+  /// server gave a tag, whose rows are still that list's (as many as it
+  /// had: rows deleted or taken over by another category = not marked).
+  Future<Map<String, CategoryListMark>> listMarks(
+      String kind, String playlistId) async {
+    try {
+      final db = await _database;
+      if (!_sigsReady) return const {};
+      final saved = await db.rawQuery(
+          'SELECT category_name, tag, category_id, ids FROM category_sigs '
+          'WHERE playlist_id = ? AND kind = ? AND tag IS NOT NULL '
+          'AND category_id IS NOT NULL AND ids IS NOT NULL',
+          [playlistId, kind]);
+      if (saved.isEmpty) return const {};
+      final counts = {
+        for (final r in await db.rawQuery(
+            'SELECT category_name, COUNT(*) AS n FROM ${_tableOf(kind)} '
+            'WHERE playlist_id = ? GROUP BY category_name',
+            [playlistId]))
+          r['category_name'] as String: r['n'] as int? ?? 0
+      };
+      final out = <String, CategoryListMark>{};
+      for (final r in saved) {
+        final name = r['category_name'] as String;
+        final ids = CategoryListMark.idsOfBlob(r['ids'] as Uint8List);
+        if ((counts[name] ?? 0) != ids.length) continue;
+        out[name] = CategoryListMark(
+            tag: r['tag'] as String,
+            categoryId: r['category_id'] as String,
+            ids: ids);
+      }
+      return out;
+    } catch (e) {
+      // Read whole, as without marks.
+      debugPrint('CatalogDatabase: list marks skipped: $e');
+      return const {};
+    }
+  }
+
+  static String _tableOf(String kind) =>
+      kind == 'vod' ? 'vod_channels' : 'series_items';
+
+  /// The list went from [base] to [tag] and the categories still marked
+  /// [base] didn't change with it, except [drop]: one of those that is still
+  /// at [base] wasn't updated (hidden, or its request failed) and loses its
+  /// mark.
+  Future<void> moveListMarks(String kind, String playlistId,
+      {required String base,
+      required String tag,
+      Iterable<String> drop = const []}) async {
+    final db = await _database;
+    if (!_sigsReady) return;
+    final batch = db.batch();
+    for (final name in drop) {
+      batch.update('category_sigs', {'tag': null, 'ids': null},
+          where: '$_oneSig AND tag = ?',
+          whereArgs: [playlistId, kind, name, base]);
+    }
+    batch.update('category_sigs', {'tag': tag},
+        where: 'playlist_id = ? AND kind = ? AND tag = ?',
+        whereArgs: [playlistId, kind, base]);
+    await batch.commit(noResult: true);
+  }
+
+  /// A server's changes to one saved category: its rows become [mark]'s
+  /// ids in that order, with [changed] (added and changed titles) written
+  /// anew and every other row as it was. In one transaction with the check
+  /// that the rows still are the list version [base] the changes start from.
+  /// False = they aren't, or a title is missing: nothing written, the
+  /// category has to be asked whole.
+  Future<bool> applyVodChanges(String playlistId, String categoryName,
+          {required String base,
+          required CategoryListMark mark,
+          required List<Channel> changed}) =>
+      _applyChanges('vod', playlistId, categoryName, base, mark, {
+        for (final c in changed) c.id: _channelToRow(categoryName, c)
+      }, (id) => '$playlistId::xt_vod_$id');
+
+  /// [applyVodChanges] for a show category.
+  Future<bool> applySeriesChanges(String playlistId, String categoryName,
+          {required String base,
+          required CategoryListMark mark,
+          required List<XtreamSeries> changed}) =>
+      _applyChanges('series', playlistId, categoryName, base, mark, {
+        for (final s in changed) s.id: _seriesToRow(categoryName, s)
+      }, (id) => '$playlistId::series_$id');
+
+  Future<bool> _applyChanges(
+      String kind,
+      String playlistId,
+      String categoryName,
+      String base,
+      CategoryListMark mark,
+      Map<String, Map<String, Object?>> fresh,
+      String Function(int id) rowId) async {
+    final db = await _database;
+    if (!_sigsReady) return false;
+    final table = _tableOf(kind);
+    await _noteBulkRows(db, mark.ids.length);
+    final kept = _keptColumns(table).toSet();
+    final done = await PerfDiagnostics.timed(
+        'applyChanges $kind n=${mark.ids.length}',
+        () => db.transaction((txn) async {
+              final saved = await txn.rawQuery(
+                  'SELECT tag FROM category_sigs WHERE $_oneSig',
+                  [playlistId, kind, categoryName]);
+              if (saved.isEmpty || saved.first['tag'] != base) return false;
+              const here = 'category_name = ? AND playlist_id = ?';
+              final old = {
+                for (final r in await txn.query(table,
+                    where: here, whereArgs: [categoryName, playlistId]))
+                  r['id'] as String: r
+              };
+              final columns = old.isNotEmpty
+                  ? old.values.first.keys.toList()
+                  : fresh.isNotEmpty
+                      ? fresh.values.first.keys.toList()
+                      : const <String>[];
+              final rows = <Map<String, Object?>>[];
+              for (final id in mark.ids) {
+                final key = rowId(id);
+                final before = old[key];
+                final now = fresh[key];
+                if (now == null && before == null) return false;
+                rows.add(now == null
+                    ? before!
+                    : {
+                        for (final c in columns)
+                          c: now[c] ??
+                              (before != null && kept.contains(c)
+                                  ? before[c]
+                                  : null)
+                      });
+              }
+              final batch = txn.batch();
+              batch.delete(table,
+                  where: here, whereArgs: [categoryName, playlistId]);
+              _insertMany(batch, table, rows);
+              // Never the MD5 of an answer: the next whole list is written.
+              _noteSig(batch, kind, playlistId, categoryName, 'changes', mark);
+              await batch.commit(noResult: true);
+              return true;
+            }));
+    if (done) writeGeneration++;
+    return done;
   }
 
   /// A trivial query: how long it waits = the database's queue
@@ -1193,14 +1416,16 @@ class CatalogDatabase {
   /// it's the last write's and the category still has as many rows, nothing
   /// is rewritten (the kept TMDB / artwork values are still copied onto
   /// [items]). True when written.
+  ///
+  /// [mark]: the list version [items] are, kept with [sig].
   Future<bool> upsertVodCategory(
           String playlistId, String categoryName, List<Channel> items,
-          {String? sig}) =>
+          {String? sig, CategoryListMark? mark}) =>
       PerfDiagnostics.timed('upsertVod n=${items.length}',
-          () => _upsertVodCategory(playlistId, categoryName, items, sig));
+          () => _upsertVodCategory(playlistId, categoryName, items, sig, mark));
 
   Future<bool> _upsertVodCategory(String playlistId, String categoryName,
-      List<Channel> items, String? sig) async {
+      List<Channel> items, String? sig, CategoryListMark? mark) async {
     final db = await _database;
     final kept = await _keptValues(db, 'vod_channels',
         'category_name = ? AND playlist_id = ?', [categoryName, playlistId]);
@@ -1217,6 +1442,7 @@ class CatalogDatabase {
     if (sig != null &&
         await _unchanged(db, 'vod', 'vod_channels', playlistId, categoryName,
             sig, items.length)) {
+      await _markOnly(db, 'vod', playlistId, categoryName, mark);
       return false;
     }
     await _noteBulkRows(db, items.length);
@@ -1230,7 +1456,7 @@ class CatalogDatabase {
     // 164k movies: 541 ms per 1,610; 2.4x faster measured, 2026-11-23).
     _insertMany(batch, 'vod_channels',
         [for (final c in items) _channelToRow(categoryName, c)]);
-    _noteSig(batch, 'vod', playlistId, categoryName, sig);
+    _noteSig(batch, 'vod', playlistId, categoryName, sig, mark);
     await batch.commit(noResult: true);
     return true;
   }
@@ -1472,6 +1698,93 @@ class CatalogDatabase {
             date != null ? DateTime.fromMillisecondsSinceEpoch(date) : null,
       );
     }).toList();
+  }
+
+  /// The next [limit] titles after row [after], one line each: row id, TMDB
+  /// id (may be empty) and folded name, a space between them. On Demand's
+  /// rows look for whole lists of films in the whole catalog
+  /// (`OnDemandLists`): one text comes over the platform channel instead of
+  /// thousands of small maps, and the lists are read off the UI isolate.
+  /// Pages go by row id over the table itself, so no index is needed.
+  /// [limit] counts every row passed, another playlist's too: looking for
+  /// 4000 of these playlists', one question went through all a turned-off
+  /// playlist had left (20 s on the owner's Homatics, 2027-01-01), and
+  /// everything else that reads the catalog waited for it.
+  /// Null after the last title.
+  Future<({String lines, int last, int rows})?> titleLines(
+      List<String> playlistIds,
+      {bool series = false,
+      int after = 0,
+      int limit = 4000}) async {
+    if (playlistIds.isEmpty) return null;
+    final found = await _onReader((db) => db.rawQuery(
+        "SELECT group_concat(CASE WHEN o THEN r || ' ' || t || ' ' || n END, "
+        'char(10)) AS lines, MAX(r) AS last, TOTAL(o) AS rows FROM '
+        '(SELECT rowid AS r, playlist_id IN '
+        '(${List.filled(playlistIds.length, '?').join(', ')}) AS o, '
+        "replace(IFNULL(tmdb_id, ''), ' ', '') AS t, search_name AS n "
+        'FROM ${series ? 'series_items' : 'vod_channels'} WHERE rowid > ? '
+        'ORDER BY rowid LIMIT ?)',
+        [...playlistIds, after, limit]));
+    final row = found.firstOrNull;
+    final last = row?['last'] as int?;
+    if (row == null || last == null) return null;
+    return (
+      lines: (row['lines'] as String?) ?? '',
+      last: last,
+      rows: (row['rows'] as num).toInt(),
+    );
+  }
+
+  /// The titles on rows [rowIds] ([titleLines]).
+  Future<List<CatalogTitle>> titlesAt(List<int> rowIds,
+      {bool series = false}) async {
+    if (rowIds.isEmpty) return const [];
+    final db = await _database;
+    final out = <CatalogTitle>[];
+    for (var at = 0; at < rowIds.length; at += 400) {
+      final part = rowIds.sublist(at, math.min(at + 400, rowIds.length));
+      final rows = await db.query(series ? 'series_items' : 'vod_channels',
+          columns: const [
+            'id',
+            'playlist_id',
+            'category_name',
+            'name',
+            'tmdb_id',
+            'release_date',
+            'provider_year',
+          ],
+          where: 'rowid IN (${List.filled(part.length, '?').join(', ')})',
+          whereArgs: part);
+      for (final r in rows) {
+        final date = r['release_date'] as int?;
+        out.add((
+          id: r['id'] as String,
+          playlistId: r['playlist_id'] as String,
+          group: r['category_name'] as String,
+          name: r['name'] as String,
+          tmdb: r['tmdb_id'] as String?,
+          year: r['provider_year'] as int? ??
+              (date == null
+                  ? null
+                  : DateTime.fromMillisecondsSinceEpoch(date).year),
+        ));
+      }
+    }
+    return out;
+  }
+
+  /// Changes when titles of [playlistIds] were added, removed or written
+  /// again (a content update).
+  Future<String> titlesMark(List<String> playlistIds,
+      {bool series = false}) async {
+    if (playlistIds.isEmpty) return '';
+    final rows = await _onReader((db) => db.rawQuery(
+        'SELECT COUNT(*) AS n, MAX(rowid) AS last FROM '
+        '${series ? 'series_items' : 'vod_channels'} WHERE playlist_id IN '
+        '(${List.filled(playlistIds.length, '?').join(', ')})',
+        playlistIds));
+    return '${rows.firstOrNull?['n']}:${rows.firstOrNull?['last']}';
   }
 
   /// The rows of [table] whose name holds every word of [search], in
@@ -1724,12 +2037,14 @@ class CatalogDatabase {
   /// Replaces one category's shows; [sig] as in [upsertVodCategory].
   Future<bool> upsertSeriesCategory(
           String playlistId, String categoryName, List<XtreamSeries> items,
-          {String? sig}) =>
-      PerfDiagnostics.timed('upsertSeries n=${items.length}',
-          () => _upsertSeriesCategory(playlistId, categoryName, items, sig));
+          {String? sig, CategoryListMark? mark}) =>
+      PerfDiagnostics.timed(
+          'upsertSeries n=${items.length}',
+          () => _upsertSeriesCategory(
+              playlistId, categoryName, items, sig, mark));
 
   Future<bool> _upsertSeriesCategory(String playlistId, String categoryName,
-      List<XtreamSeries> items, String? sig) async {
+      List<XtreamSeries> items, String? sig, CategoryListMark? mark) async {
     final db = await _database;
     final kept = await _keptValues(db, 'series_items',
         'category_name = ? AND playlist_id = ?', [categoryName, playlistId]);
@@ -1745,6 +2060,7 @@ class CatalogDatabase {
     if (sig != null &&
         await _unchanged(db, 'series', 'series_items', playlistId, categoryName,
             sig, items.length)) {
+      await _markOnly(db, 'series', playlistId, categoryName, mark);
       return false;
     }
     await _noteBulkRows(db, items.length);
@@ -1755,7 +2071,7 @@ class CatalogDatabase {
         whereArgs: [categoryName, playlistId]);
     _insertMany(batch, 'series_items',
         [for (final s in items) _seriesToRow(categoryName, s)]);
-    _noteSig(batch, 'series', playlistId, categoryName, sig);
+    _noteSig(batch, 'series', playlistId, categoryName, sig, mark);
     await batch.commit(noResult: true);
     return true;
   }
@@ -1873,37 +2189,61 @@ class CatalogDatabase {
   /// [ids]: only these titles of them (an own group's Expand catalog: tens
   /// of thousands after a streaming-service sort, written 400 a statement).
   Future<void> setAllCatalogGroups(Map<String, List<String>> groups,
-      {List<String>? ids}) async {
-    final db = await _database;
+      {List<String>? ids}) {
+    _allGroups = groups;
+    _allIds = ids;
+    _allIdsOn = ids != null;
+    _allSet++;
+    return _onReader(_writeAllGroups);
+  }
+
+  Map<String, List<String>> _allGroups = const {};
+  List<String>? _allIds;
+
+  /// Which [setAllCatalogGroups] each connection's temporary tables hold: a
+  /// temporary table is only seen by the connection that made it.
+  int _allSet = 0;
+  final _allWritten = Expando<int>();
+
+  Future<void> _allWriting = Future.value();
+
+  /// One at a time: the menu's years and the titles ask together.
+  Future<void> _writeAllGroups(Database db) => _allWriting =
+      _allWriting.catchError((_) {}).then((_) => _writeAllGroupsOn(db));
+
+  Future<void> _writeAllGroupsOn(Database db) async {
+    final set = _allSet;
+    if (set == 0 || _allWritten[db] == set) return;
+    final groups = _allGroups, ids = _allIds;
+    // Plain statements: a batch is a write transaction, which a read-only
+    // connection can't open.
     await db.execute('CREATE TEMP TABLE IF NOT EXISTS $_allGroupsTable '
         '(p TEXT NOT NULL, c TEXT NOT NULL, PRIMARY KEY (p, c)) WITHOUT ROWID');
-    final batch = db.batch()..rawDelete('DELETE FROM $_allGroupsTable');
-    groups.forEach((playlistId, titles) {
-      for (final title in titles) {
-        batch.rawInsert(
-            'INSERT OR IGNORE INTO $_allGroupsTable (p, c) VALUES (?, ?)',
-            [playlistId, title]);
-      }
-    });
-    await batch.commit(noResult: true);
-    _allIdsOn = false;
-    if (ids == null) return;
-    await db.execute('CREATE TEMP TABLE IF NOT EXISTS $_allIdsTable '
-        '(id TEXT PRIMARY KEY) WITHOUT ROWID');
-    await db.rawDelete('DELETE FROM $_allIdsTable');
-    for (var at = 0; at < ids.length; at += 10000) {
-      final part = db.batch();
-      final end = math.min(at + 10000, ids.length);
-      for (var from = at; from < end; from += 400) {
-        final chunk = ids.sublist(from, math.min(from + 400, end));
-        part.rawInsert(
+    await db.execute('DELETE FROM $_allGroupsTable');
+    final pairs = [
+      for (final MapEntry(:key, :value) in groups.entries)
+        for (final title in value) ...[key, title],
+    ];
+    for (var at = 0; at < pairs.length; at += 400) {
+      final chunk = pairs.sublist(at, math.min(at + 400, pairs.length));
+      await db.execute(
+          'INSERT OR IGNORE INTO $_allGroupsTable (p, c) VALUES '
+          '${List.filled(chunk.length ~/ 2, '(?, ?)').join(',')}',
+          chunk);
+    }
+    if (ids != null) {
+      await db.execute('CREATE TEMP TABLE IF NOT EXISTS $_allIdsTable '
+          '(id TEXT PRIMARY KEY) WITHOUT ROWID');
+      await db.execute('DELETE FROM $_allIdsTable');
+      for (var at = 0; at < ids.length; at += 400) {
+        final chunk = ids.sublist(at, math.min(at + 400, ids.length));
+        await db.execute(
             'INSERT OR IGNORE INTO $_allIdsTable (id) VALUES '
             '${List.filled(chunk.length, '(?)').join(',')}',
             chunk);
       }
-      await part.commit(noResult: true);
     }
-    _allIdsOn = true;
+    _allWritten[db] = set;
   }
 
   /// Per category of [playlistIds]: its titles and how many carry a TMDB id
@@ -1991,9 +2331,12 @@ class CatalogDatabase {
 
   Future<Int32List> _allKeysRun = Future.value(Int32List(0));
 
-  Future<Int32List> _allCatalogKeys(
+  Future<Int32List> _allCatalogKeys({required bool series, String? orderBy}) =>
+      _onReader((db) => _allKeysOn(db, series: series, orderBy: orderBy));
+
+  Future<Int32List> _allKeysOn(Database db,
       {required bool series, String? orderBy}) async {
-    final db = await _database;
+    await _writeAllGroups(db);
     final table = series ? 'series_items' : 'vod_channels';
     final order = orderBy == null ? 'rowid' : '$orderBy, rowid';
     await db.execute('DROP TABLE IF EXISTS $_allKeysTable');
@@ -2068,16 +2411,18 @@ class CatalogDatabase {
   Future<({Int32List keys, Uint16List years})> allCatalogYears(
       {required bool series,
       required int? Function(String name) yearOfName}) async {
-    final db = await _database;
     final table = series ? 'series_items' : 'vod_channels';
     final keys = <int>[];
     final years = <int>[];
     var after = -1;
     while (true) {
-      final rows = await db.rawQuery(
-          'SELECT rowid AS k, name, provider_year, release_date FROM $table '
-          'WHERE rowid > ? AND ${_inAll(table)} ORDER BY rowid LIMIT 5000',
-          [after]);
+      final rows = await _onReader((db) async {
+        await _writeAllGroups(db);
+        return db.rawQuery(
+            'SELECT rowid AS k, name, provider_year, release_date FROM $table '
+            'WHERE rowid > ? AND ${_inAll(table)} ORDER BY rowid LIMIT 5000',
+            [after]);
+      });
       if (rows.isEmpty) break;
       final names = [for (final r in rows) r['name'] as String];
       final nameYears = await compute(_namesToYears, (names, yearOfName));
@@ -2139,20 +2484,34 @@ class CatalogDatabase {
   /// Every movie of [playlistIds] that has the provider's TMDB id, as
   /// (channel id, TMDB id): Trakt / Simkl marks for the whole catalog
   /// (`TrackerSync.syncCatalog`), loaded categories or not.
-  Future<List<(String, String)>> vodTmdbIds(List<String> playlistIds) async {
+  ///
+  /// [limit] rows passed at a time, whoever they belong to, as one text each
+  /// ([titleLines]): one question over the whole table took 37 s on a
+  /// 258k-film box.
+  Future<List<(String, String)>> vodTmdbIds(List<String> playlistIds,
+      {@visibleForTesting int limit = 4000}) async {
     if (playlistIds.isEmpty) return const [];
-    final db = await _database;
-    final placeholders = List.filled(playlistIds.length, '?').join(', ');
-    final rows = await db.query('vod_channels',
-        columns: ['id', 'tmdb_id'],
-        where: "playlist_id IN ($placeholders) AND tmdb_id IS NOT NULL "
-            "AND tmdb_id NOT IN ('', '0')",
-        whereArgs: playlistIds);
-    return [
-      for (final r in rows)
-        if (r['id'] is String && r['tmdb_id'] != null)
-          (r['id'] as String, '${r['tmdb_id']}'),
-    ];
+    final out = <(String, String)>[];
+    var after = 0;
+    while (true) {
+      final found = await _onReader((db) => db.rawQuery(
+          "SELECT group_concat(CASE WHEN o THEN t || ' ' || id END, char(10)) "
+          'AS lines, MAX(r) AS last FROM '
+          '(SELECT rowid AS r, id, playlist_id IN '
+          '(${List.filled(playlistIds.length, '?').join(', ')}) '
+          "AND IFNULL(tmdb_id, '') NOT IN ('', '0') AS o, "
+          "replace(tmdb_id, ' ', '') AS t FROM vod_channels "
+          'WHERE rowid > ? ORDER BY rowid LIMIT ?)',
+          [...playlistIds, after, limit]));
+      final last = found.firstOrNull?['last'] as int?;
+      if (last == null) return out;
+      after = last;
+      for (final line in LineSplitter.split(
+          (found.first['lines'] as String?) ?? '')) {
+        final cut = line.indexOf(' ');
+        if (cut > 0) out.add((line.substring(cut + 1), line.substring(0, cut)));
+      }
+    }
   }
 
   Future<List<XtreamSeries>> getAllFavoriteSeries(
@@ -2332,6 +2691,10 @@ class CatalogDatabase {
   }
 
   Future<void> close() async {
+    final reader = _reader ?? await _readerOpening;
+    _reader = null;
+    _readerOpening = null;
+    await reader?.close();
     await _db?.close();
     _db = null;
     _indexedForSearch.clear();

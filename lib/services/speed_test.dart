@@ -454,6 +454,9 @@ class SpeedTest {
       HttpClient client, Uri uri, Map<String, String> headers) async {
     final req = await client.getUrl(uri).timeout(const Duration(seconds: 12));
     headers.forEach(req.headers.set);
+    // Dart asks for gzip by itself, and this client doesn't unpack: a server
+    // that gzips its HLS playlist then "sent no picture" (GitHub #90).
+    req.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
     return req.close().timeout(const Duration(seconds: 15));
   }
 

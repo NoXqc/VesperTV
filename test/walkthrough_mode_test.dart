@@ -258,7 +258,7 @@ void main() {
     expect(find.text('The Universal Media Player'), findsOneWidget);
     expect(
         find.text('You can switch any time in '
-            'Settings > Appearance > Look > Minimalist.'),
+            'Settings > Appearance > Menu & tabs > Minimalist.'),
         findsOneWidget);
     expect(find.textContaining('V-Musik'), findsNWidgets(2));
   });

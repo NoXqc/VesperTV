@@ -329,8 +329,8 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     ];
     // Games the playing channel may be showing: live, or starting within
     // 30 min (the pre-game show), in any of the viewer's leagues.
-    final nearby = PlayingGame.nearby(games, DateTime.now(),
-        channel: widget.current);
+    final nearby =
+        PlayingGame.nearby(games, DateTime.now(), channel: widget.current);
     setState(() {
       _teamGames = team;
       _liveGames = live;
@@ -352,14 +352,26 @@ class _PlayerSidePanelState extends State<PlayerSidePanel> {
     if (!mounted) return;
     final picks = SportsChannelPicks.load(storage);
     final wanted = {...team, ...live, ...nearby}.toList();
-    final matches = await matcher.matchDay(wanted, picks);
+    final all = await matcher.matchDay(wanted, picks,
+        limit: SportsChannelMatcher.channelLimit);
     if (!mounted) return;
+    final lists = SportsChannelLists(storage);
     // The same sources, in the same order, as Sports Trak's cards.
-    SportsChannelLists(storage)
-        .mergeAddedSources(wanted, matches, channels, picks);
+    final matches = {
+      for (final e in all.entries)
+        e.key: distinctCopiesFirst(e.value, SportsChannelMatcher.cardLimit),
+    };
+    lists.mergeAddedSources(wanted, matches, channels, picks);
+    // The playing channel's game: as [PlayingGame.find] looks it up.
+    final confirmed = {
+      for (final g in nearby)
+        if (all[SportsChannelPicks.eventKey(g)] case final list?)
+          SportsChannelPicks.eventKey(g): cardsAndConfirmed(list),
+    };
+    lists.mergeAddedSources(nearby, confirmed, channels, picks);
     // Shared with the player's Game stats option ([PlayingGame]).
     final found = PlayingGame.record(widget.current.id,
-        AddonGames.instance.gameOn(widget.current, nearby, matches));
+        AddonGames.instance.gameOn(widget.current, nearby, confirmed));
     setState(() {
       _matches = matches;
       if (found == null) {

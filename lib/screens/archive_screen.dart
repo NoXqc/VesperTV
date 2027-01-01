@@ -57,6 +57,7 @@ import '../widgets/tv_dialog_option.dart';
 import '../widgets/hub_row_label.dart';
 import '../utils/hub_title_order.dart';
 import '../utils/refined_finish.dart';
+import '../utils/focus_look.dart';
 
 /// The Archive tab: classic, public-domain films and series from the
 /// user's own sources (Settings > Archive sources, any server speaking the
@@ -149,9 +150,15 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   bool get _tilesPage => _page == _HubPage.collections;
   final _tilesNode = FocusNode(debugLabel: 'archive-bar-collections');
 
-  /// Slices or Full picture: one top bar instead of the rail and the
-  /// floating bar.
+  /// Slices or Full picture: their own rows and pictures.
   bool get _barLook => hubLookOn(context) != HubLook.classic;
+
+  /// One bar along the top (Movies, TV Shows, Watch List... More) instead of
+  /// the rail and the floating bar: every look on a TV, computer or tablet.
+  /// Classic kept its rail, which pushed the whole page aside each time it
+  /// opened (Etherune, Discord, 2026-12-30: "outdated", "slightly laggy").
+  /// A window too narrow or too short for the looks keeps the old ones.
+  bool get _topBar => hubLooksFit(context);
 
   /// Media Hub look "Full picture" (widgets/hub_full.dart).
   bool get _full => hubLookOn(context) == HubLook.full;
@@ -346,7 +353,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   }
 
   /// The bar has a What's New: its titles are in and the slideshow is on
-  /// (Settings > Appearance > Movies & TV Shows > What's New slideshow).
+  /// (Settings > Appearance > Movies & TV Shows > What's New > Slideshow in the Media Hub).
   bool _hasNewPage(ArchiveService service) =>
       _barLook &&
       _slideshowOn &&
@@ -357,6 +364,14 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     _openPage(_HubPage.whatsNew);
     _spotPlay.requestFocus();
   }
+
+  static IconData _rowIcon(ArchiveRow row) => row.isHistory
+      ? Icons.history
+      : row.isFavorites
+          ? Icons.star_outline
+          : row.suggested
+              ? Icons.auto_awesome_outlined
+              : Icons.grid_view_rounded;
 
   static bool _isWhatsNew(ArchiveRow row) =>
       row.collection == null &&
@@ -709,7 +724,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   static const double _railWide = 190;
 
   void _onRailFocus() {
-    if (!mounted || _barLook) return;
+    if (!mounted || _topBar) return;
     final open = _railScope.hasFocus;
     if (open == _railOpen || !mounted) return;
     setState(() => _railOpen = open);
@@ -862,7 +877,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         0,
         PosterCard.height -
             PosterCard.posterHeight -
-            (named ? 24 * look.scale : 0));
+            (named ? 24 * look.scale * PosterLook.textGrowth : 0));
   }
 
   /// The posters fanned on a tile without a cover (fetched once if none are
@@ -945,6 +960,30 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       }
     });
     WidgetsBinding.instance.scheduleFrame();
+  }
+
+  /// Hold OK on card [i]. A title that leaves the row (out of the history,
+  /// Not interested) leaves the next one under the remote, which never went
+  /// away from there: nothing would open that card or show its picture.
+  Future<void> _holdCard(ArchiveRow row, int i) async {
+    final id = row.items[i].id;
+    await holdArchiveTitle(context, row, row.sourceAt(i), row.items[i]);
+    if (!mounted) return;
+    await WidgetsBinding.instance.endOfFrame;
+    final node = _nodes[row.key]?[i];
+    if (!mounted || node == null || !node.hasFocus) return;
+    final now = _rowsOf(context.read<ArchiveService>())
+        .where((r) => r.key == row.key)
+        .firstOrNull;
+    if (now == null || i >= now.items.length || now.items[i].id == id) return;
+    final card = node.context;
+    if (card == null || !card.mounted) return;
+    (card.findAncestorWidgetOfExactType<PosterCard>()?.onFocusGained ??
+            card
+                .findAncestorWidgetOfExactType<HubSliceCard>()
+                ?.onFocusGained ??
+            card.findAncestorWidgetOfExactType<HubFullCard>()?.onFocusGained)
+        ?.call();
   }
 
   // ---- Slices: which one is open ----------------------------------------
@@ -1608,7 +1647,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       !service.narrowed(_type) &&
       (_spotItems[_type]?.isNotEmpty ?? false);
 
-  /// Settings > Appearance > Movies & TV Shows > What's New slideshow.
+  /// Settings > Appearance > Movies & TV Shows > What's New > Slideshow in the Media Hub.
   bool get _slideshowOn => context.read<AppPreferences?>()?.hubWhatsNew ?? true;
 
   /// A phone's slideshow: about four fifths of the width high.
@@ -1715,7 +1754,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       // spotlight's own (slides, Up / Down) or the usual traversal.
       if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
           _spotPlay.hasFocus) {
-        _railScope.requestFocus();
+        if (!_topBar) _railScope.requestFocus();
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
@@ -1757,8 +1796,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     if (key == LogicalKeyboardKey.arrowLeft) {
       if (i > 0 && !onEye) {
         _focusCard(row, i - 1);
-      } else if (!_barLook) {
-        // Slices has no column at the left: the first one is the end.
+      } else if (!_topBar) {
+        // With the top bar there is no column at the left: the first one is
+        // the end.
         _railScope.requestFocus();
       }
       return KeyEventResult.handled;
@@ -1900,17 +1940,26 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                               url: backdrop,
                               fadeLeft: true,
                               onFailed: HubBackdrops.failed),
-                          const DecoratedBox(
+                          DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
+                                // Dark at the very top too under the top bar:
+                                // its words are plain text.
                                 colors: [
+                                  if (_topBar) const Color(0xB3000000),
+                                  if (_topBar) Colors.transparent,
                                   Colors.transparent,
-                                  Color(0x99000000),
-                                  Color(0xE6000000),
+                                  const Color(0x99000000),
+                                  const Color(0xE6000000),
                                 ],
-                                stops: [0.35, 0.65, 1.0],
+                                stops: [
+                                  if (_topBar) ...[0, 0.2],
+                                  0.35,
+                                  0.65,
+                                  1.0,
+                                ],
                               ),
                             ),
                           ),
@@ -1924,15 +1973,20 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                 // Frosted tab bar: the rows reach the screen's bottom edge
                 // behind the pill; the pill keeps its own safe area.
                 bottom: !frostedPill,
-                // Slices run to both edges; the bar keeps its own margins.
-                left: !slices,
-                right: !slices,
-                child: slices
+                // The top bar and the slices keep their own margins.
+                left: !_topBar,
+                right: !_topBar,
+                child: _topBar
                     ? Column(children: [
                         _buildSliceBar(service, rows),
                         if (!_newPage)
                           Expanded(
-                              child: _buildContent(service, rows, scheme)),
+                              child: slices
+                                  ? _buildContent(service, rows, scheme)
+                                  : Padding(
+                                      padding: _classicMargins,
+                                      child: _buildContent(
+                                          service, rows, scheme))),
                       ])
                     : narrow
                     ? Column(
@@ -1983,6 +2037,20 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       ),
     );
   }
+
+  /// Classic under the top bar: its titles start where the bar's words do,
+  /// and its posters run on to the right edge. A wider unsafe strip (the
+  /// open iPhone Duo's side) stays free.
+  EdgeInsets get _classicMargins {
+    final safe = MediaQuery.paddingOf(context);
+    const side = HubSliceMetrics.side;
+    return EdgeInsets.only(
+        left: safe.left > side ? safe.left : side - _titlePadding,
+        right: safe.right > side ? safe.right : 0);
+  }
+
+  /// A Classic row's title and the hero, from the left edge of the rows.
+  static const _titlePadding = 24.0;
 
   void _focusRailNode(FocusNode node) {
     node.requestFocus();
@@ -2111,7 +2179,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                   _railButton(
                     node: _railWatchListNode,
                     icon: Icons.bookmark_rounded,
-                    label: tr('Watch list'),
+                    label: tr('Watch List'),
                     onTap: _openWatchList,
                   ),
                   _railDivider(),
@@ -2580,7 +2648,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// Up into the bar lands on the current row's jump button (else the
   /// first button).
   void _focusBar() {
-    if (_barLook) {
+    if (_topBar) {
       (switch (_page) {
         _HubPage.whatsNew => _barNewNode,
         _HubPage.collections => _tilesNode,
@@ -2620,7 +2688,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final items = <(IconData, String, bool, Future<void> Function())>[
       (
         Icons.bookmark_rounded,
-        tr('Watch list'),
+        tr('Watch List'),
         false,
         () async => _openWatchList()
       ),
@@ -2649,11 +2717,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         ),
       for (final r in _barRows(rows))
         (
-          rows[r].isHistory
-              ? Icons.history
-              : rows[r].isFavorites
-                  ? Icons.star_outline
-                  : Icons.grid_view_rounded,
+          _rowIcon(rows[r]),
           _barRowLabel(rows[r]),
           false,
           () async => _focusRow(rows, r)
@@ -2828,11 +2892,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                     for (final r in barRows)
                       _BarButton(
                         focusNode: _barRowNode(rows[r].key),
-                        icon: rows[r].isHistory
-                            ? Icons.history
-                            : rows[r].isFavorites
-                                ? Icons.star_outline
-                                : Icons.grid_view_rounded,
+                        icon: _rowIcon(rows[r]),
                         label: _barRowLabel(rows[r]),
                         onTap: () => _focusRow(rows, r),
                         onHold: () => _showRowMenu(rows, r),
@@ -2884,7 +2944,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         onUp: _focusBar,
       );
     }
-    if (bare && !hasTiles) {
+    // A viewer whose playlists are the only source (IPTV copies in Sources)
+    // has rows too: What's New and the suggestions.
+    if (bare && !hasTiles && rows.isEmpty) {
       return _EmptyState(
         text: appStoreBuild
             ? tr(
@@ -3004,7 +3066,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             usual: heroUsual(narrow, short),
             available: available,
             need: need(PosterLook.current),
-            standardNeed: need(PosterLook.standard),
+            standardNeed: need(PosterLook.standard) - PosterLook.textExtra,
             min: 88));
   }
 
@@ -3360,8 +3422,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                                 isFavorite: context
                                     .read<ArchiveService>()
                                     .isFavorite(row.sourceAt(i), meta),
-                                onToggleFavorite: () => holdArchiveTitle(
-                                    context, row, row.sourceAt(i), meta),
+                                onToggleFavorite: () => _holdCard(row, i),
                                 onHover: isDesktopTarget
                                     ? (on) => _onCardHover(row, i, meta, on)
                                     : null,
@@ -3442,6 +3503,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         _railShowsNode,
         if (service.collectionRows().isNotEmpty) _tilesNode,
         if (_hasNewPage(service)) _barNewNode,
+        if (service.hasLiveTv) _railLiveNode,
         _railWatchListNode,
         if (ArchiveType.values.any(service.canSearch)) _railSearchNode,
         // These two belong to Movies / TV Shows.
@@ -3455,6 +3517,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   Widget _buildSliceBar(ArchiveService service, List<ArchiveRow> rows) {
     final nodes = _sliceBarNodes(service, rows);
     final genre = service.genre(_type);
+    // Classic's backdrop runs up behind the bar too.
+    final onPicture = _newPage || _full || !_barLook;
     void move(int delta) {
       final i = nodes.indexWhere((n) => n.hasFocus);
       if (i < 0) return;
@@ -3476,106 +3540,82 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
                 _enterContent(service, rows),
           },
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                HubSliceMetrics.side - 12, 22, HubSliceMetrics.side - 12, 10),
-            child: _barFit([
-              if (needsBackArrow)
-                ExcludeFocus(
-                  child: IconButton(
-                    tooltip: tr('Back'),
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                ),
+          child: HubBarFrame(left: [
+            if (needsBackArrow)
+              HubBarBack(onTap: () => Navigator.of(context).maybePop()),
+            HubBarItem(
+                onPicture: onPicture,
+                focusNode: _firstRailNode,
+                label: tr('Movies'),
+                active: _page == _HubPage.titles &&
+                    _type == ArchiveType.movie,
+                onTap: () => _setType(ArchiveType.movie)),
+            HubBarItem(
+                onPicture: onPicture,
+                focusNode: _railShowsNode,
+                label: tr('TV Shows'),
+                active: _page == _HubPage.titles &&
+                    _type == ArchiveType.series,
+                onTap: () => _setType(ArchiveType.series)),
+            if (nodes.contains(_tilesNode))
               HubBarItem(
-                  onPicture: _newPage || _full,
-                  focusNode: _firstRailNode,
-                  label: tr('Movies'),
-                  active: _page == _HubPage.titles &&
-                      _type == ArchiveType.movie,
-                  onTap: () => _setType(ArchiveType.movie)),
+                  onPicture: onPicture,
+                  focusNode: _tilesNode,
+                  label: tr('Collections'),
+                  active: _tilesPage,
+                  onTap: _openCollections),
+            if (nodes.contains(_barNewNode))
               HubBarItem(
-                  onPicture: _newPage || _full,
-                  focusNode: _railShowsNode,
-                  label: tr('TV Shows'),
-                  active: _page == _HubPage.titles &&
-                      _type == ArchiveType.series,
-                  onTap: () => _setType(ArchiveType.series)),
-              if (nodes.contains(_tilesNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _tilesNode,
-                    label: tr('Collections'),
-                    active: _tilesPage,
-                    onTap: _openCollections),
-              if (nodes.contains(_barNewNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _barNewNode,
-                    label: tr("What's New"),
-                    active: _newPage,
-                    onTap: _openNewPage),
+                  onPicture: onPicture,
+                  focusNode: _barNewNode,
+                  label: tr("What's New"),
+                  active: _newPage,
+                  onTap: _openNewPage),
+            // TV add-ons' channels. It was only in More: the owner turned one
+            // on and found no live TV anywhere (2026-12-29).
+            if (nodes.contains(_railLiveNode))
               HubBarItem(
-                  onPicture: _newPage || _full,
-                  focusNode: _railWatchListNode,
-                  label: tr('Watch list'),
-                  onTap: _openWatchList),
-            ], [
-              if (nodes.contains(_railSearchNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _railSearchNode,
-                    icon: Icons.search,
-                    label: tr('Search'),
-                    onTap: _openSearch),
-              if (nodes.contains(_barGenreNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _barGenreNode,
-                    label: genre == null ? tr('Genres') : _genreName(genre),
-                    lit: genre != null,
-                    onTap: () => _pickGenre(service)),
-              if (nodes.contains(_barCatalogsNode))
-                HubBarItem(
-                    onPicture: _newPage || _full,
-                    focusNode: _barCatalogsNode,
-                    label: tr('Catalogs'),
-                    onTap: () => _pickMoreCatalog(service)),
+                  onPicture: onPicture,
+                  focusNode: _railLiveNode,
+                  label: tr('Live TV'),
+                  onTap: _openLiveTv),
+            HubBarItem(
+                onPicture: onPicture,
+                focusNode: _railWatchListNode,
+                label: tr('Watch List'),
+                onTap: _openWatchList),
+          ], right: [
+            if (nodes.contains(_railSearchNode))
               HubBarItem(
-                  onPicture: _newPage || _full,
-                  focusNode: _barMoreNode,
-                  label: tr('More'),
-                  lit: _page == _HubPage.titles && service.newest(_type),
-                  onTap: () => _openSliceMore(service, rows)),
-            ]),
-          ),
+                  onPicture: onPicture,
+                  focusNode: _railSearchNode,
+                  icon: Icons.search,
+                  label: tr('Search'),
+                  onTap: _openSearch),
+            if (nodes.contains(_barGenreNode))
+              HubBarItem(
+                  onPicture: onPicture,
+                  focusNode: _barGenreNode,
+                  label: genre == null ? tr('Genres') : _genreName(genre),
+                  lit: genre != null,
+                  onTap: () => _pickGenre(service)),
+            if (nodes.contains(_barCatalogsNode))
+              HubBarItem(
+                  onPicture: onPicture,
+                  focusNode: _barCatalogsNode,
+                  label: tr('Catalogs'),
+                  onTap: () => _pickMoreCatalog(service)),
+            HubBarItem(
+                onPicture: onPicture,
+                focusNode: _barMoreNode,
+                label: tr('More'),
+                lit: _page == _HubPage.titles && service.newest(_type),
+                onTap: () => _openSliceMore(service, rows)),
+          ]),
         ),
       ),
     );
   }
-
-  /// The bar's two ends, on one line whatever the language: all of it a
-  /// little smaller when it would run past the edge (Greek).
-  static Widget _barFit(List<Widget> left, List<Widget> right) => SizedBox(
-        height: 34,
-        width: double.infinity,
-        child: LayoutBuilder(
-          builder: (_, box) => FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: box.maxWidth),
-              child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(mainAxisSize: MainAxisSize.min, children: left),
-                    Row(mainAxisSize: MainAxisSize.min, children: right),
-                  ]),
-            ),
-          ),
-        ),
-      );
 
   /// Everything the bar has no room for.
   Future<void> _openSliceMore(
@@ -3584,9 +3624,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final options = <(String, String)>[
       if (history >= 0) ('history', tr('Recently watched')),
       if (rows.length > 1) ('row', tr('Go to row')),
+      if (_page == _HubPage.titles && _barRows(rows).isNotEmpty)
+        ('expand', tr('Expand catalog')),
       if (_page == _HubPage.titles && _showNewest(service))
         ('newest', '${service.newest(_type) ? '✓  ' : ''}${tr('Newest')}'),
-      if (service.hasLiveTv) ('live', tr('Live TV')),
       ('customize', _tilesPage ? tr('Customize') : tr('Customize rows')),
       ('refresh', service.refreshing ? tr('Updating…') : tr('Refresh')),
       ('sources', tr('Settings & Sources')),
@@ -3616,11 +3657,28 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         return;
       case 'row':
         if (_newPage) _setType(_type);
-        if (await _pickSliceRow(service, rows)) return;
+        final picked =
+            await _pickBarRow(service, rows, tr('Go to row'), Icons.south);
+        final now = _rowsOf(service);
+        final r = now.indexWhere((row) => row.key == picked?.key);
+        if (mounted && r >= 0) {
+          _focusRow(now, r);
+          return;
+        }
+      case 'expand':
+        final picked = await _pickBarRow(
+            service,
+            [for (final r in _barRows(rows)) rows[r]],
+            tr('Expand catalog'),
+            Icons.grid_view_rounded);
+        if (picked == null || !mounted) break;
+        await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ArchiveCatalogScreen(
+                type: picked.catalog.type,
+                rowKey: picked.key,
+                title: _barRowLabel(picked))));
       case 'newest':
         await _toggleNewest(service);
-      case 'live':
-        _openLiveTv();
       case 'customize':
         await _customize();
       case 'refresh':
@@ -3631,22 +3689,22 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         await _connectMediaServer();
     }
     if (!mounted || _contentScope.hasFocus) return;
-    // Another look may have been picked there: Classic has no More.
+    // The window may have got too small for the top bar meanwhile.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        (_barLook ? _barMoreNode : _firstRailNode).requestFocus();
+        (_topBar ? _barMoreNode : _firstRailNode).requestFocus();
       }
     });
   }
 
-  /// Every row by name; OK goes there. True when it did.
-  Future<bool> _pickSliceRow(
-      ArchiveService service, List<ArchiveRow> rows) async {
+  /// Every row of [rows] by name; the one picked, or null.
+  Future<ArchiveRow?> _pickBarRow(ArchiveService service,
+      List<ArchiveRow> rows, String title, IconData icon) async {
     final picked = await showDialog<int>(
       context: context,
       barrierColor: Colors.black54,
       builder: (ctx) => _FloatingPanel(
-        title: tr('Go to row'),
+        title: title,
         width: 660,
         child: Flexible(
           child: GridView.builder(
@@ -3661,7 +3719,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             itemBuilder: (_, i) => _BarButton(
               autofocus: i == 0,
               expand: true,
-              icon: Icons.south,
+              icon: icon,
               label: _rowTitle(service, rows[i]),
               onTap: () => Navigator.of(ctx).pop(i),
             ),
@@ -3669,12 +3727,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         ),
       ),
     );
-    if (picked == null || !mounted) return false;
-    final now = _rowsOf(service);
-    final r = now.indexWhere((row) => row.key == rows[picked].key);
-    if (r < 0) return false;
-    _focusRow(now, r);
-    return true;
+    return picked == null ? null : rows[picked];
   }
 
   /// A row's title, larger than on Classic, with where the remote is in a
@@ -3687,6 +3740,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final tall = here && !_tileGrid;
     final whole = row.itemSources != null ||
         row.continuations != null ||
+        row.suggested ||
         _isWhatsNew(row);
     return SizedBox(
       height: tall ? _tallHeader : _compactHeader,
@@ -3868,7 +3922,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         void tap() => resume != null
             ? _openContinuation(resume)
             : _open(row.sourceAt(i), meta);
-        void hold() => holdArchiveTitle(context, row, row.sourceAt(i), meta);
+        void hold() => _holdCard(row, i);
         void focused() {
           service.prioritizeRow(row);
           _focusedRowKey = row.key;
@@ -4210,9 +4264,14 @@ class _BarButtonState extends State<_BarButton> {
       borderRadius: BorderRadius.circular(28),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
+        // The thicker ring takes its room from here: a focused button that
+        // grew moved the ones beside it.
         padding: EdgeInsets.symmetric(
-            horizontal: widget.label == null ? 10 : (widget.dense ? 12 : 18),
-            vertical: widget.dense ? 8 : 9),
+            horizontal: (widget.label == null
+                    ? 10.0
+                    : (widget.dense ? 12.0 : 18.0)) -
+                (_focused ? 1 : 0),
+            vertical: (widget.dense ? 8.0 : 9.0) - (_focused ? 1 : 0)),
         decoration: BoxDecoration(
           color:
               lit ? Colors.white.withValues(alpha: 0.14) : Colors.transparent,
@@ -4419,6 +4478,11 @@ class _RailTileState extends State<_RailTile> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final fg = (_focused || widget.selected) ? scheme.primary : Colors.white;
+    final box = EclipseGlow.over(
+        context,
+        focused: _focused,
+        detailFocusDecoration(scheme,
+            focused: _focused, selected: widget.selected, radius: 10));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: InkWell(
@@ -4427,12 +4491,8 @@ class _RailTileState extends State<_RailTile> {
         onTap: widget.onTap,
         borderRadius: BorderRadius.circular(10),
         child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: EclipseGlow.over(
-              context,
-              focused: _focused,
-              detailFocusDecoration(scheme,
-                  focused: _focused, selected: widget.selected, radius: 10)),
+          padding: FocusLook.inside(box, const EdgeInsets.all(10), idle: 1.2),
+          decoration: box,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(widget.icon, size: 20, color: fg),
             const SizedBox(width: 10),

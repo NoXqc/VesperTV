@@ -365,6 +365,7 @@ class _BackupScreenState extends State<BackupScreen> {
             // iCloud above instead).
             if (Platform.isAndroid ||
                 Platform.isMacOS ||
+                Platform.isLinux ||
                 (Platform.isIOS && !isAppleTv))
               TvMenuTile(
                 icon: Icons.folder_open,

@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 
 import 'device_transfer.dart' show TransferError, TransferException;
 import 'phone_pairing_service.dart' show kPairRelayBase, kRelayAppHeaders;
+import 'transfer_parts.dart';
 
 /// Settings > Transfer to another device > **Different network**: the
 /// sender uploads its setup (`StorageService.exportForTransfer`), encrypted
@@ -45,21 +46,32 @@ const Duration _timeout = Duration(seconds: 60);
 
 /// A pending upload as the sender remembers it.
 class CloudTransfer {
-  const CloudTransfer(this.code, this.expires);
+  const CloudTransfer(this.code, this.expires, {this.leftOut = const {}});
   final String code;
   final DateTime expires;
 
+  /// The parts it was made without (Transfer > Customize).
+  final Set<TransferPart> leftOut;
+
   bool get isActive => expires.isAfter(DateTime.now());
 
-  String toJson() =>
-      jsonEncode({'code': code, 'expires': expires.millisecondsSinceEpoch});
+  String toJson() => jsonEncode({
+        'code': code,
+        'expires': expires.millisecondsSinceEpoch,
+        if (leftOut.isNotEmpty)
+          'leftOut': [
+            for (final p in TransferPart.values)
+              if (leftOut.contains(p)) p.id,
+          ],
+      });
 
   static CloudTransfer? fromJson(String? s) {
     if (s == null) return null;
     try {
       final m = jsonDecode(s) as Map<String, Object?>;
       return CloudTransfer(m['code'] as String,
-          DateTime.fromMillisecondsSinceEpoch(m['expires'] as int));
+          DateTime.fromMillisecondsSinceEpoch(m['expires'] as int),
+          leftOut: TransferPart.byIds(m['leftOut']));
     } catch (_) {
       return null;
     }

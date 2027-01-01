@@ -2,6 +2,8 @@ import '../services/perf_diagnostics.dart';
 import '../widgets/archive_discovery_panel.dart'
     show ArchiveDiscoveryController;
 import '../widgets/glass_menu.dart';
+import '../widgets/group_multi_pick.dart';
+import '../utils/page_scale.dart';
 import '../widgets/detail_trailer.dart';
 import '../services/gone_series.dart';
 import '../services/app_preferences.dart';
@@ -21,8 +23,12 @@ import '../models/archive_models.dart';
 import '../models/channel.dart';
 import '../models/episode_airing.dart';
 import '../models/series_details.dart';
+import '../models/title_info.dart';
+import '../services/title_info.dart';
+import '../utils/text_direction.dart';
 import '../models/xtream_series.dart';
 import '../services/desktop_mini_player.dart';
+import '../services/device_memory_service.dart';
 import '../services/episode_alert_lookup.dart';
 import '../services/episode_alerts.dart';
 import '../services/playback_service.dart';
@@ -95,6 +101,7 @@ class SeriesDetailScreen extends StatefulWidget {
     this.discoveryBuilder,
     this.discoveryController,
     this.castDiscovery,
+    this.titleInfo,
     this.followTarget,
     this.watchListItem,
     this.downloadEpisodes,
@@ -131,6 +138,7 @@ class SeriesDetailScreen extends StatefulWidget {
   final Widget Function(FocusNode entryNode, VoidCallback returnToEpisodes)?
       discoveryBuilder;
   final ArchiveDiscoveryService? castDiscovery;
+  final TitleInfoService? titleInfo;
 
   /// The rows [discoveryBuilder] makes: Down goes into them, and the page has
   /// their Customize title page.
@@ -219,6 +227,18 @@ class _SeriesPageState extends State<_SeriesPage> {
   SeriesEpisodesResult? _data;
   bool _failed = false;
 
+  /// TMDB's side of the page (Settings > Title info). A Media Hub show has
+  /// its add-on's.
+  late final TitleInfoLoader _tmdb = TitleInfoLoader(
+      context.read<StorageService>(),
+      service: widget.page.titleInfo,
+      enabled: widget.loadEpisodes == null, onChanged: () {
+    if (!mounted) return;
+    setState(() {});
+    _loadTmdbSeason();
+  });
+  TitleInfo? get _more => _tmdb.info;
+
   /// This show and its other versions ([TitleVersions], IPTV shows only);
   /// one = no button.
   List<XtreamSeries> _versions = const [];
@@ -256,7 +276,8 @@ class _SeriesPageState extends State<_SeriesPage> {
       year: _details?.year,
       tmdbId: widget.series.tmdbId,
       imdbId: widget.imdbId,
-      supplied: _details?.trailers ?? const [],
+      supplied: _tmdb.trailers(_details?.trailers ?? const []),
+      last: _tmdb.lastTrailers,
       suppliedStreams: _details?.trailerStreams ?? const [],
       language: L10n.code,
       tmdbKey: context.read<StorageService>().getTmdbApiKey() ?? '');
@@ -287,9 +308,14 @@ class _SeriesPageState extends State<_SeriesPage> {
   final _episodesKey = GlobalKey();
   final List<Timer> _refreshTimers = [];
 
-  /// Where focus goes when there's no Play button: Favorites, or Back
-  /// when the page shows no Favorites.
-  FocusNode get _fallbackNode => widget.showFavorite ? _favNode : _backNode;
+  /// The star shows only for a show that is a favourite, as on a movie's page
+  /// (`MovieDetailScreen._starShown`).
+  bool _starShown = false;
+
+  /// Where focus goes when there's no Play button: the watch list, or Back
+  /// when the page has none.
+  FocusNode get _fallbackNode =>
+      _watchListItem != null ? _watchListNode : _backNode;
 
   FocusNode _seasonNode(int season) => _seasonNodes.putIfAbsent(
       season, () => FocusNode(debugLabel: 'season-$season'));
@@ -315,11 +341,39 @@ class _SeriesPageState extends State<_SeriesPage> {
     });
     // After the details: they often have the year the name lacks. A show
     // that won't load looks too: another version may.
-    unawaited(_load().then((_) => _findVersions()));
+    unawaited(_load().then((_) {
+      unawaited(_loadTmdb());
+      return _findVersions();
+    }));
+    // The provider's number is enough: no waiting for the rest.
+    final tmdb = widget.series.tmdbId;
+    if (tmdb != null && tmdb.isNotEmpty && tmdb != '0') unawaited(_loadTmdb());
     // Opening the show reads its "new episode" card.
     if (_followTarget()?.key case final key?) {
       unawaited(_alerts()?.dismiss(key));
     }
+  }
+
+  Future<void> _loadTmdb() async {
+    if (!mounted) return;
+    await _tmdb.load(
+        title: widget.series.name,
+        series: true,
+        tmdbId: widget.series.tmdbId,
+        year: yearFromTitle(widget.series.name) ??
+            _details?.year ??
+            widget.series.knownYear);
+  }
+
+  /// The season on the page. Not the specials: everyone counts those their
+  /// own way.
+  void _loadTmdbSeason() {
+    final season = _season;
+    if (season == null || season <= 0) return;
+    unawaited(_tmdb.loadSeason(season, {
+      for (final e in _episodesOf(season))
+        if (_knownNumber(e) case final n?) n: _details?.episodes[e.id]?.airDate
+    }));
   }
 
   Future<void> _findVersions() async {
@@ -393,6 +447,7 @@ class _SeriesPageState extends State<_SeriesPage> {
         if (_allEpisodes.isNotEmpty) _playNode.requestFocus();
         _scrollEpisodeIntoView(_highlight[_season] ?? 0);
       });
+      _loadTmdbSeason();
       unawaited(_syncTrackers(result));
     } catch (e) {
       debugPrint('SeriesDetailScreen: load failed: $e');
@@ -465,6 +520,7 @@ class _SeriesPageState extends State<_SeriesPage> {
 
   @override
   void dispose() {
+    _tmdb.dispose();
     _episodeTick.dispose();
     for (final t in _refreshTimers) {
       t.cancel();
@@ -691,8 +747,8 @@ class _SeriesPageState extends State<_SeriesPage> {
   /// 100%; the player overwrites it with the real one on the next play.
   /// Hold OK on an episode: watched / unwatched at once; on Android, for a
   /// stream another app can open (provider episodes), or on a phone (Play
-  /// on TV, 2026-12-07), a menu with those and Open in external player
-  /// (owner, 2026-12-03: "per stream").
+  /// on TV, 2026-12-07; Download, 2026-12-30), a menu with those and Open in
+  /// external player (owner, 2026-12-03: "per stream").
   Future<void> _holdEpisode(Channel episode) async {
     // Only while the external player is set up (Settings > Playback >
     // Player) or on a phone (Play on TV): otherwise hold OK stays the
@@ -705,7 +761,17 @@ class _SeriesPageState extends State<_SeriesPage> {
             : ExternalPlayer.instance.canOpen(episode)) &&
         ExternalPlayer.inUse(context.read<StorageService>());
     final tvItem = _playOnTvItem(episode);
-    if (!offered && tvItem == null) return _toggleWatched(episode);
+    // A finger highlights no episode for the Download button to offer; with
+    // a remote or a mouse, hold stays the one-press toggle.
+    final touch = !DeviceTypeService.television && !isDesktopTarget;
+    if (!offered && tvItem == null && !(touch && _canDownload)) {
+      return _toggleWatched(episode);
+    }
+    if (_canDownload) await RecordingService.instance.init();
+    if (!mounted) return;
+    final download = _canDownload
+        ? downloadButtonLook(RecordingService.instance.downloadFor(episode.id))
+        : null;
     final watched = context.read<StorageService>().isFullyWatched(episode.id);
     final choice = await showGlassMenu<String>(
         context: context,
@@ -724,6 +790,10 @@ class _SeriesPageState extends State<_SeriesPage> {
                         child: Text(watched
                             ? tr('Mark as unwatched')
                             : tr('Mark as watched'))),
+                    if (download != null)
+                      TvDialogOption(
+                          onPressed: () => Navigator.pop(ctx, 'download'),
+                          child: Text(download.$2)),
                     if (offered && pickFirst != null)
                       ...externalPlayerRows(ctx, 'external')
                     else
@@ -736,6 +806,7 @@ class _SeriesPageState extends State<_SeriesPage> {
             ));
     if (!mounted) return;
     if (choice == 'watched') return _toggleWatched(episode);
+    if (choice == 'download') return _downloadEpisode(episode);
     if (choice == 'tv' && tvItem != null) {
       final storage = context.read<StorageService>();
       // A started episode goes on where it was left here.
@@ -792,27 +863,26 @@ class _SeriesPageState extends State<_SeriesPage> {
   bool get _canDownload =>
       downloadsAvailable && _loaded && _allEpisodes.isNotEmpty;
 
-  /// The episode the Download menu offers: the highlighted one of the
-  /// open season, else the next one to watch.
+  /// The episode the Download menu offers: the highlighted one of the open
+  /// season (the first where none was yet, as the page draws it).
   Channel? _downloadTarget() {
     final season = _season;
-    if (season != null) {
-      final list = _episodesOf(season);
-      final i = _highlight[season];
-      if (i != null && i >= 0 && i < list.length) return list[i];
-    }
-    return _nextUp()?.episode;
+    final list = season == null ? const <Channel>[] : _episodesOf(season);
+    return list.isEmpty
+        ? null
+        : list[(_highlight[season] ?? 0).clamp(0, list.length - 1)];
   }
 
-  /// Download: this episode, or the season (one after the other, in order).
-  /// Episodes already downloaded or queued are left as they are.
+  /// Download: this episode, the open season (one after the other, in
+  /// order), or the ones ticked in a list. Episodes already downloaded or
+  /// queued are left as they are.
   Future<void> _downloadMenu() async {
     if (_preparingDownload) return;
     final rs = RecordingService.instance;
     await rs.init();
     if (!mounted) return;
     final episode = _downloadTarget();
-    final season = episode == null ? _season : _seasonOfEpisode[episode.id];
+    final season = _season;
     final seasonEpisodes =
         season == null ? const <Channel>[] : _episodesOf(season);
     final already = episode == null ? null : rs.downloadFor(episode.id);
@@ -843,16 +913,61 @@ class _SeriesPageState extends State<_SeriesPage> {
                             'season': _seasonLabel(season),
                             'n': missing.length
                           }))),
+              if (missing.length > 1)
+                TvDialogOption(
+                    onPressed: () => Navigator.pop(ctx, 'choose'),
+                    child: Text(tr('Choose episodes…'))),
               TvDialogOption(
                   onPressed: () => Navigator.pop(ctx),
                   child: Text(tr('Cancel'))),
             ]));
     if (!mounted || choice == null) return;
-    if (choice == 'episode' && already != null) {
-      await downloadMenu(context, already);
-      return;
-    }
-    final episodes = choice == 'season' ? missing : [episode!];
+    if (choice == 'episode') return _downloadEpisode(episode!);
+    final episodes = choice == 'season'
+        ? missing
+        : await _chooseEpisodes(season!, missing, episode);
+    if (episodes == null || !mounted) return;
+    await _download(episodes);
+  }
+
+  /// Ticks the episodes of [season] to download (Critical, Discord,
+  /// 2026-12-29: "select 3 or 4 shows to dl for a trip"). Opens on
+  /// [current]. Null = cancelled.
+  Future<List<Channel>?> _chooseEpisodes(
+      int season, List<Channel> missing, Channel? current) async {
+    final storage = context.read<StorageService>();
+    final ticked = await showGroupMultiPick(
+      context,
+      title: _seasonLabel(season),
+      hint: DeviceTypeService.television || isDesktopTarget
+          ? tr('OK: tick · Right: download · Back: cancel')
+          : tr('Tick the episodes to download'),
+      action: (n) =>
+          n < 2 ? tr('Download') : tr('Download {n} episodes', {'n': n}),
+      start: current == null ? 0 : missing.indexOf(current),
+      entries: [
+        for (final e in missing)
+          if (_info(e, storage) case final info)
+            GroupPickEntry(
+                title: info.hasOwnTitle
+                    ? 'E${info.number} · ${info.title}'
+                    : info.title,
+                detail: info.comingSoon ? tr('Coming soon') : info.durationText)
+      ],
+    );
+    if (ticked == null) return null;
+    return [for (final i in ticked.toList()..sort()) missing[i]];
+  }
+
+  /// One episode: its download's own menu once it has one.
+  Future<void> _downloadEpisode(Channel episode) async {
+    final already = RecordingService.instance.downloadFor(episode.id);
+    if (already != null) return downloadMenu(context, already);
+    await _download([episode]);
+  }
+
+  Future<void> _download(List<Channel> episodes) async {
+    if (_preparingDownload) return;
     setState(() => _preparingDownload = true);
     try {
       final custom = widget.downloadEpisodes;
@@ -975,6 +1090,7 @@ class _SeriesPageState extends State<_SeriesPage> {
   void _selectSeason(int season) {
     if (_season == season) return;
     setState(() => _season = season);
+    _loadTmdbSeason();
     WidgetsBinding.instance.addPostFrameCallback(
         (_) => _scrollEpisodeIntoView(_highlight[season] ?? 0, reset: true));
   }
@@ -1065,10 +1181,10 @@ class _SeriesPageState extends State<_SeriesPage> {
   String get _title => cleanDisplayTitle(widget.series.name);
 
   String? get _backdropUrl {
-    final fromInfo = _details?.firstBackdrop;
-    if (fromInfo != null) return fromInfo;
     // TMDB's, then the get_series list's / an earlier visit's (persisted).
-    final known = widget.series.anyBackdropUrl;
+    final known = _tmdb.mode.pick(
+        _details?.firstBackdrop ?? widget.series.anyBackdropUrl,
+        _more?.backdropUrl);
     if (known != null) return known;
     // An episode still is landscape too — better than cropping the poster.
     for (final e in _allEpisodes.take(3)) {
@@ -1082,16 +1198,13 @@ class _SeriesPageState extends State<_SeriesPage> {
     return null;
   }
 
-  String? get _posterUrl {
-    for (final url in [
-      widget.series.posterUrl,
-      _details?.coverUrl,
-      widget.series.coverUrl,
-    ]) {
-      if (url != null && url.isNotEmpty) return url;
-    }
-    return null;
-  }
+  String? get _posterUrl => _tmdb.mode.pick(
+      firstImageUrl([
+        widget.series.posterUrl,
+        _details?.coverUrl,
+        widget.series.coverUrl,
+      ]),
+      _more?.posterUrl);
 
   int? get _year =>
       // The name's year, the provider's (get_series_info, its list), TMDB's.
@@ -1101,10 +1214,14 @@ class _SeriesPageState extends State<_SeriesPage> {
 
   String? get _rating {
     final r = _details?.rating ?? widget.series.rating;
-    if (r == null) return null;
-    final v = double.tryParse(r);
-    if (v == null || v <= 0) return null;
+    final v = double.tryParse(r ?? '');
+    if (v == null || v <= 0) return _more?.rating;
     return r;
+  }
+
+  int? get _runTimeMinutes {
+    final minutes = _details?.episodeRunTimeMinutes ?? 0;
+    return minutes > 0 ? minutes : _more?.runtimeMinutes;
   }
 
   List<String> get _facts {
@@ -1120,9 +1237,9 @@ class _SeriesPageState extends State<_SeriesPage> {
         chips.add(n == 1 ? tr('1 episode') : tr('{n} episodes', {'n': n}));
       }
     }
-    final runTime = _details?.episodeRunTimeMinutes;
-    if (runTime != null && runTime > 0) chips.add(_formatMinutes(runTime));
-    final genre = _details?.genre;
+    final runTime = _runTimeMinutes;
+    if (runTime != null) chips.add(_formatMinutes(runTime));
+    final genre = _tmdb.mode.pick(_details?.genre, _more?.genre);
     if (genre != null) {
       final genres = genre
           .split(RegExp(r'\s*[,/&|]\s*'))
@@ -1194,8 +1311,20 @@ class _SeriesPageState extends State<_SeriesPage> {
     return tr('Season {season}', {'season': season});
   }
 
+  static final _numberInName =
+      RegExp(r'\bS\d{1,3}\s*E(\d{1,4})\b', caseSensitive: false);
+
+  /// The provider's number, else the one in an M3U episode's name; null when
+  /// it can only be guessed from the place in the list.
+  int? _knownNumber(Channel episode) =>
+      _details?.episodes[episode.id]?.episodeNumber ??
+      int.tryParse(_numberInName.firstMatch(episode.name)?.group(1) ?? '');
+
+  EpisodeTitleInfo? _moreOf(Channel episode) =>
+      _tmdb.episode(_seasonOfEpisode[episode.id], _knownNumber(episode));
+
   int _episodeNumber(Channel episode) {
-    final n = _details?.episodes[episode.id]?.episodeNumber;
+    final n = _knownNumber(episode);
     if (n != null) return n;
     final season = _seasonOfEpisode[episode.id];
     final list = season == null ? const <Channel>[] : _episodesOf(season);
@@ -1208,20 +1337,28 @@ class _SeriesPageState extends State<_SeriesPage> {
   /// The episode's own title, or null (caller shows "Episode N").
   String? _episodeTitle(Channel episode) {
     final raw = _details?.episodes[episode.id]?.title ?? episode.name;
-    return episodeDisplayTitle(raw, widget.series.name);
+    final more = _moreOf(episode);
+    return _tmdb.mode.pick(episodeDisplayTitle(raw, widget.series.name),
+        more?.name, more?.englishName);
   }
 
   /// An episode card's image fallbacks, in order: its own still, the
   /// series backdrop (the header's), the series poster — each one also
   /// taken over when the previous fails to load (see [_Thumb]).
-  List<_ThumbImage> _episodeImages(String? still) {
+  List<_ThumbImage> _episodeImages(Channel episode) {
     final out = <_ThumbImage>[];
     void add(String? url, ImageKind kind) {
       if (url == null || url.isEmpty || out.any((i) => i.url == url)) return;
       out.add((url: url, kind: kind));
     }
 
-    add(still, ImageKind.still);
+    // The show's own cover sent for every episode is no still.
+    final own = episode.logoUrl;
+    final still = own == widget.series.coverUrl ? null : own;
+    final more = _moreOf(episode)?.stillUrl;
+    if (_tmdb.mode == TitleInfoMode.first) add(more, ImageKind.still);
+    add(more == null ? own : still, ImageKind.still);
+    add(more, ImageKind.still);
     add(_backdropUrl, ImageKind.backdrop);
     add(_posterUrl, ImageKind.poster);
     return out;
@@ -1229,6 +1366,7 @@ class _SeriesPageState extends State<_SeriesPage> {
 
   _EpisodeInfo _info(Channel episode, StorageService storage) {
     final d = _details?.episodes[episode.id];
+    final more = _moreOf(episode);
     final number = _episodeNumber(episode);
     var durationMs = (d?.durationSeconds ?? 0) * 1000;
     if (durationMs <= 0) durationMs = storage.getLastDuration(episode.id);
@@ -1243,11 +1381,11 @@ class _SeriesPageState extends State<_SeriesPage> {
       durationText = tr('{minutes} min left', {'minutes': math.max(left, 1)});
     } else if (durationMs > 0) {
       durationText = _formatMinutes(math.max((durationMs / 60000).round(), 1));
-    } else if ((_details?.episodeRunTimeMinutes ?? 0) > 0) {
-      durationText = _formatMinutes(_details!.episodeRunTimeMinutes!);
+    } else if (more?.runtimeMinutes ?? _runTimeMinutes case final minutes?) {
+      durationText = _formatMinutes(minutes);
     }
     String? airDate;
-    final rawDate = d?.airDate;
+    final rawDate = d?.airDate ?? more?.airDate;
     if (rawDate != null) {
       final parsed = DateTime.tryParse(rawDate);
       airDate = parsed != null ? DateFormat.yMMMd().format(parsed) : null;
@@ -1257,14 +1395,15 @@ class _SeriesPageState extends State<_SeriesPage> {
       number: number,
       title: title ?? tr('Episode {n}', {'n': number}),
       hasOwnTitle: title != null,
-      plot: d?.plot,
+      plot: _tmdb.mode
+          .pick(d?.plot, more?.overview, more?.englishOverview),
       durationText: durationText,
       airDate: airDate,
       comingSoon:
           EpisodeAiring.parse(rawDate)?.unreleased(DateTime.now()) ?? false,
       watched: watched,
       progress: fraction,
-      images: _episodeImages(episode.logoUrl),
+      images: _episodeImages(episode),
     );
   }
 
@@ -1283,13 +1422,15 @@ class _SeriesPageState extends State<_SeriesPage> {
   Widget _build(BuildContext context) {
     _favorited = context.select<PlaylistManager, bool>(
         (p) => p.isSeriesFavorited(widget.series.id));
+    final mostScale = PageScale.mostOf(context);
     return withTvThemeIfNeeded(
       context,
       (context) => Scaffold(
         backgroundColor: Colors.black,
         body: DetailTrailer(
           key: _backgroundTrailer,
-          enabled: context.watch<AppPreferences?>()?.autoTrailers ?? false,
+          enabled: !_tmdb.holdTrailer(_details?.trailers) &&
+              (context.watch<AppPreferences?>()?.autoTrailers ?? false),
           request: _trailerRequest,
           child: SwallowHeldActivate(
             child: CallbackShortcuts(
@@ -1299,11 +1440,8 @@ class _SeriesPageState extends State<_SeriesPage> {
               },
               child: LayoutBuilder(builder: (context, c) {
                 final narrow = c.maxWidth < 640 || c.maxHeight > c.maxWidth;
-                final s = narrow
-                    ? 1.0
-                    : math
-                        .min(c.maxWidth / 960, c.maxHeight / 540)
-                        .clamp(1.0, 2.2);
+                final s =
+                    narrow ? 1.0 : PageScale.of(c.biggest, mostScale);
                 _cardExtent = (168 + 14) * s;
                 _rowPadding = 24 * s;
                 return DefaultTextStyle.merge(
@@ -1441,8 +1579,15 @@ class _SeriesPageState extends State<_SeriesPage> {
 
   Widget _buildHeaderText(double s,
       {bool narrow = false, double textWidth = double.infinity}) {
-    final plot = _data?.plot ??
-        context.read<PlaylistManager>().peekCachedDescription(widget.series.id);
+    final plot = _tmdb.holdText
+        ? null
+        : _tmdb.mode.pick(
+            _data?.plot ??
+                context
+                    .read<PlaylistManager>()
+                    .peekCachedDescription(widget.series.id),
+            _more?.overview,
+            _more?.englishOverview);
     final credits = _credits;
     final rating = _rating;
     final words = Column(
@@ -1526,6 +1671,7 @@ class _SeriesPageState extends State<_SeriesPage> {
 
   Widget _buildActions(double s, {bool narrow = false}) {
     final favorited = widget.showFavorite && _favorited;
+    _starShown = _starShown || favorited;
     final next = _loaded ? _nextUp() : null;
     final alerts = _alerts(listen: true);
     final follow = alerts == null ? null : _followTarget();
@@ -1536,7 +1682,7 @@ class _SeriesPageState extends State<_SeriesPage> {
       _trailerNode,
       if (next != null && next.resume) _restartNode,
       if (_versions.length > 1) _versionsNode,
-      if (widget.showFavorite) _favNode,
+      if (_starShown) _favNode,
       if (follow != null) _notifyNode,
       if (watchItem != null) _watchListNode,
       if (_canDownload) _downloadNode,
@@ -1581,6 +1727,7 @@ class _SeriesPageState extends State<_SeriesPage> {
           onFocused: _revealTop,
           focusNode: _trailerNode,
           beforeOpen: () async => _backgroundTrailer.currentState?.stop(),
+          hold: _tmdb.holdTrailer(_details?.trailers),
           request: _trailerRequest),
       if (next != null && next.resume)
         DetailPillButton(
@@ -1600,7 +1747,7 @@ class _SeriesPageState extends State<_SeriesPage> {
           onPressed: _pickVersion,
           onFocused: _revealTop,
         ),
-      if (widget.showFavorite)
+      if (_starShown)
         DetailPillButton(
           focusNode: _favNode,
           icon: favorited ? Icons.star_rounded : Icons.star_border_rounded,
@@ -1875,7 +2022,8 @@ class _SeriesPageState extends State<_SeriesPage> {
   Widget _buildNarrow(BoxConstraints c) {
     final backdrop = _backdropUrl;
     final poster = backdrop == null ? _posterUrl : null;
-    final topInset = MediaQuery.of(context).padding.top;
+    final safe = MediaQuery.paddingOf(context);
+    final topInset = safe.top;
     final storage = context.read<StorageService>();
     final season = _season;
     final episodes = season == null ? const <Channel>[] : _episodesOf(season);
@@ -1894,7 +2042,7 @@ class _SeriesPageState extends State<_SeriesPage> {
               ),
               Positioned(
                 top: topInset + 8,
-                left: 8,
+                left: safe.left + 8,
                 child: DetailPillButton(
                   focusNode: _backNode,
                   icon: Icons.arrow_back,
@@ -1906,6 +2054,11 @@ class _SeriesPageState extends State<_SeriesPage> {
             ],
           ),
         ),
+        // A closed iPhone Duo has its clock in a strip down the right side.
+        SliverSafeArea(
+          top: false,
+          bottom: false,
+          sliver: SliverMainAxisGroup(slivers: [
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -1966,7 +2119,7 @@ class _SeriesPageState extends State<_SeriesPage> {
               key: ValueKey(episodes[i].id),
               info: _info(episodes[i], storage),
               onTap: () => _play(episodes[i]),
-              onLongPress: () => _toggleWatched(episodes[i]),
+              onLongPress: () => _holdEpisode(episodes[i]),
             ),
           ),
           if (_hasDiscovery)
@@ -1975,9 +2128,11 @@ class _SeriesPageState extends State<_SeriesPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: _buildDiscovery(() => _playNode.requestFocus()))),
           SliverToBoxAdapter(
-            child: SizedBox(height: 24 + MediaQuery.of(context).padding.bottom),
+            child: SizedBox(height: 24 + safe.bottom),
           ),
         ],
+          ]),
+        ),
       ],
     );
   }
@@ -2421,6 +2576,7 @@ class _EpisodeStrip extends StatelessWidget {
               padding: EdgeInsets.only(top: 4 * s),
               child: Text(
                 info.plot!,
+                textDirection: directionOf(info.plot!),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -2519,6 +2675,7 @@ class _EpisodeListRow extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   info.plot!,
+                  textDirection: directionOf(info.plot!),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

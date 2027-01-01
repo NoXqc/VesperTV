@@ -150,6 +150,23 @@ void main() {
     });
   });
 
+  // Owner, 2026-12-29: "Same pattern as Eclipse but in bright white shades".
+  test('Ivory: warm white on pure black, dark text on it', () {
+    final ivory =
+        AppConstants.cyberpunkPalettes.firstWhere((p) => p.id == 'ivory');
+    final scheme = buildPaletteColorScheme(ivory, Brightness.dark);
+    expect(scheme.surface, Colors.black);
+    expect(scheme.primary, ivory.primary);
+    expect(scheme.tertiary, ivory.primary);
+    expect(scheme.surfaceTint, Colors.transparent);
+    expect(_contrast(scheme.primary, scheme.surface), greaterThan(18));
+    expect(_contrast(scheme.onPrimary, scheme.primary), greaterThan(12));
+    expect(_contrast(scheme.onSecondary, scheme.secondary), greaterThan(7));
+    // Warm, not the grey-white of plain text.
+    final c = ivory.primary;
+    expect(c.r > c.g && c.g > c.b, isTrue);
+  });
+
   // CLAUDE.md §10 frame rules (2): the TV home builds its ThemeData again
   // on every build; the finished theme must stay the same object.
   test('a theme built again with Quiet is the same object', () {
@@ -165,7 +182,7 @@ void main() {
   });
 
   group('Quiet contrast from across the room', () {
-    for (final palette in ['dark_gold', 'graphite', 'eclipse']) {
+    for (final palette in ['dark_gold', 'graphite', 'eclipse', 'ivory']) {
       test(palette, () {
         final p =
             AppConstants.cyberpunkPalettes.firstWhere((x) => x.id == palette);

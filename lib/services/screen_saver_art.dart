@@ -102,6 +102,11 @@ class ScreenSaverArt {
     }
   }
 
+  /// The picture at [url], kept with the others (Home's slideshow, for a
+  /// viewer without Media Hub pictures).
+  static Future<File?> fileOf(String url) async =>
+      url.startsWith('http') ? _fromCache(url) : null;
+
   DateTime? _nothingAt;
   String _nothingFor = '';
 

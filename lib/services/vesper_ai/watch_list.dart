@@ -126,9 +126,9 @@ class WatchListItem {
 }
 
 /// The viewer's watch list (per profile, `vesper_watchlist`): filled by hand
-/// (Watch list on a movie / show page) or by Vesper or a linked AI app
-/// ("make me a movie night list for Friday"). Shown as a Home row, a row in
-/// Movies / TV Shows and a page in Media Hub. Part of the setup:
+/// (hold OK on a title, Watch list on a movie / show page) or by Vesper or a
+/// linked AI app ("make me a movie night list for Friday"). Shown as a Home
+/// row, the first row of Movies / TV Shows and a page in Media Hub. Part of the setup:
 /// transferred and synced. Done titles keep their place on the list, after
 /// the ones still to watch (newest done first).
 class WatchList {
@@ -140,9 +140,22 @@ class WatchList {
 
   static const maxItems = 200;
 
+  /// The list last read, with the text it came from: Movies / TV Shows ask
+  /// for it at every build.
+  String? _raw;
+  List<WatchListItem> _read = const [];
+
   List<WatchListItem> load(StorageService storage) {
     final raw = storage.getVesperWatchList();
     if (raw == null) return [];
+    if (raw != _raw) {
+      _read = _decode(raw);
+      _raw = raw;
+    }
+    return [..._read];
+  }
+
+  static List<WatchListItem> _decode(String raw) {
     try {
       final list = jsonDecode(raw);
       if (list is! List) return [];

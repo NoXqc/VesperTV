@@ -10,6 +10,7 @@ import 'sports_mode_live_panel.dart';
 import 'sports_widgets.dart';
 import 'ink_layer.dart';
 import 'tv_canvas.dart';
+import 'update_dot.dart';
 
 class SportsModeRailEntry {
   const SportsModeRailEntry({
@@ -23,7 +24,11 @@ class SportsModeRailEntry {
     this.selected = false,
     this.enabled = true,
     this.moving = false,
+    this.updateDot = false,
   });
+
+  /// Settings: a gold dot while an update waits.
+  final bool updateDot;
   final String id;
   final String label;
   final FocusNode focusNode;
@@ -160,6 +165,7 @@ class SportsModeShellState extends State<SportsModeShell> {
                 value: e.id,
                 icon: e.icon ?? Icons.circle_outlined,
                 label: e.label,
+                trailing: e.updateDot ? const UpdateDot() : null,
                 selected: e.selected),
         ]);
     if (!mounted || id == null) return;
@@ -311,7 +317,10 @@ class SportsModeShellState extends State<SportsModeShell> {
                                   size: 22,
                                   fallback: entry.label)
                             else
-                              Icon(entry.icon, size: 20, color: Colors.white70),
+                              WithUpdateDot(
+                                  on: entry.updateDot,
+                                  child: Icon(entry.icon,
+                                      size: 20, color: Colors.white70)),
                             const SizedBox(width: 8),
                             if (narrow)
                               Text(entry.label,

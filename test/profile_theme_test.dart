@@ -210,7 +210,7 @@ void main() {
     expect(storage.getPaletteId(), 'green_orange');
     await storage.setActiveViewerId('bob');
     prefs.reloadPaletteForViewer();
-    expect(prefs.palette.id, 'minimal');
+    expect(prefs.palette.id, 'ivory');
     prefs.dispose();
   });
 

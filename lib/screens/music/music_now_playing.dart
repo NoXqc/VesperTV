@@ -55,6 +55,23 @@ Future<void> openNowPlayingOn(NavigatorState nav) {
   ));
 }
 
+/// A song pressed in a list: [start] plays it. The one that is on already
+/// opens Now playing, where it is, instead of starting over (owner,
+/// 2026-12-31: "I have to scroll all the way to the bottom to the players
+/// pill to go to full screen on that song"); paused, it goes on.
+void pressSong(BuildContext context, MusicTrack song, VoidCallback start) {
+  final player = MusicPlayer.instance;
+  if (player.current?.videoId != song.videoId) return start();
+  if (!player.playing && !player.buffering) {
+    final length = player.duration;
+    // At its end there is nothing to go on with.
+    final ended = length != null &&
+        player.position >= length - const Duration(seconds: 1);
+    ended ? start() : unawaited(player.play());
+  }
+  unawaited(openNowPlaying(context));
+}
+
 /// What's playing (owner's Square screenshot): the artwork big, the song's
 /// pill (like, add to a playlist, radio), the bar, the controls, and along
 /// the bottom Now playing · Lyrics · Up next · Sound · Info.

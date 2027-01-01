@@ -1,5 +1,8 @@
 // The Sync page in Playlist Manager's look (owner, 2026-12-18): tabs along
 // the top, glass cards under them, and How sync works.
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +36,8 @@ import 'package:nox_iptv/widgets/glass_filter_chip.dart';
 import 'package:nox_iptv/widgets/mode_button.dart';
 import 'package:nox_iptv/widgets/setting_row.dart';
 import 'package:nox_iptv/widgets/tv_app_bar_button.dart';
+import 'package:nox_iptv/services/web_manage/web_manage_host.dart';
+import 'package:nox_iptv/services/web_manage/web_manage_relay.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -122,6 +127,37 @@ class _OwnersSync extends _Sync {
                   app: '1.0.77-dev.1346',
                   syncFeatures: d.label!.syncFeatures)),
       ]);
+}
+
+class _Ship extends _Sync {
+  _Ship(super.storage);
+  @override
+  bool get isMothership => true;
+}
+
+class _NoHandler implements WebManageHandler {
+  @override
+  Future<String> shipName() async => 'Living room TV';
+  @override
+  Future<Map<String, Object?>> handle(String m, Map<String, Object?> p) async =>
+      const {};
+}
+
+class _QuietRelay implements WebRelay {
+  _QuietRelay(this.secret);
+  @override
+  final String secret;
+  @override
+  Future<({String code, Duration life})> code() => throw UnimplementedError();
+  @override
+  Future<void> dropCode() async {}
+  @override
+  Future<({String id, String message})?> poll() =>
+      Completer<({String id, String message})?>().future;
+  @override
+  Future<void> reply(String id, String message) async {}
+  @override
+  void close() {}
 }
 
 void main() {
@@ -420,6 +456,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('On the web: Down goes to New code, not to a browser\'s bin',
+      (tester) async {
+    final before = WebManage.instance;
+    final web = WebManage.forTest(
+        newRelay: _QuietRelay.new, clock: DateTime.now, passwordIterations: 10);
+    WebManage.instance = web;
+    addTearDown(() {
+      WebManage.instance = before;
+      web.dispose();
+    });
+    await pump(tester);
+    final storage =
+        tester.element(find.byType(SyncScreen)).read<StorageService>();
+    String bytes(int n) =>
+        base64Url.encode(List.filled(n, 7)).replaceAll('=', '');
+    await storage.setWebManage(jsonEncode({
+      'p': {'salt': bytes(16), 'it': 10, 'v': bytes(256)},
+      'room': 'A' * 43,
+      'b': [
+        {'i': 'a', 'k': 'k', 'n': 'Chrome, Windows', 'a': 1, 'l': 1}
+      ],
+    }));
+    web.attach(storage: storage, sync: _Ship(storage), handler: _NoHandler());
+    // The page again, now with its tab.
+    final nav = tester.state<NavigatorState>(find.byType(Navigator))..pop();
+    await tester.pumpAndSettle();
+    // ignore: unawaited_futures
+    nav.push(MaterialPageRoute<void>(
+        builder: (_) => const SyncScreen(tab: SyncTab.web)));
+    await tester.pumpAndSettle();
+    tabNode(tester, 'web').requestFocus();
+    await tester.pump();
+    expect(find.byTooltip('Remove Chrome, Windows'), findsOneWidget);
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(focused(tester, 'New code'), isTrue);
+    await key(tester, LogicalKeyboardKey.arrowRight);
+    expect(focused(tester, 'Turn off'), isTrue);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(focusIn(find.byTooltip('Remove Chrome, Windows')), isTrue);
+    await key(tester, LogicalKeyboardKey.arrowUp);
+    expect(tabNode(tester, 'web').hasPrimaryFocus, isTrue);
+  });
+
   testWidgets('longer names: the tab the remote is on comes into view',
       (tester) async {
     await pump(tester, size: const Size(420, 844));
@@ -464,6 +543,10 @@ void main() {
     expect(viewers.profiles.length, 4);
     final sync = _OwnersSync(storage);
     addTearDown(sync.dispose);
+    // The mother ship has the On the web tab (its full height with a password
+    // and browsers: web_manage_tab_test.dart).
+    WebManage.instance
+        .attach(storage: storage, sync: sync, handler: _NoHandler());
     await tester.pumpWidget(MultiProvider(
       providers: [
         Provider.value(value: storage),
@@ -509,6 +592,8 @@ void main() {
     Managing.instance.attach(
         storage: storage, sync: sync, playlist: playlists, viewers: viewers);
     addTearDown(() => Managing.instance.debugSet(null));
+    await key(tester, LogicalKeyboardKey.arrowLeft);
+    expect(tabNode(tester, 'web').hasPrimaryFocus, isTrue);
     await key(tester, LogicalKeyboardKey.arrowLeft);
     expect(tabNode(tester, 'profiles').hasPrimaryFocus, isTrue);
     expect(find.byTooltip('Manage Main'), findsNothing);

@@ -1,0 +1,63 @@
+# Pictures of the app on Apple's simulated iPhone Duo (dev-notes/ios.md,
+# "iPhone Duo"): closed, open upright, open sideways, and opened / closed
+# while a film plays. The demo playlist only; nothing is signed or uploaded.
+name: iPhone Duo pictures
+
+on:
+  workflow_dispatch:
+  # By hand only works once this file is on main.
+  push:
+    # build/duo-multiview: only Multiview while it is turned and folded.
+    branches: [build/duo, build/duo-probe, build/duo-multiview]
+
+jobs:
+  # Only whether the phone folds, without the app (20 minutes: a Duo that
+  # was never started takes 7).
+  probe:
+    if: ${{ github.ref_name == 'build/duo-probe' }}
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/apple/duo/duo_probe.sh shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: duo-probe
+          path: shots
+
+  duo:
+    if: ${{ github.ref_name != 'build/duo-probe' }}
+    # Xcode 27.1 (its default) has the iPhone Duo; macos-latest has 26.6.
+    runs-on: xcode-27
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - name: Build for the simulator
+        shell: bash
+        env:
+          LANG: en_US.UTF-8
+        run: |
+          rc=0
+          flutter build ios --simulator --debug \
+            --dart-define=VESPER_APPSTORE=true \
+            --dart-define=VESPER_CI_TOUR=true \
+            --dart-define=VESPER_DUO_MULTIVIEW=${{ github.ref_name == 'build/duo-multiview' }} \
+            --dart-define=VESPER_DUO_SHOTS=true -v > build.log 2>&1 || rc=$?
+          [ $rc -eq 0 ] || { grep -nE "error:|BUILD FAILED" build.log | head -40; tail -60 build.log; }
+          exit $rc
+      - name: Take the pictures
+        run: bash tools/apple/duo/duo_shots.sh build/ios/iphonesimulator/Runner.app shots 1700
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: duo-shots
+          path: |
+            shots
+            build.log

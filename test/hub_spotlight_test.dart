@@ -250,8 +250,8 @@ void main() {
       await tester.pump();
       expect(find.byType(HubSpotlight), findsOneWidget);
 
-      // Right from the rail = the spotlight's Play.
-      await _press(tester, LogicalKeyboardKey.arrowRight);
+      // Down from the top bar = the spotlight's Play.
+      await _press(tester, LogicalKeyboardKey.arrowDown);
       expect(_focused, 'hub-spotlight-play');
       // Down = the first row; the usual hero comes back.
       await _press(tester, LogicalKeyboardKey.arrowDown);
@@ -263,7 +263,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HubSpotlight), findsOneWidget);
       expect(_focused, 'hub-spotlight-play');
-      // Left on Play (first) = the rail, as from a row's first card.
+      // Left on Play is the slideshow's own.
       await _press(tester, LogicalKeyboardKey.arrowLeft);
       expect(_focused, 'hub-spotlight-play',
           reason: 'with several slides, Left is the previous slide');

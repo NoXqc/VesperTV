@@ -9,12 +9,14 @@ import '../../../models/cyberpunk_palette.dart';
 import '../../../utils/dunes.dart';
 import '../../../utils/filament.dart';
 import '../../../utils/frost_look.dart';
+import '../../../utils/hero_look.dart';
 import '../../../utils/looks.dart';
 import '../../../utils/theme_light.dart';
 import '../../../utils/vesper_sky.dart';
 import '../../../widgets/baked_backdrop.dart';
 import '../../../widgets/filament_light.dart';
 import '../../../widgets/frost_glass.dart';
+import '../../../widgets/hero_ground.dart';
 import '../../../widgets/vesper_backdrop.dart';
 
 /// A small TV home drawn in one of the app's looks: the tabs, the groups, the
@@ -36,7 +38,11 @@ class LookPicture extends StatelessWidget {
     required this.palette,
     this.compact = false,
     this.fullVideo = false,
+    this.oled = true,
   });
+
+  /// The standard look on pure black; false = its soft dark boxes.
+  final bool oled;
 
   final AppLook look;
   final String version;
@@ -48,6 +54,7 @@ class LookPicture extends StatelessWidget {
   Widget build(BuildContext context) {
     final id = look.known(version);
     final dunes = look == AppLook.dunes ? DunesLook.of(id) : null;
+    final hero = look == AppLook.hero ? VesperGround.of(id)?.hero : null;
     return Container(
       decoration: BoxDecoration(
           color: const Color(0xFF060606),
@@ -59,35 +66,93 @@ class LookPicture extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Stack(fit: StackFit.expand, children: [
         if (!fullVideo)
-          switch (look) {
-            AppLook.standard => const SizedBox.expand(),
-            AppLook.vesper =>
-              VesperBackdrop(VesperGround.of(id)!, shootingStars: false),
-            AppLook.frost => BakedBackdrop(
-                layers: FrostBackdrop.glowLayers(
-                    palette.primary, palette.secondary)),
-            AppLook.filament => FilamentBackdrop(FilamentGround.of(id)!),
-            // Decoded at a tile's size: the page's own is a full screen.
-            AppLook.dunes => Image.asset(dunes!.ground,
-                cacheWidth: 480,
-                fit: BoxFit.cover,
-                color: ThemeLight.filter(dunes.lightKey)?.color,
-                colorBlendMode: ThemeLight.filter(dunes.lightKey)?.mode,
-                gaplessPlayback: true,
-                excludeFromSemantics: true),
-          },
+          LookGround(look: look, version: version, palette: palette),
         CustomPaint(
           painter: _ScreenPainter(
             look: look,
             dunes: dunes,
+            hero: hero,
             accent: palette.swatch.first,
             light: palette.primary,
             compact: compact,
             fullVideo: fullVideo,
+            oled: oled,
           ),
         ),
       ]),
     );
+  }
+}
+
+/// A theme's picture under a lock: seen, not to be put on here yet.
+class LockedPicture extends StatelessWidget {
+  const LockedPicture({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        child,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Center(
+            child: DecoratedBox(
+              decoration:
+                  BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+              child: Padding(
+                padding: EdgeInsets.all(8),
+                child: Icon(Icons.lock, size: 20, color: vesperGold),
+              ),
+            ),
+          ),
+        ),
+      ]);
+}
+
+/// What a look puts behind everything, at a picture's size. Nothing for the
+/// standard one.
+class LookGround extends StatelessWidget {
+  const LookGround(
+      {super.key,
+      required this.look,
+      this.version = '',
+      required this.palette});
+
+  final AppLook look;
+  final String version;
+  final CyberpunkPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = look.known(version);
+    switch (look) {
+      case AppLook.standard:
+        return const SizedBox.expand();
+      case AppLook.vesper || AppLook.cosmos:
+        return VesperBackdrop(VesperGround.of(id)!, shootingStars: false);
+      case AppLook.hero:
+        // Decoded at a tile's size, as Dunes' below.
+        return HeroGround(VesperGround.of(id)!.hero!, width: 480);
+      case AppLook.frost:
+        return BakedBackdrop(
+            layers:
+                FrostBackdrop.glowLayers(palette.primary, palette.secondary));
+      case AppLook.filament:
+        return FilamentBackdrop(FilamentGround.of(id)!);
+      case AppLook.dunes:
+        final dunes = DunesLook.of(id)!;
+        // Decoded at a tile's size: the page's own is a full screen.
+        return Image.asset(dunes.ground,
+            cacheWidth: 480,
+            fit: BoxFit.cover,
+            color: ThemeLight.filter(dunes.lightKey)?.color,
+            colorBlendMode: ThemeLight.filter(dunes.lightKey)?.mode,
+            gaplessPlayback: true,
+            excludeFromSemantics: true);
+    }
   }
 }
 
@@ -96,17 +161,21 @@ class _ScreenPainter extends CustomPainter {
   const _ScreenPainter({
     required this.look,
     required this.dunes,
+    required this.hero,
     required this.accent,
     required this.light,
     required this.compact,
     required this.fullVideo,
+    required this.oled,
   });
+
+  final bool oled;
 
   final AppLook look;
   final DunesLook? dunes;
+  final HeroLook? hero;
 
-  /// The viewer's colour (Platinum's is silver); [light]: Filament's, gold
-  /// there.
+  /// The viewer's colour; [light]: Filament's.
   final Color accent, light;
   final bool compact, fullVideo;
 
@@ -135,12 +204,21 @@ class _ScreenPainter extends CustomPainter {
         AppLook.frost => Colors.white,
         AppLook.filament => light,
         AppLook.dunes => dunes!.mark,
+        AppLook.hero => hero!.rail,
         _ => accent,
       };
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 160, size.height / 90);
+    if (look == AppLook.standard && !oled && !fullVideo) {
+      // The standard look's boxes, which OLED black leaves out.
+      final box = Paint()..color = const Color(0xFF1C1F27);
+      for (final r in [_groups.inflate(1.5), _guide.inflate(1.5)]) {
+        canvas.drawRRect(
+            RRect.fromRectAndRadius(r, const Radius.circular(3)), box);
+      }
+    }
     if (fullVideo) {
       _scene(canvas, const Rect.fromLTWH(0, 0, 160, 90));
       // The app's see-through guide over the picture.
@@ -234,13 +312,22 @@ class _ScreenPainter extends CustomPainter {
                 const Radius.circular(3.5)),
             Paint()..color = Frost.focusFill);
       }
+      if (hero case final hero? when on) {
+        final tab = Rect.fromLTWH(x - 3, 2.5, widths[i] + 6, 10);
+        canvas
+          ..drawRect(tab, Paint()..color = hero.tab.first)
+          ..drawRect(Rect.fromLTRB(tab.left, 11.7, tab.right, 12.5),
+              Paint()..color = hero.rail);
+      }
       _bar(
           canvas,
           x,
           6.4,
           widths[i],
           on
-              ? (look == AppLook.frost ? Frost.onFocus : _mark)
+              ? (look == AppLook.frost
+                  ? Frost.onFocus
+                  : hero?.onTab ?? _mark)
               : _ink.withValues(alpha: 0.45));
       if (on && look == AppLook.dunes) {
         // The dune's crest under the open tab.
@@ -375,6 +462,7 @@ class _ScreenPainter extends CustomPainter {
                 AppLook.frost => Frost.onFocus,
                 AppLook.filament => const Color(0xFF0B0B0A),
                 AppLook.dunes => dunes!.on,
+                AppLook.hero => hero!.on,
                 _ => Colors.white,
               };
         _bar(canvas, block.left + 4, top + (height - 2.2) / 2,
@@ -425,8 +513,33 @@ class _ScreenPainter extends CustomPainter {
           canvas.drawRRect(rr, Paint()..color = dunes!.block);
           if (dunes!.edge case final edge?) outline(edge, 0.4);
         }
+      case AppLook.hero:
+        final hero = this.hero!;
+        final path = hero.box(r);
+        Paint line(Color color, double width) => Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = color;
+        if (on) {
+          canvas
+            ..drawPath(path, line(hero.halo.withValues(alpha: 0.4), 2.6))
+            ..drawPath(
+                path,
+                Paint()
+                  ..shader = LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: hero.plate,
+                      stops: const [0, 0.48, 1]).createShader(r))
+            ..drawPath(path, line(hero.edge, 0.7));
+        } else {
+          canvas
+            ..drawPath(path, Paint()..color = hero.live)
+            ..drawPath(path, line(hero.line.withValues(alpha: 0.5), 0.4));
+        }
       case AppLook.standard:
       case AppLook.vesper:
+      case AppLook.cosmos:
         canvas.drawRRect(
             rr,
             Paint()
@@ -476,8 +589,10 @@ class _ScreenPainter extends CustomPainter {
   bool shouldRepaint(_ScreenPainter old) =>
       old.look != look ||
       old.dunes != dunes ||
+      old.hero != hero ||
       old.accent != accent ||
       old.light != light ||
       old.compact != compact ||
-      old.fullVideo != fullVideo;
+      old.fullVideo != fullVideo ||
+      old.oled != oled;
 }

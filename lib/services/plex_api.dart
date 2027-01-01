@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/archive_models.dart';
 import '../models/media_subtitle.dart';
+import '../utils/desktop_platform.dart';
 import 'archive_api_service.dart';
 import 'media_server_errors.dart';
 
@@ -248,15 +249,32 @@ class PlexApi {
                     fileName: _text(part['file'])?.split(RegExp(r'[/\\]')).last,
                     subtitles: [
                       for (final stream in _maps(part['Stream']))
-                        if (_number(stream['streamType']) == 3)
+                        if (_number(stream['streamType']) == 3 &&
+                            _canShow(_text(stream['codec'])))
                           if (_asset(source, stream['key'])
                               case final subtitle?)
                             MediaSubtitle(
                                 url: subtitle,
                                 language:
-                                    _text(stream['languageCode']) ?? 'und')
+                                    _text(stream['languageCode']) ?? 'und',
+                                name: _text(stream['title']) ??
+                                    _text(stream['extendedDisplayTitle']) ??
+                                    _text(stream['displayTitle']))
                     ]),
     ];
+  }
+
+  /// Plex sends a subtitle file as it is. Android's player reads SRT and
+  /// WebVTT only (SubtitleTracks.useExternal), mpv the other text ones too,
+  /// neither a picture file through a download: those would be listed and
+  /// show nothing.
+  static bool _canShow(String? codec) {
+    const plain = {'srt', 'subrip', 'vtt', 'webvtt'};
+    const styled = {'ass', 'ssa', 'smi', 'sami'};
+    final c = codec?.toLowerCase();
+    return c == null ||
+        plain.contains(c) ||
+        (usesMediaKitTarget && styled.contains(c));
   }
 
   ArchiveMeta? _meta(ArchiveSource source, Map item,

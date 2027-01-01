@@ -13,7 +13,7 @@ class SportsTrakName extends StatelessWidget {
 
   final TextStyle style;
 
-  /// The app's gold (as the Platinum palette's accent, the wordmark).
+  /// The app's gold (as Dark / Gold's accent).
   static const gold = vesperGold;
 
   @override

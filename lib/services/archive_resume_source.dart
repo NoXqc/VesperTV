@@ -2,13 +2,18 @@ import 'stream_headers.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show log;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
+import 'archive_playback_preferences.dart';
+import 'archive_playback_sources.dart';
 import 'archive_service.dart';
+import 'archive_stream_session.dart';
 import 'archive_stream_size.dart';
 import 'storage_service.dart';
+import 'stream_languages.dart';
 import 'silo_api.dart';
 import '../utils/app_store.dart';
 
@@ -80,25 +85,236 @@ class ArchiveResumeSource {
     await storage.setArchiveResumeSource(
         channelId,
         jsonEncode({
-          'source': _hash(option.source.manifestUrl),
           'url': _hash(option.stream.linkKey),
           if (_fileIdentity(option) case final file?) 'file': file,
           if (_fileIdentity(option) != null) 'fileKind': _fileKind(option),
-          if (archiveStreamBytes(option) > 0)
-            'bytes': archiveStreamBytes(option),
           if ((option.stream.sizeBytes ?? 0) > 0) 'bytesExact': true,
           if ((option.stream.name ?? '').isNotEmpty ||
               (option.stream.title ?? '').isNotEmpty)
             'description': _hash(_description(option)),
+          ...releaseOf(option),
         }),
         viewerId: viewerId);
   }
 
-  Future<ArchiveResumeChoice> restore(List<ArchiveStreamOption> options) async {
+  /// What the episode after [option] goes by ([sameRelease],
+  /// [closestRelease]): its source, release group and name as fingerprints,
+  /// and what its label says about quality, languages and size.
+  static Map<String, Object> releaseOf(ArchiveStreamOption option) {
+    final languages = _languages(option);
+    return {
+      'source': _hash(option.source.manifestUrl),
+      if ((option.stream.bingeGroup ?? '').isNotEmpty)
+        'group': _hash(option.stream.bingeGroup!),
+      if ((option.stream.name ?? '').isNotEmpty)
+        'name': _hash(option.stream.name!),
+      if (archiveStreamBytes(option) > 0) 'bytes': archiveStreamBytes(option),
+      'formats': archiveStreamFormats(option),
+      'languages': languages.codes.toList(),
+      if (languages.multi) 'multi': true,
+      if (_notReady(option)) 'notReady': true,
+    };
+  }
+
+  static String _label(ArchiveStreamOption option) => archiveStreamLabel(
+      '${option.stream.name ?? ''} ${option.stream.title ?? ''}');
+
+  /// A release that names no language is English ([streamLanguageFit]).
+  static StreamLanguages _languages(ArchiveStreamOption option) {
+    final found = archiveStreamLanguages(option);
+    return found.codes.isEmpty
+        ? StreamLanguages(const {'en'}, multi: found.multi)
+        : found;
+  }
+
+  /// The debrid service still has to download it: it would play a "being
+  /// downloaded" clip.
+  static bool _notReady(ArchiveStreamOption option) {
+    final label = _label(option);
+    return label.contains('⏳') || label.toLowerCase().contains('download');
+  }
+
+  /// Continue Watching has a stream to go back to: it was picked here and the
+  /// title isn't finished (left in its first seconds counts too, where
+  /// [restore] alone wants a saved position).
+  bool get canCarryOn =>
+      isCurrent &&
+      !storage.isFullyWatched(channelId) &&
+      _savedPick(channelId) != null;
+
+  Map? _savedPick(String id) {
+    try {
+      final raw = jsonDecode(
+          storage.getArchiveResumeSource(id, viewerId: viewerId) ?? 'null');
+      return raw is Map ? raw : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The source of the saved pick has answered with streams: [restore] finds
+  /// the same one now as once every other source has.
+  bool pickedSourceAnswered(ArchiveStreamSession session) {
+    final saved = _savedPick(channelId)?['source'];
+    final sources = {
+      for (final o in session.options) o.source.key: o.source.manifestUrl
+    };
+    return saved != null && sources.values.any((url) => _hash(url) == saved);
+  }
+
+  /// The release of the nearest of [episodes] (nearest first) played here:
+  /// an episode Continue Watching hasn't started yet goes on with it. Null
+  /// when that pick has nothing to follow. One made before releases were
+  /// saved has its size.
+  Map? lastRelease(Iterable<String> episodes) {
+    for (final id in episodes) {
+      final saved = _savedPick(id);
+      if (saved == null) continue;
+      return saved['group'] == null &&
+              saved['name'] == null &&
+              saved['bytes'] is! num
+          ? null
+          : saved;
+    }
+    return null;
+  }
+
+  /// The first of [options] of [release], as the player's Next episode picks
+  /// it: same source and release group; only a source that names no groups
+  /// goes by the stream's name ([byName]). [anySource]: else the same group
+  /// from another source (AIOStreams as a server lists 25 versions of a
+  /// title, the same AIOStreams as an add-on all of them).
+  static ArchiveStreamOption? sameRelease(
+      Map release, List<ArchiveStreamOption> options,
+      {bool byName = true, bool anySource = false}) {
+    final group = release['group'];
+    if (group == null && !byName) return null;
+    final own = _fromSource(release, options).where((o) {
+      final own = group == null ? o.stream.name : o.stream.bingeGroup;
+      return own != null && _hash(own) == (group ?? release['name']);
+    }).firstOrNull;
+    if (own != null || group == null || !anySource) return own;
+    return options.where((o) {
+      final other = o.stream.bingeGroup;
+      return other != null && _hash(other) == group;
+    }).firstOrNull;
+  }
+
+  static Iterable<ArchiveStreamOption> _fromSource(
+      Map release, List<ArchiveStreamOption> options) {
+    final sources = <String, bool>{};
+    return options.where((o) => sources[o.source.key] ??=
+        _hash(o.source.manifestUrl) == release['source']);
+  }
+
+  /// The next episode can start from what [session] has: [release] (the
+  /// episode before's) is there, or every source answered but the IPTV
+  /// copies and something fits [prefs]. A playlist that didn't answer held
+  /// each Next episode for 15 s (owner, 2026-12-29); its copies have no
+  /// release and no size, so they were never the ones picked.
+  static bool canGoOn(Map release, ArchiveStreamSession session,
+      ArchivePlaybackPreferences prefs,
+      {required bool largest}) {
+    final fits = prefs
+        .ranked(session.options)
+        .where((o) => o.stream.ytId == null)
+        .toList();
+    if (fits.isEmpty) return false;
+    if (sameRelease(release, fits, byName: !largest) != null) return true;
+    // Watching an IPTV copy: that source is the one to wait for.
+    const copies = ArchiveService.iptvSource;
+    final needed = release['source'] == _hash(copies.manifestUrl);
+    return session.statuses.entries.every((e) =>
+        e.value != ArchiveSourceStatus.loading ||
+        (!needed && e.key == copies.key));
+  }
+
+  /// This title was left in the middle: [restore] looks for its own stream.
+  bool get hasPlace => canCarryOn && storage.getLastPosition(channelId) > 0;
+
+  /// The one of [options] most like [release], for an episode that wasn't
+  /// put out by the same group: the next episode plays instead of asking
+  /// (owner, 2026-12-29: the source list on every Next episode). Its source
+  /// first, then in this order: ready to play, the same language, quality,
+  /// HDR, name, and the nearest size. Null when there is nothing to play.
+  static ArchiveStreamOption? closestRelease(
+      Map release, List<ArchiveStreamOption> options) {
+    final playable = options.where((o) => o.stream.ytId == null).toList();
+    final own = _fromSource(release, playable).toList();
+    final from = own.isEmpty ? playable : own;
+    if (from.isEmpty) return null;
+
+    const heights = ['720p', '1080p', '4K'];
+    int height(Iterable<String> f) => 1 + heights.indexWhere(f.contains);
+    Set<String> hdr(Iterable<String> f) => f
+        .where((v) => v.startsWith('HDR') || v == 'HLG' || v == 'Dolby Vision')
+        .toSet();
+    Set<String>? texts(String key) => release[key] is List
+        ? (release[key] as List).whereType<String>().toSet()
+        : null;
+    final formats = texts('formats'), languages = texts('languages');
+    final bytes = release['bytes'] is num ? (release['bytes'] as num) : 0;
+
+    // How far [o] is from the release, what matters most first.
+    List<num> distance(ArchiveStreamOption o) {
+      final f = archiveStreamFormats(o);
+      final l = _languages(o);
+      final size = archiveStreamBytes(o);
+      return [
+        archiveStreamIsSeasonPack(o) ? 1 : 0,
+        release['notReady'] != true && _notReady(o) ? 1 : 0,
+        if (languages != null) ...[
+          l.multi || l.codes.containsAll(languages)
+              ? 0
+              : l.codes.any(languages.contains)
+                  ? 1
+                  : 2,
+        ],
+        if (formats != null) ...[
+          height(formats) == 0 ? 0 : (height(formats) - height(f)).abs(),
+          setEquals(hdr(formats), hdr(f))
+              ? 0
+              : hdr(formats).isEmpty == hdr(f).isEmpty
+                  ? 1
+                  : 2,
+        ],
+        if (languages != null)
+          setEquals(l.codes, languages) && l.multi == (release['multi'] == true)
+              ? 0
+              : 1,
+        _hash(o.stream.name ?? '') == release['name'] ? 0 : 1,
+        bytes <= 0
+            ? 0
+            : size <= 0
+                ? double.maxFinite
+                : log(size / bytes).abs(),
+      ];
+    }
+
+    ArchiveStreamOption? best;
+    var least = const <num>[];
+    for (final o in from) {
+      final d = distance(o);
+      if (best != null) {
+        final i = [for (var i = 0; i < d.length; i++) i]
+            .where((i) => d[i] != least[i])
+            .firstOrNull;
+        if (i == null || d[i] > least[i]) continue;
+      }
+      best = o;
+      least = d;
+    }
+    return best;
+  }
+
+  /// [fromStart]: also for a title without a saved position yet
+  /// ([canCarryOn]).
+  Future<ArchiveResumeChoice> restore(List<ArchiveStreamOption> options,
+      {bool fromStart = false}) async {
     ArchiveResumeChoice fallback(ArchiveResumeReason reason) =>
         ArchiveResumeChoice(options, reason: reason);
     if (!isCurrent ||
-        storage.getLastPosition(channelId) <= 0 ||
+        (!fromStart && storage.getLastPosition(channelId) <= 0) ||
         storage.isFullyWatched(channelId)) {
       return fallback(ArchiveResumeReason.notResuming);
     }

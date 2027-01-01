@@ -12,8 +12,10 @@ import '../services/sports_follows.dart';
 import '../services/sports_service.dart';
 import '../services/storage_service.dart';
 import '../services/playlist_manager.dart';
+import '../utils/phone_layout.dart';
 import '../utils/time_format.dart';
 import '../utils/route_observer.dart';
+import '../utils/touch_device.dart';
 import '../utils/tv_theme.dart';
 import '../widgets/hold_to_activate.dart';
 import '../widgets/settings_scaffold.dart';
@@ -163,7 +165,8 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
       setState(() => _loadingTeams.add(t.key));
     }
     final results = await Future.wait([
-      (widget.service ?? SportsService.instance).teamSchedule(league, t.teamId),
+      (widget.service ?? SportsService.instance)
+          .teamEverywhere(league, t.teamId),
       (widget.service ?? SportsService.instance).standings(league),
     ]);
     if (!mounted) return;
@@ -457,18 +460,15 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
                                     .headlineSmall
                                     ?.copyWith(fontWeight: FontWeight.w800)),
                             const SizedBox(width: 16),
-                            Expanded(
-                              child: Text(
-                                  tr(
-                                      'Hold OK on a team for schedule, preferred channel or unfollow · on a game to pick the channel'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      color: Colors.white38, fontSize: 12)),
-                            ),
+                            if (!_narrow(context))
+                              Expanded(child: _holdHint(context, maxLines: 1)),
                           ],
                         ),
                       ),
+                      // An upright phone has no room beside the title: the
+                      // whole hint under it (with teams to hold).
+                      if (_narrow(context) && _teams.isNotEmpty)
+                        _holdHint(context),
                       const SizedBox(height: 8),
                       Expanded(
                         // Phone in portrait: team list on top, details
@@ -505,9 +505,19 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
     ));
   }
 
+  Widget _holdHint(BuildContext context, {int? maxLines}) => Text(
+      isTouchDevice(context)
+          ? tr(
+              'Hold a team for schedule, preferred channel or unfollow · a game to pick the channel')
+          : tr(
+              'Hold OK on a team for schedule, preferred channel or unfollow · on a game to pick the channel'),
+      maxLines: maxLines,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      style: const TextStyle(color: Colors.white38, fontSize: 12));
+
   /// Phone in portrait — see [build].
   static bool _narrow(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < 600;
+      PhoneLayout.slim(MediaQuery.sizeOf(context));
 
   Widget _buildTeamList() {
     final teams = _teams;
@@ -604,7 +614,8 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
                       if (s?.nextGame case final g?)
                         _NextGameLine(
                             game: g,
-                            teamId: s!.team.id,
+                            league: s!.league,
+                            teamId: s.team.id,
                             hideScores: widget.hideScores),
                     ],
                   ),
@@ -633,7 +644,9 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
                 style: const TextStyle(color: Colors.white70, fontSize: 17)),
             const SizedBox(height: 4),
             Text(
-                tr('Add team opens Standings: hold OK on a team to follow it.'),
+                isTouchDevice(context)
+                    ? tr('Add team opens Standings: tap a team to follow it.')
+                    : tr('Add team opens Standings: hold OK on a team to follow it.'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white38, fontSize: 13)),
           ],
@@ -681,7 +694,12 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
                       style:
                           const TextStyle(fontSize: 16, color: Colors.white70)),
                   if (last != null)
-                    Text(_lastGameLabel(last, team.id, widget.hideScores),
+                    Text(
+                        [
+                          _lastGameLabel(last, team.id, widget.hideScores),
+                          if (last.league.id != s.league.id)
+                            last.league.shortName,
+                        ].join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -760,6 +778,7 @@ class _SportsMyTeamsScreenState extends State<SportsMyTeamsScreen>
                       child: _GameRow(
                         focusNode: _gameNode(key),
                         game: g,
+                        league: s.league,
                         teamId: s.team.id,
                         match: matches?[key]?.firstOrNull,
                         matching: _matching.contains(t.key) || matches == null,
@@ -824,8 +843,14 @@ String _lastGameLabel(SportsGame g, String teamId, bool hideScores) {
 
 class _NextGameLine extends StatelessWidget {
   const _NextGameLine(
-      {required this.game, required this.teamId, required this.hideScores});
+      {required this.game,
+      required this.league,
+      required this.teamId,
+      required this.hideScores});
   final SportsGame game;
+
+  /// The league the team is followed in: a game of another one names it.
+  final SportsLeague league;
   final String teamId;
   final bool hideScores;
 
@@ -841,7 +866,8 @@ class _NextGameLine extends StatelessWidget {
             _opponentLabel(game, teamId),
           ].join(' ')
         : '${_whenLabel(game.start)} ${_opponentLabel(game, teamId)}';
-    return Text(text,
+    return Text(
+        game.league.id == league.id ? text : '$text · ${game.league.shortName}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
@@ -983,6 +1009,7 @@ class _GameRow extends StatefulWidget {
   const _GameRow({
     required this.focusNode,
     required this.game,
+    required this.league,
     required this.teamId,
     required this.match,
     required this.matching,
@@ -993,6 +1020,9 @@ class _GameRow extends StatefulWidget {
 
   final FocusNode focusNode;
   final SportsGame game;
+
+  /// The league the team is followed in: a game of another one names it.
+  final SportsLeague league;
   final String teamId;
   final ChannelMatch? match;
   final bool matching;
@@ -1074,7 +1104,14 @@ class _GameRowState extends State<_GameRow> {
                               shape: BoxShape.circle, color: Colors.redAccent),
                         ),
                       Flexible(
-                        child: Text(when,
+                        child: Text.rich(
+                            TextSpan(text: when, children: [
+                              if (g.league.id != widget.league.id)
+                                TextSpan(
+                                    text: '  ·  ${g.league.name}',
+                                    style:
+                                        const TextStyle(color: Colors.white54)),
+                            ]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

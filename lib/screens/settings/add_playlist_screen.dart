@@ -12,6 +12,7 @@ import '../../services/playlist_dns.dart';
 import '../../services/playlist_wireguard.dart';
 import '../../services/xtream_switch.dart';
 import '../../utils/desktop_platform.dart' show isDesktopTarget;
+import '../../utils/phone_layout.dart';
 import '../../utils/smart_add_parser.dart';
 import '../../utils/tv_theme.dart';
 import '../../utils/xtream.dart';
@@ -1368,7 +1369,7 @@ class _AddPlaylistScreenState extends State<AddPlaylistScreen> {
   @override
   Widget build(BuildContext context) {
     final playlist = context.watch<PlaylistManager>();
-    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final narrow = PhoneLayout.slim(MediaQuery.sizeOf(context));
 
     return withTvThemeIfNeeded(
         context,

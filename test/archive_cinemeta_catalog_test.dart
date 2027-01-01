@@ -8,6 +8,7 @@ import 'package:nox_iptv/services/archive_api_service.dart';
 import 'package:nox_iptv/services/archive_cache.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/transfer_parts.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -105,7 +106,7 @@ void main() {
     reopened.dispose();
     expect(storage.exportForTransfer(),
         contains(AppConstants.keyArchiveCinemetaCatalog));
-    expect(storage.exportForTransfer(includeArchive: false),
+    expect(storage.exportForTransfer(leaveOut: {TransferPart.mediaHub}),
         isNot(contains(AppConstants.keyArchiveCinemetaCatalog)));
 
     await service.setShowCinemetaCatalog(true);

@@ -25,9 +25,39 @@ class DisplayMatch {
   /// True once a mode was asked for, so [reset] only runs when needed.
   static bool _requested = false;
 
+  /// Tests run on a computer.
+  @visibleForTesting
+  static bool? debugAndroid;
+  static bool get _android => debugAndroid ?? Platform.isAndroid;
+
+  /// Settings > Playback > Frame rate & resolution > Only in full screen: how
+  /// long a stream is on the whole screen before the TV switches, so channels
+  /// skipped past don't switch it (Discord suggestion, 2026-12-28).
+  static const fullScreenWait = Duration(seconds: 2);
+
+  /// The newest ask of [startMain]; an older one still waiting gives up.
+  static int _turn = 0;
+
   static bool enabled(StorageService storage) =>
-      Platform.isAndroid &&
+      _android &&
       (storage.getMatchFrameRate() || storage.getMatchResolution());
+
+  /// The main player started [c], or went full screen with it: [start] at
+  /// once, or with Only in full screen on, nothing in the preview and after
+  /// [fullScreenWait] in full screen. Back in the preview the TV keeps its
+  /// mode (another switch would be a second black screen).
+  static Future<void> startMain(StorageService storage,
+      VideoPlayerHdrController c, bool Function() isCurrent,
+      {required bool Function() fullScreen}) async {
+    if (!enabled(storage)) return;
+    if (!storage.getMatchFullScreenOnly()) return start(storage, c, isCurrent);
+    if (!fullScreen()) return;
+    final turn = ++_turn;
+    bool still() => turn == _turn && isCurrent() && fullScreen();
+    await Future<void>.delayed(fullScreenWait);
+    if (!still()) return;
+    return start(storage, c, still);
+  }
 
   /// Called once the main player started [c]; [isCurrent] says whether it
   /// is still the playing one (a channel change cancels the match).
@@ -92,7 +122,7 @@ class DisplayMatch {
   /// Hands the display back to the TV's own mode (playback stopped, or the
   /// settings were turned off).
   static Future<void> reset() async {
-    if (!Platform.isAndroid || !_requested) return;
+    if (!_android || !_requested) return;
     _requested = false;
     try {
       await _display.invokeMethod<void>('reset');

@@ -111,8 +111,8 @@ class Filament extends InheritedWidget {
   BorderSide side(Color color, {double width = 0.75}) =>
       borderless ? BorderSide.none : BorderSide(color: color, width: width);
 
-  /// The light's colour: the viewer's theme colour, which is the gold with
-  /// Platinum and Dark / Gold.
+  /// The light's colour: the viewer's theme colour, the gold with Dark / Gold
+  /// (and for who had Platinum there, `AppPreferences._paletteOf`).
   static Color lightOf(CyberpunkPalette palette) => palette.primary;
 
   /// [base] with the light as its accent.

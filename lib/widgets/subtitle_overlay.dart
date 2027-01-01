@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +9,42 @@ import '../services/app_preferences.dart';
 import '../services/playback_service.dart';
 import '../services/storage_service.dart';
 import '../services/subtitle_tracks.dart';
+import '../utils/subtitle_style.dart' show SubtitlePosition;
+
+/// Where subtitles sit on a full-screen picture (a Stack's child): Settings'
+/// Subtitle position, and never under a bar [over] high.
+class SubtitlePlace extends StatelessWidget {
+  const SubtitlePlace(
+      {super.key, required this.child, this.over = 0, this.fixed = false});
+
+  final Widget child;
+
+  /// The bar on screen at the bottom, 0 = none.
+  final double over;
+
+  /// Stays at Normal whatever the setting says.
+  final bool fixed;
+
+  /// Android's Normal, as it always was.
+  static const normalBottom = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final position = fixed
+        ? SubtitlePosition.normal
+        : context.watch<AppPreferences>().subtitlePosition;
+    return AnimatedPositioned(
+      duration: const Duration(milliseconds: 200),
+      left: 0,
+      right: 0,
+      bottom: math.max(
+          over,
+          SubtitlePosition.bottomFor(position,
+              base: normalBottom, height: MediaQuery.sizeOf(context).height)),
+      child: child,
+    );
+  }
+}
 
 /// Draws the current subtitle over the fullscreen video (Android): the
 /// selected embedded track's cues, or a downloaded add-on file (the

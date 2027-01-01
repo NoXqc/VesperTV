@@ -133,6 +133,67 @@ MockClient fakeServer(MediaServerKind kind, List<String> log) {
               {'Id': 'one', 'Type': 'Default', 'Name': 'One', 'Size': 9},
             ]
           },
+        // An episode with subtitle files beside it, as Jellyfin 12.4 lists
+        // them (GitHub #83).
+        '/Items/subs/PlaybackInfo' => {
+            'MediaSources': [
+              {
+                'Id': 'file1',
+                'Type': 'Default',
+                'Name': 'Episode',
+                'MediaStreams': [
+                  // Forced (a few lines): after the whole one.
+                  {
+                    'Type': 'Subtitle',
+                    'Index': 4,
+                    'Codec': 'subrip',
+                    'Language': 'dan',
+                    'IsForced': true,
+                    'IsExternal': true,
+                    'IsTextSubtitleStream': true,
+                    'Path': r'C:\Media\Show\Episode.dan.forced.srt',
+                  },
+                  {
+                    'Type': 'Subtitle',
+                    'Index': 0,
+                    'Codec': 'subrip',
+                    'Language': 'dan',
+                    'IsExternal': true,
+                    'IsTextSubtitleStream': true,
+                    'DisplayTitle': 'Danish - SUBRIP - External',
+                    'Path': '/media/Show/Episode.dan.srt',
+                  },
+                  {
+                    'Type': 'Subtitle',
+                    'Index': 1,
+                    'Codec': 'ass',
+                    'IsExternal': true,
+                    'IsTextSubtitleStream': true,
+                    'DisplayTitle': 'Undefined - ASS - External',
+                  },
+                  // A picture subtitle: the server has no text of it.
+                  {
+                    'Type': 'Subtitle',
+                    'Index': 2,
+                    'Codec': 'PGSSUB',
+                    'Language': 'deu',
+                    'IsExternal': true,
+                    'IsTextSubtitleStream': false,
+                  },
+                  {'Type': 'Video', 'Index': 3},
+                  // Inside the video: the player lists it itself.
+                  {
+                    'Type': 'Subtitle',
+                    'Index': 5,
+                    'Codec': 'subrip',
+                    'Language': 'eng',
+                    'IsExternal': false,
+                    'IsTextSubtitleStream': true,
+                  },
+                ],
+              },
+            ]
+          },
         // AIOStreams' Jellyfin API: one version per add-on stream.
         '/Items/aio/PlaybackInfo' => {
             'MediaSources': [
@@ -249,6 +310,33 @@ void main() {
             '$apiBase/Videos/e1/stream?static=true&$key=tok');
       });
 
+      test('the subtitle files beside a video come with its stream', () async {
+        final s = await api.connect('nas:8096', 'ann', 'pw');
+        final key = kind == MediaServerKind.jellyfin ? 'ApiKey' : 'api_key';
+        final stream = (await api.streams(s, 'subs')).single;
+        expect(stream.url, '$apiBase/Videos/subs/stream?static=true&$key=tok',
+            reason: 'the same link as before');
+        expect([
+          for (final t in stream.subtitles) (t.language, t.name, t.url)
+        ], [
+          (
+            'dan',
+            'Episode.dan.srt',
+            '$apiBase/Videos/subs/file1/Subtitles/0/0/Stream.srt?$key=tok'
+          ),
+          (
+            'und',
+            'Undefined - ASS - External',
+            '$apiBase/Videos/subs/file1/Subtitles/1/0/Stream.srt?$key=tok'
+          ),
+          (
+            'dan',
+            'Episode.dan.forced.srt',
+            '$apiBase/Videos/subs/file1/Subtitles/4/0/Stream.srt?$key=tok'
+          ),
+        ]);
+      });
+
       test('every version of a title is a stream', () async {
         final s = await api.connect('nas:8096', 'ann', 'pw');
         final key = kind == MediaServerKind.jellyfin ? 'ApiKey' : 'api_key';
@@ -360,6 +448,49 @@ void main() {
     expect(asked.last.queryParameters['Genres'], 'None');
     await api.fetchCatalog(s, s.catalogs.first);
     expect(asked.last.queryParameters.containsKey('Genres'), isFalse);
+  });
+
+  test("an App Store build's Refresh keeps what other builds know", () {
+    const saved = [
+      ArchiveCatalog(
+          type: ArchiveType.movie,
+          id: 'pop',
+          name: 'Popular',
+          addonCatalogId: 'tmdb.top'),
+      ArchiveCatalog(
+          type: ArchiveType.movie,
+          id: 'nf',
+          name: 'Netflix - New',
+          addonCatalogId: 'tmdb.discover.movie.netflix-new',
+          homeHidden: true),
+      ArchiveCatalog(
+          type: ArchiveType.series,
+          id: 'only',
+          name: 'Only other builds',
+          addonCatalogId: 'x'),
+      ArchiveCatalog(type: ArchiveType.movie, id: 'gone', name: 'Removed'),
+    ];
+    const fresh = [
+      ArchiveCatalog(
+          type: ArchiveType.movie, id: 'nf', name: 'Netflix', searchable: true),
+      ArchiveCatalog(type: ArchiveType.movie, id: 'pop', name: 'Popular'),
+      ArchiveCatalog(type: ArchiveType.series, id: 'new', name: 'Fresh'),
+    ];
+    expect(
+        ArchiveService.keepLibraryMarks(saved, fresh).map((c) =>
+            '${c.wire}/${c.id}/${c.name}/${c.addonCatalogId}/${c.homeHidden}'),
+        [
+          'movie/nf/Netflix/tmdb.discover.movie.netflix-new/true',
+          'movie/pop/Popular/tmdb.top/false',
+          'series/new/Fresh/null/false',
+          'series/only/Only other builds/x/false',
+        ]);
+    // A plain server's list is the server's.
+    expect(
+        ArchiveService.keepLibraryMarks(
+            const [ArchiveCatalog(type: ArchiveType.movie, id: 'a', name: 'A')],
+            fresh),
+        fresh);
   });
 
   test('not a server', () async {

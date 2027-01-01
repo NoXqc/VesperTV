@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import 'xtream_list_delta.dart';
+
 /// One Xtream list in one request (`get_vod_streams` / `get_series` without
 /// a category), kept in a temporary file and indexed by category.
 ///
@@ -24,7 +26,7 @@ import 'package:path_provider/path_provider.dart';
 /// Anything wrong (an error status, not a list, nothing in it) =
 /// [XtreamListUnavailable]: the caller goes back to one request per category.
 class XtreamBulkList {
-  XtreamBulkList._(this.path, this._runs, this._counts, this._sigs,
+  XtreamBulkList._(this.path, this._runs, this._counts, this._sigs, this._ids,
       this.entries, this.bytes, this.charset);
 
   /// The temporary file ([dispose] deletes it).
@@ -44,6 +46,11 @@ class XtreamBulkList {
   /// twice means the same rows.
   final Map<String, String> _sigs;
 
+  /// Category id -> its entries' ids in list order, for a list the server
+  /// can send the changes of ([ask]); null when one has no usable id or is
+  /// in several categories.
+  final Map<String, Uint32List>? _ids;
+
   /// Entries in the list (an entry in two categories counts once).
   final int entries;
 
@@ -53,6 +60,10 @@ class XtreamBulkList {
   int countOf(String categoryId) => _counts[categoryId] ?? 0;
 
   String? sigOf(String categoryId) => _sigs[categoryId];
+
+  Uint32List? idsOf(String categoryId) => _ids?[categoryId];
+
+  Map<String, Uint32List>? get ids => _ids;
 
   /// The category's ranges for [readEntries] (empty when it has none).
   Int64List runsOf(String categoryId) => _runs[categoryId] ?? Int64List(0);
@@ -79,6 +90,58 @@ class XtreamBulkList {
     Duration firstByte = const Duration(seconds: 120),
     Duration idle = const Duration(seconds: 60),
     Directory? directory,
+  }) async =>
+      (await _request(uri,
+              name: name,
+              headers: headers,
+              stop: stop,
+              progress: progress,
+              firstByte: firstByte,
+              idle: idle,
+              directory: directory))
+          .list!;
+
+  /// [download] from a server that can send only what changed
+  /// ([offersListChanges]): [tag] is the one its last answer came with, null
+  /// = the whole list, with a tag. [XtreamChangesUnusable] = the changes
+  /// can't be used; ask again without a tag.
+  static Future<XtreamListAnswer> ask(
+    Uri uri, {
+    required String name,
+    String? tag,
+    Map<String, String> headers = const {},
+    bool Function()? stop,
+    void Function(int bytes)? progress,
+    Duration firstByte = const Duration(seconds: 120),
+    Duration idle = const Duration(seconds: 60),
+    Directory? directory,
+  }) =>
+      _request(uri,
+          name: name,
+          headers: {
+            ...headers,
+            'A-IM': 'item-delta',
+            if (tag != null) 'If-None-Match': tag,
+          },
+          changes: true,
+          tag: tag,
+          stop: stop,
+          progress: progress,
+          firstByte: firstByte,
+          idle: idle,
+          directory: directory);
+
+  static Future<XtreamListAnswer> _request(
+    Uri uri, {
+    required String name,
+    required Map<String, String> headers,
+    required bool Function()? stop,
+    required void Function(int bytes)? progress,
+    required Duration firstByte,
+    required Duration idle,
+    required Directory? directory,
+    bool changes = false,
+    String? tag,
   }) async {
     final Directory dir;
     try {
@@ -96,8 +159,24 @@ class XtreamBulkList {
       final response = await client
           .send(http.Request('GET', uri)..headers.addAll(headers))
           .timeout(firstByte);
-      if (response.statusCode != 200) {
-        throw XtreamListUnavailable('HTTP ${response.statusCode}');
+      final status = response.statusCode;
+      if (status == 304 && tag != null) return XtreamListAnswer.same(tag);
+      final delta = status == 226 && tag != null;
+      if (status != 200 && !delta) {
+        throw XtreamListUnavailable('HTTP $status');
+      }
+      final newTag = changes ? response.headers['etag'] : null;
+      if (delta) {
+        final kind = response.headers['im'] ?? '';
+        if (!kind.toLowerCase().contains('item-delta')) {
+          throw const XtreamChangesUnusable('another kind');
+        }
+        if (response.headers['delta-base'] != tag) {
+          throw const XtreamChangesUnusable('another base');
+        }
+        if (newTag == null || newTag.isEmpty) {
+          throw const XtreamChangesUnusable('no tag');
+        }
       }
       final charset = charsetOf(response.headers['content-type']);
       sink = file.openWrite();
@@ -110,11 +189,25 @@ class XtreamBulkList {
       }
       await sink.close();
       sink = null;
-      final scan = await compute(index, file.path);
+      final idKey = name == 'get_series' ? 'series_id' : 'stream_id';
+      if (delta) {
+        final found = await compute(scanListChanges, (file.path, idKey));
+        if (found == null) throw const XtreamChangesUnusable('not readable');
+        return XtreamListAnswer.changed(
+            XtreamListChanges(
+                changed: XtreamBulkList._of(
+                    file.path, found.changed, size, charset),
+                removed: found.removed,
+                order: found.order),
+            newTag);
+      }
+      final scan = changes
+          ? await compute(_indexWithIds, (file.path, idKey))
+          : await compute(index, file.path);
       if (!scan.isList) throw const XtreamListUnavailable('not a list');
       if (scan.entries == 0) throw const XtreamListUnavailable('empty');
-      return XtreamBulkList._(file.path, scan.runs, scan.counts, scan.sigs,
-          scan.entries, size, charset);
+      return XtreamListAnswer.whole(
+          XtreamBulkList._of(file.path, scan, size, charset), newTag);
     } catch (e) {
       try {
         await sink?.close();
@@ -122,7 +215,11 @@ class XtreamBulkList {
       try {
         if (file.existsSync()) file.deleteSync();
       } catch (_) {}
-      if (e is XtreamListStopped || e is XtreamListUnavailable) rethrow;
+      if (e is XtreamListStopped ||
+          e is XtreamListUnavailable ||
+          e is XtreamChangesUnusable) {
+        rethrow;
+      }
       // Timeouts, a dropped connection, a full disk: no URL in the reason
       // (it carries the account).
       throw XtreamListUnavailable(e.runtimeType.toString());
@@ -130,6 +227,11 @@ class XtreamBulkList {
       client.close();
     }
   }
+
+  static XtreamBulkList _of(
+          String path, ListScan scan, int bytes, String charset) =>
+      XtreamBulkList._(path, scan.runs, scan.counts, scan.sigs, scan.ids,
+          scan.entries, bytes, charset);
 
   /// package:http's rule for a response body (see [charset]).
   @visibleForTesting
@@ -177,9 +279,18 @@ class XtreamBulkList {
   /// its `category_id` (an entry in several categories goes in each, as a
   /// per-category answer would list it).
   @visibleForTesting
-  static ListScan index(String path) {
+  static ListScan index(String path) => indexAt(path, null);
+
+  static ListScan _indexWithIds((String, String) a) => indexAt(a.$1, a.$2);
+
+  /// [index] of the list that starts at byte [start] of the file, with each
+  /// entry's id ([idKey]: `stream_id` / `series_id`) when asked.
+  static ListScan indexAt(String path, String? idKey, {int start = 0}) {
     final raf = File(path).openSync();
     try {
+      if (start > 0) raf.setPositionSync(start);
+      final idKeyBytes = idKey == null ? null : utf8.encode('"$idKey"');
+      var ids = idKey == null ? null : <String, List<int>>{};
       final buffer = Uint8List(1 << 20);
       final runs = <String, List<int>>{};
       final counts = <String, int>{};
@@ -194,7 +305,7 @@ class XtreamBulkList {
       var entryStart = -1;
       var entryNumber = 0;
       final entry = BytesBuilder();
-      var offset = 0;
+      var offset = start;
       while (true) {
         final read = raf.readIntoSync(buffer);
         if (read <= 0) break;
@@ -241,7 +352,17 @@ class XtreamBulkList {
                 entry.add(Uint8List.sublistView(buffer, segmentStart, i + 1));
                 final bytes = entry.takeBytes();
                 final end = offset + i + 1;
-                for (final id in categoryIdsOf(bytes)) {
+                final categories = categoryIdsOf(bytes);
+                if (ids != null) {
+                  final id = _idOf(bytes, idKeyBytes!);
+                  if (id == null || categories.length != 1) {
+                    // Can't be followed title by title.
+                    ids = null;
+                  } else {
+                    (ids[categories.first] ??= <int>[]).add(id);
+                  }
+                }
+                for (final id in categories) {
                   counts[id] = (counts[id] ?? 0) + 1;
                   (hashers[id] ??= _Md5()).add(bytes);
                   final spans = runs[id] ??= <int>[];
@@ -276,11 +397,24 @@ class XtreamBulkList {
         },
         counts: counts,
         sigs: {for (final e in hashers.entries) e.key: e.value.close()},
+        ids: ids == null
+            ? null
+            : {
+                for (final e in ids.entries) e.key: Uint32List.fromList(e.value)
+              },
         entries: entryNumber,
       );
     } finally {
       raf.closeSync();
     }
+  }
+
+  /// The number under [key], or null when it isn't one that fits.
+  static int? _idOf(Uint8List entry, List<int> key) {
+    final at = _valueAfterKey(entry, key);
+    if (at == null) return null;
+    final id = int.tryParse(_scalar(entry, at).$1 ?? '');
+    return id == null || id < 0 || id > 0xFFFFFFFF ? null : id;
   }
 
   /// One entry's categories: `category_ids` (newer panels, Tuliprox) or
@@ -423,25 +557,29 @@ class XtreamBulkList {
 }
 
 /// What [XtreamBulkList.index] found.
-@visibleForTesting
 class ListScan {
   const ListScan({
     required this.runs,
     required this.counts,
     required this.sigs,
     required this.entries,
+    this.ids,
   }) : isList = true;
 
   const ListScan.notAList()
       : runs = const {},
         counts = const {},
         sigs = const {},
+        ids = null,
         entries = 0,
         isList = false;
 
   final Map<String, Int64List> runs;
   final Map<String, int> counts;
   final Map<String, String> sigs;
+
+  /// Entry ids by category ([XtreamBulkList.indexAt]'s idKey).
+  final Map<String, Uint32List>? ids;
   final int entries;
   final bool isList;
 }

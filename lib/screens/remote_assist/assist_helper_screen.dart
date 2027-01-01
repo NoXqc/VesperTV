@@ -31,6 +31,7 @@ import '../../services/held_key_swallow.dart';
 import '../../services/music/music_remote_keys.dart';
 import '../../services/remote_assist/assist_crypto.dart';
 import '../../services/remote_assist/assist_helper.dart';
+import '../../utils/app_store.dart';
 import '../../utils/desktop_platform.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/assist_pointer_area.dart';
@@ -711,9 +712,13 @@ class _AssistHelperScreenState extends State<AssistHelperScreen> {
           device),
       AssistEndReason.unreachable =>
         tr("Couldn't reach {device}. Try again in a moment.", device),
-      AssistEndReason.cannot => tr(
-          '{device} needs this version of VesperTV, on an Android TV box or Fire TV.',
-          device),
+      AssistEndReason.cannot => appStoreBuild
+          ? tr(
+              "{device} can't be controlled from here, or needs this version of VesperTV.",
+              device)
+          : tr(
+              '{device} needs this version of VesperTV, on an Android TV box or Fire TV.',
+              device),
       AssistEndReason.notMothership => tr(
           "{device} doesn't know yet that this device is the mother ship. It hears of it at its next sync, within a few minutes.",
           device),

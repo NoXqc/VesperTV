@@ -7,9 +7,10 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show WidgetsBinding;
+import 'package:flutter/widgets.dart'
+    show BuildContext, MediaQuery, WidgetsBinding;
 
-/// Settings > Appearance > Look > Posters > Make it your own: how the
+/// Settings > Appearance > Movies & TV Shows > Posters > Make it your own: how the
 /// movie / show cards look everywhere titles sit in rows and grids (TV home
 /// Movies / TV Shows / Favourites, Home, Expand catalog, Search, Media Hub).
 ///
@@ -175,8 +176,39 @@ class PosterLook {
   double get width => baseWidth * scale * widthFactor;
   double get posterHeight => basePosterHeight * scale * heightFactor;
 
+  /// The titles grow with the device's own text size up to this (Android's
+  /// biggest). An iPhone goes to three times: a word is wider than the card
+  /// by then, so PosterCard stops its text here too.
+  static const double maxTextGrowth = 2;
+
+  /// How much bigger than normal the device's text size draws a title: the
+  /// room under the artwork grows by it. Normal or smaller text = 1, every
+  /// size as it always was. (TestFlight, 2026-12-24: with larger text on an
+  /// iPhone "the second line is only half visible".)
+  static double get textGrowth {
+    const title = 11.0;
+    try {
+      final drawn =
+          WidgetsBinding.instance.platformDispatcher.scaleFontSize(title);
+      return (drawn / title).clamp(1.0, maxTextGrowth);
+    } catch (_) {
+      return 1;
+    }
+  }
+
+  /// A page whose rows or grid are laid out from these sizes calls this in
+  /// its build: it builds again when the device's text size changes.
+  static void followText(BuildContext context) =>
+      MediaQuery.textScalerOf(context);
+
+  /// What [textGrowth] adds to the standard look's titles: a banner's
+  /// `standardNeed` ([fitBanner]) leaves it out, or it would keep its height
+  /// and the taller row under it would be cut.
+  static double get textExtra => baseTitleHeight * (textGrowth - 1);
+
   /// 0 with Show titles off: the card ends under its artwork.
-  double get titleHeight => showTitles ? baseTitleHeight * scale : 0;
+  double get titleHeight =>
+      showTitles ? baseTitleHeight * scale * textGrowth : 0;
   double get height => posterHeight + titleHeight;
 
   /// 16:9 at the size, then the width factor (the height factor makes it
@@ -189,7 +221,7 @@ class PosterLook {
       wideStylePosterHeight + titleHeight * wideStyleScale;
 
   /// Where a grid of wide cards uses [phoneWideGrid]: a portrait phone
-  /// (under 600 wide, taller than wide), or a [handheld] one on its side
+  /// ([PhoneLayout.portrait]), or a [handheld] one on its side
   /// (shortest side under 500). Never a TV box or a computer (pass
   /// handheld false there): their grids stay as they were.
   static bool phoneWideGridScreen(ui.Size size, {required bool handheld}) =>
