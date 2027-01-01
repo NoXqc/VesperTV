@@ -472,6 +472,11 @@ const Map<String, String> kIt = {
   "{section}. Where the app opens after starting. With \"Resume last channel in full screen\" on, the channel then plays in the background instead.":
       "{section}. Dove si apre l'app all'avvio. Con «Riprendi l'ultimo canale a schermo intero» attivo, il canale viene riprodotto in sottofondo.",
   "Subtitle size": "Dimensione sottotitoli",
+  "Subtitle position": "Posizione dei sottotitoli",
+  "At the very bottom": "In fondo allo schermo",
+  "A little lower": "Un po' più in basso",
+  "Higher": "Più in alto",
+  "Much higher": "Molto più in alto",
   "Enter a name first": "Inserisci prima un nome",
   "Dolby Vision (profile {p}, no HDR10 fallback)":
       "Dolby Vision (profilo {p}, senza fallback HDR10)",
@@ -2329,6 +2334,11 @@ const Map<String, String> kIt = {
   "Choose a folder…": "Scegli una cartella…",
   "On a tall screen, like a car's": "Su uno schermo verticale, come quello di un'auto",
   "For a TV box that shows the phone version": "Per un TV box che mostra la versione per telefono",
+  // Zoom: the whole app bigger on a computer (2027-01-01).
+  "Zoom": "Zoom",
+  "Like a TV box": "Come su un TV box",
+  "Makes the whole app bigger, for a computer on a TV: text, posters, menus and the player. It stops at the size VesperTV has on a TV box. Only on this computer.":
+      "Ingrandisce tutta l'app, per un computer collegato a una TV: testo, locandine, menu e il lettore. Si ferma alla dimensione di VesperTV su un TV box. Solo su questo computer.",
   "VesperTV restarts as the TV version, made for a remote.": "VesperTV si riavvia nella versione TV, fatta per il telecomando.",
   "VesperTV restarts as the phone version.": "VesperTV si riavvia nella versione per telefono.",
   "Resume the last channel": "Riprendi l'ultimo canale",
@@ -6012,6 +6022,9 @@ const Map<String, String> kIt = {
       "La tastiera che si apre premendo OK su un campo di testo. Tastiera di VesperTV: per una TV la cui tastiera non si muove con il telecomando. Solo questo dispositivo.",
   "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
       "La tastiera che compare quando fai clic su un campo di testo. La tastiera a schermo intero di Apple è quella predefinita. La tastiera di VesperTV scrive con il telecomando sopra la pagina, senza dettatura (Siri) né digitazione dalla notifica tastiera dell'iPhone. Solo questo dispositivo.",
+  "For a computer on your TV with only a remote. VesperTV's keyboard comes up when you press OK on a text field or click it: the arrows move, OK types, Back closes. Typing on a real keyboard still works: the first letter closes it. This device only.":
+      "Per un computer collegato alla TV con solo un telecomando. La tastiera di VesperTV si apre quando premi OK su un campo di testo o ci fai clic: le frecce spostano, OK scrive, Indietro chiude. Una tastiera vera funziona ancora: la prima lettera la chiude. Solo questo dispositivo.",
+  "Your own keyboard": "La tua tastiera",
   "TV keyboard":
       "Tastiera della TV",
   "VesperTV's keyboard":
@@ -6665,6 +6678,15 @@ const Map<String, String> kIt = {
       "Play/Pausa: leggila o guardala in diretta",
   "National":
       "Nazionale",
+  // News layout (2027-01-01).
+  "News layout":
+      "Layout delle notizie",
+  "List: the stories beside the one you are on. Full picture: that story fills the page, with a row of cards per topic under it; a story several of your outlets have is one card. On TVs, computers and tablets; phones keep the list. Just for this profile.":
+      "Elenco: le notizie accanto a quella su cui ti trovi. Immagine intera: quella notizia riempie la pagina, con una riga di schede per argomento sotto; una notizia presente in più testate è una sola scheda. Su TV, computer e tablet; i telefoni mantengono l'elenco. Solo per questo profilo.",
+  "Also at":
+      "Anche su",
+  "Also at {outlets}":
+      "Anche su {outlets}",
   "News tab":
       "Scheda Notizie",
   "No channel for this story in your playlists.":

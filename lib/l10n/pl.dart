@@ -457,6 +457,11 @@ const Map<String, String> kPl = {
   "{section}. Where the app opens after starting. With \"Resume last channel in full screen\" on, the channel then plays in the background instead.":
       "{section}. Miejsce, w którym aplikacja otwiera się po uruchomieniu. Gdy włączone jest „Wznów ostatni kanał na pełnym ekranie”, kanał odtwarza się wtedy w tle.",
   "Subtitle size": "Rozmiar napisów",
+  "Subtitle position": "Pozycja napisów",
+  "At the very bottom": "Na samym dole",
+  "A little lower": "Trochę niżej",
+  "Higher": "Wyżej",
+  "Much higher": "Dużo wyżej",
   "Enter a name first": "Najpierw wpisz nazwę",
   "Dolby Vision (profile {p}, no HDR10 fallback)":
       "Dolby Vision (profil {p}, bez zapasowego HDR10)",
@@ -2214,6 +2219,11 @@ const Map<String, String> kPl = {
   "Choose a folder…": "Wybierz folder…",
   "On a tall screen, like a car's": "Na pionowym ekranie, np. w samochodzie",
   "For a TV box that shows the phone version": "Dla przystawki TV, która pokazuje wersję na telefon",
+  // Zoom: the whole app bigger on a computer (2027-01-01).
+  "Zoom": "Powiększenie",
+  "Like a TV box": "Jak na przystawce TV",
+  "Makes the whole app bigger, for a computer on a TV: text, posters, menus and the player. It stops at the size VesperTV has on a TV box. Only on this computer.":
+      "Powiększa całą aplikację, dla komputera podłączonego do telewizora: tekst, plakaty, menu i odtwarzacz. Najwyżej do rozmiaru z przystawki TV. Tylko na tym komputerze.",
   "VesperTV restarts as the TV version, made for a remote.": "VesperTV uruchomi się ponownie w wersji na telewizor, stworzonej dla pilota.",
   "VesperTV restarts as the phone version.": "VesperTV uruchomi się ponownie w wersji na telefon.",
   "Resume the last channel": "Wznów ostatni kanał",
@@ -5842,6 +5852,9 @@ const Map<String, String> kPl = {
       "Klawiatura, która pojawia się po naciśnięciu OK w polu tekstowym. Klawiatura VesperTV: dla telewizora, którego klawiatura nie reaguje na pilota. Tylko to urządzenie.",
   "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
       "Klawiatura, która pojawia się po kliknięciu pola tekstowego. Domyślna jest pełnoekranowa klawiatura Apple. Klawiatura VesperTV pisze pilotem nad stroną, bez dyktowania (Siri) i bez pisania z powiadomienia klawiatury na iPhonie. Tylko to urządzenie.",
+  "For a computer on your TV with only a remote. VesperTV's keyboard comes up when you press OK on a text field or click it: the arrows move, OK types, Back closes. Typing on a real keyboard still works: the first letter closes it. This device only.":
+      "Dla komputera podłączonego do telewizora, obsługiwanego tylko pilotem. Klawiatura VesperTV otwiera się, gdy naciśniesz OK na polu tekstowym lub je klikniesz: strzałki przesuwają, OK wpisuje, Wstecz zamyka. Zwykła klawiatura nadal działa: pierwsza litera ją zamyka. Tylko to urządzenie.",
+  "Your own keyboard": "Twoja własna klawiatura",
   "TV keyboard":
       "Klawiatura telewizora",
   "VesperTV's keyboard":
@@ -6495,6 +6508,15 @@ const Map<String, String> kPl = {
       "Odtwórz/Pauza: przeczytaj lub oglądaj na żywo",
   "National":
       "Kraj",
+  // News layout (2027-01-01).
+  "News layout":
+      "Układ wiadomości",
+  "List: the stories beside the one you are on. Full picture: that story fills the page, with a row of cards per topic under it; a story several of your outlets have is one card. On TVs, computers and tablets; phones keep the list. Just for this profile.":
+      "Lista: wiadomości obok tej, na której jesteś. Pełny obraz: ta wiadomość wypełnia stronę, a pod nią jest rząd kart dla każdego tematu; wiadomość z kilku Twoich serwisów to jedna karta. Na telewizorach, komputerach i tabletach; telefony zachowują listę. Tylko dla tego profilu.",
+  "Also at":
+      "Także w",
+  "Also at {outlets}":
+      "Także w {outlets}",
   "News tab":
       "Karta Wiadomości",
   "No channel for this story in your playlists.":

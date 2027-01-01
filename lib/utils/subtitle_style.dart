@@ -165,3 +165,43 @@ class SubtitleStyle {
   @override
   int get hashCode => Object.hash(background, colour, font);
 }
+
+/// How high subtitles sit (GitHub #52: "a big TV and the subtitles by
+/// default sit way too up high"). Same places as the size and the style;
+/// device-only. Text subtitles and closed captions on every player, and
+/// Android's picture subtitles too (`SubtitleOverlay` draws them); mpv draws
+/// its own pictures where the video has them. The ids are saved: never
+/// rename them.
+abstract final class SubtitlePosition {
+  static const normal = 'normal';
+
+  /// (id, untranslated name), from the bottom up.
+  static const choices = [
+    ('lowest', 'At the very bottom'),
+    ('low', 'A little lower'),
+    (normal, 'Normal'),
+    ('high', 'Higher'),
+    ('highest', 'Much higher'),
+  ];
+
+  /// The untranslated name of [id]; Normal when unknown.
+  static String nameOf(String id) =>
+      (choices.where((c) => c.$1 == id).firstOrNull ?? choices[2]).$2;
+
+  /// How far above the bottom of a picture [height] high the subtitles sit;
+  /// [base] is that player's Normal (each keeps the one it always had).
+  static double bottomFor(String id,
+          {required double base, required double height}) =>
+      switch (id) {
+        'lowest' => 6,
+        'low' => base / 2,
+        'high' => base + height * 0.1,
+        'highest' => base + height * 0.2,
+        _ => base,
+      };
+
+  /// media_kit's `SubtitleView` padding: its own, at this height. The view
+  /// reads it once: give it a key with the position.
+  static EdgeInsets mediaKit(String id, {required double height}) =>
+      EdgeInsets.fromLTRB(16, 0, 16, bottomFor(id, base: 24, height: height));
+}

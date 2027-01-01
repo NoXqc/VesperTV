@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -38,8 +39,15 @@ OutlineInputBorder? gatedFieldRing(BuildContext context, bool readOnly,
 /// 2026-10-19). Here the field is `readOnly` (no input connection, no
 /// keyboard) until OK/Select is pressed on it; leaving the field closes it
 /// again. If the keyboard closing left nothing focused, focus goes back to
-/// the field so the remote keeps working. Phones and Windows get the plain
+/// the field so the remote keeps working. Phones and computers get the plain
 /// field ([builder] with `readOnly: false`).
+///
+/// A computer whose viewer turned VesperTV's keyboard on (a living-room PC
+/// with only a remote, GitHub #94) is gated too: OK / Enter or a click opens
+/// that keyboard, which types into the read-only field directly (no input
+/// connection). A letter on a real keyboard makes it the plain field again
+/// until focus leaves it ([_TvTextFieldGateState._typeByHand]), so nobody has
+/// to turn the setting off to type.
 ///
 /// The [builder] must pass `readOnly` and [focusNode] to its `TextField`.
 /// While editing, arrows belong to the field/IME. A disappearing keyboard
@@ -312,6 +320,179 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     if (TvTextFieldGate._fullScreenKeyboard) debugPrint('TextGate: $what');
   }
 
+  // ------------------------------------------- a computer (GitHub #94)
+
+  /// This computer uses VesperTV's keyboard (Settings > Advanced > Device
+  /// fixes > On-screen keyboard; off by default).
+  bool get _onComputer {
+    final prefs = context.read<AppPreferences>();
+    return isDesktopTarget && !prefs.isTelevision && prefs.tvKeyboard;
+  }
+
+  /// A real keyboard types here: the plain field, until focus leaves it.
+  bool _byHand = false;
+
+  /// ...and its input connection opens with the next frame: until then the
+  /// gate types the keys itself, or a fast typist's second letter was lost.
+  bool _handOpens = false;
+
+  /// Keys on a computer's gated field. Like [_onKey], before the focus tree
+  /// and before [VesperKeyboard]'s own handler.
+  bool _onComputerKey(KeyEvent event) {
+    final key = event.logicalKey;
+    final text = _typedBy(event);
+    if (_byHand) {
+      if (!_handOpens || text == null) return false;
+      _insert(text);
+      return true;
+    }
+    final own = _typing ? _own : null;
+    if (text != null) {
+      // A remote's number keys go on with the keyboard that is up.
+      if (own != null && RegExp(r'^[0-9]$').hasMatch(text)) {
+        own.type(text);
+        return true;
+      }
+      _typeByHand();
+      _insert(text);
+      return true;
+    }
+    final back = key == LogicalKeyboardKey.backspace;
+    if (back || key == LogicalKeyboardKey.delete) {
+      if (own != null && back) {
+        // Nothing left: some remotes send Backspace for Back.
+        if (!own.erase() && event is KeyDownEvent) _stopTyping();
+        return true;
+      }
+      if ((_fieldText ?? '').isEmpty) return false;
+      _typeByHand();
+      _erase(forward: !back);
+      return true;
+    }
+    if (_isPaste(event)) {
+      _typeByHand();
+      WidgetsBinding.instance.addPostFrameCallback((_) => scheduleMicrotask(
+          () => _editable?.pasteText(SelectionChangedCause.keyboard)));
+      return true;
+    }
+    if (own != null || event is! KeyDownEvent) return false;
+    if (key != LogicalKeyboardKey.select &&
+        key != LogicalKeyboardKey.gameButtonA &&
+        key != LogicalKeyboardKey.enter &&
+        key != LogicalKeyboardKey.numpadEnter) {
+      return false;
+    }
+    // The press that closed the keyboard (Done), repeated by the remote.
+    final closed = _ownClosedAt;
+    if (closed != null &&
+        DateTime.now().difference(closed) < TvTextFieldGate.burstGap) {
+      return true;
+    }
+    _startTyping();
+    return true;
+  }
+
+  /// The text a real keyboard's key types; null for any other key and for
+  /// shortcuts. AltGr (Ctrl + Alt on Windows) types.
+  static String? _typedBy(KeyEvent event) {
+    final text = event.character;
+    if (text == null || text.isEmpty) return null;
+    final code = text.runes.first;
+    // Control characters, and macOS's function keys (a private range).
+    if (code < 0x20 ||
+        (code >= 0x7f && code < 0xa0) ||
+        (code >= 0xe000 && code <= 0xf8ff)) {
+      return null;
+    }
+    final keys = HardwareKeyboard.instance;
+    if (keys.isMetaPressed || (keys.isControlPressed && !keys.isAltPressed)) {
+      return null;
+    }
+    return text;
+  }
+
+  static bool _isPaste(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    return (event.logicalKey == LogicalKeyboardKey.keyV &&
+            (keys.isControlPressed || keys.isMetaPressed)) ||
+        (event.logicalKey == LogicalKeyboardKey.insert && keys.isShiftPressed);
+  }
+
+  /// A real keyboard is used: VesperTV's keyboard closes, and the field is
+  /// the plain one a computer has without it.
+  void _typeByHand() {
+    _handOpens = true;
+    setState(() {
+      _byHand = true;
+      _typing = false;
+    });
+    // The field opens its connection after this frame (EditableText).
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => scheduleMicrotask(() => _handOpens = false));
+  }
+
+  void _insert(String text) {
+    final field = _editable;
+    if (field == null) return;
+    final v = field.textEditingValue;
+    final at = v.selection.isValid
+        ? v.selection
+        : TextSelection.collapsed(offset: v.text.length);
+    field.userUpdateTextEditingValue(
+        TextEditingValue(
+            text: v.text.replaceRange(at.start, at.end, text),
+            selection: TextSelection.collapsed(offset: at.start + text.length)),
+        SelectionChangedCause.keyboard);
+  }
+
+  /// What Backspace / Delete take away: the selection, else one character.
+  void _erase({required bool forward}) {
+    final field = _editable;
+    if (field == null) return;
+    final v = field.textEditingValue;
+    final at = v.selection.isValid
+        ? v.selection
+        : TextSelection.collapsed(offset: v.text.length);
+    var before = v.text.substring(0, at.start);
+    var after = v.text.substring(at.end);
+    if (at.isCollapsed) {
+      if (forward) {
+        after = after.characters.skip(1).toString();
+      } else {
+        before = before.characters.skipLast(1).toString();
+      }
+    }
+    field.userUpdateTextEditingValue(
+        TextEditingValue(
+            text: before + after,
+            selection: TextSelection.collapsed(offset: before.length)),
+        SelectionChangedCause.keyboard);
+  }
+
+  /// Where the mouse button went down, until it is let go.
+  Offset? _clickAt;
+
+  /// A click on the field's text opens VesperTV's keyboard, as OK does; not
+  /// on a button inside the field (a clear X), and not after a drag.
+  void _onClickEnd(PointerUpEvent event) {
+    final from = _clickAt;
+    _clickAt = null;
+    final box = _editable?.renderEditable;
+    if (from == null || box == null || _typing || _byHand) return;
+    if ((event.position - from).distance > kTouchSlop) return;
+    // In the field's own pixels: with a zoom on (AppZoom) the screen's are
+    // smaller, and a click on the text's right half missed it.
+    final text = Offset.zero & box.size;
+    if (!text.inflate(12).contains(box.globalToLocal(event.position))) return;
+    // After the click's own focus change.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_typing || _byHand || !_canRecover) return;
+      if (!widget.focusNode.hasFocus) widget.focusNode.requestFocus();
+      _startTyping();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   void _stopTyping() {
     if (!_typing) return;
     _keyboardShown = false;
@@ -361,10 +542,10 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
       _revealWhole();
       return;
     }
-    if (!_typing) return;
+    if (!_typing && !_byHand) return;
     _log('typing ended: focus left');
     _keyboardShown = false;
-    setState(() => _typing = false);
+    setState(() => _typing = _byHand = false);
     if (!_isFireOs && _canRecover) _hideAgainLater();
     // Fire OS: Back on its keyboard drops Flutter's focus altogether.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -381,7 +562,8 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   /// reached with Down stayed cut at a scrolling panel's lower edge
   /// (Settings > Debrid accounts, owner, 2026-12-05).
   void _revealWhole() {
-    if (!mounted || !context.read<AppPreferences>().isTelevision) return;
+    if (!mounted) return;
+    if (!context.read<AppPreferences>().isTelevision && !_onComputer) return;
     revealOnScreenSoon(context, whileFocused: widget.focusNode);
   }
 
@@ -389,9 +571,12 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   /// the field's own subtree can claim the key.
   bool _onKey(KeyEvent event) {
     final burst = _noteBurst(event);
-    if (event is! KeyDownEvent || !widget.focusNode.hasFocus) return false;
+    if (event is KeyUpEvent || !widget.focusNode.hasFocus) return false;
     if (!_canRecover) return false;
-    if (!context.read<AppPreferences>().isTelevision) return false;
+    if (!context.read<AppPreferences>().isTelevision) {
+      return _onComputer && _onComputerKey(event);
+    }
+    if (event is! KeyDownEvent) return false;
     final key = event.logicalKey;
     final ok = key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.gameButtonA;
@@ -455,7 +640,22 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     _textAtStart = _fieldText;
     // Apple TV: VesperTV's keyboard types into the read-only field itself,
     // so no input connection opens and tvOS's keyboard never comes up.
-    final field = TvTextFieldGate._fullScreenKeyboard ? _editable : null;
+    // A computer's the same: a real keyboard must not type twice.
+    final computer = _onComputer;
+    final field =
+        TvTextFieldGate._fullScreenKeyboard || computer ? _editable : null;
+    if (computer) {
+      if (field == null) return;
+      // A computer's field selects its text when focus comes: the first
+      // letter would have replaced it.
+      final v = field.textEditingValue;
+      if (!v.selection.isCollapsed) {
+        field.userUpdateTextEditingValue(
+            v.copyWith(
+                selection: TextSelection.collapsed(offset: v.text.length)),
+            null);
+      }
+    }
     if (_ownKeyboardOn &&
         (!TvTextFieldGate._fullScreenKeyboard || field != null)) {
       _ownDirect = field != null;
@@ -786,6 +986,20 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
         }
       });
 
+  /// A real keyboard types ([_byHand]): Up / Down still leave a one-line
+  /// field, where they do nothing else; a longer text keeps them.
+  Map<Type, Action<Intent>> get _handActions =>
+      _editable?.widget.maxLines == 1 ? {_vertical: _verticalAction} : const {};
+
+  static const _vertical = ExtendSelectionVerticallyToAdjacentLineIntent;
+
+  Action<Intent> get _verticalAction =>
+      _FieldArrowAction<ExtendSelectionVerticallyToAdjacentLineIntent>(
+        widget.focusNode,
+        (i) =>
+            _move(i.forward ? TraversalDirection.down : TraversalDirection.up),
+      );
+
   /// Whether the last build was typing, for [TvTextFieldGate.onTypingEnded].
   bool _wasTyping = false;
   bool _endedByArrow = false;
@@ -804,11 +1018,14 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
   @override
   Widget build(BuildContext context) {
     // Every way typing ends comes through here (a setState).
-    if (_wasTyping && !_typing) _tellTypingEnded();
+    if (_wasTyping && !_typing && !_byHand) _tellTypingEnded();
     _wasTyping = _typing;
     if (!_typing && _own != null) _ownGone();
     if (!_typing) _ownDirect = false;
-    if (!context.read<AppPreferences>().isTelevision) {
+    final computer = !context.read<AppPreferences>().isTelevision;
+    if (computer &&
+        !(isDesktopTarget &&
+            context.select<AppPreferences, bool>((p) => p.tvKeyboard))) {
       return widget.builder(context, false);
     }
     // Apple TV: Menu reaches the app only once its keyboard is closed (Menu
@@ -818,7 +1035,7 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
     // VesperTV's keyboard is up there: its own route takes Menu first.
     final fullScreenKeyboard =
         TvTextFieldGate._fullScreenKeyboard && _own == null;
-    return PopScope(
+    final gated = PopScope(
       canPop: !_typing || fullScreenKeyboard,
       onPopInvokedWithResult: (didPop, _) {
         if (!_typing) return;
@@ -830,32 +1047,35 @@ class _TvTextFieldGateState extends State<TvTextFieldGate>
       child: Actions(
         actions: _typing
             ? const <Type, Action<Intent>>{}
-            : {
-                ExtendSelectionVerticallyToAdjacentLineIntent:
-                    _FieldArrowAction<
-                        ExtendSelectionVerticallyToAdjacentLineIntent>(
-                  widget.focusNode,
-                  (i) => _move(i.forward
-                      ? TraversalDirection.down
-                      : TraversalDirection.up),
-                ),
-                ExtendSelectionByCharacterIntent:
-                    _FieldArrowAction<ExtendSelectionByCharacterIntent>(
-                  widget.focusNode,
-                  (i) => _move(i.forward
-                      ? TraversalDirection.right
-                      : TraversalDirection.left),
-                ),
-              },
+            : _byHand
+                ? _handActions
+                : {
+                    _vertical: _verticalAction,
+                    ExtendSelectionByCharacterIntent:
+                        _FieldArrowAction<ExtendSelectionByCharacterIntent>(
+                      widget.focusNode,
+                      (i) => _move(i.forward
+                          ? TraversalDirection.right
+                          : TraversalDirection.left),
+                    ),
+                  },
         // No finger here: the drop under the cursor of an empty field
         // (Android's touch handle) only hung over the page while VesperTV's
         // keyboard was up.
         child: TextSelectionTheme(
           data: TextSelectionTheme.of(context)
               .copyWith(selectionHandleColor: Colors.transparent),
-          child: widget.builder(context, !_typing || _ownDirect),
+          child: widget.builder(context, !_byHand && (!_typing || _ownDirect)),
         ),
       ),
+    );
+    if (!computer) return gated;
+    return Listener(
+      onPointerDown: (e) =>
+          _clickAt = e.buttons == kPrimaryButton ? e.position : null,
+      onPointerUp: _onClickEnd,
+      onPointerCancel: (_) => _clickAt = null,
+      child: gated,
     );
   }
 }

@@ -111,6 +111,7 @@ import '../widgets/skip_segment_button.dart';
 import '../widgets/watch_game_button.dart';
 import '../services/watch_game_offer.dart';
 import '../services/desktop_player_control.dart';
+import '../services/desktop_window.dart';
 import '../services/pulse_picture_watch.dart';
 import '../services/stream_open_check.dart';
 import '../services/skip_segments.dart';
@@ -121,6 +122,7 @@ import '../services/tuliprox.dart';
 import '../widgets/top_notice_overlay.dart';
 import '../utils/desktop_controls_auto_hide.dart';
 import '../utils/desktop_platform.dart';
+import '../utils/subtitle_style.dart' show SubtitlePosition;
 import '../utils/video_fit.dart';
 import 'desktop_multiview_screen.dart';
 import '../services/ci_tour.dart';
@@ -1405,6 +1407,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     if (isAppleTv) GlassBlur.videoScreenOpened();
     // Someone is using VesperTV: no on-screen content update meanwhile.
     BoxInUse.playerScreens++;
+    if (isDesktop) DesktopWindow.video.opened(this);
     _currentChannel = widget.channel;
     // Another copy becomes the main one: what plays stays what was opened.
     _streamOwner = context.read<PlaylistManager>()
@@ -2123,8 +2126,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
           Positioned.fill(
               child: DesktopRadioLayer(player: _player, full: true)),
           SubtitleView(
+              key: ValueKey('subtitles-${prefs.subtitlePosition}'),
               controller: _videoController,
               configuration: SubtitleViewConfiguration(
+                  padding: SubtitlePosition.mediaKit(prefs.subtitlePosition,
+                      height: MediaQuery.sizeOf(context).height),
                   style: prefs.subtitleStyle.mediaKit(),
                   textScaler: TextScaler.linear(prefs.subtitleScale))),
         ],
@@ -2181,8 +2187,11 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
         ),
         // Settings: the player's Subtitles menu > size.
         SubtitleView(
+            key: ValueKey('subtitles-${prefs.subtitlePosition}'),
             controller: _videoController,
             configuration: SubtitleViewConfiguration(
+                padding: SubtitlePosition.mediaKit(prefs.subtitlePosition,
+                    height: MediaQuery.sizeOf(context).height),
                 style: prefs.subtitleStyle.mediaKit(),
                 textScaler: TextScaler.linear(prefs.subtitleScale))),
       ],
@@ -2497,6 +2506,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
     ChannelNumberKeys.instance.unregister(this);
     RemoteButtons.instance.unregisterPlayer(this);
     BoxInUse.playerScreens--;
+    DesktopWindow.video.closed(this);
     if (isAppleTv) GlassBlur.videoScreenClosed();
     _comeback?.dispose();
     unawaited(_mpvFailuresSub?.cancel());
@@ -3767,6 +3777,7 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
             // The TV's own remote sets the volume; the slider would also
             // keep Left / Right for itself.
             if (!_tv) _DesktopVolume(player: _player),
+            if (_desktopBar) const _WindowFullScreenButton(),
           ],
         );
         final ring = Theme.of(context).colorScheme.primary;
@@ -5318,6 +5329,15 @@ class _DesktopPlayerScreenState extends State<DesktopPlayerScreen>
               _cycleFit();
               return KeyEventResult.handled;
             }
+            // F11 = true full screen, and back (VesperTV in a window).
+            if (event is KeyDownEvent &&
+                _desktopBar &&
+                event.logicalKey == LogicalKeyboardKey.f11 &&
+                DesktopWindow.windowed.value) {
+              DesktopWindow.toggleVideoFullScreen();
+              _flashControls();
+              return KeyEventResult.handled;
+            }
             // S = Sources (the bar's button).
             if (event is KeyDownEvent &&
                 _desktopBar &&
@@ -5880,6 +5900,28 @@ class _MpvSwipeVolume implements PlayerSwipeVolume {
     unawaited(storage.setDesktopMuted(false));
     unawaited(storage.setDesktopVolume(v));
   }
+}
+
+/// VesperTV in a window: true full screen while a video plays, and back to
+/// the window (F11 does the same; GitHub #87). Nothing in full screen mode.
+class _WindowFullScreenButton extends StatelessWidget {
+  const _WindowFullScreenButton();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge(
+          [DesktopWindow.windowed, DesktopWindow.video.wanted]),
+      builder: (context, _) {
+        if (!DesktopWindow.windowed.value) return const SizedBox.shrink();
+        final full = DesktopWindow.video.wanted.value;
+        return IconButton(
+          icon: Icon(full ? Icons.fullscreen_exit : Icons.fullscreen,
+              color: Colors.white),
+          tooltip:
+              '${full ? tr('Exit full screen') : tr('Full screen')} (F11)',
+          onPressed: DesktopWindow.toggleVideoFullScreen,
+        );
+      });
 }
 
 class _DesktopVolume extends StatelessWidget {

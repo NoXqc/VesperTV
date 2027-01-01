@@ -3,6 +3,7 @@ import '../utils/filament.dart';
 import '../utils/dunes.dart';
 import '../utils/vesper_sky.dart';
 import '../utils/phone_layout.dart';
+import '../widgets/app_zoom.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -1289,6 +1290,16 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// `SubtitleViewConfiguration`. Device-only: a TV and a phone differ.
   double get subtitleScale => _storage.getSubtitleScale();
 
+  /// Computers: the whole app's zoom ([AppZoom.choices]). This computer only.
+  String get appZoom => AppZoom.valid(_storage.getAppZoom());
+
+  void setAppZoom(String value) {
+    final zoom = AppZoom.valid(value);
+    _storage.setAppZoom(zoom);
+    AppZoom.choice.value = zoom;
+    notifyListeners();
+  }
+
   void setSubtitleScale(double value) {
     _storage.setSubtitleScale(value);
     notifyListeners();
@@ -1301,6 +1312,14 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
       background: _storage.getSubtitleBackground(),
       colour: _storage.getSubtitleColour(),
       font: _storage.getSubtitleFont());
+
+  /// How high subtitles sit ([SubtitlePosition]'s ids). Device-only.
+  String get subtitlePosition => _storage.getSubtitlePosition();
+
+  void setSubtitlePosition(String value) {
+    _storage.setSubtitlePosition(value);
+    notifyListeners();
+  }
 
   void setSubtitleBackground(String value) {
     _storage.setSubtitleBackground(value);

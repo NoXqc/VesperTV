@@ -472,6 +472,11 @@ const Map<String, String> kPt = {
   "{section}. Where the app opens after starting. With \"Resume last channel in full screen\" on, the channel then plays in the background instead.":
       "{section}. Onde a aplicação abre depois de iniciar. Com «Retomar o último canal em ecrã inteiro» ativado, o canal passa a ser reproduzido em segundo plano.",
   "Subtitle size": "Tamanho das legendas",
+  "Subtitle position": "Posição das legendas",
+  "At the very bottom": "Mesmo em baixo",
+  "A little lower": "Um pouco mais abaixo",
+  "Higher": "Mais acima",
+  "Much higher": "Muito mais acima",
   "Enter a name first": "Introduz primeiro um nome",
   "Dolby Vision (profile {p}, no HDR10 fallback)":
       "Dolby Vision (perfil {p}, sem alternativa HDR10)",
@@ -2325,6 +2330,11 @@ const Map<String, String> kPt = {
   "Choose a folder…": "Escolher uma pasta…",
   "On a tall screen, like a car's": "Num ecrã vertical, como o de um carro",
   "For a TV box that shows the phone version": "Para uma box de TV que mostra a versão de telemóvel",
+  // Zoom: the whole app bigger on a computer (2027-01-01).
+  "Zoom": "Zoom",
+  "Like a TV box": "Como numa box de TV",
+  "Makes the whole app bigger, for a computer on a TV: text, posters, menus and the player. It stops at the size VesperTV has on a TV box. Only on this computer.":
+      "Aumenta toda a aplicação, para um computador ligado a uma TV: texto, cartazes, menus e o leitor. Para no tamanho que o VesperTV tem numa box de TV. Só neste computador.",
   "VesperTV restarts as the TV version, made for a remote.": "O VesperTV reinicia na versão de TV, feita para o comando.",
   "VesperTV restarts as the phone version.": "O VesperTV reinicia na versão de telemóvel.",
   "Resume the last channel": "Retomar o último canal",
@@ -6012,6 +6022,9 @@ const Map<String, String> kPt = {
       "O teclado que aparece quando carrega em OK num campo de texto. Teclado do VesperTV: para uma TV cujo teclado não se move com o comando. Apenas este dispositivo.",
   "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
       "O teclado que aparece quando clica num campo de texto. O teclado de ecrã inteiro da Apple é o predefinido. O teclado do VesperTV escreve com o comando por cima da página, sem ditado (Siri) nem escrita a partir da notificação de teclado do iPhone. Apenas este dispositivo.",
+  "For a computer on your TV with only a remote. VesperTV's keyboard comes up when you press OK on a text field or click it: the arrows move, OK types, Back closes. Typing on a real keyboard still works: the first letter closes it. This device only.":
+      "Para um computador ligado à televisão só com um comando. O teclado do VesperTV abre quando carrega em OK num campo de texto ou clica nele: as setas movem, OK escreve, Voltar fecha. Um teclado a sério continua a funcionar: a primeira letra fecha-o. Só este dispositivo.",
+  "Your own keyboard": "O seu próprio teclado",
   "TV keyboard":
       "Teclado da TV",
   "VesperTV's keyboard":
@@ -6665,6 +6678,15 @@ const Map<String, String> kPt = {
       "Reproduzir/Pausa: leia-a ou veja em direto",
   "National":
       "Nacional",
+  // News layout (2027-01-01).
+  "News layout":
+      "Aspeto das notícias",
+  "List: the stories beside the one you are on. Full picture: that story fills the page, with a row of cards per topic under it; a story several of your outlets have is one card. On TVs, computers and tablets; phones keep the list. Just for this profile.":
+      "Lista: as notícias ao lado daquela em que está. Imagem completa: essa notícia enche a página, com uma linha de cartões por tema por baixo; uma notícia que vários dos seus meios têm é um só cartão. Em TVs, computadores e tablets; os telemóveis mantêm a lista. Só para este perfil.",
+  "Also at":
+      "Também em",
+  "Also at {outlets}":
+      "Também em {outlets}",
   "News tab":
       "Separador Notícias",
   "No channel for this story in your playlists.":

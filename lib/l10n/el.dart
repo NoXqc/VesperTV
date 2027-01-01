@@ -466,6 +466,11 @@ const Map<String, String> kEl = {
   "{section}. Where the app opens after starting. With \"Resume last channel in full screen\" on, the channel then plays in the background instead.":
       "{section}. Πού ανοίγει η εφαρμογή στην εκκίνηση. Με ενεργή τη «Συνέχιση τελευταίου καναλιού σε πλήρη οθόνη», το κανάλι παίζει τότε στο παρασκήνιο.",
   "Subtitle size": "Μέγεθος υποτίτλων",
+  "Subtitle position": "Θέση υποτίτλων",
+  "At the very bottom": "Τέρμα κάτω",
+  "A little lower": "Λίγο πιο κάτω",
+  "Higher": "Πιο πάνω",
+  "Much higher": "Πολύ πιο πάνω",
   "Enter a name first": "Γράψτε πρώτα ένα όνομα",
   "Dolby Vision (profile {p}, no HDR10 fallback)":
       "Dolby Vision (προφίλ {p}, χωρίς εναλλακτικό HDR10)",
@@ -2278,6 +2283,11 @@ const Map<String, String> kEl = {
   "Choose a folder…": "Επιλογή φακέλου…",
   "On a tall screen, like a car's": "Σε κάθετη οθόνη, όπως ενός αυτοκινήτου",
   "For a TV box that shows the phone version": "Για TV box που δείχνει την έκδοση κινητού",
+  // Zoom: the whole app bigger on a computer (2027-01-01).
+  "Zoom": "Ζουμ",
+  "Like a TV box": "Όπως σε TV box",
+  "Makes the whole app bigger, for a computer on a TV: text, posters, menus and the player. It stops at the size VesperTV has on a TV box. Only on this computer.":
+      "Μεγαλώνει όλη την εφαρμογή, για υπολογιστή συνδεδεμένο σε τηλεόραση: κείμενο, αφίσες, μενού και τον αναπαραγωγέα. Σταματά στο μέγεθος που έχει το VesperTV σε TV box. Μόνο σε αυτόν τον υπολογιστή.",
   "VesperTV restarts as the TV version, made for a remote.": "Το VesperTV κάνει επανεκκίνηση στην έκδοση τηλεόρασης, φτιαγμένη για τηλεχειριστήριο.",
   "VesperTV restarts as the phone version.": "Το VesperTV κάνει επανεκκίνηση στην έκδοση κινητού.",
   "Resume the last channel": "Συνέχεια του τελευταίου καναλιού",
@@ -5975,6 +5985,9 @@ const Map<String, String> kEl = {
       "Το πληκτρολόγιο που ανοίγει όταν πατάτε OK σε ένα πεδίο κειμένου. Πληκτρολόγιο του VesperTV: για τηλεόραση της οποίας το πληκτρολόγιο δεν κινείται με το τηλεχειριστήριο. Μόνο αυτή η συσκευή.",
   "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
       "Το πληκτρολόγιο που εμφανίζεται όταν πατάτε σε ένα πεδίο κειμένου. Προεπιλογή είναι το πληκτρολόγιο πλήρους οθόνης της Apple. Το πληκτρολόγιο του VesperTV γράφει με το τηλεχειριστήριο πάνω από τη σελίδα, χωρίς υπαγόρευση (Siri) ούτε πληκτρολόγηση από την ειδοποίηση πληκτρολογίου του iPhone σας. Μόνο αυτή η συσκευή.",
+  "For a computer on your TV with only a remote. VesperTV's keyboard comes up when you press OK on a text field or click it: the arrows move, OK types, Back closes. Typing on a real keyboard still works: the first letter closes it. This device only.":
+      "Για υπολογιστή συνδεδεμένο στην τηλεόραση μόνο με τηλεχειριστήριο. Το πληκτρολόγιο του VesperTV ανοίγει όταν πατάτε OK σε ένα πεδίο κειμένου ή κάνετε κλικ σε αυτό: τα βέλη μετακινούν, το OK πληκτρολογεί, το Πίσω κλείνει. Ένα πραγματικό πληκτρολόγιο λειτουργεί ακόμα: το πρώτο γράμμα το κλείνει. Μόνο αυτή η συσκευή.",
+  "Your own keyboard": "Το δικό σας πληκτρολόγιο",
   "TV keyboard":
       "Πληκτρολόγιο τηλεόρασης",
   "VesperTV's keyboard":
@@ -6628,6 +6641,15 @@ const Map<String, String> kEl = {
       "Αναπαραγωγή/Παύση: διαβάστε την ή δείτε τη ζωντανά",
   "National":
       "Εθνικά",
+  // News layout (2027-01-01).
+  "News layout":
+      "Διάταξη ειδήσεων",
+  "List: the stories beside the one you are on. Full picture: that story fills the page, with a row of cards per topic under it; a story several of your outlets have is one card. On TVs, computers and tablets; phones keep the list. Just for this profile.":
+      "Λίστα: οι ειδήσεις δίπλα σε αυτήν όπου βρίσκεστε. Πλήρης εικόνα: αυτή η είδηση γεμίζει τη σελίδα, με μια σειρά από κάρτες ανά θέμα από κάτω· μια είδηση που έχουν πολλά από τα μέσα σας είναι μία κάρτα. Σε τηλεοράσεις, υπολογιστές και tablet· τα τηλέφωνα κρατούν τη λίστα. Μόνο για αυτό το προφίλ.",
+  "Also at":
+      "Επίσης στο",
+  "Also at {outlets}":
+      "Επίσης στο {outlets}",
   "News tab":
       "Καρτέλα Ειδήσεις",
   "No channel for this story in your playlists.":

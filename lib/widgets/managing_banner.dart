@@ -11,6 +11,7 @@ import '../screens/manage/managing_screen.dart';
 import '../services/device_memory_service.dart';
 import '../services/manage/managing.dart';
 import '../utils/desktop_platform.dart';
+import 'app_zoom.dart';
 
 /// The gold pill on every screen while a profile of another device is
 /// managed here ([Managing]): whose profile this is, and how to finish. In
@@ -69,7 +70,7 @@ class _ManagingBannerState extends State<ManagingBanner> {
     if (now == null || !_shown) return const SizedBox.shrink();
     final tv = DeviceTypeService.television || isAppleTv;
     final media = MediaQuery.of(context);
-    final phone = !tv && media.size.shortestSide < 600;
+    final phone = !tv && media.size.shortestSide * AppZoom.drawn < 600;
     final name = {'name': now.name};
     return Positioned(
       left: 12,

@@ -27,6 +27,7 @@ import 'services/music/music_player.dart';
 import 'services/music/music_remote_keys.dart';
 import 'services/music/music_server_catalog.dart';
 import 'services/music_server/music_server.dart';
+import 'services/live_ts_care.dart';
 import 'services/mpv_tls_fallback.dart';
 import 'services/youtube_streams.dart';
 import 'services/music/music_rear_screen.dart';
@@ -171,6 +172,7 @@ import 'utils/touch_device.dart';
 import 'utils/tv_theme.dart';
 import 'widgets/desktop_live_resume_hint.dart';
 import 'widgets/live_resume_hint.dart';
+import 'widgets/app_zoom.dart';
 import 'widgets/splash_scene.dart';
 import 'widgets/supporter_tag.dart';
 import 'l10n/l10n.dart';
@@ -328,6 +330,9 @@ Future<void> _main() async {
       final p = DesktopMiniPlayer.instance.player;
       return p != null && p.state.playing && !AppleTvRenderSize.isCovered(p);
     };
+    // Computers: the whole app's zoom, from the first frame on.
+    AppZoom.choice.value =
+        AppZoom.valid(prefs.getString(AppConstants.keyAppZoom));
     await L10n.apply(prefs.getString(AppConstants.keyLanguage) ?? 'auto');
     await SplashGreeting.pickNext(prefs);
     // The splash thanks a founder or supporter by name.
@@ -343,7 +348,12 @@ Future<void> _main() async {
   // from scratch on a cold start, not just the first one ever.
   CachedNetworkImageProvider.defaultCacheManager = persistentImageCacheManager;
   // Apple TV: drawn on an Android TV box's 960x540 canvas (TvCanvas).
-  runApp(isAppleTv ? const TvCanvas(child: NoxIptvApp()) : const NoxIptvApp());
+  // Computers: at the size picked in Settings (AppZoom, 100 % by default).
+  runApp(isAppleTv
+      ? const TvCanvas(child: NoxIptvApp())
+      : AppZoom.supported
+          ? const AppZoom(child: NoxIptvApp())
+          : const NoxIptvApp());
   // tvOS workflow only (a build constant): walks the app for screenshots.
   if (CiTour.enabled) unawaited(CiTour.run());
 }
@@ -1534,6 +1544,7 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       HdrChannels.init(_storage);
       AtmosTitles.init(_storage);
       MpvTlsFallback.init(_storage);
+      LiveTsCare.init(_storage);
       // Where catch-up programmes were left (per viewer).
       CatchupResume.init(_storage);
       ArchiveReadyWatch.instance.init(_storage);

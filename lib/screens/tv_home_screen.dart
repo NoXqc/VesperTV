@@ -3,6 +3,7 @@ import '../utils/poster_look.dart';
 import '../utils/programme_search.dart';
 import '../widgets/glass_menu_side_row.dart';
 import '../utils/phone_layout.dart';
+import '../utils/page_scale.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
 import '../widgets/black_hole.dart';
@@ -6779,9 +6780,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     // _buildTimelineFilterBar) — no system keyboard involved at all, so
     // this explicitly focuses its first key once the grid has mounted.
     setState(() => _timelineFilterActive = true);
-    if (context.read<AppPreferences>().isTelevision) {
+    final prefs = context.read<AppPreferences>();
+    if (prefs.isTelevision) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _timelineKeyboardNodes.first.first.requestFocus();
+      });
+    } else if (isDesktopTarget && prefs.tvKeyboard) {
+      // A computer with VesperTV's keyboard: up at once (GitHub #94).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          TvTextFieldGate.startEditing(_timelineFilterFieldFocusNode);
+        }
       });
     }
   }
@@ -13815,25 +13824,30 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             const Icon(Icons.search, color: Colors.white70, size: 20),
             const SizedBox(width: 8),
             Expanded(
-              // tv-text-field-gate: exempt — opened on purpose by the filter
-              // button, so the keyboard coming up at once is the point.
-              child: TextField(
-                controller: _timelineFilterController,
-                // A fresh node, never previously focused, with autofocus —
-                // the one thing confirmed to actually open the keyboard
-                // reliably here. See _timelineFilterButtonFocusNode's doc
-                // comment for why this isn't the shared button node.
+              // Never on a TV box here (its own keyboard, above): the gate
+              // is for a computer with VesperTV's keyboard on.
+              child: TvTextFieldGate(
                 focusNode: _timelineFilterFieldFocusNode,
-                autofocus: true,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  hintText: tr('Filter channels in this group...'),
-                  hintStyle: const TextStyle(color: Colors.white54),
-                  border: InputBorder.none,
-                  isDense: small,
+                builder: (context, readOnly) => TextField(
+                  controller: _timelineFilterController,
+                  // A fresh node, never previously focused, with autofocus —
+                  // the one thing confirmed to actually open the keyboard
+                  // reliably here. See _timelineFilterButtonFocusNode's doc
+                  // comment for why this isn't the shared button node.
+                  focusNode: _timelineFilterFieldFocusNode,
+                  readOnly: readOnly,
+                  autofocus: true,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    hintText: tr('Filter channels in this group...'),
+                    hintStyle: const TextStyle(color: Colors.white54),
+                    border: InputBorder.none,
+                    focusedBorder: gatedFieldRing(context, readOnly),
+                    isDense: small,
+                  ),
+                  onChanged: (value) =>
+                      setState(() => _timelineFilterQuery = value),
                 ),
-                onChanged: (value) =>
-                    setState(() => _timelineFilterQuery = value),
               ),
             ),
             IconButton(
@@ -19368,10 +19382,7 @@ class _WhatsNewCarouselState<T> extends State<_WhatsNewCarousel<T>>
         // Same scale rule as the detail pages, from the screen size (this
         // area narrows while the side columns are open).
         final size = MediaQuery.sizeOf(context);
-        final s = math
-            .min(size.width / 960, size.height / 540)
-            .clamp(1.0, 2.2)
-            .toDouble();
+        final s = PageScale.of(size, PageScale.mostOf(context));
         return GestureDetector(
           // Touch: swipe between titles (the PageView used to do this).
           onHorizontalDragEnd: (d) {

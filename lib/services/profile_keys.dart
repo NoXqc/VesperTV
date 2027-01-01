@@ -131,6 +131,7 @@ const Set<String> profileKeyNames = {
   AppConstants.keyMusicQueue,
   AppConstants.keyMusicSearches,
   AppConstants.keyMusicSettings,
+  AppConstants.keyNewsLayout,
   AppConstants.keyNewsPrefs,
   AppConstants.keyNextEpisodes,
   AppConstants.keyNowPlayingTagColor,

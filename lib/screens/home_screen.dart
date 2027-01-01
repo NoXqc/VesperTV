@@ -190,6 +190,7 @@ class _HomeItem {
     this.removeLabel = 'Remove from history',
     this.tag,
     this.tagHighlight = false,
+    this.kind,
     this.preview,
     this.logoUrl,
     this.programme,
@@ -205,6 +206,10 @@ class _HomeItem {
     this.previewPosters = const [],
     this.watchItem,
   });
+
+  /// "Movie" / "Series" in the corner, in a row with both (Recommended for
+  /// you, Watch list). [tag] and the done check go under it.
+  final String? kind;
 
   /// A recommended title: hold OK > Add to watch list, first.
   final WatchListItem? watchItem;
@@ -939,7 +944,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _forYouOf = viewer;
     _forYouRows = [
       if (picks.isNotEmpty)
-        _forYouRow('foryou|picks', null, picks.take(40).toList()),
+        _forYouRow('foryou|picks', null, picks.take(40).toList(), mixed: true),
       if (because.becauseOf case final title?)
         _forYouRow('foryou|because',
             tr('Because you watched {title}', {'title': title}),
@@ -947,7 +952,11 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
-  _HomeRow _forYouRow(String id, String? title, List<ForYouCard> cards) =>
+  /// [mixed]: films and shows in one row, so each card says which it is
+  /// (owner, 2027-01-01: "nothing tells us what is what"). The text on top
+  /// always does, as in the Media Hub.
+  _HomeRow _forYouRow(String id, String? title, List<ForYouCard> cards,
+          {bool mixed = false}) =>
       _HomeRow(
         HomeRowKind.forYou,
         _CardShape.poster,
@@ -956,7 +965,15 @@ class _HomeScreenState extends State<HomeScreen> {
             _HomeItem(
               key: 'fy:$id:${c.id}',
               title: c.meta.name,
-              subtitle: c.meta.year,
+              subtitle: [
+                c.movie != null ? tr('Movie') : tr('Series'),
+                if (c.meta.year case final year? when year.isNotEmpty) year,
+              ].join('  •  '),
+              kind: !mixed
+                  ? null
+                  : c.movie != null
+                      ? tr('Movie')
+                      : tr('Series'),
               imageUrl: c.meta.posterUrl,
               backdropUrl: c.meta.backgroundUrl,
               titleLogoUrl: c.meta.logoUrl,
@@ -1541,12 +1558,22 @@ class _HomeScreenState extends State<HomeScreen> {
   /// titles (hold OK > Mark as done) come last, with a check.
   _HomeRow? _watchListRow(StorageService storage) {
     final list = WatchList.instance;
+    // Films and shows in one row: each says which. A channel doesn't.
+    String? kind(WatchListItem i) => i.isShow
+        ? tr('Series')
+        : (i.channel?.isLive ?? false)
+            ? null
+            : tr('Movie');
     return _HomeRow(HomeRowKind.watchList, _CardShape.poster, [
       for (final i in list.load(storage).take(40))
         _HomeItem(
           key: 'wl:${i.id}',
           title: i.title,
-          subtitle: i.note,
+          subtitle: [
+            if (kind(i) case final k?) k,
+            if (i.note case final note? when note.isNotEmpty) note,
+          ].join('  •  '),
+          kind: kind(i),
           imageUrl: i.posterUrl,
           backdropUrl: i.backdropUrl,
           removeFromHistory: () => list.remove(storage, i.id),
@@ -4627,6 +4654,16 @@ class _CornerTag extends StatelessWidget {
   final String text;
   final bool highlight;
 
+  /// In the card's right corner, smaller when it is wider than the card:
+  /// "Coming soon" lost its first letters on a poster.
+  static Widget fit(String text, {bool highlight = false}) => Align(
+      alignment: Alignment.topRight,
+      heightFactor: 1,
+      child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topRight,
+          child: _CornerTag(text, highlight: highlight)));
+
   @override
   Widget build(BuildContext context) {
     final gold = Theme.of(context).colorScheme.primary;
@@ -4873,11 +4910,13 @@ class _HomeCardState extends State<_HomeCard> {
             const Positioned(left: 8, top: 8, child: _LivePill()),
           if (item.recording?.state == RecState.recording)
             const Positioned(left: 8, top: 8, child: _RecPill()),
+          if (item.kind case final kind?)
+            Positioned(left: 8, right: 8, top: 8, child: _CornerTag.fit(kind)),
           if (item.done)
             // Like a watched poster's check (PosterCard.watched).
             Positioned(
               right: 6,
-              top: 6,
+              top: item.kind == null ? 6 : 34,
               child: Icon(Icons.check_circle,
                   color: scheme.primary,
                   size: 22,
@@ -4887,9 +4926,10 @@ class _HomeCardState extends State<_HomeCard> {
             )
           else if (item.tag case final tag?)
             Positioned(
+                left: 8,
                 right: 8,
-                top: 8,
-                child: _CornerTag(tag, highlight: item.tagHighlight)),
+                top: item.kind == null ? 8 : 34,
+                child: _CornerTag.fit(tag, highlight: item.tagHighlight)),
           if (progress != null && progress > 0)
             Positioned(
               left: 0,

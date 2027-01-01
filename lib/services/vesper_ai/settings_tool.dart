@@ -23,6 +23,7 @@ class _AiSetting {
     this.androidOnly = false,
     this.appleTv = false,
     this.phoneOnly = false,
+    this.computerOnly = false,
     this.nextStart = false,
     this.shown,
     this.parse,
@@ -60,6 +61,9 @@ class _AiSetting {
   /// Phones only (Android phone, iPhone: [FrostedTabBar.device]): never
   /// offered on a TV box, an Apple TV or a computer.
   final bool phoneOnly;
+
+  /// Computers only (Windows, Mac, Linux).
+  final bool computerOnly;
 
   /// Read once at launch: a change applies at the next app start.
   final bool nextStart;
@@ -213,6 +217,11 @@ final List<_AiSetting> _aiSettings = [
       ],
       read: (b) => _subtitleSizeKey(b.prefs.subtitleScale),
       write: (b, v) async => b.prefs.setSubtitleScale(_subtitleScales[v]!)),
+  _AiSetting('subtitle_position', 'playback', 'Subtitle position',
+      'How high subtitles and captions sit.',
+      choices: [for (final c in SubtitlePosition.choices) c],
+      read: (b) => b.prefs.subtitlePosition,
+      write: (b, v) async => b.prefs.setSubtitlePosition('$v')),
   _AiSetting(
       'subtitle_background',
       'playback',
@@ -1044,6 +1053,24 @@ final List<_AiSetting> _aiSettings = [
       ],
       read: (b) => b.prefs.uiSize,
       write: (b, v) async => b.prefs.setUiSize('$v')),
+  _AiSetting(
+      'app_zoom',
+      'tabs',
+      'Zoom',
+      'The whole app bigger, for a computer on a TV (per cent; tv = as big '
+          'as on an Android TV box, the most there is). This computer only.',
+      choices: const [
+        ('100', '100 %'),
+        ('125', '125 %'),
+        ('150', '150 %'),
+        ('175', '175 %'),
+        ('200', '200 %'),
+        ('250', '250 %'),
+        ('tv', 'Like a TV box'),
+      ],
+      computerOnly: true,
+      read: (b) => b.prefs.appZoom,
+      write: (b, v) async => b.prefs.setAppZoom('$v')),
   _switch(
       'compact_ui',
       'tabs',
@@ -1587,6 +1614,7 @@ List<_AiSetting> get _visibleSettings => [
             (!s.phoneOnly ||
                 FrostedTabBar.device(
                     television: DeviceTypeService.television)) &&
+            (!s.computerOnly || isDesktopTarget) &&
             !(appStoreBuild && s.key == 'betting_odds'))
           s
     ];
@@ -1772,7 +1800,9 @@ Set<String> get vesperSettingTexts => {
           'goal_alert_delay',
         ].contains(s.key))
           for (final (_, name) in s.choices ?? const <(String, String)>[])
-            if (name != AppConstants.sportsTabName) name,
+            // "150 %" reads the same everywhere.
+            if (name != AppConstants.sportsTabName && !name.endsWith(' %'))
+              name,
       ],
       'Source default',
       'Any language',

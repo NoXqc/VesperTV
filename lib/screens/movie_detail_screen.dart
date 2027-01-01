@@ -23,6 +23,7 @@ import '../services/playlist_manager.dart';
 import '../services/search_title_groups.dart' show titleQualityOf;
 import '../services/title_versions.dart';
 import '../widgets/play_on_tv_sheet.dart';
+import '../utils/page_scale.dart';
 import '../widgets/title_versions_menu.dart';
 import '../services/storage_service.dart';
 import '../services/tuliprox.dart';
@@ -512,6 +513,7 @@ class _MoviePageState extends State<_MoviePage> {
     context.select<PlaylistManager, bool>(
         (p) => p.isChannelFavorited(widget.channel.id));
     final current = widget.channel;
+    final mostScale = PageScale.mostOf(context);
     return withTvThemeIfNeeded(
       context,
       (context) => Scaffold(
@@ -529,11 +531,8 @@ class _MoviePageState extends State<_MoviePage> {
               },
               child: LayoutBuilder(builder: (context, c) {
                 final narrow = c.maxWidth < 640 || c.maxHeight > c.maxWidth;
-                final s = narrow
-                    ? 1.0
-                    : math
-                        .min(c.maxWidth / 960, c.maxHeight / 540)
-                        .clamp(1.0, 2.2);
+                final s =
+                    narrow ? 1.0 : PageScale.of(c.biggest, mostScale);
                 return DefaultTextStyle.merge(
                   style: const TextStyle(color: Colors.white),
                   child: narrow

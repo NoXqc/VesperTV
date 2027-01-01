@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../services/hub_digital_releases.dart';
 import '../utils/image_urls.dart';
+import '../utils/page_scale.dart';
 import '../utils/refined_finish.dart';
 import '../utils/touch_device.dart';
 import 'baked_backdrop.dart';
@@ -479,10 +480,7 @@ class _HubSpotlightState extends State<HubSpotlight> {
       ArchiveMeta meta, Uri? trailer, bool finding) {
     final size = MediaQuery.sizeOf(context);
     // The title pages' and the IPTV What's New's rule.
-    final s = math
-        .min(size.width / 960, size.height / 540)
-        .clamp(1.0, 2.2)
-        .toDouble();
+    final s = PageScale.of(size, PageScale.mostOf(context));
     final touch = widget.touch ?? HubSpotlight.touchScreen(context);
     void toggle() => unawaited(_toggleTrailer());
     return CallbackShortcuts(

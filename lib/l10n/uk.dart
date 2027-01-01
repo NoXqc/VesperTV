@@ -455,6 +455,11 @@ const Map<String, String> kUk = {
   "{section}. Where the app opens after starting. With \"Resume last channel in full screen\" on, the channel then plays in the background instead.":
       "{section}. Де відкривається застосунок після запуску. Якщо ввімкнено «Продовжувати останній канал на весь екран», канал тоді грає у фоні.",
   "Subtitle size": "Розмір субтитрів",
+  "Subtitle position": "Розташування субтитрів",
+  "At the very bottom": "У самому низу",
+  "A little lower": "Трохи нижче",
+  "Higher": "Вище",
+  "Much higher": "Значно вище",
   "Enter a name first": "Спершу введіть назву",
   "Dolby Vision (profile {p}, no HDR10 fallback)":
       "Dolby Vision (профіль {p}, без резерву HDR10)",
@@ -2212,6 +2217,11 @@ const Map<String, String> kUk = {
   "Choose a folder…": "Вибрати папку…",
   "On a tall screen, like a car's": "На вертикальному екрані, як в авто",
   "For a TV box that shows the phone version": "Для ТВ-приставки, яка показує версію для телефону",
+  // Zoom: the whole app bigger on a computer (2027-01-01).
+  "Zoom": "Масштаб",
+  "Like a TV box": "Як на ТВ-приставці",
+  "Makes the whole app bigger, for a computer on a TV: text, posters, menus and the player. It stops at the size VesperTV has on a TV box. Only on this computer.":
+      "Збільшує весь застосунок для комп'ютера, підключеного до телевізора: текст, постери, меню та плеєр. Не більше, ніж на ТВ-приставці. Лише на цьому комп'ютері.",
   "VesperTV restarts as the TV version, made for a remote.": "VesperTV перезапуститься у версії для телевізора, зробленій для пульта.",
   "VesperTV restarts as the phone version.": "VesperTV перезапуститься у версії для телефону.",
   "Resume the last channel": "Продовжити останній канал",
@@ -5828,6 +5838,9 @@ const Map<String, String> kUk = {
       "Клавіатура, що з'являється, коли ви натискаєте OK у текстовому полі. Клавіатура VesperTV: для телевізора, чия клавіатура не реагує на пульт. Лише цей пристрій.",
   "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
       "Клавіатура, що з'являється, коли ви натискаєте на текстове поле. Типово — повноекранна клавіатура Apple. Клавіатура VesperTV друкує пультом поверх сторінки, без диктування (Siri) і без введення зі сповіщення клавіатури на iPhone. Лише цей пристрій.",
+  "For a computer on your TV with only a remote. VesperTV's keyboard comes up when you press OK on a text field or click it: the arrows move, OK types, Back closes. Typing on a real keyboard still works: the first letter closes it. This device only.":
+      "Для комп'ютера, під'єднаного до телевізора лише з пультом. Клавіатура VesperTV відкривається, коли ви натискаєте OK на текстовому полі або клацаєте по ньому: стрілки пересувають, OK вводить, Назад закриває. Звичайна клавіатура працює й далі: перша літера закриває її. Лише цей пристрій.",
+  "Your own keyboard": "Ваша власна клавіатура",
   "TV keyboard":
       "Клавіатура телевізора",
   "VesperTV's keyboard":
@@ -6481,6 +6494,15 @@ const Map<String, String> kUk = {
       "Відтворення/Пауза: прочитати або дивитися наживо",
   "National":
       "Країна",
+  // News layout (2027-01-01).
+  "News layout":
+      "Вигляд новин",
+  "List: the stories beside the one you are on. Full picture: that story fills the page, with a row of cards per topic under it; a story several of your outlets have is one card. On TVs, computers and tablets; phones keep the list. Just for this profile.":
+      "Список: новини поруч із тією, на якій ви зараз. Повна картинка: ця новина заповнює сторінку, а під нею — ряд карток для кожної теми; новина з кількох ваших видань — одна картка. На телевізорах, комп'ютерах і планшетах; на телефонах лишається список. Лише для цього профілю.",
+  "Also at":
+      "Також у",
+  "Also at {outlets}":
+      "Також у {outlets}",
   "News tab":
       "Вкладка Новини",
   "No channel for this story in your playlists.":

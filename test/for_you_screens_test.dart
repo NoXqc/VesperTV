@@ -350,6 +350,34 @@ void main() {
     expect(find.text('Because you watched Heat'), findsNothing);
     expect(top(tester, 'Recommended for you'),
         lessThan(top(tester, 'Because you watched The Wire')));
+    // Which is which: a tag on each card of the mixed row, never on the
+    // other (all shows), and the same word in the text on top.
+    expect(homeCard('Movie'), findsWidgets);
+    expect(homeCard('Series'), findsWidgets);
+    for (final (i, kind) in [(0, 'Movie'), (1, 'Series')]) {
+      expect(
+          find.descendant(
+              of: find
+                  .ancestor(
+                      of: find.text('Pick 0'),
+                      matching: find.byWidgetPredicate(
+                          (w) => w.runtimeType.toString() == '_HomeCard'))
+                  .at(i),
+              matching: find.text(kind)),
+          findsOneWidget);
+    }
+    expect(
+        find.descendant(
+            of: find.ancestor(
+                of: find.text('Like 0'),
+                matching: find.byWidgetPredicate(
+                    (w) => w.runtimeType.toString() == '_HomeCard')),
+            matching: find.text('Series')),
+        findsNothing);
+    expect(find.text('Movie  •  2020'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(find.text('Series  •  2020'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
     // OK opens the film's own page.
     await press(tester, LogicalKeyboardKey.select);
     expect(find.byType(MovieDetailScreen), findsOneWidget);
@@ -378,6 +406,80 @@ void main() {
     expect(storage.getForYouNot(), ['ttPick0']);
     expect(homeCard('Pick 0'), findsNothing,
         reason: 'the fake names the show the same');
+  });
+
+  testWidgets('Home: the Watch list says which is a film and which a show',
+      (tester) async {
+    await pump(tester, const HomeScreen(), before: () async {
+      await storage.setHomeRows([
+        'watchlist',
+        for (final kind in HomeRowKind.values)
+          if (kind != HomeRowKind.watchList) '-${kind.id}',
+      ]);
+      final soon = DateTime.now()
+          .add(const Duration(days: 40))
+          .toIso8601String();
+      for (final i in [
+        WatchListItem(channel: _movie('xt_vod_1', 'Seen')).withDone(true),
+        WatchListItem(
+            channel: Channel(
+                id: 'p::xt_live_9',
+                rawId: 'xt_live_9',
+                playlistId: 'p',
+                name: 'A channel',
+                group: 'News',
+                url: 'https://example.com/9.ts')),
+        WatchListItem(
+            hub: HubTitle(
+                'https://addon.example/manifest.json',
+                ArchiveMeta(
+                    id: 'x7',
+                    type: ArchiveType.series,
+                    name: 'To come',
+                    released: soon))),
+        WatchListItem(series: _show(3, 'A show')),
+        WatchListItem(
+            channel: _movie('xt_vod_2', 'A film'), note: 'for Friday'),
+      ]) {
+        await WatchList.instance.add(storage, i);
+      }
+    });
+    Finder on(String title, Finder what) => find.descendant(
+        of: find.ancestor(
+            of: find.text(title),
+            matching: find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_HomeCard')),
+        matching: what);
+    for (final (title, kind) in [
+      ('A film', 'Movie'),
+      ('A show', 'Series'),
+      ('To come', 'Series'),
+      ('Seen', 'Movie')
+    ]) {
+      expect(on(title, find.text(kind)), findsOneWidget, reason: title);
+    }
+    expect(on('A channel', find.text('Movie')), findsNothing);
+    expect(on('A channel', find.text('Series')), findsNothing);
+    // Coming soon and the done check: under the kind, never over it.
+    for (final (title, kind, other) in [
+      ('To come', 'Series', find.text('Coming soon')),
+      ('Seen', 'Movie', find.byIcon(Icons.check_circle))
+    ]) {
+      expect(on(title, other), findsOneWidget, reason: title);
+      // Whole on the card: a long one is drawn smaller, not cut.
+      final face = tester.getRect(on(title, find.byType(AnimatedContainer)));
+      expect(tester.getRect(on(title, other)).left, greaterThan(face.left),
+          reason: title);
+      expect(
+          tester
+              .getRect(on(title, other))
+              .overlaps(tester.getRect(on(title, find.text(kind)))),
+          isFalse,
+          reason: title);
+    }
+    expect(find.text('Movie  •  for Friday'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(find.text('Movie  •  for Friday'), findsNothing);
   });
 
   testWidgets('Home: switched off, the row is gone', (tester) async {

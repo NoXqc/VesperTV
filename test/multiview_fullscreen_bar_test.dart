@@ -8,6 +8,7 @@ import 'package:nox_iptv/services/epg_service.dart';
 import 'package:nox_iptv/services/playback_service.dart';
 import 'package:nox_iptv/services/playlist_manager.dart';
 import 'package:nox_iptv/services/storage_service.dart';
+import 'package:nox_iptv/services/subtitle_tracks.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -87,6 +88,21 @@ void main() {
     await tester.tap(find.text('Full screen'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Exit full screen'), findsNothing);
+
+    // Subtitles at the bottom of the picture, not in its middle.
+    tester.binding.channelBuffers.push(
+        'vespertv/subtitles/cues',
+        const StandardMethodCodec().encodeSuccessEnvelope({
+          'playerId': SubtitleTracks.playerIdOf(controller),
+          'text': 'A line',
+          'enabled': true,
+          'mime': 'text/vtt',
+        }),
+        (_) {});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getRect(find.text('A line')).bottom,
+        inInclusiveRange(720 - 60, 720 - 40));
 
     // Down: the bar, the remote on its first button.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);

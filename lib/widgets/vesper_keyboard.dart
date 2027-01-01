@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -55,6 +56,11 @@ import '../utils/refined_finish.dart';
 /// ([EditableTextState.userUpdateTextEditingValue]: formatters, max length
 /// and `onChanged` apply the same) and runs its action
 /// ([EditableTextState.performAction]); see [open]'s `field`.
+///
+/// A computer (the same setting, off by default: a living-room PC with only a
+/// remote, GitHub #94) types into the field directly too. A real keyboard's
+/// letter closes the panel and types ([TvTextFieldGate]); the keys can be
+/// clicked, and the panel keeps its share of the screen ([_fit]).
 class VesperKeyboard with TextInputControl {
   VesperKeyboard._(
       this._navigator, this._onDone, this._onBack, this._large, this._field);
@@ -322,6 +328,23 @@ class VesperKeyboard with TextInputControl {
         selection: TextSelection.collapsed(offset: sel.start + s.length)));
   }
 
+  /// [text] from a computer's number keys: typed at the cursor, and Done is
+  /// next, since OK and Enter are the same key there.
+  void type(String text) {
+    _insert(text);
+    final rows = _rows;
+    _row = rows.length - 1;
+    _col = rows.last.length - 1;
+    _bump();
+  }
+
+  /// A computer's Backspace; false when there is nothing left to take away.
+  bool erase() {
+    if (_now.text.isEmpty) return false;
+    _backspace();
+    return true;
+  }
+
   void _backspace() {
     final v = _now;
     final sel = _selectionOf(v);
@@ -453,7 +476,32 @@ class VesperKeyboard with TextInputControl {
 
   bool get _upper => _shift != _Shift.off;
 
-  double get _scale => _large ? 1.15 : 1.0;
+  double get _scale => (_large ? 1.15 : 1.0) * _fit;
+
+  /// A computer's screen is 1920 wide and more, where a TV box's is 960: the
+  /// panel's share of it stays the same.
+  double _fit = 1;
+
+  @visibleForTesting
+  static double fitFor(Size screen) =>
+      math.min(screen.width / 1130, screen.height / 600).clamp(1.0, 4.0);
+
+  /// A click on [k] of row [row]: the remote's place goes there too.
+  void _click(_Key k, int row, int col) {
+    if (_closing) return;
+    _presses.value++;
+    _row = row;
+    _col = col;
+    _press(k);
+  }
+
+  /// The mouse rests on a key: that one is lit, as with the remote.
+  void _hover(int row, int col) {
+    if (_closing || (_row == row && _col == col)) return;
+    _row = row;
+    _col = col;
+    _bump();
+  }
 
   void _press(_Key k) {
     _heldLetter = null;
@@ -785,6 +833,7 @@ class _KeyboardPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
+    if (isDesktopTarget) keyboard._fit = VesperKeyboard.fitFor(media.size);
     final s = keyboard._scale;
     final width = _KeyboardPanel.widthFor(media.size.width, s);
     final scheme = Theme.of(context).colorScheme;
@@ -820,14 +869,17 @@ class _KeyboardPanel extends StatelessWidget {
                   for (var c = 0; c < rows[r].length; c++)
                     Expanded(
                       flex: (rows[r][c].flex * 100).round(),
-                      child: _KeyCap(
-                        keyboard: keyboard,
-                        k: rows[r][c],
-                        focused: identical(rows[r][c], focused) &&
-                            r == keyboard._row &&
-                            c == keyboard._col,
-                        accent: scheme.primary,
-                      ),
+                      child: _mouse(
+                          r,
+                          c,
+                          _KeyCap(
+                            keyboard: keyboard,
+                            k: rows[r][c],
+                            focused: identical(rows[r][c], focused) &&
+                                r == keyboard._row &&
+                                c == keyboard._col,
+                            accent: scheme.primary,
+                          )),
                     ),
                 ]),
               ),
@@ -847,6 +899,19 @@ class _KeyboardPanel extends StatelessWidget {
       ),
     );
   }
+
+  /// A computer's mouse on a key (an air mouse too). Elsewhere the key as is.
+  Widget _mouse(int row, int col, _KeyCap cap) => !isDesktopTarget
+      ? cap
+      : MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => keyboard._hover(row, col),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => keyboard._click(cap.k, row, col),
+            child: cap,
+          ),
+        );
 
   /// About 55 % of a TV's width (owner, Homatics 1260: the first panel,
   /// 960 wide, "takes up the whole screen"), never wider than the screen.
@@ -1000,8 +1065,9 @@ class _KeyboardRoute extends PopupRoute<void> {
   @override
   Color? get barrierColor => null;
 
+  /// A computer: a click beside the panel closes it, as Back does.
   @override
-  bool get barrierDismissible => false;
+  bool get barrierDismissible => isDesktopTarget;
 
   @override
   String? get barrierLabel => null;

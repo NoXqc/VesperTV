@@ -11,6 +11,8 @@ import 'package:flutter/foundation.dart';
 
 import '../models/channel.dart';
 import '../utils/hls_playlist.dart';
+import 'live_ts_care.dart';
+import 'live_ts_filter.dart';
 import 'mpv_tls_fallback.dart';
 import 'playlist_dns.dart';
 import 'playlist_user_agent.dart';
@@ -29,6 +31,11 @@ import 'playlist_user_agent.dart';
 /// own request headers go to the provider (User-Agent, Referer, Range...),
 /// the channel's headers filling in any it didn't send. Nothing is kept:
 /// bytes pass straight through.
+///
+/// mpv's live MPEG-TS channels that need it ([LiveTsCare]: a Dolby track mpv
+/// can't see, a provider that closes the connection every minute) go through
+/// [LiveTsFilter] on the way, and a closed connection is opened again here,
+/// while the player still has seconds to play ([_liveBody]).
 class PlaylistDnsRelay {
   PlaylistDnsRelay._();
   static final instance = PlaylistDnsRelay._();
@@ -64,8 +71,11 @@ class PlaylistDnsRelay {
   /// The address [url] (one of [channel]'s streams) opens on: the relay's
   /// when [channel]'s playlist has its own DNS here, or for [mpv] when its
   /// server is one mpv's own TLS can't reach ([MpvTlsFallback]: Dart does
-  /// the TLS, with the playlist's DNS or the system's); else [url].
-  Future<String> urlFor(Channel channel, String url, {bool mpv = false}) async {
+  /// the TLS, with the playlist's DNS or the system's), or a live channel
+  /// [LiveTsCare] names; else [url]. [live]: mpv opens it as live TV; told
+  /// when its player moves on ([LiveTsOpen.left]).
+  Future<String> urlFor(Channel channel, String url,
+      {bool mpv = false, void Function(LiveTsOpen open)? live}) async {
     if (channel.playlistId.isEmpty) return url;
     if (Channel.isArchiveId(channel.rawId) ||
         Channel.isHubLiveId(channel.rawId) ||
@@ -80,16 +90,21 @@ class PlaylistDnsRelay {
     }
     final choice = used ? PlaylistDns.instance.streamChoiceFor(channel) : null;
     final tls = mpv && MpvTlsFallback.covers(uri);
-    if (choice == null && !tls) return url;
+    final care =
+        mpv && live != null && LiveTsCare.wants(uri) ? LiveTsOpen(channel.name) : null;
+    if (choice == null && !tls && care == null) return url;
     try {
       final server = await _ensureServer();
       // The channel's headers + its playlist's User-Agent
       // (PlaylistUserAgent): mpv sends the same ones, these fill any gap.
       final sid = _sessionFor(channel.streamPlaylistId,
-          PlaylistUserAgent.instance.channelHeaders(channel));
+          PlaylistUserAgent.instance.channelHeaders(channel),
+          care: care);
+      if (care != null) live!(care);
       debugPrint('PlaylistDnsRelay: a stream opens through the relay '
           '(${choice ?? 'system DNS'}${tls ? ", TLS by the app: mpv's "
-              'failed on its server' : ''})');
+              'failed on its server' : ''}'
+          '${care != null ? ', live care' : ''})');
       return _wrap(server.port, sid, uri);
     } catch (e) {
       debugPrint('PlaylistDnsRelay: relay not started (${e.runtimeType}): '
@@ -98,12 +113,20 @@ class PlaylistDnsRelay {
     }
   }
 
-  String _sessionFor(String playlistId, Map<String, String> headers) {
+  String _sessionFor(String playlistId, Map<String, String> headers,
+      {LiveTsOpen? care}) {
     // The app's reserved headers (DRM, DNS, tunnel) never go to a provider.
     final kept = <String, String>{
       for (final e in headers.entries)
         if (!e.key.toLowerCase().startsWith('x-vespertv-')) e.key: e.value,
     };
+    if (care != null) {
+      // One open, one session: it ends with the player's stay on it.
+      final sid = _randomId(6);
+      _sessions[sid] = _RelaySession(playlistId, kept, care);
+      _trimSessions();
+      return sid;
+    }
     final key = [
       playlistId,
       ...[for (final e in kept.entries) '${e.key.toLowerCase()}: ${e.value}']
@@ -114,12 +137,16 @@ class PlaylistDnsRelay {
     final sid = _randomId(6);
     _sessionIds[key] = sid;
     _sessions[sid] = _RelaySession(playlistId, kept);
+    _trimSessions();
+    return sid;
+  }
+
+  void _trimSessions() {
     while (_sessions.length > _maxSessions) {
       final oldest = _sessions.keys.first;
       _sessions.remove(oldest);
       _sessionIds.removeWhere((_, id) => id == oldest);
     }
-    return sid;
   }
 
   _RelaySession? _session(String sid) {
@@ -248,13 +275,15 @@ class PlaylistDnsRelay {
       await _fail(res, HttpStatus.methodNotAllowed);
       return;
     }
-    final HttpClientResponse up;
-    try {
+    final care = req.method == 'GET' ? session.care : null;
+    Future<HttpClientResponse> open() async {
       final out = await _client(session.playlistId).openUrl(req.method, target);
       out.followRedirects = true;
       out.maxRedirects = 8;
       req.headers.forEach((name, values) {
         if (_notForwarded.contains(name)) return;
+        // A live channel plays from where the provider starts it.
+        if (care != null && name == HttpHeaders.rangeHeader) return;
         for (final v in values) {
           out.headers.add(name, v);
         }
@@ -264,7 +293,12 @@ class PlaylistDnsRelay {
       });
       // The bytes go to the player as they came: no compression asked.
       out.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
-      up = await out.close();
+      return out.close();
+    }
+
+    final HttpClientResponse up;
+    try {
+      up = await open();
     } catch (e) {
       debugPrint('PlaylistDnsRelay: the provider was not reached '
           '(${e.runtimeType})');
@@ -321,12 +355,21 @@ class PlaylistDnsRelay {
       }
       res.statusCode = up.statusCode;
       res.reasonPhrase = up.reasonPhrase;
+      final live = care != null && up.statusCode == HttpStatus.ok;
       up.headers.forEach((name, values) {
         if (_notReturned.contains(name)) return;
+        if (live && name == HttpHeaders.acceptRangesHeader) return;
         for (final v in values) {
           res.headers.add(name, v);
         }
       });
+      if (live) {
+        res.contentLength = -1;
+        res.bufferOutput = false;
+        await res.addStream(_liveBody(care, target, first, it, open));
+        await res.close();
+        return;
+      }
       res.contentLength = up.contentLength;
       if (req.method == 'HEAD') {
         await res.close();
@@ -351,6 +394,106 @@ class PlaylistDnsRelay {
     while (await it.moveNext()) {
       yield it.current;
     }
+  }
+
+  /// A connection that lasted less, or brought less, isn't a live channel
+  /// being cut: a "not available" clip would play in a loop.
+  @visibleForTesting
+  static Duration minLiveConnection = const Duration(seconds: 10);
+  static const _minLiveBytes = 512 << 10;
+
+  /// The waits before each try to open a closed live channel again. All of
+  /// them fail = the stream ends, and the player's own reconnect takes over
+  /// (`DesktopLiveRecovery`).
+  @visibleForTesting
+  static List<Duration> liveReopenWaits = const [
+    Duration.zero,
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+  ];
+
+  /// A live channel through [LiveTsFilter]: [first] + the rest of [it], then
+  /// each connection that follows one the provider closed.
+  static Stream<List<int>> _liveBody(
+      LiveTsOpen care,
+      Uri target,
+      List<int> first,
+      StreamIterator<List<int>> it,
+      Future<HttpClientResponse> Function() open) async* {
+    final filter = LiveTsFilter();
+    var checked = false;
+    void check() {
+      if (checked || !filter.pmtSeen) return;
+      checked = true;
+      LiveTsCare.soundChecked(target, labelled: filter.relabelled);
+      if (filter.relabelled) {
+        debugPrint('LiveTsCare: "${care.name}" has Dolby sound without the '
+            'label mpv needs: added');
+      }
+    }
+
+    var current = it;
+    try {
+      var out = filter.add(first);
+      check();
+      while (true) {
+        if (out.isNotEmpty) yield out;
+        final since = Stopwatch()..start();
+        var bytes = 0;
+        try {
+          while (await current.moveNext()) {
+            bytes += current.current.length;
+            out = filter.add(current.current);
+            check();
+            if (out.isNotEmpty) yield out;
+          }
+        } on Exception {
+          // Cut off: the same as closed.
+        }
+        await current.cancel();
+        if (care.left ||
+            filter.isTs != true ||
+            since.elapsed < minLiveConnection ||
+            bytes < _minLiveBytes) {
+          break;
+        }
+        final again = await _reopenLive(care, since.elapsed, open);
+        if (again == null) break;
+        current = again;
+        filter.reopened();
+        out = Uint8List(0);
+      }
+      out = filter.finish();
+      if (out.isNotEmpty) yield out;
+    } finally {
+      await current.cancel();
+    }
+  }
+
+  static Future<StreamIterator<List<int>>?> _reopenLive(LiveTsOpen care,
+      Duration lasted, Future<HttpClientResponse> Function() open) async {
+    final took = Stopwatch()..start();
+    for (final wait in liveReopenWaits) {
+      if (wait > Duration.zero) await Future<void>.delayed(wait);
+      if (care.left) return null;
+      try {
+        final up = await open();
+        if (care.left || up.statusCode != HttpStatus.ok) {
+          // Cancelled, not read to its end: it could be a live stream.
+          await up.listen(null).cancel();
+          if (care.left) return null;
+          debugPrint('LiveTsCare: "${care.name}" again: HTTP ${up.statusCode}');
+          continue;
+        }
+        debugPrint('LiveTsCare: "${care.name}" closed by the provider after '
+            '${lasted.inSeconds} s, open again in ${took.elapsedMilliseconds} ms');
+        return StreamIterator<List<int>>(up);
+      } catch (e) {
+        debugPrint('LiveTsCare: "${care.name}" again: ${e.runtimeType}');
+      }
+    }
+    return null;
   }
 
   static bool _hlsType(ContentType? type) {
@@ -427,7 +570,10 @@ class PlaylistDnsRelay {
 }
 
 class _RelaySession {
-  const _RelaySession(this.playlistId, this.headers);
+  const _RelaySession(this.playlistId, this.headers, [this.care]);
   final String playlistId;
   final Map<String, String> headers;
+
+  /// mpv's live channel that needs [LiveTsCare], null = bytes as they came.
+  final LiveTsOpen? care;
 }

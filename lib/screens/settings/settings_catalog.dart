@@ -6,6 +6,7 @@ import '../../utils/home_page_look.dart';
 import '../../utils/hub_look.dart';
 import '../../utils/looks.dart';
 import '../../utils/on_demand_look.dart';
+import '../../widgets/app_zoom.dart';
 import '../../utils/page_opening.dart';
 import '../../utils/phone_layout.dart';
 import 'dart:async';
@@ -1842,6 +1843,24 @@ class SettingsCatalog {
               ],
               selected: prefs.uiSize,
               onPick: prefs.setUiSize),
+          if (AppZoom.supported)
+            SettingsChoice(
+                id: 'app_zoom',
+                icon: Icons.zoom_in,
+                title: tr('Zoom'),
+                help: tr(
+                    'Makes the whole app bigger, for a computer on a TV: text, posters, menus and the player. It stops at the size VesperTV has on a TV box. Only on this computer.'),
+                keywords: 'scale scaling tv',
+                options: [
+                  for (final zoom in AppZoom.choices)
+                    SettingsOption(
+                        zoom,
+                        zoom == AppZoom.tvBox
+                            ? tr('Like a TV box')
+                            : '$zoom %'),
+                ],
+                selected: prefs.appZoom,
+                onPick: prefs.setAppZoom),
           _languageChoice('language', prefs),
           SettingsToggle(
               id: 'clock_24h',
@@ -2433,6 +2452,17 @@ class SettingsCatalog {
                 selected:
                     '${AppPreferences.subtitleSizes.firstWhere((s) => s.$2 == AppPreferences.subtitleSizeName(prefs.subtitleScale)).$1}',
                 onPick: (v) => prefs.setSubtitleScale(double.parse(v))),
+            SettingsChoice(
+                id: 'subtitle_position',
+                icon: Icons.vertical_align_bottom,
+                title: tr('Subtitle position'),
+                help: styleHelp,
+                options: [
+                  for (final (id, name) in SubtitlePosition.choices)
+                    SettingsOption(id, tr(name)),
+                ],
+                selected: prefs.subtitlePosition,
+                onPick: prefs.setSubtitlePosition),
             SettingsChoice(
                 id: 'subtitle_background',
                 icon: Icons.branding_watermark_outlined,
@@ -4578,6 +4608,27 @@ class SettingsCatalog {
             // (chosen by hand there: no offer, see TvTextFieldGate). Apple TV
             // too since 2026-12-11 (owner: "I find the apple keyboard to be so
             // bad").
+            // A computer too, off: a living-room PC with only a remote
+            // (GitHub #94).
+            if (isDesktop)
+              SettingsChoice(
+                  id: 'tv_keyboard',
+                  icon: Icons.keyboard_outlined,
+                  title: tr('On-screen keyboard'),
+                  help: tr(
+                      "For a computer on your TV with only a remote. VesperTV's keyboard comes up when you press OK on a text field or click it: the arrows move, OK types, Back closes. Typing on a real keyboard still works: the first letter closes it. This device only."),
+                  options: [
+                    SettingsOption('tv', tr('Your own keyboard'),
+                        subtitle: tr('Default')),
+                    SettingsOption('vesper', tr("VesperTV's keyboard"),
+                        subtitle: tr(
+                            'Letters, numbers and symbols; no voice typing')),
+                  ],
+                  selected: prefs.tvKeyboard ? 'vesper' : 'tv',
+                  onPick: (v) {
+                    prefs.setTvKeyboard(v == 'vesper');
+                    refresh();
+                  }),
             if ((Platform.isAndroid && prefs.isTelevision) || isAppleTv)
               SettingsChoice(
                   id: 'tv_keyboard',

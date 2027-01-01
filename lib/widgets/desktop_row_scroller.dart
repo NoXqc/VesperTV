@@ -112,6 +112,9 @@ class _DesktopRowScrollerState extends State<DesktopRowScroller> {
         curve: Curves.easeOutCubic);
   }
 
+  // `local` positions and deltas: the app may be drawn bigger than it lays out
+  // (Settings > Zoom, AppZoom), where a screen pixel is less than one of
+  // the list's: the row ran ahead of the mouse.
   void _onDown(PointerDownEvent e) {
     if (e.kind != PointerDeviceKind.mouse ||
         e.buttons & kPrimaryMouseButton == 0 ||
@@ -121,12 +124,12 @@ class _DesktopRowScrollerState extends State<DesktopRowScroller> {
     _pointer = e.pointer;
     _downAt = e.position;
     _velocity = VelocityTracker.withKind(e.kind)
-      ..addPosition(e.timeStamp, e.position);
+      ..addPosition(e.timeStamp, e.localPosition);
   }
 
   void _onMove(PointerMoveEvent e) {
     if (e.pointer != _pointer) return;
-    _velocity?.addPosition(e.timeStamp, e.position);
+    _velocity?.addPosition(e.timeStamp, e.localPosition);
     final drag = _drag;
     if (drag == null) {
       if ((e.position - _downAt).distance <= kTouchSlop) return;
@@ -143,8 +146,8 @@ class _DesktopRowScrollerState extends State<DesktopRowScroller> {
     drag.update(DragUpdateDetails(
       globalPosition: e.position,
       sourceTimeStamp: e.timeStamp,
-      delta: Offset(e.delta.dx, 0),
-      primaryDelta: e.delta.dx,
+      delta: Offset(e.localDelta.dx, 0),
+      primaryDelta: e.localDelta.dx,
     ));
   }
 

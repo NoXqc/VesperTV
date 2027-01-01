@@ -3,6 +3,7 @@ import '../widgets/archive_discovery_panel.dart'
     show ArchiveDiscoveryController;
 import '../widgets/glass_menu.dart';
 import '../widgets/group_multi_pick.dart';
+import '../utils/page_scale.dart';
 import '../widgets/detail_trailer.dart';
 import '../services/gone_series.dart';
 import '../services/app_preferences.dart';
@@ -1421,6 +1422,7 @@ class _SeriesPageState extends State<_SeriesPage> {
   Widget _build(BuildContext context) {
     _favorited = context.select<PlaylistManager, bool>(
         (p) => p.isSeriesFavorited(widget.series.id));
+    final mostScale = PageScale.mostOf(context);
     return withTvThemeIfNeeded(
       context,
       (context) => Scaffold(
@@ -1438,11 +1440,8 @@ class _SeriesPageState extends State<_SeriesPage> {
               },
               child: LayoutBuilder(builder: (context, c) {
                 final narrow = c.maxWidth < 640 || c.maxHeight > c.maxWidth;
-                final s = narrow
-                    ? 1.0
-                    : math
-                        .min(c.maxWidth / 960, c.maxHeight / 540)
-                        .clamp(1.0, 2.2);
+                final s =
+                    narrow ? 1.0 : PageScale.of(c.biggest, mostScale);
                 _cardExtent = (168 + 14) * s;
                 _rowPadding = 24 * s;
                 return DefaultTextStyle.merge(

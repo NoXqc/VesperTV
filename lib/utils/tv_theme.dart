@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../models/cyberpunk_palette.dart';
 import '../services/app_preferences.dart';
+import '../widgets/app_zoom.dart';
 import 'constants.dart';
 import 'dunes.dart';
 import 'filament.dart';
@@ -232,7 +233,9 @@ Widget withTvThemeIfNeeded(BuildContext context, WidgetBuilder builder) {
   final isTv = prefs.layoutMode == 'tv' ||
       (prefs.layoutMode != 'tv' &&
           !PhoneLayout.portrait(MediaQuery.of(context).size) &&
-          MediaQuery.of(context).size.width >=
+          // Zoomed (computers): the screen's own width, or the buttons
+          // changed their look with the zoom.
+          MediaQuery.of(context).size.width * AppZoom.drawn >=
               AppConstants.tvLayoutWidthThreshold);
   if (!isTv) return Builder(builder: builder);
   return Theme(

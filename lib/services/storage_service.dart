@@ -29,6 +29,7 @@ import '../utils/constants.dart';
 import '../utils/desktop_platform.dart';
 import '../utils/group_hides.dart';
 import '../utils/seek_keys.dart';
+import '../utils/subtitle_style.dart' show SubtitlePosition;
 import 'auto_start.dart';
 
 /// Wraps [SharedPreferences] for small settings values, and the OS temp
@@ -1061,6 +1062,12 @@ class StorageService {
   Future<void> setMpvTlsHosts(Set<String> hosts) =>
       _prefs.setStringList(AppConstants.keyMpvTlsHosts, hosts.toList());
 
+  Set<String> getMpvSoundFixes() =>
+      (_prefs.getStringList(AppConstants.keyMpvSoundFixes) ?? const [])
+          .toSet();
+  Future<void> setMpvSoundFixes(Set<String> channels) =>
+      _prefs.setStringList(AppConstants.keyMpvSoundFixes, channels.toList());
+
   /// Expand catalog's last sort for [category] ('vod'/'series'), by name.
   String? getCatalogSort(String category) =>
       _prefs.getString('${AppConstants.keyCatalogSortPrefix}$category');
@@ -1288,10 +1295,21 @@ class StorageService {
   Future<void> setMusicOnly(bool value) =>
       _prefs.setBool(AppConstants.keyMusicOnly, value);
 
+  /// Computers: the whole app's zoom (`AppZoom`).
+  String? getAppZoom() => _prefs.getString(AppConstants.keyAppZoom);
+  Future<void> setAppZoom(String value) =>
+      _prefs.setString(AppConstants.keyAppZoom, value);
+
   double getSubtitleScale() =>
       _prefs.getDouble(AppConstants.keySubtitleScale) ?? 1.0;
   Future<void> setSubtitleScale(double value) =>
       _prefs.setDouble(AppConstants.keySubtitleScale, value);
+
+  String getSubtitlePosition() =>
+      _prefs.getString(AppConstants.keySubtitlePosition) ??
+      SubtitlePosition.normal;
+  Future<void> setSubtitlePosition(String value) =>
+      _prefs.setString(AppConstants.keySubtitlePosition, value);
 
   String getSubtitleBackground() =>
       _prefs.getString(AppConstants.keySubtitleBackground) ?? 'box';
@@ -1783,6 +1801,10 @@ class StorageService {
   String? getNewsPrefs() => _prefs.getString(_vk(AppConstants.keyNewsPrefs));
   Future<void> setNewsPrefs(String value) =>
       _prefs.setString(_vk(AppConstants.keyNewsPrefs), value);
+  String getNewsLayout() =>
+      _prefs.getString(_vk(AppConstants.keyNewsLayout)) ?? 'list';
+  Future<void> setNewsLayout(String value) =>
+      _prefs.setString(_vk(AppConstants.keyNewsLayout), value);
   String? getNewsBank() => _prefs.getString(AppConstants.keyNewsBank);
   int getNewsBankAt() => _prefs.getInt(AppConstants.keyNewsBankAt) ?? 0;
   Future<void> setNewsBank(String json, int at) async {
@@ -4011,6 +4033,7 @@ class StorageService {
     AppConstants.keyTvBox,
     AppConstants.keyWindowsWindowed,
     AppConstants.keyWindowsBounds,
+    AppConstants.keyWindowsVideoFullScreen,
     AppConstants.keyMusicServerBackground,
     AppConstants.keyDesktopVolume,
     AppConstants.keyDesktopMuted,
@@ -4162,8 +4185,9 @@ class StorageService {
     AppConstants.keyReadAheadIptv,
     // This box's decoders and its TV.
     AppConstants.keyDolbyVision7,
-    // Theme brightness is about this device's screen.
+    // Theme brightness and Zoom are about this device's screen.
     AppConstants.keyThemeLight,
+    AppConstants.keyAppZoom,
     // The room for the copy differs from one device to the next.
     AppConstants.keyLiveRewindMinutes,
     // What this box's graphics can draw.
@@ -4176,6 +4200,7 @@ class StorageService {
     AppConstants.keyHdrChannels,
     AppConstants.keyAtmosTitles,
     AppConstants.keyMpvTlsHosts,
+    AppConstants.keyMpvSoundFixes,
     // V-Musik's plays and queue: rewritten with every song (a sync upload
     // each time), and the quick picks are this device's own listening.
     AppConstants.keyMusicHistory,
@@ -4525,6 +4550,7 @@ class StorageService {
     AppConstants.keyAutoTrailers,
     AppConstants.keyCardTrailers,
     AppConstants.keySubtitleScale,
+    AppConstants.keySubtitlePosition,
     AppConstants.keySubtitleBackground,
     AppConstants.keySubtitleColour,
     AppConstants.keySubtitleFont,
@@ -4770,6 +4796,7 @@ class StorageService {
     // Read at every drawing of its rows (ForYouViewer.titles).
     AppConstants.keyForYouNot,
     AppConstants.keyNewsPrefs,
+    AppConstants.keyNewsLayout,
     // Playback.
     AppConstants.keyAudioTrackChoices,
     AppConstants.keySeriesSubtitles,

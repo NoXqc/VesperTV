@@ -38,7 +38,10 @@ class NewsFeedParser {
   static const summaryMax = 600;
 
   static List<NewsStory> parse(String body,
-      {required String outletId, String topic = 'top', int max = 40}) {
+      {required String outletId,
+      String topic = 'top',
+      int max = 40,
+      DateTime? now}) {
     XmlDocument doc;
     try {
       doc = XmlDocument.parse(body);
@@ -53,14 +56,55 @@ class NewsFeedParser {
             .whereType<XmlElement>()
             .where((e) => e.name.local == 'item');
     final out = <NewsStory>[];
+    final times = <({DateTime at, Duration offset})?>[];
     for (final item in items) {
-      final story = atom
+      final (story, time) = atom
           ? _atomEntry(item, outletId, topic)
           : _rssItem(item, outletId, topic);
-      if (story != null) out.add(story);
+      if (story == null) continue;
+      out.add(story);
+      times.add(time);
       if (out.length >= max) break;
     }
-    return out;
+    final fixed = plausibleTimes(times, now ?? DateTime.now());
+    return [
+      for (final (i, s) in out.indexed)
+        NewsStory(
+            outletId: s.outletId,
+            topic: s.topic,
+            title: s.title,
+            link: s.link,
+            summary: s.summary,
+            imageUrl: s.imageUrl,
+            published: fixed[i]),
+    ];
+  }
+
+  /// When each story came out, in UTC; null when the feed can't be right.
+  ///
+  /// Some feeds are ahead of the clock, and a story from the future stood
+  /// first and said "just now" for hours (2027-01-01: CTV and CP24 write the
+  /// UTC time as "-0400"; Le Journal de Québec has sponsored pieces dated
+  /// next October). A time ahead by less than its own offset allows is read
+  /// as UTC: for the whole feed when three or more are, or its older stories
+  /// would stay hours too new. What is still ahead has no time and goes last.
+  static List<DateTime?> plausibleTimes(
+      List<({DateTime at, Duration offset})?> times, DateTime now) {
+    final limit = now.toUtc().add(const Duration(minutes: 5));
+    bool ahead(DateTime at) => at.isAfter(limit);
+    bool mislabeled(({DateTime at, Duration offset}) t) =>
+        ahead(t.at) && !ahead(t.at.add(t.offset));
+    final whole = times.nonNulls.where(mislabeled).length >= 3;
+    return [
+      for (final t in times)
+        if (t == null)
+          null
+        else
+          switch (whole || mislabeled(t) ? t.at.add(t.offset) : t.at) {
+            final at when !ahead(at) => at,
+            _ => null,
+          },
+    ];
   }
 
   static XmlElement? _child(XmlElement e, String local) {
@@ -72,9 +116,10 @@ class NewsFeedParser {
 
   static String _text(XmlElement? e) => e == null ? '' : e.innerText.trim();
 
-  static NewsStory? _rssItem(XmlElement item, String outletId, String topic) {
+  static (NewsStory?, ({DateTime at, Duration offset})?) _rssItem(
+      XmlElement item, String outletId, String topic) {
     final title = plainText(_text(_child(item, 'title')));
-    if (title.isEmpty) return null;
+    if (title.isEmpty) return (null, null);
     var link = _text(_child(item, 'link'));
     if (link.isEmpty) {
       final guid = _child(item, 'guid');
@@ -88,21 +133,21 @@ class NewsFeedParser {
     final date = _text(_child(item, 'pubDate')).isNotEmpty
         ? _text(_child(item, 'pubDate'))
         : _text(_child(item, 'date'));
-    return NewsStory(
+    final story = NewsStory(
       outletId: outletId,
       topic: topic,
       title: title,
       link: link,
       summary: _summary(html, title),
       imageUrl: _image(item) ?? _firstImg(html) ?? _firstImg(encoded),
-      published: parseDate(date),
     );
+    return (story, _time(date));
   }
 
-  static NewsStory? _atomEntry(
+  static (NewsStory?, ({DateTime at, Duration offset})?) _atomEntry(
       XmlElement entry, String outletId, String topic) {
     final title = plainText(_text(_child(entry, 'title')));
-    if (title.isEmpty) return null;
+    if (title.isEmpty) return (null, null);
     String link = '';
     for (final l in entry.childElements.where((e) => e.name.local == 'link')) {
       final rel = l.getAttribute('rel') ?? 'alternate';
@@ -119,15 +164,15 @@ class NewsFeedParser {
     final date = _text(_child(entry, 'published')).isNotEmpty
         ? _text(_child(entry, 'published'))
         : _text(_child(entry, 'updated'));
-    return NewsStory(
+    final story = NewsStory(
       outletId: outletId,
       topic: topic,
       title: title,
       link: link,
       summary: _summary(html, title),
       imageUrl: _image(entry) ?? _firstImg(html) ?? _firstImg(content),
-      published: parseDate(date),
     );
+    return (story, _time(date));
   }
 
   /// The item's own picture: media:content / media:thumbnail (also inside
@@ -270,11 +315,24 @@ class NewsFeedParser {
       r'(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{2,4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([+-]\d{4}|[A-Z]{1,4})?');
 
   /// RFC 822 (RSS) or ISO 8601 (Atom, dc:date), in UTC; null when unreadable.
-  static DateTime? parseDate(String raw) {
+  static DateTime? parseDate(String raw) => _time(raw)?.at;
+
+  static final _isoOffset = RegExp(r'T.*([+-])(\d{2}):?(\d{2})$');
+
+  /// The time in UTC and the offset it was written with.
+  static ({DateTime at, Duration offset})? _time(String raw) {
     final s = raw.trim();
     if (s.isEmpty) return null;
     final iso = DateTime.tryParse(s);
-    if (iso != null) return iso.toUtc();
+    if (iso != null) {
+      final m = _isoOffset.firstMatch(s);
+      final minutes =
+          m == null ? 0 : int.parse(m.group(2)!) * 60 + int.parse(m.group(3)!);
+      return (
+        at: iso.toUtc(),
+        offset: Duration(minutes: m?.group(1) == '-' ? -minutes : minutes)
+      );
+    }
     final m = _rfc822.firstMatch(s);
     if (m == null) return null;
     final month = _months[m.group(2)!.toLowerCase()];
@@ -300,6 +358,6 @@ class NewsFeedParser {
         offset = Duration(hours: _zones[zone] ?? 0);
       }
     }
-    return utc.subtract(offset);
+    return (at: utc.subtract(offset), offset: offset);
   }
 }

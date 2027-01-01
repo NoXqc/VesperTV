@@ -452,6 +452,11 @@ const Map<String, String> kDe = {
   "{section}. Where the app opens after starting. With \"Resume last channel in full screen\" on, the channel then plays in the background instead.":
       "{section}. Wo sich die App nach dem Start öffnet. Ist „Letzten Sender im Vollbild fortsetzen“ an, läuft der Sender stattdessen im Hintergrund.",
   "Subtitle size": "Untertitelgröße",
+  "Subtitle position": "Untertitelposition",
+  "At the very bottom": "Ganz unten",
+  "A little lower": "Etwas tiefer",
+  "Higher": "Höher",
+  "Much higher": "Viel höher",
   "Enter a name first": "Gib zuerst einen Namen ein",
   "Dolby Vision (profile {p}, no HDR10 fallback)":
       "Dolby Vision (Profil {p}, kein HDR10-Fallback)",
@@ -2230,6 +2235,11 @@ const Map<String, String> kDe = {
   "Choose a folder…": "Ordner wählen…",
   "On a tall screen, like a car's": "Auf einem hohen Bildschirm, etwa im Auto",
   "For a TV box that shows the phone version": "Für eine TV-Box, die die Handy-Version zeigt",
+  // Zoom: the whole app bigger on a computer (2027-01-01).
+  "Zoom": "Zoom",
+  "Like a TV box": "Wie auf einer TV-Box",
+  "Makes the whole app bigger, for a computer on a TV: text, posters, menus and the player. It stops at the size VesperTV has on a TV box. Only on this computer.":
+      "Vergrößert die ganze App, für einen Computer am Fernseher: Text, Poster, Menüs und den Player. Höchstens so groß wie auf einer TV-Box. Nur auf diesem Computer.",
   "VesperTV restarts as the TV version, made for a remote.": "VesperTV startet neu als TV-Version, gemacht für die Fernbedienung.",
   "VesperTV restarts as the phone version.": "VesperTV startet neu als Handy-Version.",
   "Resume the last channel": "Letzten Sender fortsetzen",
@@ -5907,6 +5917,9 @@ const Map<String, String> kDe = {
       "Die Tastatur, die erscheint, wenn du auf einem Textfeld OK drückst. VesperTVs Tastatur: für einen Fernseher, dessen eigene Tastatur nicht auf die Fernbedienung reagiert. Nur dieses Gerät.",
   "The keyboard that comes up when you click a text field. Apple's full-screen keyboard is the default. VesperTV's keyboard types with the remote over the page, without dictation (Siri) or typing from your iPhone's keyboard notification. This device only.":
       "Die Tastatur, die erscheint, wenn du ein Textfeld anklickst. Standard ist Apples Vollbild-Tastatur. Die VesperTV-Tastatur tippt mit der Fernbedienung über der Seite, ohne Diktat (Siri) und ohne Eingabe über die Tastatur-Mitteilung deines iPhones. Nur dieses Gerät.",
+  "For a computer on your TV with only a remote. VesperTV's keyboard comes up when you press OK on a text field or click it: the arrows move, OK types, Back closes. Typing on a real keyboard still works: the first letter closes it. This device only.":
+      "Für einen Computer am Fernseher, der nur eine Fernbedienung hat. Die Tastatur von VesperTV öffnet sich, wenn du in einem Textfeld OK drückst oder darauf klickst: Die Pfeile bewegen, OK tippt, Zurück schließt. Eine echte Tastatur geht weiterhin: Der erste Buchstabe schließt sie. Nur dieses Gerät.",
+  "Your own keyboard": "Deine eigene Tastatur",
   "TV keyboard":
       "TV-Tastatur",
   "VesperTV's keyboard":
@@ -6559,6 +6572,15 @@ const Map<String, String> kDe = {
       "Play/Pause: lesen oder live ansehen",
   "National":
       "Inland",
+  // News layout (2027-01-01).
+  "News layout":
+      "Nachrichten-Layout",
+  "List: the stories beside the one you are on. Full picture: that story fills the page, with a row of cards per topic under it; a story several of your outlets have is one card. On TVs, computers and tablets; phones keep the list. Just for this profile.":
+      "Liste: die Meldungen neben der, auf der du gerade bist. Ganzes Bild: diese Meldung füllt die Seite, darunter eine Reihe Karten pro Thema; eine Meldung, die mehrere deiner Medien haben, ist eine Karte. Auf TV, Computer und Tablet; Handys behalten die Liste. Nur für dieses Profil.",
+  "Also at":
+      "Auch bei",
+  "Also at {outlets}":
+      "Auch bei {outlets}",
   "News tab":
       "Tab Nachrichten",
   "No channel for this story in your playlists.":

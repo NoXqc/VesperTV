@@ -617,6 +617,8 @@ class AppConstants {
   static const String keyShowNewsTab = 'vesper_show_news_tab';
   static const String keyHideFamilyPhotos = 'vesper_hide_family_photos';
   static const String keyNewsPrefs = 'vesper_news';
+  /// News layout: 'list' (default) or 'picture' (per viewer).
+  static const String keyNewsLayout = 'vesper_news_layout';
   // News, this device only: the site's feed list and when it was fetched,
   // and the Breaking news stories already shown.
   static const String keyNewsBank = 'vesper_news_bank';
@@ -855,6 +857,9 @@ class AppConstants {
 
   static const String keySubtitleScale = 'vesper_subtitle_scale';
 
+  /// How high subtitles sit (device-only; SubtitlePosition's ids).
+  static const String keySubtitlePosition = 'vesper_subtitle_position';
+
   /// Subtitle background / colour / font (device-only like the size;
   /// `SubtitleStyle`): 'box' / 'faded' / 'outline' / 'shadow', 'white' /
   /// 'yellow' / 'aqua' / 'green', '' / 'serif' / 'mono'.
@@ -1043,6 +1048,9 @@ class AppConstants {
   // Servers mpv's own TLS can't reach (MpvTlsFallback: their streams open
   // through the app's relay), host names. Device-only.
   static const String keyMpvTlsHosts = 'vesper_mpv_tls_hosts';
+  // Live channels whose Dolby track mpv can't see by itself (LiveTsCare),
+  // hashes of their addresses. Device-only.
+  static const String keyMpvSoundFixes = 'vesper_mpv_sound_fixes';
   // Media Hub placeholder clips re-asked + titles tagged Ready
   // (ArchiveReadyWatch), JSON. Device-only.
   static const String keyArchiveReadyWatch = 'vesper_hub_ready_watch';
@@ -1262,6 +1270,10 @@ class AppConstants {
   /// bounds ("x,y,w,h") — see DesktopWindow. This PC only.
   static const String keyWindowsWindowed = 'vesper_windows_windowed';
   static const String keyWindowsBounds = 'vesper_windows_bounds';
+
+  /// Windowed: a playing video makes the window truly full screen (F11).
+  static const String keyWindowsVideoFullScreen =
+      'vesper_windows_video_full_screen';
   // Windows player volume 0-100 and mute (device-only, like the bounds).
   static const String keyDesktopVolume = 'vesper_desktop_volume';
   static const String keyDesktopMuted = 'vesper_desktop_muted';
@@ -1382,6 +1394,10 @@ class AppConstants {
   /// Settings > Appearance > Size, language & clock > Interface size: compact / normal / large (per
   /// viewer). Supersedes [keyCompactUi], which still seeds it when unset.
   static const String keyUiSize = 'vesper_ui_size';
+
+  /// Settings > Appearance > Size, language & clock > Zoom (computers): the
+  /// whole app's size, per cent or 'tv' (`AppZoom`). This computer only.
+  static const String keyAppZoom = 'vesper_app_zoom';
 
   /// Settings > Appearance > Menu & tabs > Main tabs (per viewer): 'column' (the
   /// left column), 'pill' (a pill along the top) or 'pill_auto' (the pill

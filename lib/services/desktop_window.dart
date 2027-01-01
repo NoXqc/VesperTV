@@ -10,6 +10,7 @@ import '../utils/constants.dart';
 import '../utils/desktop_platform.dart';
 import 'app_exit.dart';
 import 'desktop_tray.dart';
+import 'video_window.dart';
 
 /// Windows only: full screen (the default, TV-style, no title bar) or a
 /// normal resizable window with the system title bar — so it snaps to half
@@ -22,6 +23,26 @@ class DesktopWindow {
   /// True = windowed. Set by [init], changed by [setWindowed].
   static final windowed = ValueNotifier<bool>(false);
 
+  /// Windowed: true full screen while a video plays ([VideoWindow]).
+  static final video = VideoWindow(
+    enter: () async {
+      logStateSoon('a video goes full screen');
+      await VideoWindow.enterFullScreen();
+    },
+    leave: () async {
+      logStateSoon('the window again after a video');
+      await VideoWindow.leaveFullScreen();
+    },
+  );
+
+  /// F11 / the player bar's button, remembered for the next video.
+  static void toggleVideoFullScreen() {
+    if (!windowed.value) return;
+    video.toggle();
+    unawaited(_prefs?.setBool(
+        AppConstants.keyWindowsVideoFullScreen, video.wanted.value));
+  }
+
   static SharedPreferences? _prefs;
   static Timer? _saveTimer;
 
@@ -33,6 +54,9 @@ class DesktopWindow {
   static Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
     windowed.value = prefs.getBool(AppConstants.keyWindowsWindowed) ?? false;
+    video.wanted.value =
+        prefs.getBool(AppConstants.keyWindowsVideoFullScreen) ?? false;
+    video.windowed = windowed.value;
     await windowManager.ensureInitialized();
     // The window's close button asks first (onWindowClose -> AppExit.quit),
     // so the players close before the window does.
@@ -105,6 +129,7 @@ class DesktopWindow {
   static Future<void> setWindowed(bool value) async {
     if (!isDesktop) return;
     windowed.value = value;
+    video.windowed = value;
     logStateSoon(value ? 'switched to windowed' : 'switched to full screen');
     await _prefs?.setBool(AppConstants.keyWindowsWindowed, value);
     if (value) {

@@ -3168,13 +3168,13 @@ class _PlayerScreenState extends State<PlayerScreen>
                               // build the Data pool while visible (it polls the player).
                               // Over the info bar while it shows.
                               if (controller != null)
-                                AnimatedPositioned(
-                                  duration: const Duration(milliseconds: 200),
-                                  left: 0,
-                                  right: 0,
-                                  bottom: infoBarShown
+                                SubtitlePlace(
+                                  over: infoBarShown
                                       ? PlayerControls.liveInfoBarHeight + 8
-                                      : 48,
+                                      : 0,
+                                  // The Data pool sits in the same column: it
+                                  // keeps its place.
+                                  fixed: _dataPoolVisible,
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [

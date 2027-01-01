@@ -2803,6 +2803,13 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
             result: 'size'),
         _option(sheet,
             selected: false,
+            icon: Icons.vertical_align_bottom,
+            title: tr('Subtitle position'),
+            subtitle: tr(SubtitlePosition.nameOf(
+                context.read<AppPreferences>().subtitlePosition)),
+            result: 'position'),
+        _option(sheet,
+            selected: false,
             icon: Icons.format_color_text,
             title: tr('Subtitle style'),
             subtitle: context.read<AppPreferences>().subtitleStyle.summary,
@@ -2817,6 +2824,7 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
       return;
     }
     if (chosen == 'size') return _pickSize();
+    if (chosen == 'position') return _pickPosition();
     if (chosen == 'style') return _pickStyle();
     if (chosen == 'preferred') return _pickPreferred();
     if (chosen == 'online') return _searchOnline();
@@ -2944,6 +2952,22 @@ class _SubtitleButtonState extends State<_SubtitleButton> {
       ],
     );
     if (scale != null) prefs.setSubtitleScale(scale);
+  }
+
+  /// How high they sit ([SubtitlePosition]).
+  Future<void> _pickPosition() async {
+    final prefs = context.read<AppPreferences>();
+    final picked = await _sheet<String>(
+      tr('Subtitle position'),
+      (sheet) => [
+        for (final (id, name) in SubtitlePosition.choices)
+          _option(sheet,
+              selected: id == prefs.subtitlePosition,
+              title: tr(name),
+              result: id),
+      ],
+    );
+    if (picked != null) prefs.setSubtitlePosition(picked);
   }
 
   Future<void> _searchOnline() async {
@@ -3904,7 +3928,9 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
-                  color: _focused ? FocusLook.focusedText(context, accent) : Colors.white,
+                  color: _focused
+                      ? FocusLook.focusedText(context, accent)
+                      : Colors.white,
                   fontSize: 10,
                   fontWeight: _focused ? FontWeight.w700 : FontWeight.w500),
             ),

@@ -18,6 +18,7 @@ import 'desktop_audio.dart';
 import 'desktop_stream_setup.dart';
 import 'live_backup_servers.dart';
 import 'live_loop_watch.dart';
+import 'live_ts_care.dart';
 import 'mpv_freeze_guard.dart';
 import 'playlist_edits.dart' show ProbeResult;
 import 'playlist_user_agent.dart';
@@ -119,6 +120,11 @@ class DesktopLiveRecovery {
   static void Function(Channel channel, ProbeResult measured) recordMeasured =
       (_, __) {};
 
+  /// What a reconnect opens the stream with (tests: a fake open).
+  @visibleForTesting
+  static Future<void> Function(Player player, Channel channel) reopenStream =
+      openDesktopStream;
+
   final Player player;
   late final List<StreamSubscription<Object?>> _subs;
 
@@ -183,12 +189,17 @@ class DesktopLiveRecovery {
   /// (LOG-FZXE2W). Later tries keep the waits.
   static bool quickFirstReopenAfterEnd = Platform.isIOS;
 
+  /// Playing, but without any audio track: opened again through the relay,
+  /// like a channel change ([LiveTsCare.noteNoSound]).
+  static const noSound = 'no sound';
+
   /// Seconds before reconnect [attempt] (1 = first) for [reason]; [server]:
   /// that reconnect tries another server of the playlist.
   @visibleForTesting
   static int waitFor(String reason, int attempt,
       {required bool quick, bool server = false}) {
     if (server) return serverWaitSeconds;
+    if (reason == noSound) return 0;
     if (quick && attempt == 1 && reason == 'ended') return 0;
     final waits = quickReasons.contains(reason) ? quickWaits : _waits;
     return waits[(attempt - 1).clamp(0, waits.length - 1)];
@@ -387,10 +398,27 @@ class DesktopLiveRecovery {
       status.value = notYet;
       return;
     }
+    // A new reconnect: positions from before its first reopen don't count
+    // as playing again. The last reconnect's reopen time stayed set, so the
+    // ended stream's own last position (media_kit keeps the file open at
+    // its end) passed for "playing again" 0.1 s after "ended" and cancelled
+    // the reopen: the channel stayed stopped, and Play replayed the minute
+    // mpv still had cached (GitHub #78, LOG-6TGFKM, Linux).
+    if (!_recovering) _reopenedAt = null;
     _attempt++;
     _recovering = true;
     _troubleAt ??= DateTime.now();
     final failed = (_playing ?? channel).url;
+    if (reason == 'ended') {
+      LiveTsCare.noteEnded(failed, player.state.position);
+    } else if ((reason == 'stalled' || reason == 'no video') &&
+        player.state.position < const Duration(seconds: 1) &&
+        LiveTsCare.noteNoSound(failed)) {
+      // It never started: under ~5 Mbit/s mpv is still looking at a sound
+      // it can't name. This reopen was coming anyway.
+      debugPrint('LiveTsCare: "${channel.name}" never started, its next try '
+          'goes through the relay');
+    }
     final profile = playlistOf(channel.streamPlaylistId);
     final toServer = _attempt >= 3 && _servers.hasNext(profile, failed);
     final wait = waitFor(reason, _attempt,
@@ -470,7 +498,7 @@ class DesktopLiveRecovery {
                 ? 'its own address'
                 : 'the same address';
     try {
-      await openDesktopStream(player, pick.target);
+      await reopenStream(player, pick.target);
       debugPrint('DesktopLive: try $_attempt opened ($what) in '
           '${DateTime.now().difference(openedAt).inMilliseconds} ms, '
           'waiting up to 15 s for the picture');
@@ -558,6 +586,18 @@ class DesktopLiveRecovery {
             height: h,
             fps: fps != null && fps > 1 ? fps : null,
             codec: codec));
+    // A picture and no audio track at all: maybe a Dolby track mpv can't see
+    // (LiveTsCare, GitHub #86). Once per channel, never while paused.
+    if (!player.state.playing || DesktopAudio.tracksOf(player).isNotEmpty) {
+      return;
+    }
+    final format = await _readProperty('file-format');
+    if (!format.contains('mpegts') || _recovering || _opens != opens) return;
+    if (LiveTsCare.noteNoSound(channel.url)) {
+      debugPrint('LiveTsCare: "${channel.name}" plays without an audio '
+          'track, opened again through the relay to look for one');
+      _trouble(noSound);
+    }
   }
 
   /// mpv's `video-codec` ("hevc (H.265 / HEVC ...)", "h264 ...") as the

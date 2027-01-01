@@ -26,16 +26,22 @@ import '../../widgets/settings_scaffold.dart';
 import '../desktop_player_screen.dart';
 import '../player_screen.dart';
 import 'news_reader_screen.dart';
-import 'news_screen.dart' show newsAge;
+import 'news_labels.dart';
 
 /// A story: what the feed gives (headline, summary, picture, time), a code
 /// to read the whole story on the phone (never the article in the app), and
 /// Watch live: the viewer's own live channels for it ([newsChannelsFor]).
 class NewsStoryScreen extends StatefulWidget {
   const NewsStoryScreen(
-      {super.key, required this.story, required this.service});
+      {super.key,
+      required this.story,
+      required this.service,
+      this.also = const []});
 
   final NewsStory story;
+
+  /// The same event at the viewer's other outlets (a Full picture card).
+  final List<NewsStory> also;
   final NewsService service;
 
   /// Tests: the channels Watch live looks through.
@@ -88,6 +94,19 @@ class _NewsStoryScreenState extends State<NewsStoryScreen> {
     service.keepWatchLive(story, matches);
     if (mounted) setState(() => _channels = matches);
   }
+
+  /// In this page's place: Back goes to the News tab, not through each one.
+  void _readOther(NewsStory other) =>
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          builder: (_) => NewsStoryScreen(
+                story: other,
+                service: widget.service,
+                also: [
+                  widget.story,
+                  for (final s in widget.also)
+                    if (s.key != other.key) s
+                ],
+              )));
 
   Future<void> _watch(Channel channel) async {
     if (usesMediaKit) {
@@ -208,6 +227,25 @@ class _NewsStoryScreenState extends State<NewsStoryScreen> {
                       NewsSpeech.available) ...[
                     read,
                     const SizedBox(height: 18),
+                  ],
+                  if (widget.also.isNotEmpty) ...[
+                    Text(tr('Also at'),
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    for (final (i, other) in widget.also.take(4).indexed) ...[
+                      ModeButton(
+                        key: ValueKey('news-also-$i'),
+                        label:
+                            widget.service.outletById(other.outletId)?.name ??
+                                '',
+                        icon: Icons.newspaper,
+                        selected: false,
+                        onTap: () => _readOther(other),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    const SizedBox(height: 10),
                   ],
                   Text(tr('Watch live'),
                       style: const TextStyle(

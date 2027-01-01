@@ -9,15 +9,25 @@ void main() {
   test('iPhone streams use one HLS connection at a time', () {
     expect(desktopLavfOptions(apple: true), contains('http_multiple=0'));
     expect(desktopLavfOptions(apple: true),
-        startsWith('reconnect=1,reconnect_at_eof=1,reconnect_streamed=1'));
+        startsWith('reconnect=1,reconnect_streamed=1'));
   });
 
   test('computers keep the same ffmpeg options as before', () {
     expect(
       desktopLavfOptions(apple: false),
-      'reconnect=1,reconnect_at_eof=1,reconnect_streamed=1,'
+      'reconnect=1,reconnect_streamed=1,'
       'reconnect_delay_max=5,rw_timeout=30000000',
     );
+  });
+
+  // GitHub #90 (LOG-3DYP6N): ffmpeg opens an HLS link's first playlist with
+  // these options; reconnect_at_eof asked for it again at its end, forever
+  // on a server without Range support, and the first segment never came.
+  test('no player reopens an HLS playlist at its end', () {
+    expect(desktopLavfOptions(apple: false),
+        isNot(contains('reconnect_at_eof')));
+    expect(desktopLavfOptions(apple: true),
+        isNot(contains('reconnect_at_eof')));
   });
 
   test('the first reopen after an end goes at once on the iPhone only', () {

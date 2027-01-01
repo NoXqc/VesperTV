@@ -3320,10 +3320,13 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
             }),
           ),
         ),
-        // Subtitles picked from the bar show on the full-screen tile.
+        // Subtitles picked from the bar show on the full-screen tile, at the
+        // bottom like the player's (Positioned.fill put them in the middle of
+        // the picture), above the bar's buttons.
         if (_fullscreen case final full?)
           if (_cells[full].controller case final c?)
-            Positioned.fill(
+            SubtitlePlace(
+                over: _barShown ? 96 : 0,
                 child: IgnorePointer(child: SubtitleOverlay(controller: c))),
         if (_fullscreen case final full? when _barShown)
           Positioned(
