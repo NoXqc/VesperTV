@@ -330,38 +330,42 @@ class _ArchiveWatchListScreenState extends State<ArchiveWatchListScreen> {
         backgroundColor: Colors.black,
         title: Text(tr('Watch List')),
       ),
-      body: rows.isEmpty
-          ? Center(
-              child: hub.trackerWatchListsLoading
-                  ? const CircularProgressIndicator()
-                  : Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        tr('Nothing on your watch list yet. Open a movie or show and choose Watch list.'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white70),
+      body: SafeArea(
+// Beside the clock strip of a closed iPhone Duo, a notch on its side.
+          top: false,
+          bottom: false,
+          child: rows.isEmpty
+              ? Center(
+                  child: hub.trackerWatchListsLoading
+                      ? const CircularProgressIndicator()
+                      : Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            tr('Nothing on your watch list yet. Open a movie or show and choose Watch list.'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                        ),
+                )
+              : ListView(
+                  controller: _page,
+                  children: [
+                    for (var i = 0; i < own; i++) _section(i, rows),
+                    // Under the viewer's own rows: a Trakt list isn't changed
+                    // from here.
+                    if (own > 0)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                        child: Text(
+                          tr('Hold OK on a title to mark it done or take it off the list.'),
+                          style: const TextStyle(
+                              color: Colors.white54, fontSize: 12),
+                        ),
                       ),
-                    ),
-            )
-          : ListView(
-              controller: _page,
-              children: [
-                for (var i = 0; i < own; i++) _section(i, rows),
-                // Under the viewer's own rows: a Trakt list isn't changed
-                // from here.
-                if (own > 0)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-                    child: Text(
-                      tr('Hold OK on a title to mark it done or take it off the list.'),
-                      style:
-                          const TextStyle(color: Colors.white54, fontSize: 12),
-                    ),
-                  ),
-                for (var i = own; i < rows.length; i++) _section(i, rows),
-                const SizedBox(height: 16),
-              ],
-            ),
+                    for (var i = own; i < rows.length; i++) _section(i, rows),
+                    const SizedBox(height: 16),
+                  ],
+                )),
     );
   }
 }

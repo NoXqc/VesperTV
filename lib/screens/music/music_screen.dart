@@ -478,6 +478,8 @@ class _MusicScreenState extends State<MusicScreen> {
                     TvPillItem(
                       id: 'music-settings',
                       icon: Icons.settings_outlined,
+                      // Music only: VesperTV's own Settings are in there.
+                      updateDot: widget.home,
                       label: tr('Settings'),
                       onTap: (_) => unawaited(openMusicSettings(context)),
                     ),

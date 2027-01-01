@@ -939,5 +939,5 @@ Future<void> holdArchiveTitle(BuildContext context, ArchiveRow row,
     return;
   }
   // Favourite, or mark watched / unwatched (title_hold_menu).
-  await holdHubTitleMenu(context, source, meta);
+  await holdHubTitleMenu(context, source, meta, suggested: row.suggested);
 }

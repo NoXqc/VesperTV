@@ -47,7 +47,8 @@ enum TitleHoldAction {
   removeFromGroup,
   addToGroup,
   expandCatalog,
-  customizeRows
+  customizeRows,
+  notInterested
 }
 
 /// [watched] is the movie's state; null for a show, which offers both
@@ -65,6 +66,8 @@ enum TitleHoldAction {
 /// [expandCatalog]: a title of a row that opens as a grid (Movies / TV Shows
 /// like the Media Hub: All, an own group), first.
 /// [customizeRows]: that page's rows can be moved and hidden, last.
+/// [notInterested]: a recommended title, which can be sent away for good
+/// ([TitleHoldAction.notInterested]).
 /// [watchItem]: the title as the watch list keeps it. Added or removed here,
 /// with a message ([WatchList.changes] tells the rows), and null comes back.
 /// [watchListRow]: a card of the Watch list row, which offers Mark as done
@@ -85,6 +88,7 @@ Future<TitleHoldAction?> showTitleHoldMenu(
   bool addToGroup = false,
   bool expandCatalog = false,
   bool customizeRows = false,
+  bool notInterested = false,
 }) async {
   final show = watched == null;
   final storage = context.read<StorageService>();
@@ -156,6 +160,12 @@ Future<TitleHoldAction?> showTitleHoldMenu(
                 ? tr('Add to watch list')
                 : tr('Remove from watch list')),
           ),
+          if (notInterested)
+            TvDialogOption(
+              onPressed: () =>
+                  Navigator.pop(ctx, TitleHoldAction.notInterested),
+              child: Text(tr('Not interested')),
+            ),
           if (isFavorite)
             TvDialogOption(
               onPressed: () => Navigator.pop(ctx, TitleHoldAction.favorite),
@@ -344,8 +354,12 @@ void _episodesToast(BuildContext context, int n, bool watched) => _toast(
 
 /// The whole hold for a Media Hub poster: the menu, then the watched mark (or
 /// the favourite taken off).
+///
+/// [suggested]: the title is one of the viewer's suggestions
+/// ([HubSuggestions]): Not interested too.
 Future<void> holdHubTitleMenu(
-    BuildContext context, ArchiveSource source, ArchiveMeta meta) async {
+    BuildContext context, ArchiveSource source, ArchiveMeta meta,
+    {bool suggested = false}) async {
   final service = context.read<ArchiveService>();
   final storage = context.read<StorageService>();
   final movie = meta.type != ArchiveType.series;
@@ -360,8 +374,13 @@ Future<void> holdHubTitleMenu(
       // A film: its stream is picked as Play does, then handed over (a show
       // has no one stream: hold an episode on its page).
       external: movie && ExternalPlayer.inUse(storage),
+      notInterested: suggested,
       playOnTv: PlayOnTvItems.hub(source, meta));
   if (!context.mounted || action == null) return;
+  if (action == TitleHoldAction.notInterested) {
+    await service.suggestions?.hubRefuse(meta.imdb ?? meta.id);
+    return;
+  }
   if (action == TitleHoldAction.external) {
     await playArchiveTitle(context, source: source, meta: meta, external: true);
     return;
@@ -376,4 +395,5 @@ Future<void> holdHubTitleMenu(
   }
   await setHubTitleWatched(context, source, meta,
       watched: action == TitleHoldAction.watched);
+  if (suggested) service.suggestions?.hubMarked();
 }

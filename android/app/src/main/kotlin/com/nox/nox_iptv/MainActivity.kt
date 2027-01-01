@@ -92,6 +92,7 @@ class MainActivity : FlutterActivity() {
     private val BACKUP_CHANNEL = "com.nox.nox_iptv/backup"
     private val backupStore by lazy { BackupStore(this) }
     private val localImportStore by lazy { LocalImportStore(this) }
+    private val usbVideos by lazy { UsbVideos(this) }
     private val familyPhotoPicker by lazy { FamilyPhotoPicker(this) }
     private val recorderBridge by lazy { RecorderBridge(this) }
     private val displayModes by lazy { DisplayModes(this) }
@@ -163,7 +164,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (!voiceBridge.onPermissionResult(requestCode, grantResults) &&
-            !backupStore.onPermissionResult(requestCode, grantResults)) {
+            !backupStore.onPermissionResult(requestCode, grantResults) &&
+            !usbVideos.onPermissionResult(requestCode, grantResults)) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         }
     }
@@ -252,6 +254,7 @@ class MainActivity : FlutterActivity() {
         DownloadPolicy.clearStreams()
         assistBridge?.release()
         localImportStore.close()
+        usbVideos.close()
         familyPhotoPicker.close()
         externalPlayer.close()
         voiceBridge.dispose()
@@ -366,6 +369,9 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.nox.nox_iptv/storage_import")
             .setMethodCallHandler(localImportStore::handle)
 
+        // Recordings > the videos on a USB drive.
+        usbVideos.connect(flutterEngine.dartExecutor.binaryMessenger)
+
         // Family photos > Send a photo: the system's photo picker.
         familyPhotoPicker.connect(flutterEngine.dartExecutor.binaryMessenger)
 
@@ -409,6 +415,10 @@ class MainActivity : FlutterActivity() {
         // The full-screen player's left / right swipes on a phone: the media volume (MediaVolume.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/media_volume")
             .setMethodCallHandler { call, result -> MediaVolume.handle(this, call, result) }
+
+        // Its brightness slider: this window's own brightness (PlayerBrightness.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/brightness")
+            .setMethodCallHandler { call, result -> PlayerBrightness.handle(this, call, result) }
 
         // Sports Trak through the "VesperTV Sports helper" add-on (SportsHelperLink.kt).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vespertv/sports_helper")

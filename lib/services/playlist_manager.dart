@@ -28,6 +28,7 @@ import '../utils/group_hides.dart';
 import '../utils/group_icon.dart';
 import 'catalog_database.dart';
 import '../models/archive_models.dart' show ArchiveType;
+import 'for_you.dart';
 import 'gone_series.dart';
 import 'home_categories.dart';
 import 'xtream_api_service.dart' show XtreamHttpError;
@@ -5896,6 +5897,9 @@ class PlaylistManager extends ChangeNotifier {
 
   /// Movies / TV Shows' rows from public lists (Slices / Full picture).
   late final OnDemandLists onDemandLists = OnDemandLists(_catalogDb);
+
+  /// "Recommended for you", one set of rows per profile (`ForYouViewer`).
+  late final ForYou forYou = ForYou(_catalogDb);
 
   /// Every own group's first titles, by `kind` NUL `title`: what the rows
   /// show ([vodGroupItems]), read on demand ([ensureVodGroupRows]).

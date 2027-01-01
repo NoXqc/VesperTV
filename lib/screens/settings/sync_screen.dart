@@ -985,12 +985,20 @@ class _SyncScreenState extends State<SyncScreen> {
       if (sync.status != SyncStatus.on || status.detail != null)
         const SizedBox(height: 6),
     ];
+    final waiting = [
+      _line(syncWaitingText(sync),
+          style: _dim.copyWith(color: accent), lines: 3),
+      _tile('restart', Icons.restart_alt, tr('Restart now'),
+          () => unawaited(restartApp())),
+    ];
     if (sync.status != SyncStatus.on) {
       return (
         [
           _label(tr('Start syncing')),
           _card([
             ...head,
+            // Sync was stopped before the restart that loads them.
+            if (restart) ...waiting,
             _line(tr('Who uses VesperTV on this device?'),
                 style: _title.copyWith(fontSize: 14)),
             _justMeTile(),
@@ -1023,12 +1031,7 @@ class _SyncScreenState extends State<SyncScreen> {
                     }),
                 style: _dim.copyWith(color: accent),
                 lines: 3),
-          if (restart) ...[
-            _line(syncWaitingText(sync),
-                style: _dim.copyWith(color: accent), lines: 3),
-            _tile('restart', Icons.restart_alt, tr('Restart now'),
-                () => unawaited(restartApp())),
-          ],
+          if (restart) ...waiting,
           _tile(
               'now',
               Icons.sync,
@@ -1464,13 +1467,13 @@ class _SyncScreenState extends State<SyncScreen> {
     // control when the sync turned on or off (or on opening). In Settings'
     // pane only while the remote is in the page: highlighting Sync among
     // the categories must not pull it in.
-    final first = !on
-        ? 'justMe'
-        : tab != SyncTab.overview
-            ? '#tab'
-            : restart
-                ? 'restart'
-                : 'now';
+    final first = on && tab != SyncTab.overview
+        ? '#tab'
+        : restart
+            ? 'restart'
+            : on
+                ? 'now'
+                : 'justMe';
     void focusSoon(String id) =>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) {
@@ -1677,7 +1680,7 @@ class _SyncScreenState extends State<SyncScreen> {
   Widget build(BuildContext context) {
     final sync = context.watch<CloudSyncService>();
     final on = sync.status == SyncStatus.on;
-    final restart = on && sync.restartNeeded;
+    final restart = sync.restartNeeded;
     final home = sync.server;
     final canMove = home != null || _homes.isNotEmpty;
     // Settings > Dispatcharr signed in: the sync can live there too.

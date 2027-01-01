@@ -52,7 +52,10 @@ import '../l10n/l10n.dart';
 import 'radio_screen.dart';
 import '../utils/app_store.dart';
 import '../utils/scrub_steps.dart';
+import '../utils/seek_keys.dart';
+import '../utils/seek_step.dart';
 import '../utils/skip_step.dart';
+import 'seek_step_picker.dart';
 import 'skip_step_picker.dart';
 import 'sleep_timer_picker.dart';
 import 'player_pill.dart';
@@ -504,6 +507,12 @@ String friendlyPlaybackError(String raw) {
     return tr(
         'Couldn\'t reach the provider\'s server. Check your internet connection, or the server may be down.');
   }
+  // A file of this device: a video on a USB drive pulled out since (Continue
+  // Watching keeps it), or a recording deleted outside VesperTV.
+  if (raw.contains('[ERROR_CODE_IO_FILE_NOT_FOUND]')) {
+    return tr(
+        "This video's file isn't there any more. If it is on a USB drive, plug the drive in and try again.");
+  }
   // Details are printed in full below the message, so only name the code.
   final code = RegExp(r'\[(ERROR_CODE_\w+)\]').firstMatch(raw)?.group(1);
   return tr('Playback error:\n{raw}', {'raw': code ?? tr('unknown error')});
@@ -785,8 +794,11 @@ class PlayerControls extends StatelessWidget {
   List<(String, Widget)> _actionTiles(
       BuildContext context, PlaybackService? playback) {
     int? audioDelay;
+    var remote = false;
     try {
-      audioDelay = context.watch<AppPreferences>().audioDelayMs;
+      final prefs = context.watch<AppPreferences>();
+      audioDelay = prefs.audioDelayMs;
+      remote = prefs.isTelevision;
     } on ProviderNotFoundException {
       audioDelay = null;
     }
@@ -921,6 +933,20 @@ class PlayerControls extends StatelessWidget {
             onPressed: () {
               onActivity?.call();
               showSkipStepPicker(context);
+            },
+          )
+        ),
+      // How far the remote's Left / Right seek, on the picture and on the
+      // seek bar (Amr Mondy, Discord, 2026-12-31).
+      if (remote && (!isLive || playback?.catchup != null))
+        (
+          'seek_step',
+          LabeledIconButton(
+            icon: Icons.linear_scale,
+            label: tr('Seek'),
+            onPressed: () {
+              onActivity?.call();
+              showSeekStepPicker(context);
             },
           )
         ),
@@ -3968,7 +3994,7 @@ class _LabeledIconButtonState extends State<LabeledIconButton> {
 /// technique used for the group-row long-press menu in TvHomeScreen.
 /// The VOD seek bar. Touch/mouse drag it as before; on a remote, Up from
 /// the buttons focuses it and Left/Right scrub a target marker — a tap is
-/// 10 s, jumps grow while the key is held ([ScrubSteps]) — then one seek
+/// [SeekStep.bar], jumps grow while the key is held ([ScrubSteps]) — then one seek
 /// lands 700 ms after the last press (or at once on OK). One seek instead
 /// of one per step: each seek re-buffers, and IPTV servers are slow to.
 class ScrubBar extends StatefulWidget {
@@ -4015,10 +4041,16 @@ class _ScrubBarState extends State<ScrubBar> {
 
   void _move(int sign, {required bool repeat}) {
     widget.onActivity?.call();
-    final step = _steps.next(repeat: repeat);
+    final step = _steps.next(repeat: repeat, tap: SeekStep.barTap);
     if (step == null) return;
     final from = _target ?? _landed ?? widget.position;
-    final next = from + step * sign;
+    var next = from + step * sign;
+    // A long step stops just before the end (one press in the last minutes
+    // closed the film as watched); pressed again there, it goes to the end.
+    final last = widget.duration - SeekKeys.endRoom;
+    if (sign > 0 && SeekStep.bar > SkipStep.seconds && from < last) {
+      if (next > last) next = last;
+    }
     setState(() => _target = next < Duration.zero
         ? Duration.zero
         : next > widget.duration

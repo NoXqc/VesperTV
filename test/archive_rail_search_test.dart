@@ -46,8 +46,10 @@ class _Service extends ArchiveService {
   bool isFavorite(ArchiveSource source, ArchiveMeta meta) => false;
 }
 
+/// Too short for the top bar (a phone on its side): there Classic keeps its
+/// side menu and floating bar. On a TV: test/hub_classic_top_bar_test.dart.
 Future<_Service> _pump(WidgetTester tester,
-    {Size size = const Size(1280, 720),
+    {Size size = const Size(960, 500),
     double textScale = 1,
     bool searchable = true,
     bool empty = false}) async {

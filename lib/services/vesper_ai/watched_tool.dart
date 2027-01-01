@@ -624,6 +624,55 @@ Future<Map<String, Object?>> _watchedMark(
   };
 }
 
+/// The Recommended for you rows, as Home and the tabs draw them.
+Future<Map<String, Object?>> _recommended(VesperToolbox box) async {
+  if (!ForYouViewer.on(box.storage)) {
+    throw VesperToolError('Recommended for you is off for this profile '
+        '(settings key recommendations).');
+  }
+  final viewer = ForYouViewer(
+      playlist: box.playlist,
+      storage: box.storage,
+      playback: box.playback,
+      archive: box.archive);
+  Future<(ForYouCards, ForYouCards)> read() async => (
+        await viewer.cards(ArchiveType.movie),
+        await viewer.cards(ArchiveType.series)
+      );
+  var (movies, shows) = await read();
+  if (movies.isEmpty && shows.isEmpty) {
+    // Nothing made yet: the first time takes some seconds.
+    await viewer
+        .refresh()
+        .timeout(const Duration(seconds: 40), onTimeout: () {});
+    (movies, shows) = await read();
+  }
+  List<Map<String, Object?>> list(List<ForYouCard> cards) => [
+        for (final c in cards.take(20))
+          {
+            'ref': box.refFor((c.movie ?? c.show)!),
+            'title': c.meta.name,
+            if (c.meta.year != null) 'year': c.meta.year,
+            if (c.meta.genres.isNotEmpty) 'genres': c.meta.genres,
+            if (c.meta.rating != null) 'rating': c.meta.rating,
+          }
+      ];
+  Map<String, Object?> kind(ForYouCards cards) => {
+        'recommended': list(cards.picks),
+        if (cards.becauseOf != null) ...{
+          'because_you_watched': cards.becauseOf,
+          'like_it': list(cards.because),
+        },
+      };
+  return {
+    'movies': kind(movies),
+    'shows': kind(shows),
+    if (movies.isEmpty && shows.isEmpty)
+      'note': 'Nothing yet: the profile has watched or starred too little, '
+          'or the first look is still running (ask again in a minute).',
+  };
+}
+
 final _watchedTool = VesperTool(
   name: 'watched',
   description: 'What the viewer watched (this profile). watchlist: the '
@@ -636,13 +685,21 @@ final _watchedTool = VesperTool(
       'continue: the Continue Watching rows (playlists, Media Hub) with '
       'progress. mark: a movie or an episode watched (watched false = '
       'unwatched), also on Trakt / Simkl. Watch list done / undone is the '
-      'watchlist tool.',
+      'watchlist tool. recommended: VesperTV\'s own Recommended for you '
+      '(playlist titles like what this profile watched and starred).',
   schema: {
     'type': 'object',
     'properties': {
       'action': {
         'type': 'string',
-        'enum': ['watchlist', 'episodes', 'history', 'continue', 'mark'],
+        'enum': [
+          'watchlist',
+          'episodes',
+          'history',
+          'continue',
+          'mark',
+          'recommended'
+        ],
       },
       'ref': {
         'type': 'string',
@@ -732,6 +789,8 @@ final _watchedTool = VesperTool(
         };
       case 'mark':
         return _watchedMark(box, args, caller);
+      case 'recommended':
+        return _recommended(box);
     }
     throw VesperToolError('Unknown watched action $action.');
   },

@@ -51,6 +51,8 @@ import '../services/external_player.dart';
 import '../services/home_categories.dart';
 import '../services/family_photos/family_album.dart';
 import '../services/family_photos/family_photo_settings.dart';
+import '../services/for_you.dart';
+import '../services/for_you_viewer.dart';
 import '../services/home_rows.dart';
 import '../services/home_wallpaper.dart';
 import '../utils/home_page_look.dart';
@@ -109,6 +111,7 @@ import '../widgets/ink_layer.dart';
 import '../widgets/desktop_video_status.dart';
 import '../widgets/plane_video.dart';
 import '../widgets/team_match_card.dart';
+import '../widgets/update_dot.dart';
 import '../utils/focus_look.dart';
 
 /// The Home page (top of the tabs column, or Settings > Startup > Open on:
@@ -200,7 +203,11 @@ class _HomeItem {
     this.recording,
     this.photo = false,
     this.previewPosters = const [],
+    this.watchItem,
   });
+
+  /// A recommended title: hold OK > Add to watch list, first.
+  final WatchListItem? watchItem;
 
   /// A family photo: people stand in the upper half, so an upright one is
   /// cut from below.
@@ -558,6 +565,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _historyLoads = _playback.historyLoads;
     _playlists = context.read<PlaylistManager>()
       ..addListener(_playlistsChanged);
+    _forYou = ForYouViewer(
+        playlist: _playlists!,
+        storage: context.read<StorageService>(),
+        playback: _playback,
+        archive: context.read<ArchiveService?>());
+    _forYouLists = _playlists!.forYou..addListener(_forYouChanged);
     _categorySig = _playlists!.homeCategoriesSig();
     WatchList.instance.changes.addListener(_watchListChanged);
     HomeScreen.rootPill.addListener(_rootPillChanged);
@@ -638,6 +651,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _gameRest?.cancel();
     _hub?.removeListener(_hubChanged);
     _playlists?.removeListener(_playlistsChanged);
+    _forYouLists.removeListener(_forYouChanged);
     _hubProgressRefresh?.cancel();
     _pageScroll.dispose();
     for (final c in _rowScrolls.values) {
@@ -871,6 +885,103 @@ class _HomeScreenState extends State<HomeScreen> {
     }));
   }
 
+  // ---- Recommended for you --------------------------------------------------
+
+  late final ForYouViewer _forYou;
+  late final ForYou _forYouLists;
+  List<_HomeRow> _forYouRows = const [];
+
+  /// Whose they are: never another profile's for a moment.
+  String _forYouOf = '';
+  int _forYouLoadId = 0;
+
+  /// New ones were made: in place, unless the remote is on one of these rows
+  /// (they come with the next load then, not under the selector).
+  void _forYouChanged() {
+    if (!mounted || !_rowsConfig.visible.contains(HomeRowKind.forYou)) return;
+    if (!_inProfiles &&
+        _rows.isNotEmpty &&
+        _rows[_row.clamp(0, _rows.length - 1)].kind == HomeRowKind.forYou) {
+      return;
+    }
+    unawaited(_loadForYou().then((_) {
+      if (!mounted) return;
+      _apply(_loadId, {for (final row in _rows) row.kind: row},
+          focusFirst: false, done: !_loading);
+    }));
+  }
+
+  Future<void> _loadForYou() async {
+    final id = ++_forYouLoadId;
+    final viewer = _forYou.storage.getActiveViewerId();
+    final movies = await _forYou.cards(ArchiveType.movie);
+    final shows = await _forYou.cards(ArchiveType.series);
+    if (!mounted ||
+        id != _forYouLoadId ||
+        viewer != _forYou.storage.getActiveViewerId()) {
+      return;
+    }
+    // Films and shows take turns; the longer list goes on alone.
+    final picks = <ForYouCard>[];
+    for (var i = 0;
+        i < math.max(movies.picks.length, shows.picks.length);
+        i++) {
+      if (i < movies.picks.length) picks.add(movies.picks[i]);
+      if (i < shows.picks.length) picks.add(shows.picks[i]);
+    }
+    // One "Because you watched": the title watched last.
+    final because = shows.becauseOf == null ||
+            (movies.becauseOf != null &&
+                !(shows.becauseAt ?? DateTime(0))
+                    .isAfter(movies.becauseAt ?? DateTime(0)))
+        ? movies
+        : shows;
+    _forYouOf = viewer;
+    _forYouRows = [
+      if (picks.isNotEmpty)
+        _forYouRow('foryou|picks', null, picks.take(40).toList()),
+      if (because.becauseOf case final title?)
+        _forYouRow('foryou|because',
+            tr('Because you watched {title}', {'title': title}),
+            because.because),
+    ];
+  }
+
+  _HomeRow _forYouRow(String id, String? title, List<ForYouCard> cards) =>
+      _HomeRow(
+        HomeRowKind.forYou,
+        _CardShape.poster,
+        [
+          for (final c in cards)
+            _HomeItem(
+              key: 'fy:$id:${c.id}',
+              title: c.meta.name,
+              subtitle: c.meta.year,
+              imageUrl: c.meta.posterUrl,
+              backdropUrl: c.meta.backgroundUrl,
+              titleLogoUrl: c.meta.logoUrl,
+              description: c.meta.description,
+              watchItem: WatchListItem(channel: c.movie, series: c.show),
+              removeLabel: 'Not interested',
+              removeFromHistory: () async {
+                await _forYou.refuse(c.meta.id);
+                _forYouRows = [
+                  for (final r in _forYouRows)
+                    _HomeRow(r.kind, r.shape,
+                        [for (final i in r.items) if (i.key != 'fy:${r.id}:${c.id}') i],
+                        id: r.id, title: r.title),
+                ];
+              },
+              open: (ctx) => Navigator.of(ctx).push(MaterialPageRoute(
+                  builder: (_) => c.movie != null
+                      ? MovieDetailScreen(channel: c.movie!)
+                      : SeriesDetailScreen(series: c.show!))),
+            ),
+        ],
+        id: id,
+        title: title,
+      );
+
   ArchiveService? _hub;
   String _hubSig = '';
 
@@ -1002,6 +1113,15 @@ class _HomeScreenState extends State<HomeScreen> {
       _apply(id, slow, focusFirst: focusFirst, done: false);
     }
 
+    // Read from a file: Home is done without it, the rows come in when they
+    // are there.
+    if (visible.contains(HomeRowKind.forYou)) {
+      unawaited(_loadForYou().then((_) {
+        step('forYou');
+        _apply(id, slow, focusFirst: focusFirst, done: !_loading);
+      }));
+    }
+
     await Future.wait(<Future<void>>[
       // At launch the live lists load after the UI shows (the TV tab asks
       // for them): Home opened then had no Favourite channels until a trip
@@ -1056,6 +1176,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (id == _loadId) {
       debugPrint('HomeLoad: ${watch.elapsedMilliseconds}ms '
           '[${steps.join(', ')}]');
+      // Something watched since: made again in the background when due. Right
+      // after a launch its own turn does it (main.dart).
+      if (mounted &&
+          !StartupJobs.launching &&
+          visible.contains(HomeRowKind.forYou)) {
+        unawaited(_forYou.refresh());
+      }
     }
   }
 
@@ -1074,6 +1201,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ..._hubHomeRows()
           else if (k == HomeRowKind.iptvRows)
             ..._categoryRows
+          else if (k == HomeRowKind.forYou)
+            ...[
+              if (_forYouOf == _forYou.storage.getActiveViewerId())
+                for (final r in _forYouRows)
+                  if (r.items.isNotEmpty) r
+            ]
           else if ((k == HomeRowKind.games
                   ? _lateGames ?? byKind[k]
                   : byKind[k])
@@ -1092,6 +1225,7 @@ class _HomeScreenState extends State<HomeScreen> {
           when key.startsWith('col:') ||
               key.startsWith('hub:') ||
               key.startsWith('photo:') ||
+              key.startsWith('fy:') ||
               key.startsWith('cat|')) {
         final key = _focused!.key;
         if (!_rows.any((r) => r.items.any((it) => it.key == key))) {
@@ -2474,6 +2608,7 @@ class _HomeScreenState extends State<HomeScreen> {
         item?.removeFromHistory == null &&
         item?.toggleDone == null &&
         item?.expand == null &&
+        item?.watchItem == null &&
         !onHomeRow;
     // A channel card (not a game's) or a Continue Watching movie / episode:
     // Open in external player (Android).
@@ -2527,11 +2662,20 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(
                   item!.done ? tr('Mark as not done') : tr('Mark as done')),
             ),
+          if (item?.watchItem case final w?)
+            TvDialogOption(
+              autofocus: !stopMini,
+              onPressed: () => Navigator.of(context).pop('watchlist'),
+              child: Text(WatchList.instance.load(storage).any((i) => i.id == w.id)
+                  ? tr('Remove from watch list')
+                  : tr('Add to watch list')),
+            ),
           if (item?.removeFromHistory != null)
             TvDialogOption(
               autofocus: !stopMini &&
                   recording == null &&
                   item?.toggleDone == null &&
+                  item?.watchItem == null &&
                   item?.details == null,
               onPressed: () => Navigator.of(context).pop('remove'),
               child: Text(tr(item!.removeLabel)),
@@ -2596,6 +2740,15 @@ class _HomeScreenState extends State<HomeScreen> {
           if (mounted) _refocusAfterReturn();
         }));
       }
+      return;
+    }
+    if (choice == 'watchlist' && item?.watchItem != null) {
+      // Its row is read again by itself ([_watchListChanged]).
+      final added = await WatchList.instance.toggle(storage, item!.watchItem!);
+      if (!mounted) return;
+      TopNotice.show(
+          added ? tr('Added to watch list') : tr('Removed from watch list'));
+      _refocusAfterReturn();
       return;
     }
     if (choice == 'size' && homeRow != null) {
@@ -2986,12 +3139,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     secondary: prefs.palette.secondary),
               )
             else ...[
-            if (ownSky != null) VesperBackdrop(ownSky),
+            if (ownSky != null)
+              VesperBackdrop(ownSky,
+                  // The black hole doesn't drift under a picture.
+                  covered: () =>
+                      _spotUp.value && spotOn ||
+                      background != HomeBackground.theme &&
+                          (background != HomeBackground.focus ||
+                              _wallpaper != null ||
+                              (_focused?.backdropUrl?.isNotEmpty ?? false) ||
+                              _focused?.game?.league.kind == SportsKind.team)),
             if (ground != null && !widget.embedded) FilamentBackdrop(ground),
             if (dunes != null && !widget.embedded) DunesBackdrop(dunes),
             ],
             // The Frost theme keeps its glow unless a picture was asked for.
-            if (background != HomeBackground.focus)
+            if (background == HomeBackground.theme)
+              const SizedBox.shrink()
+            else if (background != HomeBackground.focus)
               RepaintBoundary(
                 child: HomeSlideshow(
                     key: ValueKey(
@@ -3713,12 +3877,13 @@ class _Backdrop extends StatelessWidget {
     final teamGame = game != null && game.league.kind == SportsKind.team;
     final art = url != null && url.isNotEmpty;
     final wall = !teamGame && !art ? wallpaper : null;
-    // Not over a hero's ground: that is a picture already.
+    // Not over a hero's ground or the black hole: a picture already.
     final glow = !teamGame &&
         !art &&
         wall == null &&
         (item?.live ?? false) &&
-        !HeroLook.isOn(context);
+        !HeroLook.isOn(context) &&
+        VesperSky.of(context) != VesperGround.blackHole;
     final Widget child;
     if (teamGame) {
       child = _GameBackdrop(key: ValueKey('game:${game.id}'), game: game);
@@ -5149,6 +5314,7 @@ class _ProfilesStrip extends StatelessWidget {
                     focusNode: node,
                     compact: compact,
                     scale: scale,
+                    updateDot: true,
                     onTap: onSettings!,
                     onFocused: () => onFocus(-1)),
               Expanded(child: cards),
@@ -5168,11 +5334,15 @@ class _SettingsGear extends StatefulWidget {
       required this.onFocused,
       this.icon = Icons.settings_outlined,
       this.tooltip,
+      this.updateDot = false,
       this.compact = false,
       this.scale = 1});
   final FocusNode focusNode;
   final VoidCallback onTap, onFocused;
   final IconData icon;
+
+  /// Settings: a gold dot while an update waits, tucked away or open.
+  final bool updateDot;
 
   /// Null = "Settings" (translated).
   final String? tooltip;
@@ -5216,7 +5386,9 @@ class _SettingsGearState extends State<_SettingsGear> {
             child: Padding(
               // A wider touch / click target than the slim tab.
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: AnimatedContainer(
+              child: WithUpdateDot(
+                on: widget.updateDot,
+                child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOutCubic,
                 width: open ? size : _SettingsGear.tabWidth,
@@ -5247,6 +5419,7 @@ class _SettingsGearState extends State<_SettingsGear> {
                             : Colors.black),
                   ),
                 ),
+              ),
               ),
             ),
           ),

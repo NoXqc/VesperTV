@@ -146,6 +146,9 @@ class _HomeWallpaperScreenState extends State<HomeWallpaperScreen> {
                     content: Text(tr(
                         'You have {n} pictures, the most there can be. Remove one first.',
                         {'n': '${HomeWallpaper.most}'}))));
+              } else if (prefs.homeBackground == HomeBackground.theme) {
+                // "Only the theme" would hide the picture just added.
+                prefs.setHomeBackground(HomeBackground.focus);
               }
               await _refresh();
             },

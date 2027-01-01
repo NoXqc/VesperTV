@@ -373,13 +373,14 @@ class OnDemandLists extends ChangeNotifier {
     if (response.statusCode != 200) {
       throw StateError('HTTP ${response.statusCode}');
     }
-    return compute(_titlesOf, response.bodyBytes);
+    return compute(titlesOf, response.bodyBytes);
   }
 
   /// A page of a Trakt list, each title as it is kept: `i` IMDb id, `t`
   /// TMDB id, `n` title, `o` original title, `y` year, `d` story, `g`
-  /// genres, `m` minutes, `s` score; `x` the day a New release came out.
-  static List<Map<String, dynamic>> _titlesOf(Uint8List body) {
+  /// genres, `m` minutes, `s` score, `v` votes, `r` the day it came out (in
+  /// theatres, or a show's first episode); `x` the day a New release came out.
+  static List<Map<String, dynamic>> titlesOf(Uint8List body) {
     final decoded = jsonDecode(utf8.decode(body));
     final out = <Map<String, dynamic>>[];
     for (final e in decoded is List ? decoded : const []) {
@@ -394,6 +395,7 @@ class OnDemandLists extends ChangeNotifier {
       final genres = t['genres'];
       final rating = t['rating'];
       final minutes = t['runtime'];
+      final day = '${t['released'] ?? t['first_aired'] ?? ''}'.split('T').first;
       out.add({
         'i': imdb,
         if ((ids as Map)['tmdb'] != null) 't': '${ids['tmdb']}',
@@ -407,6 +409,8 @@ class OnDemandLists extends ChangeNotifier {
         ],
         if (minutes is num && minutes > 0) 'm': minutes.toInt(),
         if (rating is num && rating > 0) 's': rating.toStringAsFixed(1),
+        if (t['votes'] is num) 'v': (t['votes'] as num).toInt(),
+        if (day.length == 10) 'r': day,
       });
     }
     return out;
@@ -426,47 +430,80 @@ class OnDemandLists extends ChangeNotifier {
   // ---- In the playlists ----------------------------------------------------
 
   Future<List<List<OnDemandCopy>>> _match(ArchiveType type,
-      List<String> playlistIds, List<Map<String, dynamic>> titles) async {
-    final series = type == ArchiveType.series;
-    final wanted = <WantedTitle>[
-      for (final t in titles)
-        (
-          title: '${t['n']}',
-          original: t['o'] as String?,
-          year: t['y'] as int?,
-          tmdb: t['t'] as String?,
-        )
-    ];
-    final names = WantedNames(wanted);
-    final rowIds = <int>[];
-    final text = StringBuffer();
-    Future<void> look() async {
-      if (text.isEmpty) return;
-      final lines = text.toString();
-      text.clear();
-      rowIds.addAll(await compute(roughMatches, (lines, names)));
-    }
-
-    var after = 0;
-    while (true) {
-      final page =
-          await _catalog.titleLines(playlistIds, series: series, after: after);
-      if (page == null) break;
-      after = page.last;
-      text
-        ..write(page.lines)
-        ..write('\n');
-      if (text.length > 1000000) await look();
-      // The screen's own reads get in between.
-      await Future<void>.delayed(const Duration(milliseconds: 4));
-    }
-    await look();
-    final rows = await _catalog.titlesAt(rowIds, series: series);
-    return compute(exactMatches, (wanted, rows, L10n.code));
-  }
+          List<String> playlistIds, List<Map<String, dynamic>> titles) =>
+      copiesInCatalog(_catalog, type, playlistIds, titles);
 
   static String _encode(_Kept kept) => jsonEncode(kept.toJson());
   static _Kept? _decode(String text) => _Kept.fromJson(jsonDecode(text));
+}
+
+/// The copies in [playlistIds] of each of [titles] ([OnDemandLists.titlesOf]),
+/// same order, the one to open first first. The whole catalog is read once, a
+/// page at a time, and looked through off the UI isolate.
+Future<List<List<OnDemandCopy>>> copiesInCatalog(
+    CatalogDatabase catalog,
+    ArchiveType type,
+    List<String> playlistIds,
+    List<Map<String, dynamic>> titles) async {
+  final series = type == ArchiveType.series;
+  final wanted = <WantedTitle>[
+    for (final t in titles)
+      (
+        title: '${t['n']}',
+        original: t['o'] as String?,
+        year: t['y'] as int?,
+        tmdb: t['t'] as String?,
+      )
+  ];
+  final names = WantedNames(wanted);
+  final rowIds = <int>[];
+  final text = StringBuffer();
+  Future<void> look() async {
+    if (text.isEmpty) return;
+    final lines = text.toString();
+    text.clear();
+    rowIds.addAll(await compute(roughMatches, (lines, names)));
+  }
+
+  var after = 0;
+  while (true) {
+    final page =
+        await catalog.titleLines(playlistIds, series: series, after: after);
+    if (page == null) break;
+    after = page.last;
+    if (page.lines.isNotEmpty) {
+      text
+        ..write(page.lines)
+        ..write('\n');
+    }
+    if (text.length > 1000000) await look();
+    // The screen's own reads get in between.
+    await Future<void>.delayed(const Duration(milliseconds: 4));
+  }
+  await look();
+  final rows = await catalog.titlesAt(rowIds, series: series);
+  return compute(exactMatches, (wanted, rows, L10n.code));
+}
+
+/// A public list's title ([OnDemandLists.titlesOf]) as the cards show it.
+ArchiveMeta metaOfListed(Map<String, dynamic> t, ArchiveType type) {
+  final imdb = '${t['i']}';
+  return ArchiveMeta(
+    id: imdb,
+    imdbId: imdb,
+    type: type,
+    name: '${t['n']}',
+    // Keyless pictures by IMDb id, like the Media Hub's own rows.
+    posterUrl: 'https://images.metahub.space/poster/medium/$imdb/img',
+    backgroundUrl: 'https://images.metahub.space/background/medium/$imdb/img',
+    logoUrl: 'https://images.metahub.space/logo/medium/$imdb/img',
+    year: t['y']?.toString(),
+    description: t['d'] as String?,
+    genres: [for (final g in t['g'] as List? ?? const []) '$g'],
+    runtime: t['m'] == null ? null : '${t['m']} min',
+    rating: t['s'] as String?,
+    released: t['x'] as String?,
+  );
 }
 
 /// One type's rows as they are kept.
@@ -499,27 +536,8 @@ class _Kept {
       for (final copy in value) copy.id: key,
   };
 
-  ArchiveMeta? metaAt(int i, ArchiveType type) => _metas.putIfAbsent(i, () {
-        final t = titles[i];
-        final imdb = '${t['i']}';
-        return ArchiveMeta(
-          id: imdb,
-          imdbId: imdb,
-          type: type,
-          name: '${t['n']}',
-          // Keyless pictures by IMDb id, like the Media Hub's own rows.
-          posterUrl: 'https://images.metahub.space/poster/medium/$imdb/img',
-          backgroundUrl:
-              'https://images.metahub.space/background/medium/$imdb/img',
-          logoUrl: 'https://images.metahub.space/logo/medium/$imdb/img',
-          year: t['y']?.toString(),
-          description: t['d'] as String?,
-          genres: [for (final g in t['g'] as List? ?? const []) '$g'],
-          runtime: t['m'] == null ? null : '${t['m']} min',
-          rating: t['s'] as String?,
-          released: t['x'] as String?,
-        );
-      });
+  ArchiveMeta? metaAt(int i, ArchiveType type) =>
+      _metas.putIfAbsent(i, () => metaOfListed(titles[i], type));
 
   Map<String, dynamic> toJson() => {
         'v': version,

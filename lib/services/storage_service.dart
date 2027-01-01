@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/channel.dart';
 import '../models/cyberpunk_palette.dart' show platinumId;
 import '../models/playlist_profile.dart';
+import '../models/title_info.dart' show TitleInfoMode;
 import '../models/viewer_profile.dart';
 import '../models/profile_copy.dart';
 import 'profile_photos.dart';
@@ -21,6 +22,7 @@ import 'profile_keys.dart' show localProfileKey;
 import 'profile_sync.dart' show ProfileSyncLink, profileSyncViewersIn;
 import 'sync_device_choice.dart';
 import 'sync_profile_match.dart' show syncProfileNameKey;
+import 'transfer_parts.dart';
 import '../utils/adult_groups.dart';
 import '../utils/app_store.dart';
 import '../utils/constants.dart';
@@ -67,23 +69,70 @@ class StorageService {
   final LocalPlaylistFiles localPlaylists;
 
   /// Include associated private files alongside the preference payload.
+  /// [leaveOut]: the parts this transfer doesn't send (Customize), as given
+  /// to [exportForTransfer].
   Future<Map<String, Object>> withProfilePhotos(
-    Map<String, Object> values,
-  ) async {
-    final snapshots = await localPlaylists.export(getPlaylists());
+    Map<String, Object> values, {
+    Set<TransferPart> leaveOut = const {},
+  }) async {
+    final snapshots = leaveOut.contains(TransferPart.playlists)
+        ? const <String, String>{}
+        : await localPlaylists.export(getPlaylists());
     return {
       ...values,
-      'vesper_profile_photos': await profilePhotos.export(
-        getViewerProfiles().where((p) => p.photoVersion > 0).map((p) => p.id),
-      ),
+      if (!leaveOut.contains(TransferPart.profiles))
+        'vesper_profile_photos': await profilePhotos.export(
+          getViewerProfiles().where((p) => p.photoVersion > 0).map((p) => p.id),
+        ),
       if (snapshots.isNotEmpty) 'vesper_imported_playlists': snapshots,
       // Every viewer's Continue Watching / channel history: cache files, not
       // prefs, so a transfer used to arrive with empty History rows (owner,
       // Formuler -> Homatics, 2026-11-12). Cloud sync already carried them.
-      _historyFilesKey: await recentlyPlayedFiles(),
-      if (await _recordingSettings() case final Map<String, dynamic> r)
+      _historyFilesKey: {
+        for (final e in (await recentlyPlayedFiles()).entries)
+          if (!transferLeavesOut(e.key, leaveOut))
+            e.key: leaveOut.contains(TransferPart.mediaHub)
+                ? _withoutHubTitles(e.value)
+                : e.value,
+      },
+      if (_recordingSettingsFor(await _recordingSettings(), leaveOut)
+          case final Map<String, dynamic> r)
         _recordingSettingsKey: r,
     };
+  }
+
+  /// A history file without its Media Hub titles (their saved address can
+  /// hold the add-on's key). One that can't be read goes empty.
+  static String _withoutHubTitles(String text) {
+    try {
+      final list = jsonDecode(text);
+      if (list is List) {
+        return jsonEncode([
+          for (final e in list)
+            if (!(e is Map && '${e['id']}'.startsWith('archive::'))) e,
+        ]);
+      }
+    } catch (_) {}
+    return '[]';
+  }
+
+  /// The recording settings a transfer without [leaveOut] sends: the network
+  /// folder and its login are an account, the rest is Playback. Null =
+  /// nothing.
+  static Map<String, dynamic>? _recordingSettingsFor(
+      Map<String, dynamic>? settings, Set<TransferPart> leaveOut) {
+    if (settings == null || leaveOut.isEmpty) return settings;
+    bool network(String key) =>
+        key == 'network' ||
+        (key == 'folder' && '${settings[key]}'.startsWith('smb://'));
+    final out = {
+      for (final e in settings.entries)
+        if (!leaveOut.contains(network(e.key)
+            ? TransferPart.accounts
+            : TransferPart.playback))
+          e.key: e.value,
+    };
+    return out.isEmpty ? null : out;
   }
 
   static const _historyFilesKey = 'vesper_history_files';
@@ -114,8 +163,10 @@ class StorageService {
   /// Writes [incoming] into this device's `recordings.json`, keeping its
   /// recordings. A device folder (USB / SD path) means nothing on another
   /// box: this device's own choice is kept unless the folder is the
-  /// network share.
-  Future<void> _restoreRecordingSettings(Map incoming) async {
+  /// network share. [partly]: some weren't sent (Customize), so this
+  /// device's own stay under the ones that were.
+  Future<void> _restoreRecordingSettings(Map incoming,
+      {bool partly = false}) async {
     try {
       final f = await _recordingsFile();
       Map<String, dynamic> file = {};
@@ -126,7 +177,10 @@ class StorageService {
       final mine = file['settings'] is Map
           ? Map<String, dynamic>.from(file['settings'] as Map)
           : <String, dynamic>{};
-      final next = Map<String, dynamic>.from(incoming)..remove('folder');
+      final next = {
+        if (partly) ...mine,
+        ...Map<String, dynamic>.from(incoming),
+      }..remove('folder');
       final folder = incoming['folder'];
       if (folder is String && folder.startsWith('smb://')) {
         next['folder'] = folder;
@@ -888,6 +942,12 @@ class StorageService {
   Future<void> setUpdateChannel(String channel) =>
       _prefs.setString(AppConstants.keyUpdateChannel, channel);
 
+  /// Settings' When an update is out ([AppConstants.keyUpdateReminder]).
+  String? getUpdateReminder() =>
+      _prefs.getString(AppConstants.keyUpdateReminder);
+  Future<void> setUpdateReminder(String reminder) =>
+      _prefs.setString(AppConstants.keyUpdateReminder, reminder);
+
   /// Apple TV touch surface ([AppConstants.keyAppleTvTouch]).
   String? getAppleTvTouch() => _prefs.getString(AppConstants.keyAppleTvTouch);
   Future<void> setAppleTvTouch(String level) =>
@@ -1455,6 +1515,10 @@ class StorageService {
       _prefs.getBool(AppConstants.keyMatchResolution) ?? false;
   Future<void> setMatchResolution(bool value) =>
       _prefs.setBool(AppConstants.keyMatchResolution, value);
+  bool getMatchFullScreenOnly() =>
+      _prefs.getBool(AppConstants.keyMatchFullScreenOnly) ?? false;
+  Future<void> setMatchFullScreenOnly(bool value) =>
+      _prefs.setBool(AppConstants.keyMatchFullScreenOnly, value);
 
   /// Null = never chosen (auto, see AppPreferences.compatVideo).
   bool? getCompatVideo() => _prefs.getBool(AppConstants.keyCompatVideo);
@@ -1678,6 +1742,29 @@ class StorageService {
       _prefs.getBool(_vk(AppConstants.keyHideBrowseHistory)) ?? false;
   Future<void> setHideBrowseHistory(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyHideBrowseHistory), value);
+
+  /// Recommended for you ([ForYou]), per viewer.
+  bool getForYou() => _prefs.getBool(_vk(AppConstants.keyForYou)) ?? true;
+  Future<void> setForYou(bool value) =>
+      _prefs.setBool(_vk(AppConstants.keyForYou), value);
+
+  /// Hold OK on a recommended title > Not interested: their IMDb ids, the
+  /// last one last.
+  List<String> getForYouNot() =>
+      _prefs.getStringList(_vk(AppConstants.keyForYouNot)) ?? const [];
+  Future<void> addForYouNot(String imdb) {
+    final ids = [
+      for (final id in getForYouNot())
+        if (id != imdb) id,
+      imdb
+    ];
+    return _prefs.setStringList(_vk(AppConstants.keyForYouNot),
+        ids.length > 500 ? ids.sublist(ids.length - 500) : ids);
+  }
+
+  Future<void> clearForYouNot() =>
+      _prefs.remove(_vk(AppConstants.keyForYouNot));
+
   bool getHideMultiview() =>
       _prefs.getBool(_vk(AppConstants.keyHideMultiview)) ?? false;
   Future<void> setHideMultiview(bool value) =>
@@ -2424,6 +2511,16 @@ class StorageService {
   Future<void> setProgrammeArt(bool value) =>
       _prefs.setBool(_vk(AppConstants.keyProgrammeArt), value);
 
+  /// Settings > Media Hub > TMDB > Title info (`TitleInfoLoader`).
+  TitleInfoMode getTitleInfo() =>
+      TitleInfoMode.parse(_prefs.getString(_vk(AppConstants.keyTitleInfo)));
+  Future<void> setTitleInfo(TitleInfoMode value) =>
+      _prefs.setString(_vk(AppConstants.keyTitleInfo), value.name);
+  String getTitleInfoLanguage() =>
+      _prefs.getString(_vk(AppConstants.keyTitleInfoLanguage)) ?? '';
+  Future<void> setTitleInfoLanguage(String value) =>
+      _prefs.setString(_vk(AppConstants.keyTitleInfoLanguage), value);
+
   /// ProgrammeArt's saved matches (JSON).
   String? getProgrammeArtCache() =>
       _prefs.getString(AppConstants.keyProgrammeArtCache);
@@ -3022,6 +3119,15 @@ class StorageService {
   int getSkipSeconds() => _prefs.getInt(AppConstants.keySkipSeconds) ?? 10;
   Future<void> setSkipSeconds(int seconds) =>
       _prefs.setInt(AppConstants.keySkipSeconds, seconds);
+
+  /// [SeekStep]: null = never picked, follow Skip buttons.
+  int? getSeekPictureSeconds() =>
+      _prefs.getInt(AppConstants.keySeekPictureSeconds);
+  Future<void> setSeekPictureSeconds(int seconds) =>
+      _prefs.setInt(AppConstants.keySeekPictureSeconds, seconds);
+  int? getSeekBarSeconds() => _prefs.getInt(AppConstants.keySeekBarSeconds);
+  Future<void> setSeekBarSeconds(int seconds) =>
+      _prefs.setInt(AppConstants.keySeekBarSeconds, seconds);
 
   /// A computer keyboard's longer skips in a movie or an episode.
   SeekKeys getSeekKeys() => SeekKeys(
@@ -3923,6 +4029,7 @@ class StorageService {
     AppConstants.keyMatchFrameRate,
     AppConstants.keyMatch5060Only,
     AppConstants.keyMatchResolution,
+    AppConstants.keyMatchFullScreenOnly,
     AppConstants.keyStartSectionPending,
     AppConstants.keyFastStartup,
     AppConstants.keyLauncherState,
@@ -3934,6 +4041,7 @@ class StorageService {
     AppConstants.keySplashGreeting,
     AppConstants.keySkippedUpdateVersion,
     AppConstants.keyUpdateChannel,
+    AppConstants.keyUpdateReminder,
     AppConstants.keyAppleTvTouch,
     AppConstants.keyArchiveReadyWatch,
     AppConstants.keyContentUpdates,
@@ -4181,6 +4289,7 @@ class StorageService {
     bool Function(String key) include, {
     bool Function(String key)? keep,
   }) async {
+    final leftOut = transferLeftOut(values);
     final previous = getViewerProfiles();
     for (final key in _prefs.getKeys().toList()) {
       if (keep?.call(key) ?? false) continue;
@@ -4190,7 +4299,8 @@ class StorageService {
       if (entry.key == 'vesper_profile_photos' ||
           entry.key == 'vesper_imported_playlists' ||
           entry.key == _historyFilesKey ||
-          entry.key == _recordingSettingsKey) {
+          entry.key == _recordingSettingsKey ||
+          entry.key == _transferLeftOut) {
         continue;
       }
       if (!include(entry.key)) continue;
@@ -4225,7 +4335,7 @@ class StorageService {
       }
     }
     if (values[_recordingSettingsKey] case final Map r) {
-      await _restoreRecordingSettings(r);
+      await _restoreRecordingSettings(r, partly: leftOut.isNotEmpty);
     }
     final snapshots = values['vesper_imported_playlists'];
     if (snapshots is Map && snapshots.isNotEmpty) {
@@ -4237,7 +4347,8 @@ class StorageService {
       ...previous.where((p) => p.photoVersion > 0).map((p) => p.id),
       ...getViewerProfiles().where((p) => p.photoVersion > 0).map((p) => p.id),
     };
-    if (photoIds.isNotEmpty) {
+    // Profiles not sent: this device's own keep their photos.
+    if (photoIds.isNotEmpty && !leftOut.contains(TransferPart.profiles)) {
       final photos = values['vesper_profile_photos'];
       await profilePhotos.restore(
         photos is Map ? photos : {},
@@ -4288,8 +4399,27 @@ class StorageService {
       key.contains('archive::arc_');
 
   /// Present in a payload sent without the Archive tab's data: the
-  /// receiving device then keeps its own instead of losing it.
+  /// receiving device then keeps its own instead of losing it. Since
+  /// Customize ([_transferLeftOut]) it only speaks to older versions.
   static const _transferArchiveExcluded = 'vesper_transfer_archive_excluded';
+
+  /// The parts a payload was sent without (ids of [TransferPart]): the
+  /// receiving device keeps its own. A plain list on purpose: older versions
+  /// only store type-tagged values, so they pass over it.
+  static const _transferLeftOut = 'vesper_transfer_left_out';
+
+  /// The parts [values] (a received payload) was sent without.
+  static Set<TransferPart> transferLeftOut(Map<String, Object?> values) =>
+      TransferPart.byIds(values[_transferLeftOut]);
+
+  /// Which of this device's own settings [values] leaves alone; null = none,
+  /// it replaces everything. Also for [clearCache], which runs first.
+  static bool Function(String key)? transferKeeps(
+      Map<String, Object?> values) {
+    final leftOut = transferLeftOut(values);
+    if (leftOut.isNotEmpty) return (key) => transferLeavesOut(key, leftOut);
+    return values.containsKey(_transferArchiveExcluded) ? _isArchiveKey : null;
+  }
 
   /// Everything the user set up — playlists, every viewer's favorites,
   /// hidden groups, progress, history, Sports, settings — as a
@@ -4297,33 +4427,85 @@ class StorageService {
   /// [importForTransfer] restores exactly. Catalog/EPG caches aren't in
   /// here: the receiving device downloads them from the provider.
   ///
-  /// [includeArchive] false (Transfer > "Include Archive tab data" off)
-  /// leaves out [_isArchiveKey] keys and marks the payload so the receiver
-  /// keeps its own Archive data.
+  /// [leaveOut] (Transfer > Customize): the parts that don't go; the payload
+  /// names them so the receiver keeps its own.
   /// Profiles shared here from another home stay out (they belong to that
   /// home, which shares them TV by TV).
-  Map<String, Object> exportForTransfer({bool includeArchive = true}) => {
-        if (!includeArchive) _transferArchiveExcluded: {'t': 'b', 'v': true},
-        ..._exportWhere(_transferable,
-            skip: (key) =>
-                _isGuestKey(key) || (!includeArchive && _isArchiveKey(key))),
-      }..let(_dropGuestPlaylists);
+  Map<String, Object> exportForTransfer(
+      {Set<TransferPart> leaveOut = const {}}) {
+    final out = <String, Object>{
+      if (leaveOut.isNotEmpty)
+        _transferLeftOut: [
+          for (final p in TransferPart.values)
+            if (leaveOut.contains(p)) p.id,
+        ],
+      if (leaveOut.contains(TransferPart.mediaHub))
+        _transferArchiveExcluded: {'t': 'b', 'v': true},
+      ..._exportWhere(_transferable,
+          skip: (key) => _isGuestKey(key) || transferLeavesOut(key, leaveOut)),
+    };
+    _dropGuestPlaylists(out);
+    if (leaveOut.contains(TransferPart.accounts)) _dropTrackers(out);
+    return out;
+  }
+
+  /// Takes the Trakt / Simkl accounts out of the Media Hub sources in [out].
+  /// A list that can't be read doesn't go at all.
+  static void _dropTrackers(Map<String, Object> out) {
+    final sources = out[AppConstants.keyArchiveSources];
+    if (sources == null) return;
+    final list = sources is Map ? _sourceList(sources['v']) : null;
+    if (list == null) {
+      out.remove(AppConstants.keyArchiveSources);
+      return;
+    }
+    out[AppConstants.keyArchiveSources] = {
+      't': 's',
+      'v': jsonEncode([
+        for (final e in list)
+          if (!_isTracker(e)) e,
+      ]),
+    };
+  }
+
+  static List<Object?>? _sourceList(Object? text) {
+    if (text is! String) return null;
+    try {
+      final list = jsonDecode(text);
+      return list is List ? list : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _isTracker(Object? source) =>
+      source is Map && source['tracker'] != null;
 
   /// Replaces this device's setup with [values] from [exportForTransfer].
-  /// Device-only keys ([_transferable] = false) are kept; everything else
-  /// is removed first so nothing from the old setup lingers. The app must
-  /// restart afterwards — services hold the old state in memory.
-  Future<void> importForTransfer(Map<String, Object?> values) {
+  /// Device-only keys ([_transferable] = false) are kept, and so are the
+  /// parts it was sent without; everything else is removed first so nothing
+  /// from the old setup lingers. The app must restart afterwards: services
+  /// hold the old state in memory.
+  Future<void> importForTransfer(Map<String, Object?> values) async {
     final keepSignIns = _keepSignInsUnless(values);
-    final archive = values.containsKey(_transferArchiveExcluded);
-    return _keepGuestPlaylists(() => _importWhere(
+    final keeps = transferKeeps(values);
+    // Accounts not sent: the sources that came have no Trakt / Simkl, so
+    // this device's own go back into the list.
+    final trackers = transferLeftOut(values).contains(TransferPart.accounts)
+        ? [...?_sourceList(getArchiveSourcesJson())?.where(_isTracker)]
+        : const <Object?>[];
+    await _keepGuestPlaylists(() => _importWhere(
           values,
           _transferable,
           keep: (key) =>
               keepSignIns(key) ||
               _isGuestKey(key) ||
-              (archive && _isArchiveKey(key)),
+              (keeps?.call(key) ?? false),
         ));
+    if (trackers.isEmpty) return;
+    final list = _sourceList(getArchiveSourcesJson()) ?? const <Object?>[];
+    if (list.any(_isTracker)) return;
+    await setArchiveSourcesJson(jsonEncode([...list, ...trackers]));
   }
 
   /// Kept per device even when syncing, on top of what Transfer leaves
@@ -4521,6 +4703,7 @@ class StorageService {
     AppConstants.keyMinimalistBefore,
     AppConstants.keyHideHistoryGroup,
     AppConstants.keyHideBrowseHistory,
+    AppConstants.keyForYou,
     AppConstants.keyHideCatchupGroup,
     AppConstants.keyRecentChannelsGroup,
     AppConstants.keyShowClock,
@@ -4568,6 +4751,8 @@ class StorageService {
     'vesper_hub_iptv_sources',
     AppConstants.keyAddons,
     AppConstants.keyTmdbApiKey,
+    AppConstants.keyTitleInfo,
+    AppConstants.keyTitleInfoLanguage,
     // Not named in App Store builds (tools/appstore/check_binary.py, like
     // sync_parts.dart): there a changed key waits for the next start, and
     // nothing reads it anyway.
@@ -4582,6 +4767,8 @@ class StorageService {
     AppConstants.keySearchSorts,
     'vesper_search_hidden_groups',
     AppConstants.keyVesperWatchList,
+    // Read at every drawing of its rows (ForYouViewer.titles).
+    AppConstants.keyForYouNot,
     AppConstants.keyNewsPrefs,
     // Playback.
     AppConstants.keyAudioTrackChoices,
@@ -4592,6 +4779,8 @@ class StorageService {
     AppConstants.keyTitleLinkOpens,
     AppConstants.keyLiveBufferMs,
     AppConstants.keySkipSeconds,
+    AppConstants.keySeekPictureSeconds,
+    AppConstants.keySeekBarSeconds,
     AppConstants.keySeekArrowSeconds,
     AppConstants.keySeekPageSeconds,
     AppConstants.keySkipSegments,
@@ -5086,7 +5275,10 @@ class StorageService {
     if (target.length == 1) await setActiveViewerId(target.single.id);
   }
 
-  Future<void> clearCache() async {
+  ///
+  /// [keep] (receiving a transfer, [transferKeeps]): the watch positions and
+  /// history files that stay, because the transfer came without them.
+  Future<void> clearCache({bool Function(String key)? keep}) async {
     await _prefs.remove(AppConstants.keyEpgCache);
     await _prefs.remove(AppConstants.keyEpgLastUpdated);
     await _prefs.remove(AppConstants.keyEpgRunsOut);
@@ -5096,8 +5288,9 @@ class StorageService {
         .getKeys()
         .where(
           (k) =>
-              k.startsWith(AppConstants.keyLastPositionPrefix) ||
-              k.startsWith(AppConstants.keyLastDurationPrefix) ||
+              ((k.startsWith(AppConstants.keyLastPositionPrefix) ||
+                      k.startsWith(AppConstants.keyLastDurationPrefix)) &&
+                  !(keep?.call(k) ?? false)) ||
               k.startsWith('${AppConstants.keyLastFullSyncAt}_') ||
               k.startsWith('${AppConstants.keyLastLiveSyncAt}_'),
         )
@@ -5106,11 +5299,19 @@ class StorageService {
       await _prefs.remove(key);
     }
 
+    final history = {
+      if (keep != null)
+        for (final e in (await recentlyPlayedFiles()).entries)
+          if (keep(e.key)) e.key: e.value,
+    };
     final dir = await _ensureCacheDir();
     if (await dir.exists()) {
       await dir.delete(recursive: true);
     }
     await dir.create(recursive: true);
+    for (final e in history.entries) {
+      await writeCacheFile(e.key, e.value);
+    }
   }
 
   // --- Viewer-profile scoping ----------------------------------------------

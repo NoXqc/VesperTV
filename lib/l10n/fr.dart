@@ -87,6 +87,8 @@ const Map<String, String> kFr = {
   "On by default. Your saved channel choices still come first. Turn this off to keep the usual match order. Saved for this viewer.":
       "Activé par défaut. Vos choix de chaînes enregistrés restent prioritaires. Désactivez cette option pour conserver l’ordre habituel des correspondances. Enregistré pour ce profil.",
   // Android phone player touch lock.
+  "Brightness": "Luminosité",
+  "Back to normal brightness": "Revenir à la luminosité normale",
   "Lock touch controls": "Verrouiller les commandes tactiles",
   "Unlock touch controls": "Déverrouiller les commandes tactiles",
   "Touch controls locked": "Commandes tactiles verrouillées",
@@ -259,6 +261,9 @@ const Map<String, String> kFr = {
   "Only switch between 50 and 60 Hz": "Changer seulement entre 50 et 60 Hz",
   "Films at 24 frames per second keep the current rate, so fewer switches.":
       "Les films à 24 images par seconde gardent la fréquence actuelle : moins de changements.",
+  "Only in full screen": "Seulement en plein écran",
+  "The small preview (guide, Home, Sports Trak) never switches the TV. In full screen it switches after about 2 seconds, so channels you skip past quickly don't.":
+      "Le petit aperçu (guide, Accueil, Sports Trak) ne change jamais le mode du téléviseur. En plein écran, le changement se fait après environ 2 secondes : les chaînes que vous passez rapidement n'en provoquent pas.",
   "Match resolution": "Adapter la résolution",
   "Switches the TV to the video's resolution (1080p, 4K…) so the TV does the upscaling. Off: this device scales every video to its current resolution.":
       "Passe le téléviseur à la résolution de la vidéo (1080p, 4K…) pour que le téléviseur fasse la mise à l’échelle. Désactivé : cet appareil met chaque vidéo à sa résolution actuelle.",
@@ -1356,8 +1361,6 @@ const Map<String, String> kFr = {
   'Auto-refresh, channel matching & pairing, clear cache':
       "MAJ auto., association des chaînes, vider le cache",
   'TMDB (Release Dates)': "TMDB (dates de sortie)",
-  'Optional key for sorting by real release date':
-      "Clé facultative pour trier par vraie date de sortie",
   'Download and install the latest release':
       "Télécharger et installer la dernière version",
   'Version —': "Version —",
@@ -1825,11 +1828,19 @@ const Map<String, String> kFr = {
   'Clear Media Hub?': 'Effacer le Media Hub?',
   'Clear Media Hub': 'Effacer le Media Hub',
   'Media Hub cleared.': 'Media Hub effacé.',
-  'Include Media Hub tab data': 'Inclure les données de l\'onglet Media Hub',
-  'Media Hub sources and their watch progress are sent too':
-      'Les sources Media Hub et leur progression sont aussi envoyées',
-  'The other device keeps its own Media Hub sources':
-      'L\'autre appareil garde ses propres sources Media Hub',
+  // Transfer > Customize (TransferPart).
+  "Everything is sent. Choose parts to leave out.": "Tout est envoyé. Choisissez les parties à laisser de côté.",
+  "Left out: {parts}": "Non envoyé : {parts}",
+  "What to send": "Quoi envoyer",
+  "Everything is on by default. A part that is off isn't sent, and the other device keeps its own. Sync is never part of a transfer: the other device doesn't join yours.": "Tout est activé par défaut. Une partie désactivée n'est pas envoyée, et l'autre appareil garde la sienne. La synchronisation ne fait jamais partie d'un transfert : l'autre appareil ne rejoint pas la vôtre.",
+  "Your playlists with their logins, their guides, channel links and content updates.": "Vos listes avec leurs identifiants, leurs guides, les liens de chaînes et les mises à jour du contenu.",
+  "Media Hub sources with their links and logins, rows and favourites. A source's link can hold your own key.": "Les sources Media Hub avec leurs liens et identifiants, les rangées et les favoris. Le lien d'une source peut contenir votre propre clé.",
+  "Your other profiles, names and photos, and the PINs. When off, only {name}'s setup is sent.": "Vos autres profils, les noms et photos, et les NIP. Si désactivé, seule la configuration de {name} est envoyée.",
+  "Accounts & keys": "Comptes et clés",
+  "Trakt & Simkl, your TMDB and Vesper AI keys, the Dispatcharr and Tuliprox sign-ins and the network folder's login.": "Trakt et Simkl, vos clés TMDB et Vesper AI, les connexions Dispatcharr et Tuliprox et l'identifiant du dossier réseau.",
+  "Continue Watching and the watch list aren't sent without it. Favourites and groups then only match playlists added the same way.": "Reprendre l'écoute et la liste à regarder ne sont pas envoyées sans elle. Les favoris et groupes ne correspondent alors qu'aux listes ajoutées de la même façon.",
+  "What was sent replaces what's on this device. Not sent, so this device keeps its own: {parts}.": "Ce qui a été envoyé remplace ce qui est sur cet appareil. Non envoyé, donc cet appareil garde le sien : {parts}.",
+  "Anyone with this code can copy it. Changes made after this upload aren't in it — upload again to update it.": "Toute personne qui a ce code peut le copier. Les changements faits après cet envoi n'y sont pas — renvoyez-le pour le mettre à jour.",
   'Add a source to browse films and series. Any source that follows the catalog/stream add-on format works.':
       'Ajoutez une source pour parcourir des films et des séries. Toute source qui suit le format d\'add-on catalogue/flux fonctionne.',
   'That link isn\'t a Media Hub source (it needs movie or series streams).':
@@ -5849,6 +5860,26 @@ const Map<String, String> kFr = {
   '{phone} wants to play something. Pick a profile first.':
       "{phone} veut lancer quelque chose. Choisissez d'abord un profil.",
   // Programme pictures from TMDB (2026-12-07).
+  "Title info":
+      "Infos des titres",
+  "Fill in what's missing":
+      "Compléter ce qui manque",
+  "TMDB first":
+      "TMDB en premier",
+  "Your provider only":
+      "Votre fournisseur seulement",
+  "On the page of a movie or show from your playlists: description, pictures, genre, episode names and trailer. Fill in what's missing: your provider's stay, TMDB adds what it doesn't send. TMDB first: TMDB's in the language you pick, your provider's where TMDB has none.":
+      "Sur la page d'un film ou d'une série de vos listes : description, images, genre, noms des épisodes et bande-annonce. Compléter ce qui manque : les infos de votre fournisseur restent, TMDB ajoute ce qu'il n'envoie pas. TMDB en premier : celles de TMDB dans la langue choisie, celles de votre fournisseur quand TMDB n'a rien.",
+  "Title info language":
+      "Langue des infos",
+  "Same as the app":
+      "Comme l'application",
+  "The language of TMDB's descriptions, episode names and trailers. When TMDB has none in it, you get your provider's or English.":
+      "La langue des descriptions, des noms d'épisodes et des bandes-annonces de TMDB. Quand TMDB n'a rien dans cette langue, vous voyez celles de votre fournisseur ou l'anglais.",
+  "Optional key for release dates, descriptions and pictures":
+      "Clé facultative pour les dates de sortie, les descriptions et les images",
+  "It also completes the pages of your movies and shows: description, pictures, episode names and trailer, in the language you pick. See Title info under this row in Settings.":
+      "Elle complète aussi les pages de vos films et séries : description, images, noms des épisodes et bande-annonce, dans la langue de votre choix. Voir Infos des titres sous cette ligne dans les Réglages.",
   "Programme pictures from TMDB": "Images des émissions de TMDB",
   "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
       "La fenêtre d'aperçu montre l'image de l'émission au lieu du logo de la chaîne quand rien ne joue, tout comme les enregistrements sur le serveur Dispatcharr. Trouvées avec votre clé TMDB, par le titre exact de l'émission.",
@@ -8251,8 +8282,9 @@ const Map<String, String> kFr = {
       "Rangée par rangée : la rangée suivante prend sa place. Toutes les rangées : la page avec toutes les rangées s'ouvre ; Haut sur la première ramène l'image. Pour ce profil seulement.",
   "Row by row": "Rangée par rangée",
   "Home background": "Arrière-plan de l'Accueil",
-  "What is behind Home. What you are on: the picture of the card the remote is on. The others change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Just for this profile.":
-      "Ce qu'il y a derrière l'Accueil. Où vous êtes : l'image de la carte sélectionnée. Les autres changent d'elles-mêmes toutes les 25 secondes : images de films et de séries, vos fonds d'écran, ou les photos envoyées par votre famille. S'il n'y en a pas sur cet appareil, l'Accueil montre où vous êtes. Pour ce profil seulement.",
+  "What is behind Home. What you are on: the picture of the card the remote is on. The next ones change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Only the theme: your theme's own background, with no picture over it. Just for this profile.":
+      "Ce qu'il y a derrière l'Accueil. Où vous êtes : l'image de la carte sélectionnée. Les autres changent d'elles-mêmes toutes les 25 secondes : images de films et de séries, vos fonds d'écran, ou les photos envoyées par votre famille. S'il n'y en a pas sur cet appareil, l'Accueil montre où vous êtes. Seulement le thème : le fond de votre thème, sans image par-dessus. Pour ce profil seulement.",
+  "Only the theme": "Seulement le thème",
   "What you are on": "Où vous êtes",
   "Movies and shows": "Films et séries",
   "My wallpapers": "Mes fonds d'écran",
@@ -8365,10 +8397,11 @@ const Map<String, String> kFr = {
       "Nébuleuse",
   "Aurora":
       "Aurore",
-  "The supporters' own: a galaxy in gold dust, a nebula or northern lights.":
-      "Le thème de ceux qui soutiennent : une galaxie en poussière d'or, une nébuleuse ou des aurores boréales.",
-  "The supporters' own: gold dust, a nebula or northern lights. Pick it to see how to get it.":
-      "Le thème de ceux qui soutiennent : poussière d'or, nébuleuse ou aurores boréales. Choisissez-le pour voir comment l'obtenir.",
+  "Black hole": "Trou noir",
+  "The supporters' own: a galaxy in gold dust, a nebula, northern lights or a black hole that moves.":
+      "Le thème de ceux qui soutiennent : une galaxie en poussière d'or, une nébuleuse, des aurores boréales ou un trou noir qui bouge.",
+  "The supporters' own: gold dust, a nebula, northern lights or a black hole. Pick it to see how to get it.":
+      "Le thème de ceux qui soutiennent : poussière d'or, nébuleuse, aurores boréales ou trou noir. Choisissez-le pour voir comment l'obtenir.",
   // The Hero theme (utils/hero_look.dart).
   "Hero": "Héros",
   "Hero theme": "Thème Héros",
@@ -8380,8 +8413,8 @@ const Map<String, String> kFr = {
       "Encre et toiles, armure rouge et or, orage ou roche fissurée, derrière chaque page.",
   "Four looks: ink and webs, red and gold armour, thunder, or cracked rock. Each one comes alive when you stop.":
       "Quatre styles : encre et toiles, armure rouge et or, tonnerre ou roche fissurée. Chacun s'anime quand vous vous arrêtez.",
-  "Cosmos, a theme of its own: gold dust, a nebula or northern lights":
-      "Cosmos, un thème rien qu'à vous : poussière d'or, nébuleuse ou aurores boréales",
+  "Cosmos, a theme of its own: gold dust, a nebula, northern lights or a black hole":
+      "Cosmos, un thème rien qu'à vous : poussière d'or, nébuleuse, aurores boréales ou trou noir",
   "Tick the countries you want, then tap Add.":
       "Cochez les pays voulus, puis touchez Ajouter.",
   "Add a source, then tap Next.":
@@ -8414,12 +8447,69 @@ const Map<String, String> kFr = {
       "Maintenez une équipe : calendrier, chaîne préférée ou ne plus suivre · un match : choisir la chaîne",
   "Add team opens Standings: tap a team to follow it.":
       "« Ajouter une équipe » ouvre le classement : touchez une équipe pour la suivre.",
+  // The Media Hub stream list's language and sort.
+  "Largest first": "Les plus gros d'abord",
+  "Smallest first": "Les plus petits d'abord",
+  "Best quality first": "Meilleure qualité d'abord",
+  "Several languages": "Plusieurs langues",
+  // Videos on a USB drive (Recordings tab)
+  "This video's file isn't there any more. If it is on a USB drive, plug the drive in and try again.":
+      "Le fichier de cette vidéo n'est plus là. S'il est sur une clé ou un disque USB, rebranchez-le et réessayez.",
+  "On {drive}":
+      "Sur {drive}",
+  "Show the videos on it":
+      "Afficher les vidéos qu'il contient",
+  "Android asks once if VesperTV may open photos and videos. Nothing on the drive is changed.":
+      "Android demande une seule fois si VesperTV peut ouvrir les photos et vidéos. Rien n'est modifié sur le disque.",
+  "Android opens VesperTV's page: under Permissions, allow photos and videos (or files), then come back.":
+      "Android ouvre la page de VesperTV : sous Autorisations, autorisez les photos et vidéos (ou les fichiers), puis revenez.",
+  "Reading the drive…":
+      "Lecture du disque…",
+  "No videos found on it.":
+      "Aucune vidéo trouvée dessus.",
+  "All {n} videos, by folder":
+      "Les {n} vidéos, par dossier",
+  "The drive isn't plugged in any more.":
+      "Le disque n'est plus branché.",
+  "{n} video":
+      "{n} vidéo",
+  // Settings > Backup & devices > When an update is out
+  '1 update': "1 mise à jour",
+  'When an update is out': "Quand une mise à jour sort",
+  'Pop-up': "Fenêtre",
+  'Just a gold dot': "Juste un point doré",
+  'Just a gold dot: no window to answer when {appName} opens. A gold dot shows on Settings and the new version waits in Check for Updates. Updates bring fixes, so look there now and then. This device only.':
+      "Juste un point doré : aucune fenêtre à l'ouverture de {appName}. Un point doré s'affiche sur Paramètres et la nouvelle version attend dans Vérifier les MAJ. Les mises à jour apportent des corrections, pensez à y passer de temps en temps. Cet appareil seulement.",
+  "Seek": "Avance",
+  "Left / Right": "Gauche / Droite",
+  "Seek bar": "Barre de lecture",
+  "Seek with Left / Right": "Avancer avec Gauche / Droite",
+  "How far one press of Left or Right seeks in a movie or an episode, with nothing on screen. Hold it to go faster; on a Media Hub title, holding Right opens its Sources. Off: Right opens the Sources at once.":
+      "De combien une pression sur Gauche ou Droite recule ou avance dans un film ou un épisode, sans rien à l'écran. Maintenez pour aller plus vite ; sur un titre du Media Hub, maintenir Droite ouvre ses Sources. Désactivé : Droite ouvre les Sources tout de suite.",
+  "How far one press of Left or Right moves on the player's seek bar (OK, then Up). Hold it to go faster.":
+      "De combien une pression sur Gauche ou Droite déplace la barre de lecture du lecteur (OK, puis Haut). Maintenez pour aller plus vite.",
+  // Recommended for you (2027-01-01).
+  "Recommended for you":
+      "Recommandé pour vous",
+  "Because you watched {title}":
+      "Parce que vous avez regardé {title}",
+  "Because you watched…":
+      "Parce que vous avez regardé…",
+  "Not interested":
+      "Pas intéressé",
+  "They can be recommended again.":
+      "Ils peuvent de nouveau être recommandés.",
+  "On Home, Movies, TV Shows and in the Media Hub: titles picked from what you watched, starred and put on your watch list. VesperTV asks Trakt which titles are similar, one title at a time, with no account and no name. Just for this profile.":
+      "Dans Accueil, Films, Séries et le Media Hub : des titres choisis d'après ce que vous avez regardé, mis en favori et ajouté à votre liste. VesperTV demande à Trakt quels titres se ressemblent, un titre à la fois, sans compte et sans nom. Pour ce profil seulement.",
+  "Titles you sent away with hold OK > Not interested. OK here lets all of them be recommended again.":
+      "Les titres écartés avec OK maintenu > Pas intéressé. OK ici permet de tous les recommander de nouveau.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
 /// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
 /// App Review 2.5.19, 2026-12-03).
 const Map<String, String> kFrStreams = {
+  "Trakt & Simkl, debrid and TMDB keys, Vesper AI's key, the Dispatcharr and Tuliprox sign-ins, the network folder's login and your supporter code.": "Trakt et Simkl, clés debrid et TMDB, clé de Vesper AI, connexions Dispatcharr et Tuliprox, identifiant du dossier réseau et votre code de soutien.",
   "Catalogs from Cinemeta": "Catalogues de Cinemeta",
   "Posters and episode details may still use Cinemeta when this is off.":
       "Les affiches et détails des épisodes peuvent utiliser Cinemeta même si cette option est désactivée.",

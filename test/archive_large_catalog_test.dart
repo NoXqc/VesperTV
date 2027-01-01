@@ -83,7 +83,7 @@ void main() {
     // 100,000 items across 100 catalogs must not build 100 rows of posters.
     expect(_mountedPosters, greaterThan(0));
     expect(_mountedPosters, lessThan(100));
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
     for (var r = 0; r < 20; r++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -107,14 +107,19 @@ void main() {
     service.dispose();
   });
 
-  testWidgets('catalog button jumps to an unbuilt row before focusing',
+  testWidgets('More > Go to row jumps to an unbuilt row before focusing',
       (tester) async {
     final service = await _open(tester);
-    // Out of the rail first: open, it lies over the bar's left end.
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
-    final button = find.text('Catalog 80');
-    await tester.ensureVisible(button);
+    await tester.tap(find.text('Go to row'));
+    await tester.pumpAndSettle();
+    final button = find.descendant(
+        of: find.byType(GridView),
+        matching: find.textContaining('Catalog 80'));
+    await tester.scrollUntilVisible(button, 200,
+        scrollable: find.descendant(
+            of: find.byType(GridView), matching: find.byType(Scrollable)));
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'archive-card');

@@ -19,6 +19,7 @@ import 'package:nox_iptv/services/app_preferences.dart';
 import 'package:nox_iptv/services/archive_service.dart';
 import 'package:nox_iptv/services/catalog_database.dart';
 import 'package:nox_iptv/services/epg_service.dart';
+import 'package:nox_iptv/services/for_you.dart';
 import 'package:nox_iptv/services/on_demand_lists.dart';
 import 'package:nox_iptv/services/on_demand_match.dart';
 import 'package:nox_iptv/services/playback_service.dart';
@@ -127,6 +128,37 @@ class _Lists extends OnDemandLists {
       [for (var i = 0; i < (lists[id] ?? 0); i++) _title(type, id, i)];
 }
 
+/// "Recommended for you": off unless a test turns it on.
+class _ForYou extends ForYou {
+  _ForYou(super.catalog);
+  bool on = false;
+
+  @override
+  Future<void> load(String viewer, ArchiveType type) async {}
+  @override
+  Future<void> refresh(String viewer, ArchiveType type,
+      List<String> playlistIds, List<ForYouAct> acts,
+      {Set<String> watched = const {},
+      bool hub = false,
+      bool force = false,
+      DateTime? at}) async {}
+  @override
+  ForYouTitles rowsOf(String viewer, ArchiveType type,
+          {required bool Function(OnDemandCopy copy) sees,
+          required bool Function(OnDemandCopy copy) seen,
+          required bool Function(String ref) known,
+          Set<String> refused = const {}}) =>
+      !on
+          ? const ForYouTitles()
+          : ForYouTitles(picks: [
+              for (var i = 0; i < 6; i++)
+                if (!refused.contains('ttpick$i')) _title(type, 'pick', i)
+            ], becauseOf: 'Heat', because: [
+              for (var i = 0; i < 5; i++)
+                if (!refused.contains('ttlike$i')) _title(type, 'like', i)
+            ]);
+}
+
 class _Playlist extends PlaylistManager {
   _Playlist(super.storage, _Db super.db) : _lists = _Lists(CatalogDatabase());
   final _Lists _lists;
@@ -136,6 +168,9 @@ class _Playlist extends PlaylistManager {
   @override
   // ignore: overridden_fields
   late final OnDemandLists onDemandLists = _lists;
+  @override
+  // ignore: overridden_fields
+  late final _ForYou forYou = _ForYou(CatalogDatabase());
   @override
   bool get hasCatalogDb => true;
   @override
@@ -267,6 +302,7 @@ void main() {
       {Size size = const Size(960, 540),
       String tabs = 'pill',
       bool tv = true,
+      bool forYou = false,
       bool listsIn = true}) async {
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     t.view.physicalSize = size;
@@ -287,6 +323,7 @@ void main() {
     prefs.setHideWhatsNew(tv);
     db = _Db();
     playlist = _Playlist(storage, db);
+    playlist.forYou.on = forYou;
     playlist._lists
       ..kept = listsIn
       ..busy = !listsIn;
@@ -549,6 +586,33 @@ void main() {
     await _settle(t);
   }
 
+  // ---- Recommended for you (Kal-el23 and the owner, 2027-01-01) -------------
+
+  for (final look in [OnDemandLook.slices, OnDemandLook.full]) {
+    testWidgets('${look.name}: recommended first, Not interested takes one away',
+        (t) async {
+      await pump(t, look, const OnDemandScreen(type: ArchiveType.movie),
+          forYou: true);
+      expect(_on(t), 'pick movie 0');
+      expect(find.text('Recommended for you'), findsWidgets);
+      await _press(t, _right);
+      await hold(t);
+      await t.ensureVisible(find.text('Not interested'));
+      await t.tap(find.text('Not interested'));
+      await _settle(t);
+      expect(storage.getForYouNot(), ['ttpick1']);
+      expect(_on(t), 'pick movie 2', reason: 'the next one, in its place');
+      await _press(t, _down);
+      expect(_on(t), 'like movie 0');
+      expect(find.text('Because you watched Heat'), findsWidgets);
+      await _press(t, _down);
+      expect(_on(t), 'trending movie 0');
+      // Everybody's rows have no such entry.
+      await hold(t);
+      expect(find.text('Not interested'), findsNothing);
+    });
+  }
+
   // ---- The watch list (owner, 2026-12-30: "have watchlist the first row on
   // your movies or shows") ---------------------------------------------------
 
@@ -682,7 +746,7 @@ void main() {
       await _press(t, _ok);
       expect(find.text('Customize rows'), findsOneWidget);
       expect(onTool(t), 'Watch list: Hide row');
-      await _press(t, _down, 6);
+      await _press(t, _down, 8);
       expect(onTool(t), 'Favourites: Hide row');
       await _press(t, _right);
       expect(onTool(t), 'Favourites: Move to Top');

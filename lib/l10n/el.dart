@@ -88,6 +88,8 @@ const Map<String, String> kEl = {
   "On by default. Your saved channel choices still come first. Turn this off to keep the usual match order. Saved for this viewer.":
       "Ενεργό από προεπιλογή. Οι αποθηκευμένες επιλογές καναλιών σας παραμένουν πρώτες. Απενεργοποιήστε το για να διατηρήσετε τη συνήθη σειρά αντιστοίχισης. Αποθηκεύεται για αυτό το προφίλ.",
   // Android phone player touch lock.
+  "Brightness": "Φωτεινότητα",
+  "Back to normal brightness": "Επιστροφή στην κανονική φωτεινότητα",
   "Lock touch controls": "Κλείδωμα χειριστηρίων αφής",
   "Unlock touch controls": "Ξεκλείδωμα χειριστηρίων αφής",
   "Touch controls locked": "Τα χειριστήρια αφής είναι κλειδωμένα",
@@ -259,6 +261,9 @@ const Map<String, String> kEl = {
   "Only switch between 50 and 60 Hz": "Αλλαγή μόνο μεταξύ 50 και 60 Hz",
   "Films at 24 frames per second keep the current rate, so fewer switches.":
       "Οι ταινίες στα 24 καρέ ανά δευτερόλεπτο κρατούν τον τρέχοντα ρυθμό, άρα λιγότερες αλλαγές.",
+  "Only in full screen": "Μόνο σε πλήρη οθόνη",
+  "The small preview (guide, Home, Sports Trak) never switches the TV. In full screen it switches after about 2 seconds, so channels you skip past quickly don't.":
+      "Η μικρή προεπισκόπηση (οδηγός, Αρχική, Sports Trak) δεν αλλάζει ποτέ τη λειτουργία της τηλεόρασης. Σε πλήρη οθόνη αλλάζει μετά από περίπου 2 δευτερόλεπτα, ώστε τα κανάλια που προσπερνάτε γρήγορα να μην την αλλάζουν.",
   "Match resolution": "Προσαρμογή ανάλυσης",
   "Switches the TV to the video's resolution (1080p, 4K…) so the TV does the upscaling. Off: this device scales every video to its current resolution.":
       "Αλλάζει την τηλεόραση στην ανάλυση του βίντεο (1080p, 4K…) ώστε την κλιμάκωση να την κάνει η τηλεόραση. Ανενεργό: αυτή η συσκευή κλιμακώνει κάθε βίντεο στην τρέχουσα ανάλυσή της.",
@@ -1320,8 +1325,6 @@ const Map<String, String> kEl = {
   "Auto-refresh, channel matching & pairing, clear cache":
       "Αυτόματη ανανέωση, αντιστοίχιση και ζεύξη καναλιών, καθαρισμός προσωρινής μνήμης",
   "TMDB (Release Dates)": "TMDB (ημερομηνίες κυκλοφορίας)",
-  "Optional key for sorting by real release date":
-      "Προαιρετικό κλειδί για ταξινόμηση κατά πραγματική ημερομηνία κυκλοφορίας",
   "Download and install the latest release":
       "Λήψη και εγκατάσταση της τελευταίας έκδοσης",
   "Version —": "Έκδοση —",
@@ -1778,11 +1781,19 @@ const Map<String, String> kEl = {
   "Clear Media Hub?": "Καθαρισμός Media Hub;",
   "Clear Media Hub": "Καθαρισμός Media Hub",
   "Media Hub cleared.": "Το Media Hub καθαρίστηκε.",
-  "Include Media Hub tab data": "Συμπερίληψη δεδομένων της καρτέλας Media Hub",
-  "Media Hub sources and their watch progress are sent too":
-      "Στέλνονται επίσης οι πηγές Media Hub και η πρόοδος παρακολούθησής τους",
-  "The other device keeps its own Media Hub sources":
-      "Η άλλη συσκευή κρατά τις δικές της πηγές Media Hub",
+  // Transfer > Customize (TransferPart).
+  "Everything is sent. Choose parts to leave out.": "Στέλνονται όλα. Επιλέξτε τι να μείνει έξω.",
+  "Left out: {parts}": "Δεν στέλνονται: {parts}",
+  "What to send": "Τι να σταλεί",
+  "Everything is on by default. A part that is off isn't sent, and the other device keeps its own. Sync is never part of a transfer: the other device doesn't join yours.": "Όλα είναι ενεργά από προεπιλογή. Ένα ανενεργό μέρος δεν στέλνεται και η άλλη συσκευή κρατά το δικό της. Ο συγχρονισμός δεν είναι ποτέ μέρος μιας μεταφοράς: η άλλη συσκευή δεν μπαίνει στον δικό σας.",
+  "Your playlists with their logins, their guides, channel links and content updates.": "Οι λίστες σας με τις συνδέσεις τους, οι οδηγοί τους, οι συνδέσεις καναλιών και οι ενημερώσεις περιεχομένου.",
+  "Media Hub sources with their links and logins, rows and favourites. A source's link can hold your own key.": "Οι πηγές Media Hub με τους συνδέσμους και τις συνδέσεις τους, οι σειρές και τα αγαπημένα. Ο σύνδεσμος μιας πηγής μπορεί να περιέχει το δικό σας κλειδί.",
+  "Your other profiles, names and photos, and the PINs. When off, only {name}'s setup is sent.": "Τα άλλα προφίλ σας, τα ονόματα και οι φωτογραφίες, και τα PIN. Όταν είναι ανενεργό, στέλνεται μόνο η ρύθμιση του προφίλ {name}.",
+  "Accounts & keys": "Λογαριασμοί και κλειδιά",
+  "Trakt & Simkl, your TMDB and Vesper AI keys, the Dispatcharr and Tuliprox sign-ins and the network folder's login.": "Trakt και Simkl, τα κλειδιά TMDB και Vesper AI, οι συνδέσεις Dispatcharr και Tuliprox και η σύνδεση του φακέλου δικτύου.",
+  "Continue Watching and the watch list aren't sent without it. Favourites and groups then only match playlists added the same way.": "Χωρίς αυτό δεν στέλνονται η Συνέχεια παρακολούθησης και η λίστα παρακολούθησης. Τα αγαπημένα και οι ομάδες ταιριάζουν μόνο με λίστες που προστέθηκαν με τον ίδιο τρόπο.",
+  "What was sent replaces what's on this device. Not sent, so this device keeps its own: {parts}.": "Ό,τι στάλθηκε αντικαθιστά ό,τι υπάρχει σε αυτή τη συσκευή. Δεν στάλθηκαν, οπότε η συσκευή κρατά τα δικά της: {parts}.",
+  "Anyone with this code can copy it. Changes made after this upload aren't in it — upload again to update it.": "Όποιος έχει αυτόν τον κωδικό μπορεί να το αντιγράψει. Αλλαγές μετά τη μεταφόρτωση δεν περιλαμβάνονται — μεταφορτώστε ξανά για ενημέρωση.",
   "Add a source to browse films and series. Any source that follows the catalog/stream add-on format works.":
       "Προσθέστε μια πηγή για περιήγηση σε ταινίες και σειρές. Λειτουργεί κάθε πηγή που ακολουθεί τη μορφή πρόσθετων κατάλογος/ροή.",
   "That link isn't a Media Hub source (it needs movie or series streams).":
@@ -5801,6 +5812,26 @@ const Map<String, String> kEl = {
   '{phone} wants to play something. Pick a profile first.':
       'Το {phone} θέλει να παίξει κάτι. Διαλέξτε πρώτα ένα προφίλ.',
   // Programme pictures from TMDB (2026-12-07).
+  "Title info":
+      "Πληροφορίες τίτλων",
+  "Fill in what's missing":
+      "Συμπλήρωση όσων λείπουν",
+  "TMDB first":
+      "Πρώτα το TMDB",
+  "Your provider only":
+      "Μόνο ο πάροχός σας",
+  "On the page of a movie or show from your playlists: description, pictures, genre, episode names and trailer. Fill in what's missing: your provider's stay, TMDB adds what it doesn't send. TMDB first: TMDB's in the language you pick, your provider's where TMDB has none.":
+      "Στη σελίδα μιας ταινίας ή σειράς από τις λίστες σας: περιγραφή, εικόνες, είδος, ονόματα επεισοδίων και τρέιλερ. Συμπλήρωση όσων λείπουν: μένουν τα στοιχεία του παρόχου σας και το TMDB προσθέτει όσα δεν στέλνει. Πρώτα το TMDB: τα στοιχεία του TMDB στη γλώσσα που επιλέγετε, του παρόχου σας όπου το TMDB δεν έχει.",
+  "Title info language":
+      "Γλώσσα πληροφοριών",
+  "Same as the app":
+      "Όπως η εφαρμογή",
+  "The language of TMDB's descriptions, episode names and trailers. When TMDB has none in it, you get your provider's or English.":
+      "Η γλώσσα για τις περιγραφές, τα ονόματα επεισοδίων και τα τρέιλερ του TMDB. Όταν το TMDB δεν έχει κάτι σε αυτή, βλέπετε του παρόχου σας ή τα αγγλικά.",
+  "Optional key for release dates, descriptions and pictures":
+      "Προαιρετικό κλειδί για ημερομηνίες κυκλοφορίας, περιγραφές και εικόνες",
+  "It also completes the pages of your movies and shows: description, pictures, episode names and trailer, in the language you pick. See Title info under this row in Settings.":
+      "Συμπληρώνει επίσης τις σελίδες των ταινιών και των σειρών σας: περιγραφή, εικόνες, ονόματα επεισοδίων και τρέιλερ, στη γλώσσα που επιλέγετε. Δείτε Πληροφορίες τίτλων κάτω από αυτή τη γραμμή στις Ρυθμίσεις.",
   "Programme pictures from TMDB": "Εικόνες προγραμμάτων από το TMDB",
   "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
       "Το πλαίσιο προεπισκόπησης δείχνει την εικόνα του προγράμματος αντί για το λογότυπο του καναλιού όταν δεν παίζει τίποτα, όπως και οι εγγραφές στον διακομιστή Dispatcharr. Βρίσκονται με το κλειδί σας TMDB, από τον ακριβή τίτλο του προγράμματος.",
@@ -8203,8 +8234,9 @@ const Map<String, String> kEl = {
       "Σειρά σειρά: η επόμενη σειρά παίρνει τη θέση της. Όλες οι σειρές: ανοίγει η σελίδα με όλες τις σειρές· το Πάνω στην πρώτη φέρνει πίσω την εικόνα. Μόνο για αυτό το προφίλ.",
   "Row by row": "Σειρά σειρά",
   "Home background": "Φόντο αρχικής",
-  "What is behind Home. What you are on: the picture of the card the remote is on. The others change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Just for this profile.":
-      "Τι υπάρχει πίσω από την Αρχική. Εκεί που βρίσκεστε: η εικόνα της επιλεγμένης κάρτας. Οι άλλες αλλάζουν μόνες τους κάθε 25 δευτερόλεπτα: εικόνες ταινιών και σειρών, οι ταπετσαρίες σας ή οι φωτογραφίες που έστειλε η οικογένεια. Αν δεν υπάρχουν σε αυτή τη συσκευή, η Αρχική δείχνει εκεί που βρίσκεστε. Μόνο για αυτό το προφίλ.",
+  "What is behind Home. What you are on: the picture of the card the remote is on. The next ones change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Only the theme: your theme's own background, with no picture over it. Just for this profile.":
+      "Τι υπάρχει πίσω από την Αρχική. Εκεί που βρίσκεστε: η εικόνα της επιλεγμένης κάρτας. Οι άλλες αλλάζουν μόνες τους κάθε 25 δευτερόλεπτα: εικόνες ταινιών και σειρών, οι ταπετσαρίες σας ή οι φωτογραφίες που έστειλε η οικογένεια. Αν δεν υπάρχουν σε αυτή τη συσκευή, η Αρχική δείχνει εκεί που βρίσκεστε. Μόνο το θέμα: το φόντο του θέματός σας, χωρίς εικόνα από πάνω. Μόνο για αυτό το προφίλ.",
+  "Only the theme": "Μόνο το θέμα",
   "What you are on": "Εκεί που βρίσκεστε",
   "Movies and shows": "Ταινίες και σειρές",
   "My wallpapers": "Οι ταπετσαρίες μου",
@@ -8317,10 +8349,11 @@ const Map<String, String> kEl = {
       "Νεφέλωμα",
   "Aurora":
       "Σέλας",
-  "The supporters' own: a galaxy in gold dust, a nebula or northern lights.":
-      "Το θέμα των υποστηρικτών: ένας γαλαξίας από χρυσόσκονη, ένα νεφέλωμα ή το βόρειο σέλας.",
-  "The supporters' own: gold dust, a nebula or northern lights. Pick it to see how to get it.":
-      "Το θέμα των υποστηρικτών: χρυσόσκονη, νεφέλωμα ή βόρειο σέλας. Επίλεξέ το για να δεις πώς θα το αποκτήσεις.",
+  "Black hole": "Μαύρη τρύπα",
+  "The supporters' own: a galaxy in gold dust, a nebula, northern lights or a black hole that moves.":
+      "Το θέμα των υποστηρικτών: ένας γαλαξίας από χρυσόσκονη, ένα νεφέλωμα, το βόρειο σέλας ή μια μαύρη τρύπα που κινείται.",
+  "The supporters' own: gold dust, a nebula, northern lights or a black hole. Pick it to see how to get it.":
+      "Το θέμα των υποστηρικτών: χρυσόσκονη, νεφέλωμα, βόρειο σέλας ή μαύρη τρύπα. Επίλεξέ το για να δεις πώς θα το αποκτήσεις.",
   // The Hero theme (utils/hero_look.dart).
   "Hero": "Ήρωες",
   "Hero theme": "Θέμα «Ήρωες»",
@@ -8332,8 +8365,8 @@ const Map<String, String> kEl = {
       "Μελάνι και ιστοί, κόκκινη και χρυσή πανοπλία, καταιγίδα ή ραγισμένος βράχος, πίσω από κάθε σελίδα.",
   "Four looks: ink and webs, red and gold armour, thunder, or cracked rock. Each one comes alive when you stop.":
       "Τέσσερα στιλ: μελάνι και ιστοί, κόκκινη και χρυσή πανοπλία, κεραυνός ή ραγισμένος βράχος. Το καθένα ζωντανεύει όταν σταματάτε.",
-  "Cosmos, a theme of its own: gold dust, a nebula or northern lights":
-      "Cosmos, ένα δικό σου θέμα: χρυσόσκονη, νεφέλωμα ή βόρειο σέλας",
+  "Cosmos, a theme of its own: gold dust, a nebula, northern lights or a black hole":
+      "Cosmos, ένα δικό σου θέμα: χρυσόσκονη, νεφέλωμα, βόρειο σέλας ή μαύρη τρύπα",
   "Tick the countries you want, then tap Add.":
       "Επιλέξτε τις χώρες που θέλετε και μετά πατήστε Προσθήκη.",
   "Add a source, then tap Next.":
@@ -8366,12 +8399,69 @@ const Map<String, String> kEl = {
       "Κρατήστε πατημένη μια ομάδα για πρόγραμμα, προτιμώμενο κανάλι ή διακοπή παρακολούθησης · έναν αγώνα για επιλογή καναλιού",
   "Add team opens Standings: tap a team to follow it.":
       "Η Προσθήκη ομάδας ανοίγει τις Βαθμολογίες: πατήστε μια ομάδα για να την ακολουθήσετε.",
+  // The Media Hub stream list's language and sort.
+  "Largest first": "Πρώτα τα μεγαλύτερα",
+  "Smallest first": "Πρώτα τα μικρότερα",
+  "Best quality first": "Πρώτα η καλύτερη ποιότητα",
+  "Several languages": "Πολλές γλώσσες",
+  // Videos on a USB drive (Recordings tab)
+  "This video's file isn't there any more. If it is on a USB drive, plug the drive in and try again.":
+      "Το αρχείο αυτού του βίντεο δεν υπάρχει πια. Αν είναι σε μονάδα USB, σύνδεσέ τη και δοκίμασε ξανά.",
+  "On {drive}":
+      "Στο {drive}",
+  "Show the videos on it":
+      "Εμφάνιση των βίντεο που περιέχει",
+  "Android asks once if VesperTV may open photos and videos. Nothing on the drive is changed.":
+      "Το Android ρωτά μία φορά αν το VesperTV μπορεί να ανοίγει φωτογραφίες και βίντεο. Τίποτα δεν αλλάζει στον δίσκο.",
+  "Android opens VesperTV's page: under Permissions, allow photos and videos (or files), then come back.":
+      "Το Android ανοίγει τη σελίδα του VesperTV: στις Άδειες, επιτρέψτε τις φωτογραφίες και τα βίντεο (ή τα αρχεία) και επιστρέψτε.",
+  "Reading the drive…":
+      "Ανάγνωση του δίσκου…",
+  "No videos found on it.":
+      "Δεν βρέθηκαν βίντεο.",
+  "All {n} videos, by folder":
+      "Και τα {n} βίντεο, ανά φάκελο",
+  "The drive isn't plugged in any more.":
+      "Ο δίσκος δεν είναι πια συνδεδεμένος.",
+  "{n} video":
+      "{n} βίντεο",
+  // Settings > Backup & devices > When an update is out
+  '1 update': "1 ενημέρωση",
+  'When an update is out': "Όταν βγαίνει μια ενημέρωση",
+  'Pop-up': "Παράθυρο",
+  'Just a gold dot': "Μόνο μια χρυσή κουκκίδα",
+  'Just a gold dot: no window to answer when {appName} opens. A gold dot shows on Settings and the new version waits in Check for Updates. Updates bring fixes, so look there now and then. This device only.':
+      "Μόνο μια χρυσή κουκκίδα: κανένα παράθυρο όταν ανοίγει το {appName}. Μια χρυσή κουκκίδα εμφανίζεται στις Ρυθμίσεις και η νέα έκδοση περιμένει στο «Έλεγχος για ενημερώσεις». Οι ενημερώσεις φέρνουν διορθώσεις, οπότε ρίχνε μια ματιά εκεί πού και πού. Μόνο σε αυτή τη συσκευή.",
+  "Seek": "Μετακίνηση",
+  "Left / Right": "Αριστερά / Δεξιά",
+  "Seek bar": "Γραμμή προόδου",
+  "Seek with Left / Right": "Μετακίνηση με Αριστερά / Δεξιά",
+  "How far one press of Left or Right seeks in a movie or an episode, with nothing on screen. Hold it to go faster; on a Media Hub title, holding Right opens its Sources. Off: Right opens the Sources at once.":
+      "Πόσο πίσω ή μπροστά πηγαίνει ένα πάτημα του Αριστερά ή του Δεξιά σε μια ταινία ή ένα επεισόδιο, χωρίς τίποτα στην οθόνη. Κρατήστε το πατημένο για πιο γρήγορα· σε τίτλο του Media Hub, το παρατεταμένο Δεξιά ανοίγει τις Πηγές του. Ανενεργό: το Δεξιά ανοίγει αμέσως τις Πηγές.",
+  "How far one press of Left or Right moves on the player's seek bar (OK, then Up). Hold it to go faster.":
+      "Πόσο μετακινεί ένα πάτημα του Αριστερά ή του Δεξιά τη γραμμή προόδου του προγράμματος αναπαραγωγής (OK και μετά Πάνω). Κρατήστε το πατημένο για πιο γρήγορα.",
+  // Recommended for you (2027-01-01).
+  "Recommended for you":
+      "Προτάσεις για εσάς",
+  "Because you watched {title}":
+      "Επειδή είδατε: {title}",
+  "Because you watched…":
+      "Επειδή είδατε…",
+  "Not interested":
+      "Δεν με ενδιαφέρει",
+  "They can be recommended again.":
+      "Μπορούν να προταθούν ξανά.",
+  "On Home, Movies, TV Shows and in the Media Hub: titles picked from what you watched, starred and put on your watch list. VesperTV asks Trakt which titles are similar, one title at a time, with no account and no name. Just for this profile.":
+      "Στην Αρχική, τις Ταινίες, τις Σειρές και το Media Hub: τίτλοι με βάση όσα είδατε, βάλατε στα αγαπημένα και στη λίστα παρακολούθησης. Το VesperTV ρωτά το Trakt ποιοι τίτλοι μοιάζουν, έναν κάθε φορά, χωρίς λογαριασμό και χωρίς όνομα. Μόνο για αυτό το προφίλ.",
+  "Titles you sent away with hold OK > Not interested. OK here lets all of them be recommended again.":
+      "Τίτλοι που αφαιρέσατε με παρατεταμένο OK > Δεν με ενδιαφέρει. Με OK εδώ μπορούν να προταθούν όλοι ξανά.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
 /// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
 /// App Review 2.5.19, 2026-12-03).
 const Map<String, String> kElStreams = {
+  "Trakt & Simkl, debrid and TMDB keys, Vesper AI's key, the Dispatcharr and Tuliprox sign-ins, the network folder's login and your supporter code.": "Trakt και Simkl, κλειδιά debrid και TMDB, το κλειδί του Vesper AI, οι συνδέσεις Dispatcharr και Tuliprox, η σύνδεση του φακέλου δικτύου και ο κωδικός υποστηρικτή σας.",
   "Catalogs from Cinemeta": "Κατάλογοι από το Cinemeta",
   "Posters and episode details may still use Cinemeta when this is off.":
       "Οι αφίσες και οι λεπτομέρειες επεισοδίων μπορεί να χρησιμοποιούν το Cinemeta ακόμη κι όταν αυτό είναι ανενεργό.",

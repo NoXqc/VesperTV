@@ -31,6 +31,62 @@ void main() {
     expect(streamLanguagesOf('It 2017 1080p de luxe').codes, isEmpty);
   });
 
+  test('an add-on\'s subtitle list is not the audio (LOG-76F38R)', () {
+    // Auto-play for a viewer who asked for German took this one.
+    const english = 'BluRay AVC\n57.4 GB\n//Lang🌎 English//Subs📝 English | '
+        'French | Portuguese (Brazil) | Estonian | German | Italian\n'
+        '📁 Movie.1994.2160p.BluRay.x264.SDR.mkv';
+    expect(streamLanguagesOf(english).codes, {'en'});
+    expect(streamLanguageFit(english, 'de'), 0);
+    for (final label in [
+      '🌎 English | French📝 English | German',
+      '🗣️ 🇬🇧 / 🇫🇷📝 🇬🇧 / 🇩🇪\n📦 20 GB',
+      'Languages: English, French | Subtitles: English, German\nSize: 2 GB',
+      '🇬🇧 / 🇫🇷 Subs / 🇬🇧 / 🇩🇪',
+      '✓ ᴇɴ · ғʀ(ᴇɴ · ᴅᴇ)',
+      '🌐 EN | FR\n💬 DE',
+    ]) {
+      expect(streamLanguagesOf(label).codes, {'en', 'fr'}, reason: label);
+    }
+    // Only subtitles named: nothing said about the audio.
+    expect(
+        streamLanguagesOf('📝 English | German\nMovie.2012.1080p.mkv').codes,
+        isEmpty);
+    // What isn't a list stays.
+    expect(streamLanguagesOf('Eng Subs | German | 1080p').codes, {'de'});
+    expect(streamLanguagesOf('📝 Movie German 1080p').codes, {'de'});
+    expect(streamLanguagesOf('Movie.Eng.Subs.German.DL.1080p').codes, {'de'});
+    expect(streamLanguagesOf('Subs: English | Audio: German').codes, {'de'});
+  });
+
+  test('the add-on\'s own language list goes before the file name', () {
+    // The German disc, without German sound.
+    expect(
+        streamLanguagesOf('//Lang🌎 English | Russian\n'
+                '📁 Movie.1994.GER.BluRay.x264.mkv')
+            .codes,
+        {'en', 'ru'});
+    // It names none: the file's name says it.
+    final dual = streamLanguagesOf(
+        '//Lang🌎 Dual Audio\n📁 Movie German BDRip Dual Audio');
+    expect(dual.codes, {'de'});
+    expect(dual.multi, isTrue);
+  });
+
+  test('languages as codes, only where they can be nothing else', () {
+    expect(streamLanguagesOf('🌎 EN | DE').codes, {'en', 'de'});
+    expect(streamLanguagesOf('Audio: DE').codes, {'de'});
+    expect(streamLanguagesOf('1080p WEB-DL · EN · PT-BR').codes, isEmpty,
+        reason: 'DL is no language');
+    expect(streamLanguagesOf('2160p\nEN / DE / IT\n20 GB').codes,
+        {'en', 'de', 'it'});
+    expect(streamLanguagesOf('✓ ᴅᴇ').codes, {'de'});
+    expect(streamLanguagesOf('DV | HDR10 · DD | AAC').codes, isEmpty);
+    expect(streamLanguagesOf('It 2017 DE LUXE | IT').codes, isEmpty);
+    // Languages the app has no translation for aren't "untagged", so English.
+    expect(streamLanguageFit('🌎 Bulgarian', 'en'), 0);
+  });
+
   test('fit: only the language > among others > unknown > only others', () {
     expect(streamLanguageFit('Movie 2160p Remux', 'en'), 3,
         reason: 'untagged releases are English');
@@ -69,6 +125,24 @@ void main() {
       expect(largestArchiveStream(best), multi);
       const filtered = ArchivePlaybackPreferences(language: 'en');
       expect(filtered.ranked([dub, multi, english]), [multi, english]);
+    });
+
+    test('a file that names the language goes before a bigger "Multi"', () {
+      final multi = _option('4K', 'Avengers 2160p MULTi 💾 90 GB');
+      final german = _option('4K', '🌎 English | German\n2160p 💾 30 GB');
+      final hdGerman = _option('HD', '🌎 German\n1080p 💾 12 GB');
+      final subs = _option('4K', '🌎 English📝 German\n2160p 💾 95 GB');
+      const prefs = ArchivePlaybackPreferences(language: 'de');
+      final ranked = prefs.ranked([subs, multi, hdGerman, german]);
+      expect(ranked, [german, hdGerman, multi]);
+      expect(largestArchiveStream(prefs.bestLanguage(ranked)), german);
+      // Only a "Multi": still better than nothing.
+      expect(prefs.ranked([subs, multi]), [multi]);
+      // English is in nearly every one, and untagged files are English.
+      const english = ArchivePlaybackPreferences(language: 'en');
+      expect(largestArchiveStream(english.bestLanguage(
+          english.ranked([multi, dub, _option('4K', 'Avengers 80 GB')]))),
+          multi);
     });
 
     test('with no language set, the app language only demotes dubs', () {

@@ -235,6 +235,8 @@ void main() {
     await hub.moveRow(ArchiveType.movie, before.last.key, -1);
     await hub.renameRow(before.last.key, 'My movies');
     await hub.setRowFlag(before.first.key, 'hidden', true);
+    // The Send log says why a loaded row isn't on the page.
+    expect(hub.rowsNote, contains(' 1 hidden in Customize rows'));
     expect(hub.rows(ArchiveType.movie).single.title, 'My movies');
     expect(hub.enabledSources, hasLength(2));
     expect(hub.rows(ArchiveType.movie, includeHidden: true), hasLength(2));

@@ -5,13 +5,18 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
 import '../services/archive_service.dart';
+import '../services/archive_stream_list.dart';
 import '../services/archive_stream_session.dart';
 import '../services/archive_playback_sources.dart';
 import '../services/archive_stream_size.dart';
 import '../services/storage_service.dart';
 import 'archive_playback_settings.dart';
 import 'archive_source_panel.dart';
+import 'glass_filter_chip.dart';
+import 'glass_menu.dart';
+import 'hold_to_activate.dart';
 import 'stream_badge_row.dart';
+import 'tv_dialog_option.dart';
 import 'tv_menu_tile.dart';
 
 /// Why nothing is listed when every source sent only links this device
@@ -79,6 +84,8 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
   bool _searching = false;
   final _searchNode = FocusNode(debugLabel: 'archive-search-again');
   final _prefsNode = FocusNode(debugLabel: 'archive-stream-preferences');
+  final _languageNode = FocusNode(debugLabel: 'archive-stream-language');
+  final _sortNode = FocusNode(debugLabel: 'archive-stream-sort');
   final _streamScroll = ScrollController();
 
   /// The side panel's rows, by source key ('' = All sources).
@@ -90,6 +97,21 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
   /// The preferences button was reached from the panel: Down goes back.
   bool _prefsOverPanel = false;
 
+  /// The language and order of the list (kept for the next one).
+  late ArchiveStreamListView _view;
+
+  /// The language to show ('' = every one). Set before this list opened, it
+  /// only takes hold ([_languageOn]) while the remote hasn't moved: nothing
+  /// jumps away under it as the sources answer.
+  late String _language;
+  bool _languageOn = false;
+
+  /// [_shown], made once per change: a title can have a thousand streams.
+  List<ArchiveStreamOption>? _list;
+
+  /// How many of them are in [_language]; 0 = none, so every one is listed.
+  int _inLanguage = 0;
+
   /// Each stream's quality, read once.
   final Map<String, String?> _resolutions = {};
   late final int _viewer;
@@ -98,7 +120,10 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
   @override
   void initState() {
     super.initState();
-    _viewer = context.read<StorageService>().viewerGeneration;
+    final storage = context.read<StorageService>();
+    _viewer = storage.viewerGeneration;
+    _view = ArchiveStreamListView.read(storage);
+    _language = _view.wanted(storage);
     widget.session?.addListener(_changed);
     _merge();
     if (_quiet) {
@@ -116,11 +141,16 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
     _visible.removeWhere((o) => !ids.contains(identity(o)));
     final known = _visible.map(identity).toSet();
     _visible.addAll(incoming.where((o) => known.add(identity(o))));
+    _list = null;
   }
 
   void _changed() {
     if (!mounted) return;
     final wasEmpty = _visible.isEmpty;
+    final at = _shown
+        .map(identity)
+        .where((id) => _nodes[id]?.hasFocus ?? false)
+        .firstOrNull;
     setState(() {
       _merge();
       if (widget.session?.loading != true) _searching = false;
@@ -141,13 +171,41 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
             focused != _searchNode) {
           return;
         }
-        final first = _visible
-            .where((o) => _source == null || o.source.key == _source)
-            .firstOrNull;
+        final first = _shown.firstOrNull;
         if (first != null) _nodes[identity(first)]?.requestFocus();
       });
+    } else if (at != null && !_quiet && (_rearranged || !_shows(at))) {
+      // Streams that came in between the others moved the remote's row.
+      final id = _interacted && _shows(at) ? at : null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _bringBack(id));
     }
     unawaited(_checkAuto());
+  }
+
+  bool _shows(String id) => _shown.any((o) => identity(o) == id);
+
+  /// The list isn't just the add-ons' own: new streams go between the rest.
+  bool get _rearranged =>
+      _inLanguage > 0 || _view.sort != ArchiveStreamSort.source;
+
+  /// The remote back on stream [id] (null = the first), wherever it is now.
+  void _bringBack(String? id, [int tries = 6]) {
+    if (!mounted || _shown.isEmpty) return;
+    final list = _shown;
+    final i = id == null ? 0 : list.indexWhere((o) => identity(o) == id);
+    if (i < 0) return _bringBack(null, tries);
+    final node = _nodes[identity(list[i])];
+    if (_focus(node)) {
+      Scrollable.ensureVisible(node!.context!, alignment: i == 0 ? 0 : 0.4);
+      return;
+    }
+    if (tries == 0 || !_streamScroll.hasClients) return;
+    // Not built there yet: about where it must be, then look again.
+    _streamScroll.jumpTo(list.length < 2
+        ? 0
+        : _streamScroll.position.maxScrollExtent * i / (list.length - 1));
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _bringBack(id, tries - 1));
   }
 
   void _searchAgain() {
@@ -200,6 +258,8 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
     }
     _searchNode.dispose();
     _prefsNode.dispose();
+    _languageNode.dispose();
+    _sortNode.dispose();
     _streamScroll.dispose();
     super.dispose();
   }
@@ -293,6 +353,10 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                             fontSize: 20, fontWeight: FontWeight.w700))),
                 _preferences(),
               ])),
+          SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Row(children: _listChips())),
           ..._notice(),
           if (session?.loading == true)
             const LinearProgressIndicator(minHeight: 2),
@@ -330,6 +394,9 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
               child: options.isEmpty
                   ? _nothingListed()
                   : ListView.builder(
+                      // From its top with another language or order.
+                      key: ValueKey('$_source $_languageOn $_language '
+                          '${_view.sort.name}'),
                       shrinkWrap: true,
                       padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
                       itemCount: options.length,
@@ -337,10 +404,115 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
         ]);
   }
 
-  /// The streams listed: all, or the source picked.
-  List<ArchiveStreamOption> get _shown => _visible
+  /// The streams listed: all or the source picked, in the language and
+  /// order set.
+  List<ArchiveStreamOption> get _shown => _list ??= _listed();
+
+  List<ArchiveStreamOption> _listed() {
+    var list = _ofSource;
+    _inLanguage = 0;
+    if (_language.isNotEmpty && (_languageOn || !_interacted)) {
+      final own = [
+        for (final o in list)
+          if (archiveStreamListedAs(o).contains(_language)) o
+      ];
+      _inLanguage = own.length;
+      if (own.isNotEmpty) {
+        _languageOn = true;
+        list = own;
+      }
+    }
+    return archiveStreamsSorted(list, _view.sort);
+  }
+
+  List<ArchiveStreamOption> get _ofSource => _visible
       .where((o) => _source == null || o.source.key == _source)
       .toList();
+
+  /// Language and Sort, over the list.
+  List<Widget> _listChips() {
+    _list ??= _listed();
+    return [
+      GlassFilterChip(
+          key: const ValueKey('archive-stream-language'),
+          focusNode: _languageNode,
+          icon: Icons.language,
+          maxLabelWidth: 170,
+          label: _languageOn
+              ? '${archiveStreamLanguageName(_language)}  ·  $_inLanguage'
+              : tr('Language'),
+          selected: _languageOn,
+          onSelect: _pickLanguage,
+          onKey: (_) => KeyEventResult.ignored),
+      const SizedBox(width: 8),
+      GlassFilterChip(
+          key: const ValueKey('archive-stream-sort'),
+          focusNode: _sortNode,
+          icon: Icons.sort,
+          maxLabelWidth: 170,
+          label: _view.sort == ArchiveStreamSort.source
+              ? tr('Sort')
+              : _view.sort.label,
+          selected: _view.sort != ArchiveStreamSort.source,
+          onSelect: _pickSort,
+          onKey: (_) => KeyEventResult.ignored),
+    ];
+  }
+
+  Future<void> _pickLanguage() => _pickView(
+      tr('Language'),
+      [
+        ('', tr('Any language'), _ofSource.length),
+        for (final (code, n) in archiveStreamLanguageCounts(_ofSource))
+          (code, archiveStreamLanguageName(code), n),
+      ],
+      _languageOn ? _language : '',
+      (code) {
+        _language = code;
+        _languageOn = code.isNotEmpty;
+        return ArchiveStreamListView(language: code, sort: _view.sort);
+      });
+
+  Future<void> _pickSort() => _pickView(
+      tr('Sort'),
+      [for (final s in ArchiveStreamSort.values) (s, s.label, null)],
+      _view.sort,
+      (sort) => ArchiveStreamListView(language: _view.language, sort: sort));
+
+  /// Asks for one of [choices] and shows (and keeps) the list as [set] says.
+  Future<void> _pickView<T extends Object>(
+      String title,
+      List<(T, String, int?)> choices,
+      T current,
+      ArchiveStreamListView Function(T) set) async {
+    _interacted = true;
+    final picked = await showGlassMenu<T>(
+        context: context,
+        builder: (dialog) => SwallowHeldActivate(
+            child: GlassMenuDialog(
+                title: Text(title),
+                maxWidth: 420,
+                children: [
+                  for (final (value, label, count) in choices)
+                    TvDialogOption(
+                        autofocus: value == current,
+                        onPressed: () => Navigator.of(dialog).pop(value),
+                        child: GlassMenuChoice(
+                            label: label,
+                            on: value == current,
+                            detail: count == null ? null : '$count')),
+                ])));
+    if (!mounted || !this.current || picked == null || picked == current) {
+      return;
+    }
+    _lastStream = null;
+    setState(() {
+      _view = set(picked);
+      _list = null;
+    });
+    if (_streamScroll.hasClients) _streamScroll.jumpTo(0);
+    await _view.save(context.read<StorageService>());
+  }
 
   /// OK on a source: lists its streams only (null = all).
   void _pickSource(String? key) {
@@ -357,7 +529,10 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
     }
     if (_source == key) return;
     _lastStream = null;
-    setState(() => _source = key);
+    setState(() {
+      _source = key;
+      _list = null;
+    });
     if (_streamScroll.hasClients) _streamScroll.jumpTo(0);
   }
 
@@ -474,18 +649,21 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
   /// Explicit arrows (CLAUDE.md §10): Flutter's own search for the nearest
   /// row goes from the last stream into the panel, or the other way.
   void _arrow(int dx, int dy) {
+    // The shortcuts take the arrows before build's key watcher sees them:
+    // a stream started by itself under a viewer walking the list.
+    _interacted = true;
     final streams = _shown;
     final stream =
         streams.indexWhere((o) => _nodes[identity(o)]?.hasFocus ?? false);
     final keys = ['', ..._sources.keys];
     final source = keys.indexWhere((k) => _sourceNodes[k]?.hasFocus ?? false);
+    final header = [_languageNode, _sortNode, _prefsNode];
     if (stream >= 0) _lastStream = identity(streams[stream]);
     if (stream >= 0 || _searchNode.hasFocus) {
       if (dx > 0) {
         if (!_focus(_sourceNodes[_source ?? ''])) _focus(_sourceNodes['']);
       } else if (dy < 0 && stream <= 0) {
-        _prefsOverPanel = false;
-        _focus(_prefsNode);
+        _focus(_languageNode);
       } else if (dy != 0 && stream >= 0 && stream + dy < streams.length) {
         _focus(_nodes[identity(streams[stream + dy])]);
       }
@@ -498,8 +676,14 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
       } else if (dy != 0 && source + dy < keys.length) {
         _focus(_sourceNodes[keys[source + dy]]);
       }
-    } else if (_prefsNode.hasFocus) {
-      if (dy > 0 && (_prefsOverPanel || !_focusStreams(streams))) {
+    } else if (header.indexWhere((n) => n.hasFocus) case final at
+        when at >= 0) {
+      if (dx != 0 && at + dx >= 0 && at + dx < header.length) {
+        _prefsOverPanel = false;
+        _focus(header[at + dx]);
+      } else if (dy > 0 &&
+          (_prefsOverPanel && header[at] == _prefsNode ||
+              !_focusStreams(streams))) {
         _focus(_sourceNodes['']);
       }
     } else {
@@ -592,6 +776,9 @@ class _ArchiveStreamPickerState extends State<ArchiveStreamPicker> {
                                           ? const Color(0xFF7DCEA0)
                                           : Colors.white60)),
                             ])),
+                        const SizedBox(width: 12),
+                        ..._listChips(),
+                        const SizedBox(width: 4),
                         _preferences(),
                       ])),
                   ..._notice(),

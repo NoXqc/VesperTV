@@ -14,6 +14,7 @@ import 'cloud_transfer.dart';
 import 'device_transfer.dart' show TransferError, TransferException;
 import 'phone_pairing_service.dart' show kRelayAppHeaders;
 import 'sync_merge.dart';
+import 'sync_parts.dart' show isSyncNoteKey;
 import 'sync_profile_match.dart';
 import 'tuliprox.dart' show Tuliprox;
 import '../utils/constants.dart';
@@ -1526,6 +1527,9 @@ class FileSyncStore implements SyncStore {
     }
   }
 
+  /// Whether anything is saved here (cheap: no read).
+  bool get exists => File(path).existsSync();
+
   void markChecked() {
     try {
       final checked = _checkedMarker;
@@ -1835,6 +1839,67 @@ class SyncEngine {
       }
     }
     await store.save(null);
+  }
+
+  /// This device's sync file is about to go ([stop], a new code): what it
+  /// took from the other devices but holds for a launch ([SyncState.deferred])
+  /// goes into [left] first, for [applyLeft]. It is agreed already, only not
+  /// written yet: dropped with the file, a device that stopped syncing before
+  /// its restart had the favourites and never the playlists (LOG-KYJKSN,
+  /// 2026-12-31). No key of the sync is kept, nor the sync's own notes.
+  /// Returns the keys worth a restart.
+  Future<Set<String>> leaveHeld(SyncStore left) async {
+    final state = await store.load();
+    final base = state?.base;
+    if (state == null || base == null || state.deferred.isEmpty) {
+      return const {};
+    }
+    final skip = skipKey;
+    final drop = _leaveOutFor(base.values);
+    final held = _without(
+        state.deferred,
+        (k) =>
+            isSyncNoteKey(k) ||
+            (skip?.call(k) ?? false) ||
+            (drop?.call(k) ?? false));
+    if (held.isEmpty) return const {};
+    // The playlists and profiles always: ids are matched by them.
+    final kept = {
+      ...held.keys,
+      AppConstants.keyPlaylists,
+      AppConstants.keyViewerProfiles,
+    };
+    final mine = _withoutKeys(base, (k) => !kept.contains(k));
+    // Another sync stopped here since the last launch: both.
+    final before = await left.load();
+    final older = before?.base;
+    await left.save(SyncState(
+        secret: List.filled(kSyncSecretLength, 0),
+        base: older == null
+            ? mine
+            : mergeSync(
+                base: null,
+                local: older.values,
+                remote: mine,
+                pending: const {},
+                newestFirst: newestFirst),
+        deferred: {...held, ...?before?.deferred}));
+    final here = await data.exportForSync();
+    return {
+      for (final k in held.keys)
+        if (syncWorthRestart(k, here[k], base.values[k])) k
+    };
+  }
+
+  /// Writes what [leaveHeld] put in [left], before the services load: the
+  /// launch's [applyHeld], for a sync this device is no longer on. An edit
+  /// made here since stays. Returns how many settings changed.
+  static Future<int> applyLeft(SyncStore left, SyncData data,
+      {bool Function(String key)? newestFirst}) async {
+    final result =
+        await SyncEngine(left, data, newestFirst: newestFirst).applyHeld();
+    await left.save(null);
+    return result?.pulled ?? 0;
   }
 
   /// Null when this device doesn't sync. Overlapping calls share one run.

@@ -18,11 +18,11 @@ void main() {
   test('nothing saved: the order it always had', () {
     final rows = OnDemandRows(const [], usual);
     expect(rows.visible, usual);
-    expect(rows.order.take(9), [
-      'watchlist', 'continue', 'newest', 'trending', 'popular', 'new', //
-      'favourites', 'own:Netflix', 'own:Kids'
+    expect(rows.order.take(11), [
+      'watchlist', 'continue', 'foryou', 'because', 'newest', 'trending', //
+      'popular', 'new', 'favourites', 'own:Netflix', 'own:Kids'
     ]);
-    expect(rows.order.length, 9 + OnDemandLists.genres.length);
+    expect(rows.order.length, 11 + OnDemandLists.genres.length);
     expect(rows.encoded, isEmpty);
   });
 
@@ -31,8 +31,9 @@ void main() {
       ..toTop('favourites')
       ..move('newest', 1)
       ..setHidden('popular', true);
-    expect(rows.order.take(6), [
-      'favourites', 'watchlist', 'continue', 'trending', 'newest', 'popular' //
+    expect(rows.order.take(8), [
+      'favourites', 'watchlist', 'continue', 'foryou', 'because', //
+      'trending', 'newest', 'popular'
     ]);
     final back = OnDemandRows(rows.encoded, usual);
     expect(back.order, rows.order);
@@ -47,7 +48,7 @@ void main() {
     back
       ..setHidden('popular', false)
       ..move('newest', -1)
-      ..move('favourites', 6);
+      ..move('favourites', 8);
     expect(back.order, usual);
     expect(back.encoded, isEmpty);
     rows.reset();
@@ -66,10 +67,17 @@ void main() {
     final odd = OnDemandRows(
         ['own:Gone', 'favourites', '-favourites', 'x', 'continue', '-newest'],
         OnDemandRows.usualFor(const []));
-    expect(odd.order.where((id) => !id.startsWith('genre:')).take(4),
-        ['watchlist', 'favourites', 'continue', 'newest']);
+    expect(odd.order.where((id) => !id.startsWith('genre:')).take(6),
+        ['watchlist', 'favourites', 'continue', 'foryou', 'because', 'newest']);
     expect(odd.hidden, {'newest'});
     expect(odd.order.toSet().length, odd.order.length);
+    // Saved before "Recommended for you": under Continue Watching, both.
+    final before = OnDemandRows(
+        ['continue', 'favourites', 'newest', '-trending'],
+        OnDemandRows.usualFor(const []));
+    expect(before.order.sublist(1, 5),
+        ['continue', 'foryou', 'because', 'favourites']);
+    expect(before.hidden, {'trending'});
   });
 
   test('a renamed group keeps its place, each profile its own rows', () async {

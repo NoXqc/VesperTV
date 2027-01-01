@@ -1,0 +1,133 @@
+# App Store pictures (dev-notes/app-review-notes.md, "Screenshots"): the real
+# app on a simulated iPhone, 13" iPad and Apple TV, walking its own screens
+# with the demo playlist only (CiTour._runStore, tools/appstore/store_shots.sh).
+# The pictures come back as the "store-shots-*" artifacts; nothing is signed,
+# uploaded to App Store Connect or published here.
+name: Store pictures
+
+on:
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: iPhone and iPad
+        type: boolean
+        default: true
+      tvos:
+        description: Apple TV
+        type: boolean
+        default: true
+  # By hand only works once this file is on main.
+  push:
+    branches: [claude/store-shots]
+
+jobs:
+  ios:
+    if: ${{ github.event_name == 'push' || inputs.ios }}
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - name: Build for the simulator
+        shell: bash
+        env:
+          LANG: en_US.UTF-8
+        run: |
+          rc=0
+          flutter build ios --simulator --debug \
+            --dart-define=VESPER_APPSTORE=true \
+            --dart-define=VESPER_CI_TOUR=true \
+            --dart-define=VESPER_STORE_SHOTS=true -v > build.log 2>&1 || rc=$?
+          [ $rc -eq 0 ] || { grep -nE "error:|BUILD FAILED" build.log | head -40; tail -60 build.log; }
+          exit $rc
+      # Side by side: two simulators, one after the other would double it.
+      - name: Take the pictures
+        shell: bash
+        run: |
+          app=build/ios/iphonesimulator/Runner.app
+          bash tools/appstore/store_shots.sh "$app" iOS "iPhone 17 Pro|iPhone 16 Pro|iPhone 16" shots/iphone 700 > iphone.txt 2>&1 & a=$!
+          bash tools/appstore/store_shots.sh "$app" iOS "iPad Pro 13-inch|iPad Air 13-inch" shots/ipad 700 > ipad.txt 2>&1 & b=$!
+          rc=0; wait $a || rc=1; wait $b || rc=1
+          echo "== iPhone"; cat iphone.txt; echo "== iPad"; cat ipad.txt
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-shots-ios
+          path: |
+            shots
+            build.log
+
+  tvos:
+    if: ${{ github.event_name == 'push' || inputs.tvos }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      FLUTTER_TVOS_TAG: v3.47.9-tvos.1.11.5
+      MPV_FRAMEWORKS: third_party/media_kit_video_tvos/tvos/Frameworks
+    steps:
+      - uses: actions/checkout@v4
+      # The same preparation as tvos-build.yml.
+      - name: Install flutter-tvos
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_TVOS_TAG" \
+            https://github.com/fluttertv/flutter-tvos.git "$RUNNER_TEMP/flutter-tvos"
+          echo "$RUNNER_TEMP/flutter-tvos/bin" >> "$GITHUB_PATH"
+      - run: flutter-tvos precache
+      - name: Cache Apple TV libmpv
+        id: mpv-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.MPV_FRAMEWORKS }}/Mpv.xcframework
+          key: tvos-mpv-${{ hashFiles('tools/tvos/build_mpv_framework.sh') }}
+      - name: Build Apple TV libmpv
+        if: steps.mpv-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$MPV_FRAMEWORKS"
+          bash tools/tvos/build_mpv_framework.sh "$MPV_FRAMEWORKS"
+          rm -rf "$MPV_FRAMEWORKS/.downloads"
+      - name: Use wakelock_plus_tvos, not upstream's tvOS entry
+        shell: bash
+        run: |
+          flutter-tvos pub get
+          for f in ~/.pub-cache/hosted/pub.dev/wakelock_plus-*/pubspec.yaml; do
+            python3 - "$f" <<'EOF'
+          import re, sys
+          p = sys.argv[1]
+          s = open(p).read()
+          open(p, "w").write(re.sub(r"\n      tvos:\n        pluginClass: WakelockPlusPlugin", "", s))
+          EOF
+          done
+      - name: Add the Top Shelf extension target
+        run: |
+          ruby -e "require 'xcodeproj'" 2>/dev/null || gem install xcodeproj --no-document --user-install
+          ruby tools/tvos/add_topshelf_target.rb tvos/Runner.xcodeproj
+      - name: Build for the simulator
+        shell: bash
+        env:
+          LANG: en_US.UTF-8
+        run: |
+          rc=0
+          flutter-tvos build tvos --simulator --debug \
+            --dart-define=VESPER_APPSTORE=true \
+            --dart-define=VESPER_CI_TOUR=true \
+            --dart-define=VESPER_STORE_SHOTS=true -v > build.log 2>&1 || rc=$?
+          [ $rc -eq 0 ] || { grep -nE "error:|BUILD FAILED" build.log | head -40; tail -60 build.log; }
+          exit $rc
+      - name: Take the pictures
+        shell: bash
+        run: |
+          app="$(find build/tvos -type d -name '*.app' -path '*appletvsimulator*' | head -1)"
+          bash tools/appstore/store_shots.sh "$app" tvOS "Apple TV 4K" shots/appletv 700
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-shots-tvos
+          path: |
+            shots
+            build.log

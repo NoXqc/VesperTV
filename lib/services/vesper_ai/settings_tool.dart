@@ -132,10 +132,11 @@ const _themes = [
   ('armour', 'armour'),
   ('thunder', 'thunder'),
   ('rage', 'rage'),
-  // The supporters' three (`AppPreferences.palettes`).
+  // The supporters' four (`AppPreferences.palettes`).
   ('gold_dust', 'gold_dust'),
   ('nebula', 'nebula'),
   ('aurora', 'aurora'),
+  ('black_hole', 'black_hole'),
 ];
 
 /// Cosmos and its colours without a supporter's code.
@@ -286,6 +287,15 @@ final List<_AiSetting> _aiSettings = [
       'Switches the TV to the video\'s resolution.',
       (b) => b.prefs.matchResolution,
       (b, on) => b.prefs.setMatchResolution(on),
+      androidOnly: true),
+  _switch(
+      'match_full_screen_only',
+      'playback',
+      'Only in full screen',
+      'With match_frame_rate / match_resolution: the small preview never '
+          'switches the TV, full screen does after about 2 seconds.',
+      (b) => b.prefs.matchFullScreenOnly,
+      (b, on) => b.prefs.setMatchFullScreenOnly(on),
       androidOnly: true),
   _switch(
       'dolby_vision_7',
@@ -653,8 +663,8 @@ final List<_AiSetting> _aiSettings = [
           '(blue was the "Deep blue" setting). Turns Frost, OLED black and '
           'Filament off; off puts back Frost or OLED black if it turned it '
           'off (this profile).'
-          '${SupportersLounge.available ? ' gold_dust, nebula and aurora are '
-              'Cosmos, the theme of the people who support VesperTV: only '
+          '${SupportersLounge.available ? ' gold_dust, nebula, aurora and '
+              'black_hole (it moves slowly) are Cosmos, the theme of the people who support VesperTV: only '
               'with their code.' : ''}',
       choices: [
         ('off', 'Off'),
@@ -1220,6 +1230,21 @@ final List<_AiSetting> _aiSettings = [
       (b) => b.prefs.hideBrowseHistory,
       (b, on) => b.prefs.setHideBrowseHistory(on)),
   _switch(
+      'recommendations',
+      'tabs',
+      'Recommended for you',
+      'Rows on Home, Movies and TV Shows with titles the playlists have, '
+          'picked from what this profile watched, starred and listed.',
+      (b) => b.prefs.forYou, (b, on) {
+    b.prefs.setForYou(on);
+    unawaited(ForYouViewer(
+            playlist: b.playlist,
+            storage: b.storage,
+            playback: b.playback,
+            archive: b.archive)
+        .setOn(on));
+  }),
+  _switch(
       'hide_catch_up_group',
       'tabs',
       'Hide Catch-up group',
@@ -1287,12 +1312,14 @@ final List<_AiSetting> _aiSettings = [
       'Home background',
       'focus = the picture of the card the remote is on (default); titles = a '
           'slideshow of movie and show art; wallpapers = the viewer\'s own '
-          'pictures; photos = the family photos sent to this TV.',
+          'pictures; photos = the family photos sent to this TV; theme = only '
+          "the theme's own background (Cosmos, Hero...), no picture over it.",
       choices: const [
         ('focus', 'What you are on'),
         ('titles', 'Movies and shows'),
         ('wallpapers', 'My wallpapers'),
         ('photos', 'Family photos'),
+        ('theme', 'Only the theme'),
       ],
       read: (b) => b.prefs.homeBackground.name,
       write: (b, v) async =>

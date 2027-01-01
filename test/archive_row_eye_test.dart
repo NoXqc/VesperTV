@@ -107,7 +107,7 @@ void main() {
         reason: 'only Continue watching / Recently watched');
 
     // Into the first row (Recently watched), then Up = its eye.
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focused, 'archive-card');
     await _press(tester, LogicalKeyboardKey.arrowUp);
     expect(_focused, 'archive-row-eye');
@@ -177,7 +177,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     final key = service.history.key;
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     await _press(tester, LogicalKeyboardKey.arrowUp);
     expect(_focused, 'archive-row-eye');
 

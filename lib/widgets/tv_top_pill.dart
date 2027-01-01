@@ -17,6 +17,7 @@ import 'frost_glass.dart';
 import 'hero_box.dart';
 import 'hold_to_activate.dart';
 import 'phone_pill_bar.dart';
+import 'update_dot.dart';
 
 /// One slot of the [TvTopPill]: a tab (selected when it's the one on
 /// screen) or a button (Search, Settings, More...). [onTap] gets the
@@ -31,7 +32,11 @@ class TvPillItem {
     this.focusNode,
     this.onHold,
     this.onMoveStep,
+    this.updateDot = false,
   });
+
+  /// The way to Settings: a gold dot while an update waits.
+  final bool updateDot;
 
   /// Stable id ('TV', 'search', 'more'...): keys the slot and its focus node.
   final String id;
@@ -917,24 +922,27 @@ class _TvPillSlotState extends State<_TvPillSlot> {
                                     ),
                                   )),
                   child: plain
-                      ? steadyLabel
+                      ? WithUpdateDot(on: item.updateDot, child: steadyLabel)
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              item.icon,
-                              size: 18,
-                              color: frost && _focused
-                                  ? Frost.ink(accent)
-                                  : hero != null
-                                  ? (_focused
-                                      ? hero.on
-                                      : item.selected
-                                          ? hero.tabIcon
-                                          : const Color(0xFFD9DFE8))
-                                  : lit
-                                      ? accent
-                                      : Colors.white.withValues(alpha: 0.8),
+                            WithUpdateDot(
+                              on: item.updateDot,
+                              child: Icon(
+                                item.icon,
+                                size: 18,
+                                color: frost && _focused
+                                    ? Frost.ink(accent)
+                                    : hero != null
+                                    ? (_focused
+                                        ? hero.on
+                                        : item.selected
+                                            ? hero.tabIcon
+                                            : const Color(0xFFD9DFE8))
+                                    : lit
+                                        ? accent
+                                        : Colors.white.withValues(alpha: 0.8),
+                              ),
                             ),
                             const SizedBox(height: 1),
                             Padding(

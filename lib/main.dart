@@ -118,6 +118,7 @@ import 'services/epg_service.dart';
 import 'services/parental_pin.dart';
 import 'services/persistent_image_cache.dart';
 import 'models/sports.dart';
+import 'services/for_you_viewer.dart';
 import 'services/playback_service.dart';
 import 'services/player_user_agent.dart';
 import 'services/guide_key.dart';
@@ -1746,6 +1747,13 @@ class _NoxIptvAppState extends State<NoxIptvApp>
       _parentalPin = ParentalPin(_storage);
       _archiveService = ArchiveService(_storage)
         ..iptvStreams = HubIptvSources(_playlistManager).streams;
+      // Recommended for you, in the Media Hub too.
+      _archiveService.suggestions = ForYouViewer(
+          playlist: _playlistManager,
+          storage: _storage,
+          playback: _playbackService,
+          archive: _archiveService);
+      _playlistManager.forYou.addListener(_archiveService.suggestionsChanged);
       // Trakt/Simkl scrobbling reads the connected accounts from here.
       WatchTracker.instance
           .attach(_archiveService, tmdbKey: _storage.getTmdbApiKey);
@@ -2848,6 +2856,16 @@ class _NoxIptvAppState extends State<NoxIptvApp>
           await StartupJobs.run(
               'onDemandLists', _playlistManager.refreshOnDemandLists);
         }
+        // Recommended for you (Home, Movies, TV Shows): made again when due.
+        await StartupQuiet.after(const Duration(seconds: 10));
+        await StartupJobs.run(
+            'forYou',
+            ForYouViewer(
+                    playlist: _playlistManager,
+                    storage: _storage,
+                    playback: _playbackService,
+                    archive: _archiveService)
+                .refresh);
       }());
     } catch (e) {
       // Surfaces any unexpected startup failure as a retryable screen

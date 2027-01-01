@@ -11,6 +11,7 @@ void main() {
       HomeRowKind.continueWatching,
       HomeRowKind.hubContinue,
       HomeRowKind.watchList,
+      HomeRowKind.forYou,
       HomeRowKind.collections,
       HomeRowKind.hubRows,
       HomeRowKind.iptvRows,
@@ -38,9 +39,10 @@ void main() {
     // Media Hub's Continue Watching (its own row since 2026-12-06).
     expect(rows.order[continueAt + 1], HomeRowKind.hubContinue);
     expect(rows.order[continueAt + 2], HomeRowKind.watchList);
-    expect(rows.order[continueAt + 3], HomeRowKind.collections);
+    expect(rows.order[continueAt + 3], HomeRowKind.forYou);
+    expect(rows.order[continueAt + 4], HomeRowKind.collections);
     // Media Hub rows chosen for Home: under the collections (2026-11-30).
-    expect(rows.order[continueAt + 4], HomeRowKind.hubRows);
+    expect(rows.order[continueAt + 5], HomeRowKind.hubRows);
     expect(HomeRows.parse(rows.encoded).encoded, rows.encoded);
   });
 
@@ -50,6 +52,7 @@ void main() {
       '-continue',
       '-new_episodes',
       '-watchlist',
+      '-for_you',
       '-collections',
       '-hub_rows',
       '-iptv_rows',
@@ -69,6 +72,7 @@ void main() {
       // Came in hidden: Continue Watching (which showed it) was.
       HomeRowKind.hubContinue,
       HomeRowKind.watchList,
+      HomeRowKind.forYou,
       HomeRowKind.collections,
       HomeRowKind.hubRows,
       HomeRowKind.iptvRows,
@@ -176,6 +180,7 @@ void main() {
         'continue',
         'hub_continue',
         'watchlist',
+        'for_you',
         'collections',
         'hub_rows',
         'iptv_rows',

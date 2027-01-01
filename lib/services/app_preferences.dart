@@ -753,6 +753,9 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   /// 2026-12-11), per viewer.
   late bool hideBrowseHistory;
 
+  /// Recommended for you on Movies, TV Shows and Home ([ForYou]), per viewer.
+  late bool forYou;
+
   /// The TV tab's "Recently added" channels group (opt in).
   late bool recentChannelsGroup;
 
@@ -1163,6 +1166,11 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   bool get match5060Only => _storage.getMatch5060Only();
   bool get matchResolution => _storage.getMatchResolution();
 
+  /// Android: the small preview never switches the TV, full screen does after
+  /// [DisplayMatch.fullScreenWait] (off by default). Apple TV always matches in
+  /// full screen only.
+  bool get matchFullScreenOnly => _storage.getMatchFullScreenOnly();
+
   void setMatchFrameRate(bool value) {
     _storage.setMatchFrameRate(value);
     if (!DisplayMatch.enabled(_storage)) unawaited(DisplayMatch.reset());
@@ -1172,6 +1180,11 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
 
   void setMatch5060Only(bool value) {
     _storage.setMatch5060Only(value);
+    notifyListeners();
+  }
+
+  void setMatchFullScreenOnly(bool value) {
+    _storage.setMatchFullScreenOnly(value);
     notifyListeners();
   }
 
@@ -1538,6 +1551,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     hideCatchupGroup = _storage.getHideCatchupGroup();
     hideHistoryGroup = _storage.getHideHistoryGroup();
     hideBrowseHistory = _storage.getHideBrowseHistory();
+    forYou = _storage.getForYou();
     recentChannelsGroup = _storage.getRecentChannelsGroup();
     hideMultiview = _storage.getHideMultiview();
     hideHome = _storage.getHideHome();
@@ -1601,6 +1615,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
           'gold_dust' when !open => _paletteOf('dark_gold', filament: false),
           'nebula' when !open => _paletteOf('purple_magenta', filament: false),
           'aurora' when !open => _paletteOf('aqua', filament: false),
+          'black_hole' when !open => _paletteOf('ivory', filament: false),
           _ => null,
         };
   }
@@ -1699,6 +1714,7 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
     _readColumnTabOrder();
     hideHistoryGroup = _storage.getHideHistoryGroup();
     hideBrowseHistory = _storage.getHideBrowseHistory();
+    forYou = _storage.getForYou();
     notifyListeners();
   }
 
@@ -2184,6 +2200,18 @@ class AppPreferences extends ChangeNotifier with BuildSafeNotifier {
   void setHideBrowseHistory(bool value) {
     hideBrowseHistory = value;
     _storage.setHideBrowseHistory(value);
+    notifyListeners();
+  }
+
+  void setForYou(bool value) {
+    forYou = value;
+    _storage.setForYou(value);
+    notifyListeners();
+  }
+
+  /// Every title sent away with Not interested can be recommended again.
+  Future<void> clearForYouNot() async {
+    await _storage.clearForYouNot();
     notifyListeners();
   }
 

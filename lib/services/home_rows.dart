@@ -17,6 +17,11 @@ enum HomeRowKind {
   /// the Media Hub's in two rows, each one hidden or moved on its own).
   hubContinue('hub_continue', 'Continue Watching · Media Hub'),
   watchList('watchlist', 'Watch list'),
+
+  /// Films and shows of the playlists picked from what this profile watched
+  /// (`ForYouViewer`): "Recommended for you", and "Because you watched X"
+  /// under it (Kal-el23, 2026-12-14 and 2027-01-01).
+  forYou('for_you', 'Recommended for you'),
   recentChannels('recent', 'Recent channels'),
 
   /// This device's finished recordings, newest first (owner, 2026-12-12:
@@ -137,6 +142,21 @@ class HomeRows {
       } else if (k == HomeRowKind.watchList && cw >= 0) {
         // Vesper AI's watch list: under Continue Watching (both rows).
         order.insert((hc == cw + 1 ? hc : cw) + 1, k);
+      } else if (k == HomeRowKind.forYou &&
+          (order.contains(HomeRowKind.watchList) || cw >= 0)) {
+        // Under the watch list: what to watch next, after what is waiting.
+        final wl = order.indexOf(HomeRowKind.watchList);
+        var at = (wl >= 0 ? wl : cw) + 1;
+        // Not between it and Continue Watching, where that one is under it.
+        const waiting = {
+          HomeRowKind.continueWatching,
+          HomeRowKind.hubContinue,
+          HomeRowKind.watchList,
+        };
+        while (at < order.length && waiting.contains(order[at])) {
+          at++;
+        }
+        order.insert(at, k);
       } else if (k == HomeRowKind.hubRows &&
           order.contains(HomeRowKind.collections)) {
         // Chosen Media Hub rows: under the collections' tiles.
@@ -148,7 +168,11 @@ class HomeRows {
       } else if (k == HomeRowKind.collections && cw >= 0) {
         // Like Nuvio: the tiles under Continue Watching (and its rows).
         final wl = order.indexOf(HomeRowKind.watchList);
-        order.insert([cw, hc, wl].reduce((a, b) => a > b ? a : b) + 1, k);
+        final at = [cw, hc, wl].reduce((a, b) => a > b ? a : b) + 1;
+        // And under Recommended for you, where it stands right below them.
+        order.insert(
+            at < order.length && order[at] == HomeRowKind.forYou ? at + 1 : at,
+            k);
       } else {
         order.add(k);
       }

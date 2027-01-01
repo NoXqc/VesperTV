@@ -285,7 +285,8 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
                         indent: 10,
                         endIndent: 10,
                         color: Colors.white12),
-                  _railEntry(i + 1, categories[i].icon, categories[i].title),
+                  _railEntry(i + 1, categories[i].icon, categories[i].title,
+                      badge: categories[i].badge),
                 ],
             ],
           ),
@@ -297,7 +298,7 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
   /// Focus follows the selector: the pane shows whichever entry is focused
   /// (wrapper not itself a focus target, CLAUDE.md §10).
   Widget _railEntry(int i, IconData icon, String title,
-          {SettingsCategory? top}) =>
+          {SettingsCategory? top, String? badge}) =>
       Focus(
         canRequestFocus: false,
         skipTraversal: true,
@@ -314,8 +315,8 @@ class _SettingsMenuScreenState extends State<SettingsMenuScreen>
             iconColor: top == null ? null : vesperGold,
             title: title,
             selected: i == at,
-            trailing: top?.badge != null
-                ? SettingValue(text: top!.badge, icon: null)
+            trailing: (top?.badge ?? badge) != null
+                ? SettingValue(text: top?.badge ?? badge, icon: null)
                 : i == at
                     ? Icon(Icons.chevron_right,
                         size: 20, color: Theme.of(context).colorScheme.primary)

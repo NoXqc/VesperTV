@@ -55,6 +55,7 @@ import 'live_loop_watch.dart';
 import 'live_reconnect_log.dart';
 import 'live_sources.dart';
 import 'live_timeshift.dart';
+import '../utils/seek_step.dart';
 import '../utils/skip_step.dart';
 import 'subtitle_delay.dart';
 import 'subtitle_tracks.dart';
@@ -125,6 +126,8 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
       VodBuffering.dolbyVision7 = _storage.getDolbyVision7();
       LiveTimeshift.minutes = _storage.getLiveRewindMinutes();
       SkipStep.seconds = _storage.getSkipSeconds();
+      SeekStep.pictureChoice = _storage.getSeekPictureSeconds();
+      SeekStep.barChoice = _storage.getSeekBarSeconds();
     } catch (_) {
       // Storage not initialised (tests): the 500 ms default stays.
     }
@@ -460,6 +463,21 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     if (isFullscreenActive == value) return;
     isFullscreenActive = value;
     notifyListeners();
+    // Match frame rate > Only in full screen: the stream the preview
+    // already plays is matched now (without that switch it already was).
+    final c = controller;
+    if (value && c != null && _storage.getMatchFullScreenOnly()) {
+      _matchDisplay(c);
+    }
+  }
+
+  /// The TV follows [c]'s frame rate / resolution ([DisplayMatch]) while it
+  /// plays this channel.
+  void _matchDisplay(VideoPlayerHdrController c) {
+    final id = currentChannel?.id;
+    unawaited(DisplayMatch.startMain(
+        _storage, c, () => controller == c && currentChannel?.id == id,
+        fullScreen: () => isFullscreenActive));
   }
 
   /// The live channel a previous session was last playing, surfaced by
@@ -1327,11 +1345,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
         return (position: c.value.position, paused: !c.value.isPlaying);
       });
       if (isLive) unawaited(_recordRealResolution(newController, channel));
-      unawaited(DisplayMatch.start(
-          _storage,
-          newController,
-          () =>
-              controller == newController && currentChannel?.id == channel.id));
+      _matchDisplay(newController);
       // Catch-up: the live channel is what a restart resumes.
       await _storage.setLastChannelId(session?.live.id ?? channel.id);
       // Live streams report zero/unknown duration — that's fine, it just
@@ -2617,8 +2631,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
       unawaited(_storage.setLastChannelId(channel.id));
       if (recordHistory) unawaited(_recordRecentlyPlayed(channel));
       unawaited(_recordRealResolution(c, channel));
-      unawaited(DisplayMatch.start(_storage, c,
-          () => controller == c && currentChannel?.id == channel.id));
+      _matchDisplay(c);
       unawaited(_startTimeshift(c, channel));
       debugPrint('NativeSurface: reused live player for channel zap');
       unawaited(NativeVideoSurface.logDiagnostics());
@@ -3236,7 +3249,7 @@ class PlaybackService extends ChangeNotifier with BuildSafeNotifier {
     await c.setVolume(1.0);
     unawaited(WakelockPlus.enable());
     // A Multiview screen taken full screen: its own rate and resolution.
-    unawaited(DisplayMatch.start(_storage, c, () => controller == c));
+    _matchDisplay(c);
     notifyListeners();
     await _storage.setLastChannelId(channel.id);
   }

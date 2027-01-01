@@ -99,6 +99,23 @@ String languageName(String? code) {
     'zhe': '中文',
     'may': 'Bahasa Melayu',
     'msa': 'Bahasa Melayu',
+    'sk': 'Slovenčina',
+    'sl': 'Slovenščina',
+    'sr': 'Српски',
+    'lt': 'Lietuvių',
+    'lv': 'Latviešu',
+    'et': 'Eesti',
+    'fa': 'فارسی',
+    'te': 'తెలుగు',
+    'tel': 'తెలుగు',
+    'ml': 'മലയാളം',
+    'mal': 'മലയാളം',
+    'kn': 'ಕನ್ನಡ',
+    'kan': 'ಕನ್ನಡ',
+    'bn': 'বাংলা',
+    'ben': 'বাংলা',
+    'ca': 'Català',
+    'cat': 'Català',
   };
   final base = names[parts.first.toLowerCase()] ?? parts.first.toUpperCase();
   return parts.length > 1 ? '$base (${parts.sublist(1).join('-')})' : base;

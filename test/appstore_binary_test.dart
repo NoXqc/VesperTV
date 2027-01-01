@@ -52,6 +52,8 @@ const _languages = {
 /// them were (Dispatcharr DVR, the guide-update pill, Play on TV),
 /// appended at a file's end, which is inside the Streams map.
 const _streamsAllowed = {
+  // Transfer > Customize: names debrid keys (Apple has its own text).
+  "Trakt & Simkl, debrid and TMDB keys, Vesper AI's key, the Dispatcharr and Tuliprox sign-ins, the network folder's login and your supporter code.",
   'Catalogs from Cinemeta',
   'Posters and episode details may still use Cinemeta when this is off.',
   'The Media Hub tab shows films and series from sources you add here. Any source that follows the catalog/stream add-on format works; a source that only offers streams by IMDb id gets its posters and episodes from Cinemeta. Only direct video links are played; torrent links are ignored.',
@@ -165,6 +167,8 @@ const _notOnApple = {
   'A live channel keeps playing behind {tab}, Settings and Search. Some Fire TV sticks keep showing its picture on top of those pages. Turn this on if that happens: the sound keeps going, only the picture is hidden until you go back. Updating the device\'s software (Fire TV: Settings > My Fire TV > About > Check for Updates) may fix it too.',
   'Android doesn\'t tell a sleeping app that the box woke up. The free "{name}" add-on can: it opens {app} when the box wakes up or starts. Install it, then turn it on in Android\'s Accessibility settings.',
   'Android needs one-time permission for VesperTV to install an update it downloaded. The next screen is Android\'s own settings — turn the toggle on, then come back here and press Install again.',
+  'Android asks once if VesperTV may open photos and videos. Nothing on the drive is changed.',
+  'Android opens VesperTV\'s page: under Permissions, allow photos and videos (or files), then come back.',
   'Android will ask you to confirm the install — that\'s normal, not every app can skip it.',
   'Android\'s picture in picture',
   'Continue watching and your Watch list in the launcher\'s Watch Next row, plus a row of your favourite channels. For Android TV launchers such as Projectivy.',

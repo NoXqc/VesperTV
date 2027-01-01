@@ -1,7 +1,7 @@
 name: nox_iptv
 description: "VesperTV - an M3U/EPG IPTV player for Android phones, boxes, and Firesticks."
 publish_to: 'none'
-version: 1.0.80+1548
+version: 1.0.80+1560
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -171,6 +171,8 @@ flutter:
     - assets/vesper_ai/phone.html
     # Dunes's desert and sand (utils/dunes.dart; made by tools/dunes).
     - assets/dunes/
+    # Cosmos' black hole (lib/widgets/black_hole.dart; made by tools/black_hole).
+    - assets/black_hole/
     # The four grounds of the Hero theme (utils/hero_look.dart; made by tools/heroes).
     - assets/heroes/
   # Filament's own typefaces (utils/filament.dart), cut down to Latin; the

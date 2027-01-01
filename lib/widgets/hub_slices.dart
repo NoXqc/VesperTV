@@ -1270,6 +1270,27 @@ class HubBarFrame extends StatelessWidget {
       );
 }
 
+/// The bar's back arrow (computers, tablets, iPhone), as high as its words: a
+/// usual [IconButton] is 48 high, and [HubBarFrame] made the whole bar smaller
+/// to fit it, so it stopped well short of the right edge.
+class HubBarBack extends StatelessWidget {
+  const HubBarBack({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+        child: IconButton(
+          tooltip: tr('Back'),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 44, height: 34),
+          style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          icon: const Icon(Icons.arrow_back),
+          onPressed: onTap,
+        ),
+      );
+}
+
 /// A word of the top bar (Movies, What's New, Genres...): plain text, the
 /// page it stands for underlined, a gold frame under the remote.
 class HubBarItem extends StatefulWidget {

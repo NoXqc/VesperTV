@@ -206,9 +206,13 @@ String syncDeviceName(String maker, String model, {required String fallback}) {
 /// app, not the screen.
 class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   CloudSyncService(this._storage,
-      {SyncStore? store, SyncStore Function(String viewerId)? profileStore})
+      {SyncStore? store,
+      SyncStore Function(String viewerId)? profileStore,
+      SyncStore Function(String? viewerId)? leftStore})
       : _store = store,
-        _profileStore = profileStore {
+        _profileStore = profileStore,
+        _leftStore = leftStore,
+        _ownFiles = store == null {
     AppLog.syncSection = diagnostics;
     try {
       final own = _storage.getSyncOwnSlot();
@@ -244,6 +248,80 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   /// Where each profile's own sync keeps its state (tests give their own).
   final SyncStore Function(String viewerId)? _profileStore;
 
+  /// Where what still waits for a launch goes when a sync stops here
+  /// ([SyncEngine.leaveHeld]): the household's (null), a profile's own.
+  /// Tests give their own; one with its own [_store] only keeps nothing.
+  final SyncStore Function(String? viewerId)? _leftStore;
+  final bool _ownFiles;
+
+  SyncStore? _leftStoreOf(String? viewerId) =>
+      _leftStore?.call(viewerId) ??
+      (_ownFiles && (_supportDir ?? '').isNotEmpty
+          ? FileSyncStore('$_supportDir/cloud_sync_left'
+              '${viewerId == null ? '' : '_$viewerId'}.json')
+          : null);
+
+  /// What waits for the next start from a sync this device is no longer on.
+  Set<String> _left = const {};
+
+  Future<void> _leaveHeld(SyncEngine engine, {String? viewerId}) async {
+    try {
+      final store = _leftStoreOf(viewerId);
+      if (store == null) return;
+      final keys = await engine.leaveHeld(store);
+      if (keys.isEmpty) return;
+      _left = {..._left, ...keys};
+      debugPrint('Sync: ${keys.length} setting(s) still waited for a restart, '
+          'kept for the next start: ${keys.take(12).map(syncKeyLabel).join(', ')}');
+    } catch (e) {
+      debugPrint('Sync: what waited for a restart isn\'t kept ($e)');
+    }
+  }
+
+  /// Every launch, before the services load: writes it.
+  Future<void> _applyLeft() async {
+    Future<void> apply(String? viewerId, SyncData data) async {
+      final store = _leftStoreOf(viewerId);
+      if (store == null) return;
+      if (store is FileSyncStore ? !store.exists : await store.load() == null) {
+        return;
+      }
+      try {
+        final n =
+            await SyncEngine.applyLeft(store, data, newestFirst: isHistoryKey);
+        debugPrint('Sync: launch wrote $n setting(s) that waited when sync '
+            'stopped here');
+      } catch (e) {
+        debugPrint('Sync: what waited when sync stopped not written ($e)');
+      }
+    }
+
+    await apply(null, _StorageSyncData(_storage));
+    for (final id in {
+      AppConstants.mainViewerId,
+      for (final p in _storage.getViewerProfiles()) p.id,
+    }) {
+      await apply(id, ProfileSyncData(_storage, id));
+    }
+  }
+
+  /// A restore or a transfer replaces this device's setup: nothing of a
+  /// stopped sync goes on top of it.
+  Future<void> forgetLeft() async {
+    await _ensureEngine();
+    for (final id in {
+      null,
+      AppConstants.mainViewerId,
+      for (final p in _storage.getViewerProfiles()) p.id,
+    }) {
+      final store = _leftStoreOf(id);
+      if (store != null && (store is! FileSyncStore || store.exists)) {
+        await store.save(null);
+      }
+    }
+    _left = const {};
+  }
+
   /// The engines of the profiles with their own sync that this device runs
   /// (profile_sync.dart), by viewer id.
   final Map<String, SyncEngine> _profileEngines = {};
@@ -264,12 +342,12 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   /// Settings from other devices waiting for the next launch (playlists,
   /// profiles...): the Sync screen offers Restart now.
   Set<String> _waiting = const {};
-  bool get restartNeeded => _waiting.isNotEmpty;
+  bool get restartNeeded => _waiting.isNotEmpty || _left.isNotEmpty;
 
   /// What waits, by part, for the Sync page to name; null = the household's
   /// profiles.
   Set<SyncPart?> get waitingParts => {
-        for (final k in _waiting) syncPartOf(k),
+        for (final k in _waiting.followedBy(_left)) syncPartOf(k),
       };
 
   /// The last sync's error, cleared by the next success.
@@ -1197,6 +1275,7 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
       }
     }
     final secret = newSyncSecret();
+    await _leaveHeld(engine);
     await _forgetChoices(keepOwn: true);
     await engine.start(secret, deviceId: old?.deviceId);
     _server = null;
@@ -1215,10 +1294,13 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   }
 
   /// Stops syncing on this device and frees its slot on the server; its
-  /// data stays, the other devices keep syncing.
+  /// data stays, the other devices keep syncing. What it already took and
+  /// waits for a restart (the playlists...) comes at the next start.
   Future<void> stop() async {
-    await (await _ensureEngine()).stop(leave: true);
-    await _forgetProfileSyncs(leave: true);
+    final engine = await _ensureEngine();
+    await _leaveHeld(engine);
+    await engine.stop(leave: true);
+    await _forgetProfileSyncs(leave: true, keepHeld: true);
     await _forgetChoices();
     _status = SyncStatus.off;
     _server = null;
@@ -1952,6 +2034,7 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
     final household = await (await _ensureEngine()).store.load();
     final engine = _profileEngineFor(viewerId);
     final secret = newSyncSecret();
+    await _leaveHeld(engine, viewerId: viewerId);
     await engine.stop();
     await engine.start(secret,
         deviceId: household?.deviceId, server: old.server);
@@ -2160,8 +2243,10 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   }
 
   /// This device stopped syncing, left the household or joined another: the
-  /// profile syncs went with it ([leave]: their places are freed too).
-  Future<void> _forgetProfileSyncs({bool leave = false}) async {
+  /// profile syncs went with it ([leave]: their places are freed too;
+  /// [keepHeld]: what they hold for a launch comes at the next start).
+  Future<void> _forgetProfileSyncs(
+      {bool leave = false, bool keepHeld = false}) async {
     if (_profileEngines.isEmpty && _storage.getProfileSyncs().isEmpty) return;
     await _ensureSupportDir();
     final guests = _storage.getGuestProfileIds();
@@ -2172,6 +2257,7 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
       if (guests.contains(id)) continue;
       if (_profileEngines.containsKey(id) ||
           await _profileStoreOf(id).load() != null) {
+        if (keepHeld) await _leaveHeld(_profileEngineFor(id), viewerId: id);
         await _stopProfile(id, leave: leave);
       }
     }
@@ -2423,6 +2509,7 @@ class CloudSyncService extends ChangeNotifier with BuildSafeNotifier {
   /// nothing is held ([FileSyncStore.hasHeld]).
   Future<void> applyHeldBeforeLoad() async {
     final engine = await _ensureEngine();
+    await _applyLeft();
     await _applyHeldProfiles();
     final store = engine.store;
     if (store is FileSyncStore && !store.hasHeld()) return;

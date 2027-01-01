@@ -193,6 +193,7 @@ class _HomeSlideshowState extends State<HomeSlideshow>
   Future<List<HomeSlide>> _find(HomeBackground kind) async {
     switch (kind) {
       case HomeBackground.focus:
+      case HomeBackground.theme:
         return const [];
       case HomeBackground.wallpapers:
         return [

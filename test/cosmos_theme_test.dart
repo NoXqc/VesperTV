@@ -114,7 +114,7 @@ void main() {
       expect(AppLook.offered, isNot(contains(AppLook.cosmos)));
       await unlock();
       expect(AppPreferences.palettes.map((p) => p.id),
-          containsAll(['gold_dust', 'nebula', 'aurora']));
+          containsAll(['gold_dust', 'nebula', 'aurora', 'black_hole']));
       expect(AppLook.offered, contains(AppLook.cosmos));
     });
   });
@@ -129,7 +129,13 @@ void main() {
     prefs.setTheme('cosmos');
     expect((prefs.themeId, prefs.lookVersion, prefs.palette.id),
         ('cosmos', 'gold_dust', 'gold_dust'));
-    for (final sky in ['nebula', 'aurora', 'gold_dust', 'nebula']) {
+    for (final sky in [
+      'nebula',
+      'aurora',
+      'black_hole',
+      'gold_dust',
+      'nebula'
+    ]) {
       prefs.setLook(AppLook.cosmos, sky);
       expect((prefs.lookVersion, prefs.palette.id), (sky, sky));
       expect(prefs.vesperOn!.cosmos, isTrue);
@@ -249,7 +255,9 @@ void main() {
     testWidgets('are painted at any size, each its own', (tester) async {
       await tester.runAsync(() async {
         final seen = <String>{};
-        for (final g in VesperGround.values.where((g) => g.cosmos)) {
+        // The black hole is a picture: black_hole_test.dart.
+        for (final g in VesperGround.values
+            .where((g) => g.cosmos && g != VesperGround.blackHole)) {
           for (final size in const [
             Size(960, 540),
             Size(390, 844),

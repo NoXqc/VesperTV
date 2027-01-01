@@ -553,30 +553,34 @@ class _GroupCatalogScreenState extends State<GroupCatalogScreen> {
                           )
                         : null,
                   ),
-                  body: _loading
-                      ? const Center(child: CircularProgressIndicator())
-                      : Column(
-                          children: [
-                            if (_enrichDone != null && _enrichTotal != null)
-                              _buildEnrichmentBanner(context),
-                            Expanded(
-                              child: vod
-                                  ? _buildVodGrid(
-                                      context,
-                                      count,
-                                      all
-                                          ? (i) => _allItemAt(i) as Channel?
-                                          : (i) => shownVod[i])
-                                  : _buildSeriesGrid(
-                                      context,
-                                      count,
-                                      all
-                                          ? (i) =>
-                                              _allItemAt(i) as XtreamSeries?
-                                          : (i) => shownSeries[i]),
-                            ),
-                          ],
-                        ),
+                  body: SafeArea(
+// Beside the clock strip of a closed iPhone Duo, a notch on its side.
+                      top: false,
+                      bottom: false,
+                      child: _loading
+                          ? const Center(child: CircularProgressIndicator())
+                          : Column(
+                              children: [
+                                if (_enrichDone != null && _enrichTotal != null)
+                                  _buildEnrichmentBanner(context),
+                                Expanded(
+                                  child: vod
+                                      ? _buildVodGrid(
+                                          context,
+                                          count,
+                                          all
+                                              ? (i) => _allItemAt(i) as Channel?
+                                              : (i) => shownVod[i])
+                                      : _buildSeriesGrid(
+                                          context,
+                                          count,
+                                          all
+                                              ? (i) =>
+                                                  _allItemAt(i) as XtreamSeries?
+                                              : (i) => shownSeries[i]),
+                                ),
+                              ],
+                            )),
                 ),
               ],
             ));

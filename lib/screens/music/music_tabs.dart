@@ -24,6 +24,7 @@ import '../../widgets/phone_pill_bar.dart';
 import '../../widgets/top_notice_overlay.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'music_menus.dart';
+import 'music_now_playing.dart';
 import 'music_page_screen.dart';
 import 'music_personalize_screen.dart';
 import 'music_settings_screen.dart';
@@ -140,9 +141,12 @@ abstract class _RowsTabState<T extends _RowsTab> extends State<T> {
           kicker: kicker,
           songs: songs,
           tv: widget.tv,
-          onPlay: (i) => unawaited(asList
-              ? MusicPlayer.instance.playList(songs, start: i, from: title)
-              : MusicPlayer.instance.playSong(songs[i])),
+          onPlay: (i) => pressSong(
+              context,
+              songs[i],
+              () => unawaited(asList
+                  ? MusicPlayer.instance.playList(songs, start: i, from: title)
+                  : MusicPlayer.instance.playSong(songs[i]))),
           onHold: (song) => unawaited(showSongMenu(context, song)),
         )
       );

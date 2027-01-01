@@ -365,30 +365,34 @@ class _ArchiveLiveTvScreenState extends State<ArchiveLiveTvScreen> {
             ),
         ],
       ),
-      body: Focus(
-        focusNode: _gridNode,
-        autofocus: true,
-        onKeyEvent: _onKey,
-        child: rows == null
-            ? const Center(child: CircularProgressIndicator())
-            : rows.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        tr('No live channels. In Media Hub sources, turn on TV add-on for a source of live channels.'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white70),
+      body: SafeArea(
+// Beside the clock strip of a closed iPhone Duo, a notch on its side.
+          top: false,
+          bottom: false,
+          child: Focus(
+            focusNode: _gridNode,
+            autofocus: true,
+            onKeyEvent: _onKey,
+            child: rows == null
+                ? const Center(child: CircularProgressIndicator())
+                : rows.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            tr('No live channels. In Media Hub sources, turn on TV add-on for a source of live channels.'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: _vertical,
+                        itemExtent: _rowExtent,
+                        itemCount: rows.length,
+                        itemBuilder: (context, i) => _buildRow(rows[i], i),
                       ),
-                    ),
-                  )
-                : ListView.builder(
-                    controller: _vertical,
-                    itemExtent: _rowExtent,
-                    itemCount: rows.length,
-                    itemBuilder: (context, i) => _buildRow(rows[i], i),
-                  ),
-      ),
+          )),
     );
   }
 

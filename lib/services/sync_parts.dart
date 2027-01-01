@@ -47,6 +47,15 @@ const List<String> _alwaysSynced = [
   AppConstants.keySyncProfileSyncs,
 ];
 
+/// Sync's own notes (where it lives, each device's choices, the profiles'
+/// own syncs): they belong to one sync and go with it.
+bool isSyncNoteKey(String key) => const [
+      AppConstants.keySyncHome,
+      AppConstants.keySyncDevicePrefix,
+      AppConstants.keySyncMothership,
+      AppConstants.keySyncProfileSyncs,
+    ].any(key.startsWith);
+
 /// Key prefixes of every part but [SyncPart.appearance]: a key none of them
 /// matches is Appearance, so a new key is never silently left out of sync.
 /// The longest matching prefix wins (`vesper_archive_history` is Watch
@@ -119,6 +128,7 @@ const Map<String, SyncPart> _partPrefixes = {
   kSyncFilePrefix: SyncPart.history,
   AppConstants.keyArchiveHistory: SyncPart.history,
   AppConstants.keyVesperWatchList: SyncPart.history,
+  AppConstants.keyForYouNot: SyncPart.history,
   AppConstants.keyRecentSearches: SyncPart.history,
   AppConstants.keyArchiveRecentSearches: SyncPart.history,
   AppConstants.keyEpisodeAlerts: SyncPart.history,
@@ -133,6 +143,8 @@ const Map<String, SyncPart> _partPrefixes = {
   AppConstants.keyAudioDelayMs: SyncPart.playback,
   AppConstants.keyLiveBufferMs: SyncPart.playback,
   AppConstants.keySkipSeconds: SyncPart.playback,
+  AppConstants.keySeekPictureSeconds: SyncPart.playback,
+  AppConstants.keySeekBarSeconds: SyncPart.playback,
   AppConstants.keySeekArrowSeconds: SyncPart.playback,
   AppConstants.keySeekPageSeconds: SyncPart.playback,
   AppConstants.keySkipSegments: SyncPart.playback,
@@ -167,6 +179,7 @@ const Map<String, SyncPart> _partPrefixes = {
   AppConstants.keyMatchFrameRate: SyncPart.playback,
   AppConstants.keyMatch5060Only: SyncPart.playback,
   AppConstants.keyMatchResolution: SyncPart.playback,
+  AppConstants.keyMatchFullScreenOnly: SyncPart.playback,
   AppConstants.keyDataPool: SyncPart.playback,
   AppConstants.keyReal4kChannels: SyncPart.playback,
   AppConstants.keyDesktopVolume: SyncPart.playback,
@@ -179,6 +192,8 @@ const Map<String, SyncPart> _partPrefixes = {
   'vesper_hub_': SyncPart.mediaHub,
   AppConstants.keyAddons: SyncPart.mediaHub,
   AppConstants.keyTmdbApiKey: SyncPart.mediaHub,
+  AppConstants.keyTitleInfo: SyncPart.mediaHub,
+  AppConstants.keyTitleInfoLanguage: SyncPart.mediaHub,
   // App Store builds hold no debrid words (tools/appstore/check_binary.py):
   // a false collection-if leaves these entries out of the constant.
   if (!kAppStoreBinary) AppConstants.keyRealDebridToken: SyncPart.mediaHub,

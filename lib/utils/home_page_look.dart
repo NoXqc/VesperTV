@@ -44,7 +44,12 @@ enum HomeBackground {
   wallpapers,
 
   /// The photos family sent to this TV.
-  photos;
+  photos,
+
+  /// The theme's own ground and nothing over it: no card's picture, no
+  /// wallpaper (owner, 2026-12-31: the black hole was "nice", then "the
+  /// movies backdrop appeared"). The usual look has none: plain black.
+  theme;
 
   static HomeBackground decode(String? id) =>
       values.where((v) => v.name == id).firstOrNull ?? focus;

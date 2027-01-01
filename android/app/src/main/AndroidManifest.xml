@@ -12,9 +12,13 @@
 
     <!-- Settings > Backup & restore (BackupStore.kt): Android 9 and older write
          Download/VesperTV directly; Android 10 reads backups another install left
-         there (requestLegacyExternalStorage). Android 11+ needs neither. -->
+         there (requestLegacyExternalStorage). Android 11+ needs neither for that.
+         Recordings > the videos on a USB drive (UsbVideos.kt) reads them with
+         READ_EXTERNAL_STORAGE up to Android 12, READ_MEDIA_VIDEO from 13; asked
+         for there, never at the start. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
 
     <!-- Sports Trak recording (RecorderService.kt): a foreground service with
          a wake/Wi-Fi lock records with the screen off; exact alarms start

@@ -647,7 +647,9 @@ class _ArchiveCreditsScreenState extends State<_ArchiveCreditsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: Text(widget.name)),
-      body: FutureBuilder<List<ArchiveMeta>>(
+      body: SafeArea(
+// Beside the clock strip of a closed iPhone Duo, a notch on its side.
+top: false, bottom: false, child: FutureBuilder<List<ArchiveMeta>>(
           future: _future,
           builder: (ctx, snap) {
             if (snap.connectionState != ConnectionState.done) {
@@ -697,5 +699,5 @@ class _ArchiveCreditsScreenState extends State<_ArchiveCreditsScreen> {
                         }
                       }));
                 });
-          }));
+          })));
 }

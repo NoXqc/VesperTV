@@ -163,8 +163,7 @@ Map<String, Object?> _describeStream(VesperToolbox box, HubStream s,
   final audio = hubStreamAudio(o);
   // The audio languages its label names; none = not said (an untagged
   // release is usually English).
-  final languages = streamLanguagesOf(
-      archiveStreamLabel('${o.stream.name ?? ''} ${o.stream.title ?? ''}'));
+  final languages = archiveStreamLanguages(o);
   final bytes = archiveStreamBytes(o);
   final ready = hubStreamReady(o);
   return {

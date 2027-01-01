@@ -15,6 +15,7 @@ import '../../services/music/music_catalog.dart';
 import '../../widgets/phone_pill_bar.dart';
 import '../../widgets/tv_text_field_gate.dart';
 import 'music_menus.dart';
+import 'music_now_playing.dart';
 import 'music_page_screen.dart';
 import 'music_widgets.dart';
 
@@ -189,7 +190,8 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
                 ? SongRow(
                     song: item,
                     focusNode: _rows.row('f-$i').node(0),
-                    onTap: () => unawaited(MusicPlayer.instance.playSong(item)),
+                    onTap: () => pressSong(context, item,
+                        () => unawaited(MusicPlayer.instance.playSong(item))),
                     onHold: () => unawaited(showSongMenu(context, item)),
                   )
                 : _CollectionRow(
@@ -538,8 +540,8 @@ class _MusicSearchTabState extends State<MusicSearchTab> {
                 title: tr('Songs'),
                 songs: songs,
                 tv: widget.tv,
-                onPlay: (i) =>
-                    unawaited(MusicPlayer.instance.playSong(songs[i])),
+                onPlay: (i) => pressSong(context, songs[i],
+                    () => unawaited(MusicPlayer.instance.playSong(songs[i]))),
                 onHold: (song) => unawaited(showSongMenu(context, song)),
               )
             ),

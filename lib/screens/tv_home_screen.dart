@@ -5,6 +5,7 @@ import '../widgets/glass_menu_side_row.dart';
 import '../utils/phone_layout.dart';
 import '../utils/title_search.dart';
 import '../utils/typing_pause.dart';
+import '../widgets/black_hole.dart';
 import '../widgets/channel_logo.dart';
 import '../widgets/native_video_hole.dart';
 import '../widgets/tv_text_field_gate.dart';
@@ -100,6 +101,8 @@ import 'family_photos/family_photos_open.dart';
 import 'recordings_screen.dart';
 import 'external_player_open.dart';
 import '../services/browse_history.dart';
+import '../services/for_you.dart';
+import '../services/for_you_viewer.dart';
 import '../services/playback_service.dart';
 import '../services/guide_key.dart';
 import '../services/profile_gate.dart';
@@ -131,6 +134,7 @@ import '../widgets/search_list_tiles.dart';
 import '../utils/channel_names.dart';
 import '../utils/list_traversal.dart';
 import '../utils/live_search.dart';
+import '../utils/tablet_preview.dart';
 import '../utils/time_format.dart';
 import '../utils/bulk_move.dart';
 import '../utils/constants.dart';
@@ -165,6 +169,7 @@ import '../widgets/real_4k_tag.dart';
 import '../widgets/rec_cue.dart';
 import '../widgets/roll_down_menu.dart';
 import '../widgets/tv_top_pill.dart';
+import '../widgets/update_dot.dart';
 import '../widgets/section_label.dart';
 import '../widgets/sports_trak_name.dart';
 import '../widgets/watch_list_menu.dart';
@@ -198,6 +203,7 @@ import '../utils/alpha_build.dart';
 import 'vesper_remote/vesper_remote_screen.dart';
 import 'vesper_remote/web_remote_qr_screen.dart';
 import '../models/archive_models.dart' show ArchiveType;
+import '../services/archive_service.dart' show ArchiveService;
 import '../services/news/news_service.dart';
 import 'news/news_screen.dart';
 
@@ -578,6 +584,19 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   final _filamentRule = GlobalKey();
   final _filamentDivider = GlobalKey();
   final _filamentHours = GlobalKey();
+
+  /// Where that line is, of the page's height, for the black hole behind the
+  /// guide: another one with other tabs or another interface size.
+  final _holeHours = ValueNotifier<double>(BlackHole.hoursLine);
+
+  void _findHoleHours() {
+    if (!mounted || !_holeInGuide) return;
+    final line = _filamentHours.currentContext?.findRenderObject();
+    if (line is! RenderBox || !line.attached || !line.hasSize) return;
+    final at = line.localToGlobal(Offset.zero).dy /
+        MediaQuery.sizeOf(context).height;
+    if (at > 0 && (at - _holeHours.value).abs() > 0.004) _holeHours.value = at;
+  }
   bool _frostWarmed = false;
 
   /// Frost: the backdrop and the panels lying still on it as one picture
@@ -4721,6 +4740,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       _showHistory = false;
       _browseHistory = null;
     });
+    _openForYou();
     // The previous tab's slide must not flash behind the new carousel.
     _whatsNewArt.value = null;
     // Switching back to the TV tab clears the explicit group selection —
@@ -5489,6 +5509,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         ? _firstPosterFocusNodeForGroup('', _watchListRowTitle)
         : rowsView && _hasContinueWatchingRow(isMovies ? 'xt_vod_' : 'xt_ep_')
         ? _continueWatchingFirstFocusNode
+        : rowsView &&
+                firstRow != null &&
+                _ownRowTitles.contains(firstRow.title)
+            ? _firstPosterFocusNodeForGroup('', firstRow.title)
         // Favourites / History view: whatever row it starts with.
         : _showFavorites || _showHistory
             ? (firstRow == null
@@ -6158,6 +6182,14 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _windowFocus.start();
     HardwareKeyboard.instance.addHandler(_noteKey);
     WatchList.instance.changes.addListener(_watchListChanged);
+    final playlists = context.read<PlaylistManager>();
+    _forYou = ForYouViewer(
+        playlist: playlists,
+        storage: context.read<StorageService>(),
+        playback: context.read<PlaybackService>(),
+        archive: context.read<ArchiveService?>());
+    _forYouLists = playlists.forYou..addListener(_forYouMade);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openForYou());
     _family = _familyNow;
     FamilyPhotos.instance.addListener(_familyChanged);
     _familyAlbum.addListener(_familyChanged);
@@ -6305,6 +6337,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   void dispose() {
     _frostBake.dispose();
     _minute.dispose();
+    _holeHours.dispose();
     if (identical(_current, this)) _current = null;
     TvPip.instance.floating.removeListener(_onPipChanged);
     AppleTvMenu.setAtRoot(false);
@@ -6320,6 +6353,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _groupFollowTimer?.cancel();
     _focusPreviewHistory?.cancel();
     WatchList.instance.changes.removeListener(_watchListChanged);
+    _forYouLists.removeListener(_forYouMade);
     FamilyPhotos.instance.removeListener(_familyChanged);
     _familyAlbum.removeListener(_familyChanged);
     if (HomeScreen.rootPill.value == _homePill) {
@@ -6458,11 +6492,11 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     _previewCovered = false;
     _syncPreviewHint(_previewHintWanted);
-    if (_watchListCardLeft) {
+    if (_ownRowCardLeft case final row?) {
       // Its card gone, Back gave the remote to the tabs.
-      _watchListCardLeft = false;
+      _ownRowCardLeft = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _afterWatchListCard();
+        if (mounted) _afterOwnRowCard(row);
       });
       WidgetsBinding.instance.scheduleFrame();
     }
@@ -7990,6 +8024,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       TvPillItem(
           id: 'more',
           icon: Icons.more_horiz,
+          updateDot: true,
           label: tr('More'),
           focusNode: onHome ? null : _tabFocusNode(_moreNodeKey),
           onTap: (slot) => _movingTab != null
@@ -8339,7 +8374,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final prefs = context.read<AppPreferences>();
     return [
       RollDownMenuItem(
-          value: 'settings', icon: Icons.settings, label: tr('Settings')),
+          value: 'settings',
+          icon: Icons.settings,
+          label: tr('Settings'),
+          trailing: const UpdateDot()),
       // Vesper Remote on the web: the QR code for a phone (TV boxes).
       if (WebRemoteQrScreen.available)
         const RollDownMenuItem(
@@ -8484,6 +8522,26 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   double get _previewWidth => _shortScreen
       ? 100 * 16 / 9
       : (_previewHeight * 16 / 9).floorToDouble();
+
+  /// A tablet's small player ([TabletPreview]); null everywhere else.
+  double? _tabletPreview;
+
+  double? _tabletPreviewOf(BuildContext context, Size screen) {
+    if (_compact ||
+        _shortScreen ||
+        isDesktopTarget ||
+        isAppleTv ||
+        screen.shortestSide < 600 ||
+        context.read<AppPreferences>().isTelevision) {
+      return null;
+    }
+    // The tabs folded to icons, the groups open, their lines, the margins.
+    return TabletPreview.height(screen,
+        columns: (_topPill ? 0 : 57) +
+            _groupsWidth +
+            1 +
+            _safeMinimum.horizontal);
+  }
 
   /// Filament: the tabs stand on a line across the screen.
   Widget _filamentBar(Widget tabs) => TopPillGround(
@@ -10515,6 +10573,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _wideBrowseFit = _compact ? _phoneWideCardFit : 1.0;
     _compactUi = prefs.compactUi;
     _largeUi = prefs.largeUi;
+    _tabletPreview = _tabletPreviewOf(context, screen);
     _logosOnly = prefs.guideLogosOnly;
     _columnLineColor =
         columnLineColorOf(prefs.columnLines, Theme.of(context).colorScheme);
@@ -10582,6 +10641,16 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     if (_showWhatsNew && prefs.hideWhatsNew) _showWhatsNew = false;
     if (_showHistory && prefs.hideBrowseHistory) _showHistory = false;
     _fullArt = isBrowseTab && _showWhatsNew && !_compact;
+    _holeInGuide = _vesper == VesperGround.blackHole &&
+        _tab == 'TV' &&
+        showTimelineGuide &&
+        !_fullVideo &&
+        !prefs.guideExpanded &&
+        !_shortScreen &&
+        !_compact;
+    if (_holeInGuide) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _findHoleHours());
+    }
     // Frost: the backdrop + the still panels baked into one picture, made
     // again whenever one of these moves them (or the look changes); over
     // video or the What's New art nothing is baked, things move behind.
@@ -10651,7 +10720,8 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                           : _vesper != null
                               ? (_fullVideo
                                   ? const SizedBox.expand()
-                                  : VesperBackdrop(_vesper!))
+                                  : VesperBackdrop(_vesper!,
+                                      hours: _holeInGuide ? _holeHours : null))
                               : _filamentGround != null
                                   ? (_fullVideo
                                       ? const SizedBox.expand()
@@ -11581,7 +11651,9 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   BoxShadow(color: Colors.black45, blurRadius: 10),
                 ]),
               ),
-              child: const Icon(Icons.menu, color: Colors.white, size: 22),
+              alignment: Alignment.center,
+              child: const WithUpdateDot(
+                  child: Icon(Icons.menu, color: Colors.white, size: 22)),
             ),
           ),
         ),
@@ -11597,7 +11669,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       width: 240,
       items: [
         RollDownMenuItem(
-            value: 'settings', icon: Icons.settings, label: tr('Settings')),
+            value: 'settings',
+            icon: Icons.settings,
+            label: tr('Settings'),
+            trailing: const UpdateDot()),
         // The tabs the viewer moved to More (Settings > Appearance > Menu & tabs > Which tabs show).
         for (final (id, spec) in _shownMoreTabs())
           if (_phonePillIds.contains(id))
@@ -12048,6 +12123,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
           ),
           _SelectableRow(
             icon: Icons.settings,
+            updateDot: true,
             label: tr('Settings'),
             selected: false,
             collapsed: collapsed,
@@ -13417,7 +13493,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         );
     final nothing = dunes != null
         ? mouth(words)
-        : _hero == null && context.read<AppPreferences>().rimLight != null
+        : _hero == null &&
+                // A second hole beside the black one.
+                _vesper != VesperGround.blackHole &&
+                context.read<AppPreferences>().rimLight != null
         // Eclipse's own sign (Ivory's too, in white). Behind the full-screen guide it sits in the
         // free upper part: centred, the words ran into the guide's hours.
         ? LayoutBuilder(
@@ -14462,10 +14541,18 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                   // unfolded phone (~720px) with tabs + groups open leaves
                   // the whole row narrower than that: give the video at
                   // most half the row there instead of overflowing.
-                  final fixedPreviewWidth = constraints.maxWidth.isFinite
-                      ? (constraints.maxWidth / 2)
-                          .clamp(0.0, _previewWidth)
-                      : _previewWidth;
+                  // A tablet's is as wide as its height asks for.
+                  final tablet = _tabletPreview != null && !_fullVideo;
+                  final fixedPreviewWidth = tablet
+                      ? math.min(constraints.maxWidth,
+                          (constraints.maxHeight * 16 / 9).floorToDouble())
+                      : constraints.maxWidth.isFinite
+                          ? (constraints.maxWidth / 2)
+                              .clamp(0.0, _previewWidth)
+                          : _previewWidth;
+                  final noDetails = tablet &&
+                      constraints.maxWidth - fixedPreviewWidth <
+                          TabletPreview.detailsMin;
                   final nowPanel = _fullVideo
                       ? inLiveSearch &&
                               _liveSearchMode == LiveSearchMode.programmes
@@ -14511,6 +14598,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                           : _fullVideo
                               ? SizedBox(width: fixedPreviewWidth)
                               : Container(
+                                  key: const ValueKey('guide-small-player'),
                                   width: fixedPreviewWidth,
                                   clipBehavior: Clip.antiAlias,
                                   decoration: _previewFrame,
@@ -14525,7 +14613,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                         child: _withSmallFilter(
                           smallFilter,
                           channel,
-                          nowPanel,
+                          noDetails ? const SizedBox.shrink() : nowPanel,
                         ),
                       ),
                     ],
@@ -14805,6 +14893,34 @@ class _TvHomeScreenState extends State<TvHomeScreen>
                               }),
                             ),
                           ]
+                        : _tabletPreview != null && !_timelineFilterActive
+                            // A tablet: a bigger player, smaller while the
+                            // on-screen keyboard is up.
+                            ? [
+                                Expanded(
+                                  child: LayoutBuilder(
+                                    builder: (context, box) => Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        SizedBox(
+                                            height: TabletPreview.fit(
+                                                _tabletPreview!, box.maxHeight),
+                                            child: previewRow),
+                                        _frost
+                                            ? const SizedBox(height: 12)
+                                            : Divider(
+                                                height: 12,
+                                                color: _underPreview),
+                                        Expanded(
+                                            child: _fullVideoScrim(
+                                                wrapSearchResults(results),
+                                                frostPanel: _fullVideo)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ]
                         : [
                             SizedBox(height: _previewHeight, child: previewRow),
                             _frost
@@ -15084,11 +15200,13 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       {bool details = false,
       bool inHistory = false,
       int? searchResult,
+      bool suggested = false,
       String? ownGroup}) async {
     final watched = context.read<StorageService>().isFullyWatched(movie.id);
     final action = await showTitleHoldMenu(context,
         details: details,
         removeFromHistory: inHistory,
+        notInterested: suggested,
         removeFromGroup: ownGroup,
         // An M3U show entry on TV Shows is a channel: not a movie's group.
         addToGroup: _vodKind == 'vod',
@@ -15101,6 +15219,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         playOnTv:
             PlayOnTvItems.channel(context.read<PlaylistManager>(), movie));
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.notInterested) {
+      await _notInterested(movie.id);
+      return;
+    }
     if (action == TitleHoldAction.removeFromGroup && ownGroup != null) {
       await context
           .read<PlaylistManager>()
@@ -15146,6 +15268,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       bool details = false,
       bool inHistory = false,
       int? searchResult,
+      bool suggested = false,
       String? ownGroup}) async {
     if (resume != null) {
       // Built from the history entry: its favourite state is the playlist's.
@@ -15156,6 +15279,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     final action = await showTitleHoldMenu(context,
         details: details,
         removeFromHistory: inHistory && resume != null,
+        notInterested: suggested,
         removeFromGroup: ownGroup,
         addToGroup: true,
         searchGrid: searchResult == null ? null : _tabGrid,
@@ -15168,6 +15292,10 @@ class _TvHomeScreenState extends State<TvHomeScreen>
             (resume == null ? null : PlayOnTvItems.channel(playlist, resume)) ??
                 PlayOnTvItems.show(playlist, series));
     if (!mounted || action == null) return;
+    if (action == TitleHoldAction.notInterested) {
+      await _notInterested(series.id);
+      return;
+    }
     if (action == TitleHoldAction.removeFromGroup && ownGroup != null) {
       await playlist.removeFromVodGroup('series', ownGroup, [series.id]);
       return;
@@ -15611,43 +15739,61 @@ class _TvHomeScreenState extends State<TvHomeScreen>
   /// The Watch list row comes (the first title added, from any row's hold
   /// menu) or goes: the rows under it move by one, and the one the remote is
   /// on stays where it was on the screen.
-  void _watchListChanged() {
+  void _watchListChanged() => _browseRowsChange(() {});
+
+  /// Rows at the top come or go, or lose a card ([change]): see
+  /// [_watchListChanged]. [added] = how many come in (or go, below zero)
+  /// under Continue Watching: the list is scrolled for them before it is
+  /// built. Two at once put the row with the remote out of what is built, and
+  /// the remote went elsewhere.
+  void _browseRowsChange(VoidCallback change, {int added = 0}) {
     if (!mounted) return;
     final row = _focusedBrowseRowIndex;
     final before = row != null && row < _browseRowKeys.length
         ? (_browseRowKeys[row],)
         : null;
-    final onList = before?.$1?.title == _watchListRowTitle;
+    final list = switch (before?.$1) {
+      final key? when _ownRowTitles.contains(key.title) => key,
+      _ => null,
+    };
     final covered = ModalRoute.of(context)?.isCurrent == false;
     final inRows = covered ? _focusDepth == 2 : _col2Scope.hasFocus;
-    setState(() {});
+    final was = _browseScrollController.hasClients
+        ? _browseScrollController.position.pixels
+        : null;
+    if (added != 0 &&
+        was != null &&
+        before?.$1 != null &&
+        before!.$1!.title != _watchListRowTitle) {
+      _browseScrollController.position
+          .correctBy(math.max(-was, added * _categoryRowHeight));
+    }
+    setState(change);
     if (row == null || before == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final now = _browseRowKeys.indexOf(before.$1);
       // Its own title taken off. Under that title's page: once back here.
-      if (onList && inRows) {
-        covered ? _watchListCardLeft = true : _afterWatchListCard();
+      if (list != null && inRows) {
+        covered ? _ownRowCardLeft = list : _afterOwnRowCard(list);
       }
       if (now < 0 || now == row) return;
       _focusedBrowseRowIndex = now;
-      if (!_browseScrollController.hasClients) return;
+      if (!_browseScrollController.hasClients || was == null) return;
       final position = _browseScrollController.position;
-      _browseScrollController.jumpTo(
-          (position.pixels + (now - row) * _categoryRowHeight)
-              .clamp(0.0, position.maxScrollExtent));
+      _browseScrollController.jumpTo((was + (now - row) * _categoryRowHeight)
+          .clamp(0.0, position.maxScrollExtent));
     });
   }
 
-  /// [_afterWatchListCard] waits for the way back from a title's page.
-  bool _watchListCardLeft = false;
+  /// [_afterOwnRowCard] waits for the way back from a title's page.
+  ({String playlistId, String title})? _ownRowCardLeft;
 
   /// The card at the end of the Watch list row taken off: the remote goes to
   /// the one that is the last now (any other's place is taken by the next
   /// title, with the remote on it), or, the row gone with it, to the row that
   /// is first now. Left without a card, the remote went to the tabs.
-  void _afterWatchListCard() {
-    const key = (playlistId: '', title: _watchListRowTitle);
+  void _afterOwnRowCard(({String playlistId, String title}) key) {
     if (!_browseRowKeys.contains(key)) {
       if (_browseRowKeys.isEmpty) return;
       _focusedBrowseRowIndex = 0;
@@ -15656,7 +15802,17 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     }
     final place = _browseRowPlace[key];
     final row = _keyForGroup(key.playlistId, key.title).currentContext;
-    if (row == null || place == null || _focusNodeBuilt(place)) return;
+    if (row == null || place == null) return;
+    if (_focusNodeBuilt(place)) {
+      // The next title moved under the remote without a focus change: the
+      // picture on top still showed the one that left.
+      if (place.hasFocus) {
+        place.context
+            ?.findAncestorWidgetOfExactType<PosterCard>()
+            ?.onFocusGained();
+      }
+      return;
+    }
     FocusNode? last;
     for (final node in _col2Scope.traversalDescendants) {
       var inRow = false;
@@ -15666,6 +15822,123 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       }
     }
     last?.requestFocus();
+  }
+
+  // ---- Recommended for you --------------------------------------------------
+
+  late final ForYouViewer _forYou;
+  late final ForYou _forYouLists;
+
+  /// This tab's suggestions as they are drawn, and whose / which tab's.
+  ForYouCards _forYouCards = const ForYouCards();
+  String _forYouFor = '';
+  int _forYouLoadId = 0;
+
+  /// Pseudo-group titles of their rows in [_browseRowKeys] (playlistId '').
+  static const _forYouRowTitle = '__for_you__';
+  static const _becauseRowTitle = '__because__';
+  static const _ownRowTitles = {
+    _watchListRowTitle,
+    _forYouRowTitle,
+    _becauseRowTitle
+  };
+
+  String get _forYouSlot => '${_forYou.storage.getActiveViewerId()}|$_tab';
+
+  /// The ones of the tab on screen; nothing in the Favourites / History view,
+  /// while another profile's or tab's are being read, or switched off.
+  ForYouCards get _forYouHere =>
+      _showFavorites || _showHistory || _forYouFor != _forYouSlot ||
+              !ForYouViewer.on(_forYou.storage)
+          ? const ForYouCards()
+          : _forYouCards;
+
+  /// Movies / TV Shows was opened: its rows, and new ones in the background
+  /// when they are due.
+  void _openForYou() {
+    if (!mounted || (_tab != 'Movies' && _tab != 'TV Shows')) return;
+    unawaited(_loadForYou());
+    unawaited(_forYou.refresh());
+  }
+
+  /// New ones were made, or the switch was turned: not under the remote.
+  void _forYouMade() {
+    if (!mounted || (_tab != 'Movies' && _tab != 'TV Shows')) return;
+    final row = _focusedBrowseRowIndex;
+    final title = row != null && row < _browseRowKeys.length
+        ? _browseRowKeys[row]?.title
+        : null;
+    if (_col2Scope.hasFocus &&
+        (title == _forYouRowTitle || title == _becauseRowTitle)) {
+      return;
+    }
+    unawaited(_loadForYou());
+  }
+
+  Future<void> _loadForYou() async {
+    final id = ++_forYouLoadId;
+    final slot = _forYouSlot;
+    final cards = await _forYou
+        .cards(_tab == 'Movies' ? ArchiveType.movie : ArchiveType.series);
+    if (!mounted || id != _forYouLoadId || slot != _forYouSlot) return;
+    if (cards.isEmpty && _forYouHere.isEmpty) {
+      _forYouFor = slot;
+      _forYouCards = cards;
+      return;
+    }
+    int rows(ForYouCards c) =>
+        (c.picks.isEmpty ? 0 : 1) + (c.because.isEmpty ? 0 : 1);
+    _browseRowsChange(() {
+      _forYouFor = slot;
+      _forYouCards = cards;
+    }, added: rows(cards) - rows(_forYouHere));
+  }
+
+  /// Hold OK > Not interested.
+  Future<void> _notInterested(String id) async {
+    final all = _forYouCards;
+    final gone =
+        [...all.picks, ...all.because].where((c) => c.id == id).firstOrNull;
+    if (gone == null) return;
+    await _forYou.refuse(gone.meta.id);
+    List<ForYouCard> left(List<ForYouCard> cards) => [
+          for (final c in cards)
+            if (c.id != id) c
+        ];
+    _browseRowsChange(() => _forYouCards = ForYouCards(
+        picks: left(all.picks),
+        becauseOf: all.becauseOf,
+        becauseAt: all.becauseAt,
+        because: left(all.because)));
+  }
+
+  /// "Recommended for you" and "Because you watched X", under Continue
+  /// Watching ([firstRowIndex] = their place in the browse rows).
+  ({List<Widget> rows, List<({String playlistId, String title})> keys})
+      _buildForYouRows(
+          int firstRowIndex,
+          Widget Function(ForYouCard card, _FavoriteCardExtras extras) card) {
+    final cards = _forYouHere;
+    final rows = <Widget>[];
+    final keys = <({String playlistId, String title})>[];
+    void add(String rowTitle, String label, List<ForYouCard> items) {
+      final row = _buildOwnRow<ForYouCard>(
+          rowTitle: rowTitle,
+          label: label,
+          items: items,
+          rowIndex: firstRowIndex + rows.length,
+          card: card);
+      if (row == null) return;
+      rows.add(row);
+      keys.add((playlistId: '', title: rowTitle));
+    }
+
+    add(_forYouRowTitle, tr('Recommended for you'), cards.picks);
+    if (cards.becauseOf case final title?) {
+      add(_becauseRowTitle,
+          tr('Because you watched {title}', {'title': title}), cards.because);
+    }
+    return (rows: rows, keys: keys);
   }
 
   /// This tab's titles on the viewer's watch list (Movies: IPTV movies,
@@ -15692,25 +15965,41 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     required List<T> items,
     required int rowIndex,
     required Widget Function(T item, _FavoriteCardExtras extras) card,
+  }) =>
+      _buildOwnRow<T>(
+          rowTitle: _watchListRowTitle,
+          label: tr('Watch list'),
+          items: items,
+          rowIndex: rowIndex,
+          card: card);
+
+  /// A row of the viewer's own at the top ([rowTitle] = its pseudo-group
+  /// title in [_browseRowKeys], playlistId ''); null without titles.
+  Widget? _buildOwnRow<T>({
+    required String rowTitle,
+    required String label,
+    required List<T> items,
+    required int rowIndex,
+    required Widget Function(T item, _FavoriteCardExtras extras) card,
   }) {
     if (items.isEmpty) return null;
-    final rowKey = _keyForGroup('', _watchListRowTitle);
+    final rowKey = _keyForGroup('', rowTitle);
     return KeyedSubtree(
       key: rowKey,
       child: _CategoryRow<T>(
-        title: tr('Watch list'),
+        title: label,
         items: items,
         itemBuilder: (item, index) => card(
           item,
           (
             focusNode: index == 0
-                ? _firstPosterFocusNodeForGroup('', _watchListRowTitle)
+                ? _firstPosterFocusNodeForGroup('', rowTitle)
                 : null,
             onFocused: () {
               _ensureRowVisible(rowKey);
               _setFocusedBrowseRow(rowIndex);
             },
-            row: (playlistId: '', title: _watchListRowTitle),
+            row: (playlistId: '', title: rowTitle),
           ),
         ),
       ),
@@ -16010,8 +16299,46 @@ class _TvHomeScreenState extends State<TvHomeScreen>
         );
       },
     );
-    final aboveFavorites =
-        (continueRow != null ? 1 : 0) + (watchRow != null ? 1 : 0);
+    final forYou = _buildForYouRows(
+      (continueRow != null ? 1 : 0) + (watchRow != null ? 1 : 0),
+      (card, x) {
+        final c = card.movie!;
+        return PosterCard(
+          title: c.name,
+          imageUrl: c.logoUrl ?? card.meta.posterUrl,
+          rating: c.rating,
+          progressFraction: storage.getWatchedFraction(c.id),
+          cardWidth: _browsePosterWidth,
+          cardPosterHeight: _browsePosterHeight,
+          wideStyle: _wideBrowseCards,
+          backdropUrl: c.anyBackdropUrl ?? card.meta.backgroundUrl,
+          artKey: c.id,
+          loadBackdrop: _movieBackdropLoader(c),
+          tapToPreview: _touchPreview,
+          focusNode: x.focusNode,
+          isFavorite: c.isFavorite,
+          onToggleFavorite: () => _holdMovie(c, suggested: true),
+          onTap: () => _openMovie(c),
+          onFocusGained: () {
+            _updateBrowseFocus(
+              playlist: playlist,
+              id: c.id,
+              title: c.name,
+              imageUrl: c.logoUrl ?? card.meta.posterUrl,
+              backdropUrl: c.anyBackdropUrl ?? card.meta.backgroundUrl,
+              backdropOf: () => c.anyBackdropUrl ?? card.meta.backgroundUrl,
+              fetchDescription: () async =>
+                  await playlist.getHeroVodDescription(c) ??
+                  card.meta.description,
+            );
+            x.onFocused();
+          },
+        );
+      },
+    );
+    final aboveFavorites = (continueRow != null ? 1 : 0) +
+        (watchRow != null ? 1 : 0) +
+        forYou.rows.length;
     final groupSuffix = _favoriteGroupSuffix(groupsWithItems);
     final favorites = _buildFavoritesBrowseRows<Channel>(
       items: _showFavorites ? playlist.favoriteMovies : const [],
@@ -16124,6 +16451,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
     _browseRowKeys = [
       if (watchRow != null) (playlistId: '', title: _watchListRowTitle),
       if (continueRow != null) null,
+      ...forYou.keys,
       ...favorites.keys,
       ...sectionKeys,
     ];
@@ -16131,6 +16459,7 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       rows: [
         if (watchRow != null) watchRow,
         if (continueRow != null) continueRow,
+        ...forYou.rows,
         ...favorites.rows,
         ...sectionRows,
       ],
@@ -16240,6 +16569,41 @@ class _TvHomeScreenState extends State<TvHomeScreen>
       rows.add(continueRow);
       rowKeys.add(null);
     }
+    final forYou = _buildForYouRows(rows.length, (card, x) {
+      final s = card.show!;
+      return PosterCard(
+        title: s.name,
+        imageUrl: s.coverUrl ?? card.meta.posterUrl,
+        rating: s.rating,
+        cardWidth: _browsePosterWidth,
+        cardPosterHeight: _browsePosterHeight,
+        wideStyle: _wideBrowseCards,
+        backdropUrl: s.anyBackdropUrl ?? card.meta.backgroundUrl,
+        artKey: s.id,
+        loadBackdrop: _seriesBackdropLoader(s),
+        tapToPreview: _touchPreview,
+        focusNode: x.focusNode,
+        isFavorite: s.isFavorite,
+        onToggleFavorite: () => _holdSeries(s, suggested: true),
+        onTap: () => _openSeries(s),
+        onFocusGained: () {
+          _updateBrowseFocus(
+            playlist: playlist,
+            id: s.id,
+            title: s.name,
+            imageUrl: s.coverUrl ?? card.meta.posterUrl,
+            backdropUrl: s.anyBackdropUrl ?? card.meta.backgroundUrl,
+            backdropOf: () => s.anyBackdropUrl ?? card.meta.backgroundUrl,
+            fetchDescription: () async =>
+                await playlist.getHeroSeriesDescription(s) ??
+                card.meta.description,
+          );
+          x.onFocused();
+        },
+      );
+    });
+    rows.addAll(forYou.rows);
+    rowKeys.addAll(forYou.keys);
     final favorites = playlist.hasCatalogDb
         ? _buildFavoritesBrowseRows<XtreamSeries>(
             items: _showFavorites ? playlist.favoriteSeries : const [],
@@ -16596,9 +16960,13 @@ class _SelectableRow extends StatefulWidget {
     this.ordinal,
     this.fades = false,
     this.guideFont,
+    this.updateDot = false,
   });
 
   final String label;
+
+  /// Settings: a gold dot on its icon while an update waits.
+  final bool updateDot;
 
   /// The live list's channels: their names in the viewer's Guide font.
   final GuideFont? guideFont;
@@ -16823,9 +17191,11 @@ class _SelectableRowState extends State<_SelectableRow>
         (filament != null && filament.numbers && widget.ordinal != null
             ? _FilamentNumber(widget.ordinal!,
                 block ? filament.ground!.edge : scheme.primary)
-            : Icon(widget.icon,
-                color: block ? filament.ground!.edge : iconColor,
-                size: _rowIconSize));
+            : WithUpdateDot(
+                on: widget.updateDot,
+                child: Icon(widget.icon,
+                    color: block ? filament.ground!.edge : iconColor,
+                    size: _rowIconSize)));
     // Filament without its numbers: only the name (the folded strip keeps an
     // icon, or it would be empty).
     final bare = (dunes != null || filament != null && !filament.numbers) &&
@@ -18088,6 +18458,10 @@ GuideFont _guideFontOf(AppPreferences prefs) => prefs.largerGuideOn
 /// Dunes with its moons at the right end of the preview's row, for this
 /// build. Set by [_TvHomeScreenState.build] like [_columnLineColor].
 bool _dunesMoons = false;
+
+/// Cosmos' black hole behind the Timeline guide and the preview above it, for
+/// this build: the page's words make room for it ([BesideBlackHole]).
+bool _holeInGuide = false;
 
 /// Hero: the Column lines colour the viewer chose, null = the look's own.
 Color? _heroLine;
@@ -19564,6 +19938,8 @@ class _GuideNowPanel extends StatelessWidget {
     // Dunes: clear of its moons.
     final clear = _dunesMoons ? MediaQuery.sizeOf(context).width * 0.175 : 0.0;
     if (channel == null && program == null) {
+      // The black hole is there: nothing over it without something to say.
+      if (_holeInGuide && !compact) return const SizedBox.expand();
       final words = Center(
         child: Text(tr('Focus a program to see details'),
             textAlign: clear > 0 ? TextAlign.center : null,
@@ -19644,7 +20020,8 @@ class _GuideNowPanel extends StatelessWidget {
             : program.description,
       );
     }
-    return Padding(
+    final hole = _holeInGuide && !compact;
+    final panel = Padding(
       padding: compact
           ? const EdgeInsets.fromLTRB(12, 6, 12, 8)
           : const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -19656,8 +20033,12 @@ class _GuideNowPanel extends StatelessWidget {
               style: (compact
                       ? Theme.of(context).textTheme.titleSmall
                       : Theme.of(context).textTheme.titleLarge)
-                  ?.copyWith(color: Colors.white),
-              maxLines: 1,
+                  ?.copyWith(
+                      color: Colors.white,
+                      // Narrower beside the black hole.
+                      fontSize: hole ? 19 : null,
+                      height: hole ? 1.2 : null),
+              maxLines: hole ? 2 : 1,
               overflow: TextOverflow.ellipsis),
           if (program != null && channel != null)
             Text(channel.name,
@@ -19726,6 +20107,7 @@ class _GuideNowPanel extends StatelessWidget {
         ],
       ),
     );
+    return hole ? BesideBlackHole(child: panel) : panel;
   }
 }
 
@@ -22462,8 +22844,14 @@ class _TimeRuler extends StatelessWidget {
                             ? hero.type(13, color: hero.soft)
                             : filament
                                 ? Filament.mono(9.5)
-                                : const TextStyle(
-                                    color: Colors.white70, fontSize: 12),
+                                : TextStyle(
+                                    color: _holeInGuide
+                                        ? Colors.white
+                                        : Colors.white70,
+                                    fontSize: 12,
+                                    shadows: GlassBlur.shadows(_holeInGuide
+                                        ? overGasShadows
+                                        : null)),
                         maxScale: _rulerMaxScale)),
               ),
             ),
@@ -22513,7 +22901,11 @@ class _GuideDay extends StatelessWidget {
             ? TextStyle(color: HeroLook.of(context)!.soft, fontSize: 13)
             : Filament.isOn(context)
                 ? Filament.mono(9.5)
-                : const TextStyle(color: Colors.white70, fontSize: 13),
+                : TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                    shadows: GlassBlur.shadows(
+                        _holeInGuide ? overGasShadows : null)),
         maxScale: _rulerMaxScale);
     return LayoutBuilder(
       builder: (context, box) => Padding(
@@ -24838,7 +25230,11 @@ class _ProgramBlockState extends State<_ProgramBlock> with RingedRowState {
                           // (owner's 1354 photo of Deep blue).
                           : VesperSky.of(context)?.panelFill ??
                               Colors.black87)
-                      : Colors.white.withValues(alpha: 0.06),
+                      // The gas shines through a lighter one: words on it
+                      // need the dark.
+                      : VesperSky.of(context) == VesperGround.blackHole
+                          ? const Color(0x73050810)
+                          : Colors.white.withValues(alpha: 0.06),
                   // Column lines (Settings > Appearance) colour
                   // the grid's outlines too; the focused cell
                   // keeps its own. Transparent lines: no

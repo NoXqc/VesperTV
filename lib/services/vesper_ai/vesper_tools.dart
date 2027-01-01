@@ -49,6 +49,7 @@ import '../desktop_stream_setup.dart';
 import '../device_memory_service.dart';
 import '../dispatcharr.dart';
 import '../episode_alerts.dart';
+import '../for_you_viewer.dart';
 import '../live_sources.dart';
 import '../media_server_api.dart';
 import '../plex_api.dart';

@@ -276,6 +276,12 @@ class AppConstants {
   /// Fast-forward jumps (5, 10, 15, 30 or 60; 10 by default).
   static const String keySkipSeconds = 'vesper_skip_seconds';
 
+  /// A TV remote in a movie or an episode, seconds ([SeekStep]): Left /
+  /// Right on the picture (0 = off) and one press on the seek bar. Not set =
+  /// [keySkipSeconds].
+  static const String keySeekPictureSeconds = 'vesper_seek_picture_seconds';
+  static const String keySeekBarSeconds = 'vesper_seek_bar_seconds';
+
   /// Computers: how far Up / Down and Page Up / Page Down skip in a movie or
   /// an episode, seconds ([SeekKeys]).
   static const String keySeekArrowSeconds = 'vesper_seek_arrow_seconds';
@@ -596,6 +602,10 @@ class AppConstants {
   static const String keyHideHistoryGroup = 'vesper_hide_history_group';
   // Movies and TV Shows' History row (per viewer, shown by default).
   static const String keyHideBrowseHistory = 'vesper_hide_browse_history';
+  // Recommended for you (`ForYou`; per viewer, on by default), and the titles
+  // the viewer isn't interested in (IMDb ids).
+  static const String keyForYou = 'vesper_for_you';
+  static const String keyForYouNot = 'vesper_for_you_not';
   static const String keyHideMultiview = 'vesper_hide_multiview';
   static const String keyHideHome = 'vesper_hide_home';
 
@@ -837,6 +847,7 @@ class AppConstants {
   static const String keyMatchFrameRate = 'vesper_match_frame_rate';
   static const String keyMatch5060Only = 'vesper_match_5060_only';
   static const String keyMatchResolution = 'vesper_match_resolution';
+  static const String keyMatchFullScreenOnly = 'vesper_match_full_screen_only';
 
   /// Subtitle size picked in the player's Subtitles menu (device-only;
   /// AppPreferences.subtitleScale).
@@ -1272,6 +1283,10 @@ class AppConstants {
   /// release) or 'test' (GitHub pre-releases too). This device only.
   static const String keyUpdateChannel = 'vesper_update_channel';
 
+  /// Settings' When an update is out: 'popup' (default) or 'quiet'
+  /// (`services/update_reminder.dart`). This device only.
+  static const String keyUpdateReminder = 'vesper_update_reminder';
+
   /// Apple TV: how eagerly the Siri Remote's touch surface moves the
   /// selection ('low' / 'normal' / 'high', AppleTvRemote). This device only.
   static const String keyAppleTvTouch = 'vesper_tvos_touch';
@@ -1342,6 +1357,11 @@ class AppConstants {
 
   /// Programme pictures from TMDB (per viewer, on; needs a TMDB key).
   static const String keyProgrammeArt = 'vesper_programme_art';
+
+  /// Title info (per viewer, `TitleInfoMode`, 'fill'; needs a TMDB key) and
+  /// its language ('' = the app's, else a `kTitleInfoLanguages` tag).
+  static const String keyTitleInfo = 'vesper_title_info';
+  static const String keyTitleInfoLanguage = 'vesper_title_info_language';
 
   /// ProgrammeArt's saved matches (this device only, never transferred).
   static const String keyProgrammeArtCache = 'vesper_programme_art_cache';
@@ -1659,6 +1679,19 @@ class AppConstants {
           spot: Color(0xFFF4FFFC),
           near: Color(0xFF4FF0BE),
           far: Color(0xFF7A4DFF)),
+    ),
+    CyberpunkPalette(
+      id: 'black_hole',
+      label: 'Black hole',
+      primary: Color(0xFFC4E6FF),
+      secondary: Color(0xFF8C4A3A),
+      highlight: Color(0xFFF2FAFF),
+      trueBlack: true,
+      rimLight: RimLight(
+          ring: Color(0xFFBFE4FF),
+          spot: Color(0xFFFFFFFF),
+          near: Color(0xFF8FC9F2),
+          far: Color(0xFFB4553A)),
     ),
   ];
 

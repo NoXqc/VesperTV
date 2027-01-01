@@ -305,7 +305,7 @@ class LoungePerks extends StatelessWidget {
             row(Icons.auto_awesome_outlined,
                 tr('A thank-you when VesperTV starts')),
             row(Icons.nights_stay_outlined,
-                tr('Cosmos, a theme of its own: gold dust, a nebula or northern lights')),
+                tr('Cosmos, a theme of its own: gold dust, a nebula, northern lights or a black hole')),
             row(Icons.groups_outlined, tr('Your name on the founders wall')),
           ],
         ),

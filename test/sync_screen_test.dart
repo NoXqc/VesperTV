@@ -12,6 +12,7 @@ import 'package:nox_iptv/services/device_transfer.dart';
 import 'package:nox_iptv/services/parental_pin.dart';
 import 'package:nox_iptv/services/storage_service.dart';
 import 'package:nox_iptv/services/sync_link.dart';
+import 'package:nox_iptv/services/sync_parts.dart';
 import 'package:nox_iptv/widgets/glass_filter_chip.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -37,8 +38,14 @@ class FakeSync extends CloudSyncService {
   DateTime? linkExpires;
   Completer<void>? hold;
 
+  bool waits = false;
+
   @override
   SyncStatus get status => state;
+  @override
+  bool get restartNeeded => waits;
+  @override
+  Set<SyncPart?> get waitingParts => {if (waits) SyncPart.playlists};
   @override
   TransferException? get lastError => error;
   @override
@@ -159,6 +166,27 @@ void main() {
       .widget<GlassFilterChip>(find.byKey(ValueKey('sync-tab-$name')))
       .focusNode
       .hasPrimaryFocus;
+
+  testWidgets('stopped while the playlists wait: still asks for the restart',
+      (tester) async {
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final (sync, _) = await pump(tester, state: SyncStatus.on);
+    expect(syncRow('Restart now'), findsNothing);
+    sync
+      ..waits = true
+      ..stop();
+    await tester.pumpAndSettle();
+    expect(
+        find.text('Changed on another device: Playlists & guide. Restart '
+            'VesperTV to load it.'),
+        findsOneWidget);
+    expect(tile(tester, 'Restart now').focusNode!.hasFocus, isTrue);
+    // Sync can be started again from there.
+    expect(syncRow('Just me'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   // The Sync page (owner, 2026-12-18): tabs + glass cards, Playlist
   // Manager's look. Off = only Overview with the first question.

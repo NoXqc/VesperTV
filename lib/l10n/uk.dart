@@ -86,6 +86,8 @@ const Map<String, String> kUk = {
       "Віддавати перевагу якіснішим каналам серед збігів гри",
   "On by default. Your saved channel choices still come first. Turn this off to keep the usual match order. Saved for this viewer.":
       "Увімкнено за замовчуванням. Ваш збережений вибір каналів усе одно йде першим. Вимкніть, щоб залишити звичайний порядок збігів. Зберігається для цього глядача.",
+  "Brightness": "Яскравість",
+  "Back to normal brightness": "Повернути звичайну яскравість",
   "Lock touch controls": "Заблокувати сенсорне керування",
   "Unlock touch controls": "Розблокувати сенсорне керування",
   "Touch controls locked": "Сенсорне керування заблоковано",
@@ -247,6 +249,9 @@ const Map<String, String> kUk = {
   "Only switch between 50 and 60 Hz": "Перемикати лише між 50 і 60 Гц",
   "Films at 24 frames per second keep the current rate, so fewer switches.":
       "Фільми з 24 кадрами на секунду зберігають поточну частоту, тож перемикань менше.",
+  "Only in full screen": "Лише на весь екран",
+  "The small preview (guide, Home, Sports Trak) never switches the TV. In full screen it switches after about 2 seconds, so channels you skip past quickly don't.":
+      "Малий попередній перегляд (телегід, Головна, Sports Trak) ніколи не перемикає телевізор. На весь екран він перемикається приблизно через 2 секунди, тож канали, які ви швидко гортаєте, його не перемикають.",
   "Match resolution": "Підлаштовувати роздільність",
   "Switches the TV to the video's resolution (1080p, 4K…) so the TV does the upscaling. Off: this device scales every video to its current resolution.":
       "Перемикає телевізор на роздільність відео (1080p, 4K…), щоб масштабував телевізор. Вимкнено: цей пристрій масштабує кожне відео до своєї поточної роздільності.",
@@ -1289,8 +1294,6 @@ const Map<String, String> kUk = {
   "Auto-refresh, channel matching & pairing, clear cache":
       "Автооновлення, зіставлення та з'єднання каналів, очищення кешу",
   "TMDB (Release Dates)": "TMDB (дати виходу)",
-  "Optional key for sorting by real release date":
-      "Необов'язковий ключ для сортування за справжньою датою виходу",
   "Download and install the latest release":
       "Завантажити та встановити найновішу версію",
   "Version —": "Версія —",
@@ -1738,11 +1741,19 @@ const Map<String, String> kUk = {
   "Clear Media Hub?": "Очистити Media Hub?",
   "Clear Media Hub": "Очистити Media Hub",
   "Media Hub cleared.": "Media Hub очищено.",
-  "Include Media Hub tab data": "Включити дані вкладки Media Hub",
-  "Media Hub sources and their watch progress are sent too":
-      "Джерела Media Hub і їхній прогрес перегляду теж надсилаються",
-  "The other device keeps its own Media Hub sources":
-      "Інший пристрій зберігає власні джерела Media Hub",
+  // Transfer > Customize (TransferPart).
+  "Everything is sent. Choose parts to leave out.": "Надсилається все. Виберіть, що не надсилати.",
+  "Left out: {parts}": "Не надсилається: {parts}",
+  "What to send": "Що надіслати",
+  "Everything is on by default. A part that is off isn't sent, and the other device keeps its own. Sync is never part of a transfer: the other device doesn't join yours.": "За замовчуванням увімкнено все. Вимкнена частина не надсилається, а інший пристрій зберігає свою. Синхронізація ніколи не входить до перенесення: інший пристрій не приєднується до вашої.",
+  "Your playlists with their logins, their guides, channel links and content updates.": "Ваші плейлисти з даними входу, їхні телегіди, зв'язки каналів і оновлення вмісту.",
+  "Media Hub sources with their links and logins, rows and favourites. A source's link can hold your own key.": "Джерела Media Hub з посиланнями й даними входу, ряди й обране. Посилання джерела може містити ваш власний ключ.",
+  "Your other profiles, names and photos, and the PINs. When off, only {name}'s setup is sent.": "Інші ваші профілі, імена й фото, а також PIN-коди. Якщо вимкнено, надсилаються лише налаштування профілю {name}.",
+  "Accounts & keys": "Облікові записи й ключі",
+  "Trakt & Simkl, your TMDB and Vesper AI keys, the Dispatcharr and Tuliprox sign-ins and the network folder's login.": "Trakt і Simkl, ваші ключі TMDB і Vesper AI, входи в Dispatcharr і Tuliprox та дані входу до мережевої папки.",
+  "Continue Watching and the watch list aren't sent without it. Favourites and groups then only match playlists added the same way.": "Без цього не надсилаються «Продовжити перегляд» і список перегляду. Обране й групи тоді збігаються лише з плейлистами, доданими так само.",
+  "What was sent replaces what's on this device. Not sent, so this device keeps its own: {parts}.": "Надіслане замінює те, що є на цьому пристрої. Не надіслано, тож цей пристрій зберігає своє: {parts}.",
+  "Anyone with this code can copy it. Changes made after this upload aren't in it — upload again to update it.": "Будь-хто з цим кодом може це скопіювати. Зміни після цього завантаження до нього не входять — завантажте знову, щоб оновити.",
   "Add a source to browse films and series. Any source that follows the catalog/stream add-on format works.":
       "Додайте джерело, щоб переглядати фільми й серіали. Підійде будь-яке джерело у форматі додатків catalog/stream.",
   "That link isn't a Media Hub source (it needs movie or series streams).":
@@ -5654,6 +5665,26 @@ const Map<String, String> kUk = {
   '{phone} wants to play something. Pick a profile first.':
       '{phone} хоче щось відтворити. Спершу виберіть профіль.',
   // Programme pictures from TMDB (2026-12-07).
+  "Title info":
+      "Інформація про назви",
+  "Fill in what's missing":
+      "Доповнити те, чого бракує",
+  "TMDB first":
+      "Спочатку TMDB",
+  "Your provider only":
+      "Лише ваш провайдер",
+  "On the page of a movie or show from your playlists: description, pictures, genre, episode names and trailer. Fill in what's missing: your provider's stay, TMDB adds what it doesn't send. TMDB first: TMDB's in the language you pick, your provider's where TMDB has none.":
+      "На сторінці фільму чи серіалу з ваших плейлистів: опис, зображення, жанр, назви серій і трейлер. Доповнити те, чого бракує: дані провайдера залишаються, TMDB додає те, чого він не надсилає. Спочатку TMDB: дані TMDB вибраною мовою, а дані провайдера там, де в TMDB нічого немає.",
+  "Title info language":
+      "Мова інформації",
+  "Same as the app":
+      "Як у застосунку",
+  "The language of TMDB's descriptions, episode names and trailers. When TMDB has none in it, you get your provider's or English.":
+      "Мова описів, назв серій і трейлерів із TMDB. Якщо цією мовою в TMDB нічого немає, ви бачите дані провайдера або англійською.",
+  "Optional key for release dates, descriptions and pictures":
+      "Необов'язковий ключ для дат виходу, описів і зображень",
+  "It also completes the pages of your movies and shows: description, pictures, episode names and trailer, in the language you pick. See Title info under this row in Settings.":
+      "Він також доповнює сторінки ваших фільмів і серіалів: опис, зображення, назви серій і трейлер вибраною мовою. Дивіться «Інформація про назви» під цим рядком у Налаштуваннях.",
   "Programme pictures from TMDB": "Зображення програм із TMDB",
   "The preview box shows the programme's picture instead of the channel logo when nothing plays, and so do recordings on the Dispatcharr server. Found with your TMDB key, by the programme's exact title.":
       "Вікно попереднього перегляду показує зображення програми замість логотипа каналу, коли нічого не відтворюється, так само й записи на сервері Dispatcharr. Знаходяться за вашим ключем TMDB, за точною назвою програми.",
@@ -8088,8 +8119,9 @@ const Map<String, String> kUk = {
       "Ряд за рядом: наступний ряд стає на його місце. Усі ряди: відкривається сторінка з усіма рядами; Вгору в першому ряду повертає зображення. Лише для цього профілю.",
   "Row by row": "Ряд за рядом",
   "Home background": "Тло головної",
-  "What is behind Home. What you are on: the picture of the card the remote is on. The others change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Just for this profile.":
-      "Що видно за головною. Те, на чому ви стоїте: зображення вибраної картки. Інші змінюються самі кожні 25 секунд: кадри з фільмів і серіалів, ваші шпалери або фото від родини. Якщо на цьому пристрої їх немає, головна показує те, на чому ви стоїте. Лише для цього профілю.",
+  "What is behind Home. What you are on: the picture of the card the remote is on. The next ones change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Only the theme: your theme's own background, with no picture over it. Just for this profile.":
+      "Що видно за головною. Те, на чому ви стоїте: зображення вибраної картки. Інші змінюються самі кожні 25 секунд: кадри з фільмів і серіалів, ваші шпалери або фото від родини. Якщо на цьому пристрої їх немає, головна показує те, на чому ви стоїте. Лише тема: власне тло вашої теми, без зображення поверх нього. Лише для цього профілю.",
+  "Only the theme": "Лише тема",
   "What you are on": "Те, на чому ви стоїте",
   "Movies and shows": "Фільми та серіали",
   "My wallpapers": "Мої шпалери",
@@ -8201,10 +8233,11 @@ const Map<String, String> kUk = {
       "Туманність",
   "Aurora":
       "Полярне сяйво",
-  "The supporters' own: a galaxy in gold dust, a nebula or northern lights.":
-      "Тема меценатів: галактика із золотого пилу, туманність або полярне сяйво.",
-  "The supporters' own: gold dust, a nebula or northern lights. Pick it to see how to get it.":
-      "Тема меценатів: золотий пил, туманність або полярне сяйво. Виберіть її, щоб дізнатися, як її отримати.",
+  "Black hole": "Чорна діра",
+  "The supporters' own: a galaxy in gold dust, a nebula, northern lights or a black hole that moves.":
+      "Тема меценатів: галактика із золотого пилу, туманність, полярне сяйво або чорна діра, що рухається.",
+  "The supporters' own: gold dust, a nebula, northern lights or a black hole. Pick it to see how to get it.":
+      "Тема меценатів: золотий пил, туманність, полярне сяйво або чорна діра. Виберіть її, щоб дізнатися, як її отримати.",
   // The Hero theme (utils/hero_look.dart).
   "Hero": "Герої",
   "Hero theme": "Тема «Герої»",
@@ -8216,8 +8249,8 @@ const Map<String, String> kUk = {
       "Чорнило й павутиння, червоно-золоті обладунки, гроза або потріскана скеля за кожною сторінкою.",
   "Four looks: ink and webs, red and gold armour, thunder, or cracked rock. Each one comes alive when you stop.":
       "Чотири стилі: чорнило й павутиння, червоно-золоті обладунки, грім або потріскана скеля. Кожен оживає, коли ви зупиняєтеся.",
-  "Cosmos, a theme of its own: gold dust, a nebula or northern lights":
-      "Cosmos, власна тема: золотий пил, туманність або полярне сяйво",
+  "Cosmos, a theme of its own: gold dust, a nebula, northern lights or a black hole":
+      "Cosmos, власна тема: золотий пил, туманність, полярне сяйво або чорна діра",
   "Tick the countries you want, then tap Add.":
       "Позначте потрібні країни, потім торкніться Додати.",
   "Add a source, then tap Next.":
@@ -8250,12 +8283,69 @@ const Map<String, String> kUk = {
       "Утримуйте команду для розкладу, бажаного каналу чи відписки · гру, щоб вибрати канал",
   "Add team opens Standings: tap a team to follow it.":
       "«Додати команду» відкриває турнірну таблицю: торкніться команди, щоб стежити за нею.",
+  // The Media Hub stream list's language and sort.
+  "Largest first": "Спочатку найбільші",
+  "Smallest first": "Спочатку найменші",
+  "Best quality first": "Спочатку найкраща якість",
+  "Several languages": "Кілька мов",
+  // Videos on a USB drive (Recordings tab)
+  "This video's file isn't there any more. If it is on a USB drive, plug the drive in and try again.":
+      "Файлу цього відео більше немає. Якщо він на USB-накопичувачі, підключіть його й спробуйте ще раз.",
+  "On {drive}":
+      "На {drive}",
+  "Show the videos on it":
+      "Показати відео на ньому",
+  "Android asks once if VesperTV may open photos and videos. Nothing on the drive is changed.":
+      "Android один раз запитає, чи може VesperTV відкривати фото й відео. На диску нічого не змінюється.",
+  "Android opens VesperTV's page: under Permissions, allow photos and videos (or files), then come back.":
+      "Android відкриє сторінку VesperTV: у Дозволах дозвольте фото й відео (або файли) і поверніться.",
+  "Reading the drive…":
+      "Читання диска…",
+  "No videos found on it.":
+      "Відео на ньому не знайдено.",
+  "All {n} videos, by folder":
+      "Усі відео ({n}), за папками",
+  "The drive isn't plugged in any more.":
+      "Диск більше не під'єднано.",
+  "{n} video":
+      "{n} відео",
+  // Settings > Backup & devices > When an update is out
+  '1 update': "1 оновлення",
+  'When an update is out': "Коли виходить оновлення",
+  'Pop-up': "Вікно",
+  'Just a gold dot': "Лише золота крапка",
+  'Just a gold dot: no window to answer when {appName} opens. A gold dot shows on Settings and the new version waits in Check for Updates. Updates bring fixes, so look there now and then. This device only.':
+      "Лише золота крапка: жодного вікна, коли відкривається {appName}. На Налаштуваннях з’являється золота крапка, а нова версія чекає в «Перевірити оновлення». Оновлення містять виправлення, тож зазирайте туди час від часу. Лише на цьому пристрої.",
+  "Seek": "Перемотування",
+  "Left / Right": "Ліворуч / Праворуч",
+  "Seek bar": "Смуга перемотування",
+  "Seek with Left / Right": "Перемотування кнопками Ліворуч / Праворуч",
+  "How far one press of Left or Right seeks in a movie or an episode, with nothing on screen. Hold it to go faster; on a Media Hub title, holding Right opens its Sources. Off: Right opens the Sources at once.":
+      "На скільки одне натискання Ліворуч або Праворуч перемотує фільм чи серію, коли на екрані нічого немає. Утримуйте, щоб перемотувати швидше; для назви з Media Hub утримання Праворуч відкриває її Джерела. Вимк.: Праворуч одразу відкриває Джерела.",
+  "How far one press of Left or Right moves on the player's seek bar (OK, then Up). Hold it to go faster.":
+      "На скільки одне натискання Ліворуч або Праворуч пересуває смугу перемотування програвача (OK, потім Вгору). Утримуйте, щоб перемотувати швидше.",
+  // Recommended for you (2027-01-01).
+  "Recommended for you":
+      "Рекомендовано для вас",
+  "Because you watched {title}":
+      "Бо ви дивилися: {title}",
+  "Because you watched…":
+      "Бо ви дивилися…",
+  "Not interested":
+      "Не цікавить",
+  "They can be recommended again.":
+      "Їх знову можна рекомендувати.",
+  "On Home, Movies, TV Shows and in the Media Hub: titles picked from what you watched, starred and put on your watch list. VesperTV asks Trakt which titles are similar, one title at a time, with no account and no name. Just for this profile.":
+      "На Головній, у Фільмах, Серіалах і Media Hub: назви, підібрані за тим, що ви дивилися, додали в обране та до списку перегляду. VesperTV питає Trakt, які назви схожі, по одній за раз, без облікового запису та без імені. Лише для цього профілю.",
+  "Titles you sent away with hold OK > Not interested. OK here lets all of them be recommended again.":
+      "Назви, які ви прибрали утриманням OK > Не цікавить. OK тут дозволяє знову рекомендувати їх усі.",
 };
 
 /// The texts that name debrid, torrent, usenet or Stremio-style add-on
 /// services: never in an App Store build (`kAppStoreBinary`, lib/l10n/l10n.dart;
 /// App Review 2.5.19, 2026-12-03).
 const Map<String, String> kUkStreams = {
+  "Trakt & Simkl, debrid and TMDB keys, Vesper AI's key, the Dispatcharr and Tuliprox sign-ins, the network folder's login and your supporter code.": "Trakt і Simkl, ключі debrid і TMDB, ключ Vesper AI, входи в Dispatcharr і Tuliprox, дані входу до мережевої папки та ваш код мецената.",
   "Catalogs from Cinemeta": "Каталоги з Cinemeta",
   "Posters and episode details may still use Cinemeta when this is off.":
       "Постери та дані епізодів можуть і далі використовувати Cinemeta, коли це вимкнено.",

@@ -23,6 +23,7 @@ import '../../services/music/ytm_account.dart';
 import '../../services/music/ytm_client.dart';
 import '../../services/music/ytm_link.dart';
 import '../../services/viewer_profile_service.dart';
+import '../../services/update_reminder.dart';
 import '../../utils/phone_layout.dart';
 import '../../widgets/top_notice_overlay.dart';
 import '../settings/settings_catalog.dart' show SettingsCatalog;
@@ -374,7 +375,11 @@ class MusicAppSettingsScreen extends StatelessWidget {
             id: 'app-vespertv',
             icon: Icons.settings_outlined,
             title: tr('VesperTV settings'),
-            subtitle: tr('Profiles, sync, backups and updates'),
+            subtitle: switch (WaitingUpdate.value) {
+              final waiting? => tr('Version {version} is available',
+                  {'version': waiting.version}),
+              null => tr('Profiles, sync, backups and updates'),
+            },
             children: [
               MusicSettingLink(
                 icon: Icons.settings_outlined,

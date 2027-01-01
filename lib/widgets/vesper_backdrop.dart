@@ -5,10 +5,12 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../utils/theme_light.dart';
 import '../utils/vesper_sky.dart';
+import 'black_hole.dart';
 import 'cosmos_sky.dart';
 import 'hero_ground.dart';
 
@@ -18,7 +20,11 @@ import 'hero_ground.dart';
 /// and [shootingStars] = now and then one streak in its own layer.
 class VesperBackdrop extends StatelessWidget {
   const VesperBackdrop(this.ground,
-      {super.key, this.shootingStars = true, this.dim = 0});
+      {super.key,
+      this.shootingStars = true,
+      this.dim = 0,
+      this.hours,
+      this.covered});
 
   final VesperGround ground;
   final bool shootingStars;
@@ -27,8 +33,32 @@ class VesperBackdrop extends StatelessWidget {
   /// are dark enough.
   final double dim;
 
+  /// The Timeline guide with its preview above it is on the page, the line
+  /// under its hours here (of the page's height): Cosmos' black hole keeps
+  /// its light where no words are.
+  final ValueListenable<double>? hours;
+
+  /// Asked while the black hole would drift: true = something lies over it.
+  final bool Function()? covered;
+
   @override
   Widget build(BuildContext context) {
+    if (ground == VesperGround.blackHole) {
+      // A page of its own dim (Settings, V-Musik) or a picture of the theme:
+      // the light is theirs.
+      final veil = hours != null
+          ? holeGuideVeil
+          : shootingStars && dim == 0
+              ? holePageVeil
+              : null;
+      return RepaintBoundary(
+          child: BlackHoleSky(
+              alive: shootingStars,
+              dim: dim,
+              veil: veil,
+              hours: hours,
+              covered: covered));
+    }
     if (ground.hero case final hero?) {
       return RepaintBoundary(child: HeroGround(hero, dim: dim));
     }
@@ -78,8 +108,8 @@ class _NightSkyState extends State<_NightSky> {
     final cached = _cache[key];
     if (cached != null) return cached;
     for (final old in _cache.keys
-        .where((k) =>
-            !k.startsWith(_coloursOf(ground)) && _cache[k]!.width > 480)
+        .where(
+            (k) => !k.startsWith(_coloursOf(ground)) && _cache[k]!.width > 480)
         .toList()) {
       _cache.remove(old)?.dispose();
     }

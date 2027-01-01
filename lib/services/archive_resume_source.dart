@@ -121,7 +121,7 @@ class ArchiveResumeSource {
 
   /// A release that names no language is English ([streamLanguageFit]).
   static StreamLanguages _languages(ArchiveStreamOption option) {
-    final found = streamLanguagesOf(_label(option));
+    final found = archiveStreamLanguages(option);
     return found.codes.isEmpty
         ? StreamLanguages(const {'en'}, multi: found.multi)
         : found;

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../utils/eclipse_glow.dart';
+import '../utils/text_direction.dart';
 import '../l10n/l10n.dart';
 import '../services/app_preferences.dart';
 import '../utils/desktop_platform.dart';
@@ -733,7 +734,8 @@ class _DetailDescriptionState extends State<DetailDescription> {
           text: widget.text,
           style: DefaultTextStyle.of(context).style.merge(widget.style)),
       maxLines: widget.maxLines,
-      textDirection: Directionality.of(context),
+      textDirection:
+          directionOf(widget.text) ?? Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout(maxWidth: width);
     final cut = painter.didExceedMaxLines;
@@ -789,6 +791,7 @@ class _DetailDescriptionState extends State<DetailDescription> {
       child: SizeChangedLayoutNotifier(
         child: Text(
           widget.text,
+          textDirection: directionOf(widget.text),
           maxLines: widget.maxLines,
           overflow: TextOverflow.ellipsis,
           style: widget.style,
@@ -948,6 +951,7 @@ class _FullDescriptionPanelState extends State<_FullDescriptionPanel> {
                           controller: _scroll,
                           padding: const EdgeInsets.only(right: 12),
                           child: Text(widget.text,
+                              textDirection: directionOf(widget.text),
                               style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.9),
                                   fontSize: 15,

@@ -549,6 +549,14 @@ Simkl has no position_min.
   Also sent to the profile's Trakt / Simkl accounts when the title has an
   id they know (the answer says). To tick a watch list title done, use
   the watchlist tool's done / undone.
+- recommended: the profile's own "Recommended for you" and "Because you
+  watched X" rows (Home, Movies, TV Shows): movies and shows the playlists
+  have that people who liked the same titles like, none watched already.
+  The Media Hub has the two rows too, with titles for its own sources
+  (tool media_hub).
+  Play or open them by ref. To recommend by yourself instead (a mood, a
+  genre): read history 180, then search for the titles you think of; only
+  titles a search finds are on this TV.
 
 Example "how far am I in my shows?": watched watchlist, then for a show
 the viewer names: watched episodes ref.''',

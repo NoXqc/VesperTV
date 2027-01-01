@@ -40,7 +40,7 @@ enum AppLook {
 
   /// The supporters' own (owner, 2026-12-30: "a theme for them isn't a
   /// *feature* it's simply cosmetic"): the Vesper theme under a galaxy, a
-  /// nebula or northern lights. Only with a code from the lounge
+  /// nebula, northern lights or a black hole. Only with a code from the lounge
   /// ([offered]); saved where the Vesper theme's colour is.
   cosmos('cosmos', [Color(0xFF1C0A2E), Color(0xFFFFA938)], first: 'gold_dust');
 
@@ -101,7 +101,7 @@ enum AppLook {
         hero => tr(
             'Four looks: ink and webs, red and gold armour, thunder, or cracked rock. Each one comes alive when you stop.'),
         cosmos => tr(
-            "The supporters' own: a galaxy in gold dust, a nebula or northern lights."),
+            "The supporters' own: a galaxy in gold dust, a nebula, northern lights or a black hole that moves."),
       };
 
   /// Its colours, in Settings' order and words.

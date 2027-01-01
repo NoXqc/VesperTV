@@ -33,6 +33,7 @@ class PlayerSwipes extends StatefulWidget {
     this.onPanelSwipe,
     this.onPanelClose,
     this.panelOpen = false,
+    this.volumeTop = 24,
   });
 
   final Widget child;
@@ -41,6 +42,9 @@ class PlayerSwipes extends StatefulWidget {
   final VoidCallback? onPanelSwipe;
   final VoidCallback? onPanelClose;
   final bool panelOpen;
+
+  /// Where the volume bar shows: under the brightness slider while it is up.
+  final double volumeTop;
 
   /// The share of the width, from the left, where a swipe right opens the
   /// side panel instead of changing the volume.
@@ -165,7 +169,7 @@ class _PlayerSwipesState extends State<PlayerSwipes> {
         children: [
           Positioned.fill(child: widget.child),
           Positioned(
-            top: 24,
+            top: widget.volumeTop,
             left: 0,
             right: 0,
             child: IgnorePointer(

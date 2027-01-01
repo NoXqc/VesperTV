@@ -450,6 +450,49 @@ void main() {
     expect(asked.last.queryParameters.containsKey('Genres'), isFalse);
   });
 
+  test("an App Store build's Refresh keeps what other builds know", () {
+    const saved = [
+      ArchiveCatalog(
+          type: ArchiveType.movie,
+          id: 'pop',
+          name: 'Popular',
+          addonCatalogId: 'tmdb.top'),
+      ArchiveCatalog(
+          type: ArchiveType.movie,
+          id: 'nf',
+          name: 'Netflix - New',
+          addonCatalogId: 'tmdb.discover.movie.netflix-new',
+          homeHidden: true),
+      ArchiveCatalog(
+          type: ArchiveType.series,
+          id: 'only',
+          name: 'Only other builds',
+          addonCatalogId: 'x'),
+      ArchiveCatalog(type: ArchiveType.movie, id: 'gone', name: 'Removed'),
+    ];
+    const fresh = [
+      ArchiveCatalog(
+          type: ArchiveType.movie, id: 'nf', name: 'Netflix', searchable: true),
+      ArchiveCatalog(type: ArchiveType.movie, id: 'pop', name: 'Popular'),
+      ArchiveCatalog(type: ArchiveType.series, id: 'new', name: 'Fresh'),
+    ];
+    expect(
+        ArchiveService.keepLibraryMarks(saved, fresh).map((c) =>
+            '${c.wire}/${c.id}/${c.name}/${c.addonCatalogId}/${c.homeHidden}'),
+        [
+          'movie/nf/Netflix/tmdb.discover.movie.netflix-new/true',
+          'movie/pop/Popular/tmdb.top/false',
+          'series/new/Fresh/null/false',
+          'series/only/Only other builds/x/false',
+        ]);
+    // A plain server's list is the server's.
+    expect(
+        ArchiveService.keepLibraryMarks(
+            const [ArchiveCatalog(type: ArchiveType.movie, id: 'a', name: 'A')],
+            fresh),
+        fresh);
+  });
+
   test('not a server', () async {
     final api = MediaServerApi(
         client: MockClient((_) async => http.Response('nope', 404)));

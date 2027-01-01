@@ -23,6 +23,7 @@ import 'wireguard_screen.dart';
 import '../../services/tv_pip.dart';
 import '../../services/playlist_wireguard.dart';
 import '../../models/playlist_profile.dart';
+import '../../models/title_info.dart';
 import '../../services/aether/player_engine.dart';
 import '../../services/sports_helper.dart';
 import '../../services/sports_service.dart';
@@ -38,6 +39,8 @@ import '../../services/desktop_stream_setup.dart';
 import '../../services/desktop_timeshift.dart' show copyLimitGb;
 import '../../services/device_defaults.dart';
 import '../../services/external_player.dart';
+import '../../services/for_you.dart';
+import '../../services/for_you_viewer.dart';
 import '../../services/launcher_channels.dart';
 import '../../services/launcher_search.dart';
 import '../../services/playback_service.dart';
@@ -49,6 +52,7 @@ import '../../services/manage/manage_host.dart';
 import '../../services/play_on_tv/play_on_tv.dart';
 import '../../services/playlist_manager.dart';
 import '../../services/family_photos/family_photo_settings.dart';
+import '../../widgets/top_notice_overlay.dart';
 import '../../services/home_rows.dart';
 import '../../services/screen_saver_settings.dart';
 import '../family_photos/family_photo_settings_screen.dart';
@@ -69,6 +73,7 @@ import '../../services/vod_buffering.dart';
 import '../../services/faster_downloads.dart';
 import '../../widgets/mode_button.dart';
 import '../../services/live_timeshift.dart';
+import '../../utils/seek_step.dart';
 import '../../utils/skip_step.dart';
 import '../../utils/seek_keys.dart';
 import '../../utils/subtitle_style.dart';
@@ -137,6 +142,7 @@ import '../../services/news/news_service.dart';
 import '../../services/web_manage/web_manage_host.dart';
 import '../news/news_settings_category.dart';
 import '../../services/app_purchase.dart';
+import '../../services/update_reminder.dart';
 import '../purchase/paywall_screen.dart';
 import '../../services/stream_dashboard/stream_dashboard.dart';
 import '../../widgets/stream_dashboard_qr.dart';
@@ -421,6 +427,12 @@ class SettingsCatalog {
   final List<RecordingVolume> volumes;
 
   AppPreferences get _prefs => context.read<AppPreferences>();
+  ForYouViewer _forYou(BuildContext context) => ForYouViewer(
+      playlist: context.read<PlaylistManager>(),
+      storage: _storage,
+      playback: context.read<PlaybackService>(),
+      archive: context.read<ArchiveService?>());
+
   StorageService get _storage => _prefs.storage;
 
   /// Language settings in the picker, in order (native names, never
@@ -460,6 +472,8 @@ class SettingsCatalog {
     'poster_look',
     'custom_posters',
     'tmdb',
+    'title_info',
+    'title_info_language',
     'trackers',
     // The word itself may not be in an App Store build (check_binary.py).
     if (!kAppStoreBinary) 'debrid',
@@ -503,6 +517,7 @@ class SettingsCatalog {
     'transfer',
     'backup',
     'updates',
+    'update_reminder',
     'release_notes',
     'play_on_tv',
     'play_on_tv_forget',
@@ -534,6 +549,7 @@ class SettingsCatalog {
               title: c.title,
               description: c.description,
               advanced: c.advanced,
+              badge: c.badge,
               page: c.page,
               sections: [
                 for (final section in c.sections)
@@ -967,7 +983,7 @@ class SettingsCatalog {
                         'oled' => tr(
                             'Pure black: no boxes, just the icon and the text.'),
                         _ when _locked(id) => tr(
-                            "The supporters' own: gold dust, a nebula or northern lights. Pick it to see how to get it."),
+                            "The supporters' own: gold dust, a nebula, northern lights or a black hole. Pick it to see how to get it."),
                         _ => AppLook.of(id)!.lineFor(upright: !wide),
                       }),
               ],
@@ -1129,9 +1145,10 @@ class SettingsCatalog {
               id: 'home_background',
               icon: Icons.slideshow,
               title: tr('Home background'),
-              keywords: 'slideshow wallpaper photos pictures art backdrop',
+              keywords:
+                  'slideshow wallpaper photos pictures art backdrop theme black hole',
               help: tr(
-                  'What is behind Home. What you are on: the picture of the card the remote is on. The others change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Just for this profile.'),
+                  'What is behind Home. What you are on: the picture of the card the remote is on. The next ones change by themselves every 25 seconds: art of movies and shows, your wallpapers, or the photos your family sent. With none on this device, Home shows what you are on. Only the theme: your theme\'s own background, with no picture over it. Just for this profile.'),
               options: [
                 SettingsOption('focus', tr('What you are on')),
                 SettingsOption('titles', tr('Movies and shows')),
@@ -1139,6 +1156,7 @@ class SettingsCatalog {
                 if (FamilyPhotos.instance.takes ||
                     prefs.homeBackground == HomeBackground.photos)
                   SettingsOption('photos', tr('Family photos')),
+                SettingsOption('theme', tr('Only the theme')),
               ],
               selected: prefs.homeBackground.name,
               onPick: (v) => prefs.setHomeBackground(HomeBackground.decode(v))),
@@ -1676,6 +1694,35 @@ class SettingsCatalog {
                     'A History group in Movies and TV Shows: the titles you watched, newest first. Each profile has its own.'),
                 value: !prefs.hideBrowseHistory,
                 onChanged: (v) => prefs.setHideBrowseHistory(!v)),
+            if (ForYou.available) ...[
+              SettingsToggle(
+                  id: 'for_you',
+                  icon: Icons.auto_awesome_outlined,
+                  title: tr('Recommended for you'),
+                  help: tr(
+                      'On Home, Movies, TV Shows and in the Media Hub: titles picked from what you watched, starred and put on your watch list. VesperTV asks Trakt which titles are similar, one title at a time, with no account and no name. Just for this profile.'),
+                  keywords: 'recommendations suggestions because you watched ai',
+                  value: prefs.forYou,
+                  onChanged: (v) {
+                    prefs.setForYou(v);
+                    unawaited(_forYou(context).setOn(v));
+                  }),
+              if (prefs.forYou && _storage.getForYouNot().isNotEmpty)
+                SettingsAction(
+                    id: 'for_you_not',
+                    indent: true,
+                    icon: Icons.thumb_down_outlined,
+                    title: tr('Not interested'),
+                    help: tr(
+                        'Titles you sent away with hold OK > Not interested. OK here lets all of them be recommended again.'),
+                    value: '${_storage.getForYouNot().length}',
+                    run: (context) async {
+                      final lists = _forYou(context);
+                      await prefs.clearForYouNot();
+                      lists.changed();
+                      TopNotice.show(tr('They can be recommended again.'));
+                    }),
+            ],
           ]),
         ],
       ),
@@ -2231,6 +2278,45 @@ class SettingsCatalog {
                     await _storage.setSkipSeconds(sec);
                     SkipStep.seconds = sec;
                   })),
+          // A TV remote's own seek steps, apart from the buttons above
+          // (also the player's options row > Seek).
+          if (prefs.isTelevision) ...[
+            SettingsChoice(
+                id: 'seek_picture',
+                icon: Icons.swap_horiz,
+                title: tr('Seek with Left / Right'),
+                help: tr(
+                    'How far one press of Left or Right seeks in a movie or an episode, with nothing on screen. Hold it to go faster; on a Media Hub title, holding Right opens its Sources. Off: Right opens the Sources at once.'),
+                options: [
+                  for (final sec in SeekStep.pictureChoices)
+                    SettingsOption('$sec', SeekStep.label(sec)),
+                ],
+                selected: '${SeekStep.picture}',
+                onPick: (v) => _save(() async {
+                      final sec = int.parse(v);
+                      await _storage.setSeekPictureSeconds(sec);
+                      SeekStep.pictureChoice = sec;
+                    })),
+            SettingsChoice(
+                id: 'seek_bar',
+                icon: Icons.linear_scale,
+                title: tr('Seek bar'),
+                help: tr(
+                    "How far one press of Left or Right moves on the player's seek bar (OK, then Up). Hold it to go faster."),
+                options: [
+                  for (final sec in SeekStep.barChoices)
+                    SettingsOption('$sec', SeekStep.label(sec)),
+                ],
+                selected: '${SeekStep.bar}',
+                // Following Skip buttons, it can be a step that isn't in
+                // its own list (5 s, 15 s).
+                valueText: SeekStep.label(SeekStep.bar),
+                onPick: (v) => _save(() async {
+                      final sec = int.parse(v);
+                      await _storage.setSeekBarSeconds(sec);
+                      SeekStep.barChoice = sec;
+                    })),
+          ],
           // A keyboard: Left / Right are the Skip buttons above.
           if (isDesktopTarget) ...[
             SettingsChoice(
@@ -2457,6 +2543,17 @@ class SettingsCatalog {
                           'Switches the TV to the video\'s resolution (1080p, 4K…) so the TV does the upscaling. Off: this device scales every video to its current resolution.'),
                       value: prefs.matchResolution,
                       onChanged: prefs.setMatchResolution),
+                // Apple TV already matches in full screen only.
+                if (!isAppleTv &&
+                    (prefs.matchFrameRate || prefs.matchResolution))
+                  SettingsToggle(
+                      id: 'match_full_screen_only',
+                      icon: Icons.fullscreen,
+                      title: tr('Only in full screen'),
+                      help: tr(
+                          'The small preview (guide, Home, Sports Trak) never switches the TV. In full screen it switches after about 2 seconds, so channels you skip past quickly don\'t.'),
+                      value: prefs.matchFullScreenOnly,
+                      onChanged: prefs.setMatchFullScreenOnly),
               ]),
         if (player)
           SettingsSection(title: tr('TV Shows'), [
@@ -3781,14 +3878,15 @@ class SettingsCatalog {
       page: (context, {entry, help}) => SyncScreen(entry: entry, help: help),
       sections: [
         SettingsSection([
+          // Also with sync off: stopped before that restart.
+          if (sync != null && sync.restartNeeded)
+            SettingsAction(
+                id: 'sync_restart',
+                icon: Icons.restart_alt,
+                title: tr('Restart now'),
+                subtitle: syncWaitingText(sync),
+                run: (_) => restartApp()),
           if (on) ...[
-            if (sync!.restartNeeded)
-              SettingsAction(
-                  id: 'sync_restart',
-                  icon: Icons.restart_alt,
-                  title: tr('Restart now'),
-                  subtitle: syncWaitingText(sync),
-                  run: (_) => restartApp()),
             SettingsAction(
                 id: 'sync',
                 icon: Icons.sync,
@@ -3811,7 +3909,7 @@ class SettingsCatalog {
                   subtitle: tr('Who watches what, on which device.'),
                   keywords: 'orbit constellation',
                   page: (_) => const SyncMapScreen()),
-            if (syncThisDeviceOffered(sync, viewers))
+            if (syncThisDeviceOffered(sync!, viewers))
               SettingsLink(
                   id: 'sync_this_device',
                   icon: Icons.tune,
@@ -3904,6 +4002,8 @@ class SettingsCatalog {
         id: 'devices',
         icon: Icons.devices,
         title: tr('Backup & devices'),
+        // Quiet (Check for Updates > When an update is out): the way to it.
+        badge: WaitingUpdate.value == null ? null : tr('1 update'),
         description: _prefs.isTelevision
             ? tr(
                 'Move your whole setup to another device, keep a backup of it, update VesperTV and set up your remote.')
@@ -3940,8 +4040,34 @@ class SettingsCatalog {
                   floating: true,
                   icon: Icons.system_update_outlined,
                   title: tr('Check for Updates'),
-                  subtitle: tr('Download and install the latest release'),
+                  subtitle: switch (WaitingUpdate.value) {
+                    final waiting? => tr('Version {version} is available',
+                        {'version': waiting.version}),
+                    null => tr('Download and install the latest release'),
+                  },
                   page: (_) => const CheckUpdatesScreen()),
+            // Reddit, 2026-12-31: family who get stuck on the update window.
+            // A row here, not in Check for Updates (owner).
+            if (!appStoreBuild)
+              SettingsChoice(
+                  id: 'update_reminder',
+                  icon: Icons.notifications_none,
+                  title: tr('When an update is out'),
+                  help: tr(
+                      'Just a gold dot: no window to answer when {appName} opens. A gold dot shows on Settings and the new version waits in Check for Updates. Updates bring fixes, so look there now and then. This device only.',
+                      {'appName': AppConstants.appName}),
+                  keywords: 'popup pop-up quiet reminder window version update',
+                  options: [
+                    SettingsOption(UpdateReminder.popup.name, tr('Pop-up')),
+                    SettingsOption(
+                        UpdateReminder.quiet.name, tr('Just a gold dot')),
+                  ],
+                  selected:
+                      UpdateReminder.parse(_storage.getUpdateReminder()).name,
+                  onPick: (v) => unawaited(
+                      WaitingUpdate.setReminder(_storage, v).then((_) {
+                    refresh();
+                  }))),
             // Discord suggestion, 2026-12-04: "a change log page within
             // settings". Same rule: App Store builds don't read GitHub.
             if (!appStoreBuild)
@@ -4823,8 +4949,47 @@ class SettingsCatalog {
                 floating: true,
                 icon: Icons.movie_filter_outlined,
                 title: tr('TMDB (Release Dates)'),
-                subtitle: tr('Optional key for sorting by real release date'),
+                subtitle: tr(
+                    'Optional key for release dates, descriptions and pictures'),
                 page: (_) => const TmdbSettingsScreen()),
+            // Only with a key: without one nothing is looked up.
+            if ((_storage.getTmdbApiKey() ?? '').trim().isNotEmpty) ...[
+              SettingsChoice(
+                  id: 'title_info',
+                  indent: true,
+                  icon: Icons.description_outlined,
+                  title: tr('Title info'),
+                  help: tr(
+                      "On the page of a movie or show from your playlists: description, pictures, genre, episode names and trailer. Fill in what's missing: your provider's stay, TMDB adds what it doesn't send. TMDB first: TMDB's in the language you pick, your provider's where TMDB has none."),
+                  keywords: 'imdb metadata plot synopsis',
+                  options: [
+                    SettingsOption(TitleInfoMode.fill.name,
+                        tr("Fill in what's missing")),
+                    SettingsOption(TitleInfoMode.first.name, tr('TMDB first')),
+                    SettingsOption(
+                        TitleInfoMode.off.name, tr('Your provider only')),
+                  ],
+                  selected: _storage.getTitleInfo().name,
+                  onPick: (v) => _saveViewer(
+                      () => _storage.setTitleInfo(TitleInfoMode.parse(v)))),
+              if (_storage.getTitleInfo() != TitleInfoMode.off)
+                SettingsChoice(
+                    id: 'title_info_language',
+                    indent: true,
+                    icon: Icons.translate,
+                    title: tr('Title info language'),
+                    help: tr(
+                        "The language of TMDB's descriptions, episode names and trailers. When TMDB has none in it, you get your provider's or English."),
+                    options: [
+                      SettingsOption('', tr('Same as the app')),
+                      for (final MapEntry(key: tag, value: name)
+                          in kTitleInfoLanguages.entries)
+                        SettingsOption(tag, name),
+                    ],
+                    selected: _storage.getTitleInfoLanguage(),
+                    onPick: (v) => _saveViewer(
+                        () => _storage.setTitleInfoLanguage(v))),
+            ],
             // App Store rules: no debrid keys (add-ons keep their own).
             if (!appStoreBuild)
               SettingsLink(

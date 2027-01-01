@@ -98,6 +98,10 @@ class PerfDiagnostics {
   /// took [_jankMs] or more (2 frames at 60 Hz).
   static const _jankMs = 33;
   static int _frames = 0;
+
+  /// Frames Cosmos' black hole asked for (12 a second while it drifts): not
+  /// a forgotten animation.
+  static int skyFrames = 0;
   static int _jankFrames = 0;
   static int _buildTotalMs = 0;
   static int _rasterTotalMs = 0;
@@ -173,7 +177,7 @@ class PerfDiagnostics {
       _stalls = _maxStallMs = _stallTotalMs = notifies = homeBuilds = 0;
       _windowMaxBuildMs = 0;
       _windowJobs.clear();
-      if (_jankFrames >= 5 || _frames >= 100) {
+      if (_jankFrames >= 5 || _frames - skyFrames >= 100) {
         // Choppy scrolling without any long stall: many frames a bit too
         // slow (groups column on the Homatics, 2026-11-12); or frames drawn
         // with nothing to change (a forgotten repeating animation).
@@ -181,6 +185,7 @@ class PerfDiagnostics {
             'maxBuild=${maxBuild}ms maxRaster=${_windowMaxRasterMs}ms '
             'avgBuild=${_buildTotalMs ~/ _frames}ms '
             'avgRaster=${_rasterTotalMs ~/ _frames}ms homeBuilds=$builds'
+            '${skyFrames > 0 ? ' blackHole=$skyFrames' : ''}'
             '${causes.isEmpty ? '' : ' homeCause=[$causes]'}'
             '${kept > 0 ? ' homeKept=$kept' : ''} $told'
             '${hub + hubRows > 0 ? ' hubBuilds=$hub hubRows=$hubRows' : ''}'
@@ -190,7 +195,7 @@ class PerfDiagnostics {
               ].join(' ')}'}');
       }
       _parts.clear();
-      _frames = _jankFrames = _buildTotalMs = 0;
+      _frames = _jankFrames = _buildTotalMs = skyFrames = 0;
       _rasterTotalMs = _windowMaxRasterMs = 0;
       // Calls that waited 10 s for a database: one line, not one each.
       final locks = DbLockWarnings.takeWindowLine();

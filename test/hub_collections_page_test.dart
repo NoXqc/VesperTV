@@ -408,12 +408,12 @@ void main() {
     }
   });
 
-  testWidgets('Classic: in the side menu', (t) async {
+  testWidgets('Classic: in the top bar', (t) async {
     await _start(t, HubLook.classic, size: const Size(1280, 720));
     expect(find.byType(CollectionTile), findsNothing);
-    await _press(t, _down, 2);
+    await _press(t, _right, 2);
     await _press(t, _ok);
-    await _press(t, _right);
+    await _press(t, _down);
     expect(_on(t), 'Tile x0');
     expect(t.takeException(), isNull);
     await _end(t);

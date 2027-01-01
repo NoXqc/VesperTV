@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -8,19 +9,24 @@ import 'package:provider/provider.dart';
 import '../../services/cloud_transfer.dart';
 import '../../services/device_transfer.dart';
 import '../../services/storage_service.dart';
+import '../../services/transfer_parts.dart';
+import '../../services/viewer_profile_service.dart';
+import '../../utils/app_store.dart';
 import 'replace_setup.dart';
+import 'sync_screen.dart' show SyncNavigation, syncPartText;
 import '../../utils/time_format.dart';
 import '../../utils/constants.dart';
 import '../../utils/tv_theme.dart';
 import '../../widgets/settings_scaffold.dart';
 import '../../widgets/tv_menu_tile.dart';
+import '../../widgets/tv_switch_list_tile.dart';
 import '../../l10n/l10n.dart';
 import '../../utils/refined_finish.dart';
 
 /// Settings > Transfer to another device — see `device_transfer.dart`.
-/// "Include Archive tab data" (on by default) decides whether Send takes
-/// the Archive sources and their watch progress along
-/// (`StorageService.exportForTransfer`).
+/// Customize (everything on by default) leaves parts out of what Send takes
+/// along ([TransferPart], `StorageService.exportForTransfer`). Not saved: a
+/// later transfer to a new box of one's own sends everything again.
 class TransferScreen extends StatefulWidget {
   const TransferScreen({super.key});
 
@@ -29,7 +35,16 @@ class TransferScreen extends StatefulWidget {
 }
 
 class _TransferScreenState extends State<TransferScreen> {
-  bool _includeArchive = true;
+  Set<TransferPart> _leaveOut = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    // A code still running: its own choices, so Send shows that code.
+    final saved = CloudTransfer.fromJson(
+        context.read<StorageService>().getCloudTransfer());
+    if (saved != null && saved.isActive) _leaveOut = saved.leftOut;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,20 +71,19 @@ class _TransferScreenState extends State<TransferScreen> {
               // Internet transfer is the main path; the same-Wi-Fi one is a
               // link on that screen (works without our relay).
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) =>
-                      _CloudSendScreen(includeArchive: _includeArchive))),
+                  builder: (_) => _CloudSendScreen(leaveOut: _leaveOut))),
             ),
             TvMenuTile(
-              icon: _includeArchive
-                  ? Icons.check_box
-                  : Icons.check_box_outline_blank,
-              title: tr('Include Media Hub tab data'),
-              subtitle: _includeArchive
-                  ? tr(
-                      'Media Hub sources and their watch progress are sent too')
-                  : tr('The other device keeps its own Media Hub sources'),
-              trailing: const SizedBox.shrink(),
-              onTap: () => setState(() => _includeArchive = !_includeArchive),
+              icon: Icons.tune,
+              title: tr('Customize'),
+              subtitle: _leaveOut.isEmpty
+                  ? tr('Everything is sent. Choose parts to leave out.')
+                  : _leftOutText(_leaveOut),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => _CustomizeScreen(
+                        leaveOut: _leaveOut,
+                        onChanged: (off) => setState(() => _leaveOut = off),
+                      ))),
             ),
             TvMenuTile(
               icon: Icons.download,
@@ -86,12 +100,134 @@ class _TransferScreenState extends State<TransferScreen> {
   }
 }
 
+// -------------------------------------------------------------- customize
+
+/// "Left out: Watch history, Accounts & keys".
+String _leftOutText(Set<TransferPart> off) =>
+    tr('Left out: {parts}', {'parts': _partNames(off)});
+
+String _partNames(Set<TransferPart> parts) => [
+      for (final p in TransferPart.values)
+        if (parts.contains(p)) _partName(p),
+    ].join(', ');
+
+String _partName(TransferPart part) => switch (part) {
+      TransferPart.profiles => tr('Profiles'),
+      TransferPart.accounts => tr('Accounts & keys'),
+      _ => syncPartText(part.syncPart!).$1,
+    };
+
+/// What a part holds; [main] = the main profile's name.
+String _partHelp(TransferPart part, String main) => switch (part) {
+      // Sync's words, with the logins named: here they may go to someone
+      // else's device.
+      TransferPart.playlists => tr(
+          'Your playlists with their logins, their guides, channel links and content updates.'),
+      TransferPart.mediaHub => tr(
+          "Media Hub sources with their links and logins, rows and favourites. A source's link can hold your own key."),
+      TransferPart.profiles => tr(
+          'Your other profiles, names and photos, and the PINs. When off, only {name}\'s setup is sent.',
+          {'name': main}),
+      TransferPart.accounts => kAppStoreBinary
+          ? tr(
+              'Trakt & Simkl, your TMDB and Vesper AI keys, the Dispatcharr and Tuliprox sign-ins and the network folder\'s login.')
+          : tr(
+              'Trakt & Simkl, debrid and TMDB keys, Vesper AI\'s key, the Dispatcharr and Tuliprox sign-ins, the network folder\'s login and your supporter code.'),
+      _ => syncPartText(part.syncPart!).$2,
+    };
+
+/// Transfer > Customize: one switch per part, like Sync's What this device
+/// syncs.
+class _CustomizeScreen extends StatefulWidget {
+  const _CustomizeScreen({required this.leaveOut, required this.onChanged});
+
+  final Set<TransferPart> leaveOut;
+  final ValueChanged<Set<TransferPart>> onChanged;
+
+  @override
+  State<_CustomizeScreen> createState() => _CustomizeScreenState();
+}
+
+class _CustomizeScreenState extends State<_CustomizeScreen> {
+  late final Set<TransferPart> _off = {...widget.leaveOut};
+  final _back = FocusNode();
+  final _nodes = {for (final p in TransferPart.values) p: FocusNode()};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _nodes[TransferPart.values.first]!.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _back.dispose();
+    for (final n in _nodes.values) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
+  void _toggle(TransferPart part, bool on) {
+    setState(() => on ? _off.remove(part) : _off.add(part));
+    widget.onChanged({..._off});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final main = context
+            .watch<ViewerProfileService?>()
+            ?.profiles
+            .where((p) => p.isMain)
+            .firstOrNull
+            ?.displayName ??
+        tr('Main');
+    return withTvThemeIfNeeded(
+      context,
+      (context) => SyncNavigation(
+        nodes: [_back, ..._nodes.values],
+        child: SettingsScaffold(
+          title: tr('What to send'),
+          backFocusNode: _back,
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                    tr('Everything is on by default. A part that is off isn\'t sent, and the other device keeps its own. Sync is never part of a transfer: the other device doesn\'t join yours.'),
+                    style: const TextStyle(color: Colors.white70)),
+                const SizedBox(height: 12),
+                for (final p in TransferPart.values)
+                  TvSwitchListTile(
+                    key: ValueKey('transfer-part-${p.id}'),
+                    focusNode: _nodes[p],
+                    title: Text(_partName(p)),
+                    subtitle: Text([
+                      _partHelp(p, main),
+                      if (p == TransferPart.playlists && _off.contains(p))
+                        tr('Continue Watching and the watch list aren\'t sent without it. Favourites and groups then only match playlists added the same way.'),
+                    ].join('\n')),
+                    value: !_off.contains(p),
+                    onChanged: (on) => _toggle(p, on),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ------------------------------------------------------------------- send
 
 class _SendScreen extends StatefulWidget {
-  const _SendScreen({required this.includeArchive});
+  const _SendScreen({required this.leaveOut});
 
-  final bool includeArchive;
+  final Set<TransferPart> leaveOut;
 
   @override
   State<_SendScreen> createState() => _SendScreenState();
@@ -112,7 +248,8 @@ class _SendScreenState extends State<_SendScreen> {
   Future<void> _start() async {
     final storage = context.read<StorageService>();
     final payload = await storage.withProfilePhotos(
-        storage.exportForTransfer(includeArchive: widget.includeArchive));
+        storage.exportForTransfer(leaveOut: widget.leaveOut),
+        leaveOut: widget.leaveOut);
     if (!mounted) return;
     final session = TransferSendSession(payload);
     _session = session;
@@ -175,6 +312,12 @@ class _SendScreenState extends State<_SendScreen> {
                     {'address': _session?.address ?? ''}),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white54, fontSize: 13)),
+            if (widget.leaveOut.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(_leftOutText(widget.leaveOut),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 15)),
+            ],
             const SizedBox(height: 24),
             const SizedBox(
                 width: 22,
@@ -209,9 +352,9 @@ Widget _message(IconData icon, String text, {Color? color}) => Column(
 // ------------------------------------------------------ send (internet)
 
 class _CloudSendScreen extends StatefulWidget {
-  const _CloudSendScreen({required this.includeArchive});
+  const _CloudSendScreen({required this.leaveOut});
 
-  final bool includeArchive;
+  final Set<TransferPart> leaveOut;
 
   @override
   State<_CloudSendScreen> createState() => _CloudSendScreenState();
@@ -234,7 +377,9 @@ class _CloudSendScreenState extends State<_CloudSendScreen> {
     super.initState();
     final saved = CloudTransfer.fromJson(_storage.getCloudTransfer());
     if (saved != null && saved.isActive) {
-      _upload = saved;
+      // Other choices since = a new code (which ends this one): showing the
+      // old one would hand over what was just turned off.
+      if (setEquals(saved.leftOut, widget.leaveOut)) _upload = saved;
     } else if (saved != null) {
       unawaited(_storage.setCloudTransfer(null));
     }
@@ -265,10 +410,13 @@ class _CloudSendScreenState extends State<_CloudSendScreen> {
       _error = null;
     });
     try {
-      final upload = await uploadCloudTransfer(
-          await _storage.withProfilePhotos(_storage.exportForTransfer(
-              includeArchive: widget.includeArchive)),
+      final sent = await uploadCloudTransfer(
+          await _storage.withProfilePhotos(
+              _storage.exportForTransfer(leaveOut: widget.leaveOut),
+              leaveOut: widget.leaveOut),
           lifetime);
+      final upload =
+          CloudTransfer(sent.code, sent.expires, leftOut: widget.leaveOut);
       await _storage.setCloudTransfer(upload.toJson());
       // The old upload would otherwise stay readable until it expires.
       if (previous != null && previous.isActive) {
@@ -354,6 +502,13 @@ class _CloudSendScreenState extends State<_CloudSendScreen> {
             style: const TextStyle(color: Colors.white70),
           ),
         ),
+        if (widget.leaveOut.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+            child: Text(_leftOutText(widget.leaveOut),
+                style: TextStyle(
+                    color: scheme.primary, fontWeight: FontWeight.w600)),
+          ),
         for (final (i, lifetime) in kCloudTransferLifetimes.indexed)
           TvMenuTile(
             focusNode: i == 0 ? _firstLifetimeNode : null,
@@ -389,8 +544,7 @@ class _CloudSendScreenState extends State<_CloudSendScreen> {
           onTap: () {
             if (_busy) return;
             Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) =>
-                    _SendScreen(includeArchive: widget.includeArchive)));
+                builder: (_) => _SendScreen(leaveOut: widget.leaveOut)));
           },
         ),
       ],
@@ -424,9 +578,20 @@ class _CloudSendScreenState extends State<_CloudSendScreen> {
             Text(tr('Works on any network until {time}', {'time': until}),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 15)),
+            if (upload.leftOut.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(_leftOutText(upload.leftOut),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: scheme.primary, fontWeight: FontWeight.w600)),
+            ],
             const SizedBox(height: 6),
             Text(
-                tr('Anyone with this code can copy your setup, playlist logins included. Changes made after this upload aren\'t in it — upload again to update it.'),
+                upload.leftOut.contains(TransferPart.playlists)
+                    ? tr(
+                        'Anyone with this code can copy it. Changes made after this upload aren\'t in it — upload again to update it.')
+                    : tr(
+                        'Anyone with this code can copy your setup, playlist logins included. Changes made after this upload aren\'t in it — upload again to update it.'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white54, fontSize: 13)),
             SizedBox(
@@ -633,6 +798,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
     setState(() => _busy = true);
     await replaceSetupAndExit(context,
         title: tr('Transfer complete'),
+        keep: StorageService.transferKeeps(values),
         importer: (storage) => storage.importForTransfer(values));
   }
 
@@ -917,6 +1083,7 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
     }
     final playlists = jsonListLength(AppConstants.keyPlaylists);
     final profiles = jsonListLength(AppConstants.keyViewerProfiles);
+    final leftOut = StorageService.transferLeftOut(values);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -931,16 +1098,24 @@ class _ReceiveScreenState extends State<_ReceiveScreen> {
         const SizedBox(height: 8),
         Text(
           [
-            trPlural(playlists, '{n} playlist', '{n} playlists'),
-            trPlural(
-                profiles < 1 ? 1 : profiles, '{n} profile', '{n} profiles'),
-            trPlural(favorites, '{n} favorite', '{n} favorites'),
+            if (!leftOut.contains(TransferPart.playlists))
+              trPlural(playlists, '{n} playlist', '{n} playlists'),
+            if (!leftOut.contains(TransferPart.profiles))
+              trPlural(
+                  profiles < 1 ? 1 : profiles, '{n} profile', '{n} profiles'),
+            if (!leftOut.contains(TransferPart.favourites))
+              trPlural(favorites, '{n} favorite', '{n} favorites'),
           ].join(' · '),
           style: const TextStyle(color: Colors.white70, fontSize: 16),
         ),
         const SizedBox(height: 16),
         Text(
-          tr('This replaces the playlists, favorites and settings on this device.'),
+          leftOut.isEmpty
+              ? tr(
+                  'This replaces the playlists, favorites and settings on this device.')
+              : tr(
+                  'What was sent replaces what\'s on this device. Not sent, so this device keeps its own: {parts}.',
+                  {'parts': _partNames(leftOut)}),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white54, fontSize: 14),
         ),

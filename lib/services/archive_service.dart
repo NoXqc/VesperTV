@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../l10n/l10n.dart';
 import '../models/archive_models.dart';
 import '../models/archive_library.dart';
 import '../models/channel.dart';
@@ -24,6 +25,22 @@ import 'storage_service.dart';
 import 'stream_resolver.dart';
 import 'tracker_api.dart';
 import 'manage/managing.dart';
+import 'for_you.dart' show ForYouHubTitles;
+
+/// "Recommended for you" and "Because you watched X" in the Media Hub, from
+/// what the profile watched anywhere (`ForYouViewer`, set by main.dart).
+abstract interface class HubSuggestions {
+  ForYouHubTitles hubTitles(ArchiveType type);
+
+  /// The Media Hub was opened: they are made again when due.
+  Future<void> hubOpened();
+
+  /// Hold OK > Not interested.
+  Future<void> hubRefuse(String imdb);
+
+  /// One of them was marked as watched.
+  void hubMarked();
+}
 
 /// One row of the Archive browse: a source's catalog and its titles, or
 /// (with [searchQuery]) that catalog's results for a search.
@@ -41,6 +58,7 @@ class ArchiveRow {
     this.customTitle,
     this.collection,
     this.folders = const [],
+    this.suggested = false,
   });
 
   final ArchiveSource source;
@@ -69,6 +87,10 @@ class ArchiveRow {
   /// their pictures for the hero. [source] and [catalog] are placeholders.
   final HubCollection? collection;
   final List<HubFolder> folders;
+
+  /// Recommended for you / Because you watched X ([HubSuggestions]): a whole
+  /// row, nothing more to load.
+  final bool suggested;
 
   /// The source name shown for item [i] (hero chip, search row header).
   String labelAt(int i) =>
@@ -233,6 +255,51 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
   Future<List<ArchiveStream>> Function(
           ArchiveMeta meta, ArchiveVideo? episode, bool Function() active)?
       iptvStreams;
+
+  /// Set by the app (main.dart): the two rows of suggestions, null = none.
+  HubSuggestions? suggestions;
+
+  /// Their source: the collections' own (a title played from them stays in
+  /// the history, the watch list and Favourites, [titleSources]).
+  static const suggestedSource = HubDirectCatalogs.source;
+  static const suggestedId = 'vesper.for_you';
+  static const becauseId = 'vesper.because';
+
+  /// The suggestions changed.
+  void suggestionsChanged() => _notify();
+
+  /// Whether this profile's Media Hub has the suggestions: as What's New,
+  /// something must play them, and never on a kids profile (nothing there
+  /// says which titles are for children).
+  bool get suggests =>
+      suggestions != null && !isKidsProfile && _playsListed(enabledSources);
+
+  /// "Recommended for you" and "Because you watched X" of [type].
+  List<ArchiveRow> _suggestedRows(ArchiveType type) {
+    if (type != ArchiveType.movie && type != ArchiveType.series) {
+      return const [];
+    }
+    // A genre or Newest narrows catalogs; these are whole lists.
+    if (!suggests || narrowed(type)) return const [];
+    final titles = suggestions!.hubTitles(type);
+    ArchiveRow row(String id, String title, List<ArchiveMeta> items) =>
+        ArchiveRow(
+            source: suggestedSource,
+            sourceLabel: 'Trakt',
+            catalog: ArchiveCatalog(type: type, id: id, name: title),
+            customTitle: title,
+            items: items,
+            suggested: true);
+    return [
+      if (titles.picks.isNotEmpty)
+        row(suggestedId, tr('Recommended for you'), titles.picks),
+      if (titles.because.isNotEmpty)
+        row(
+            becauseId,
+            tr('Because you watched {title}', {'title': titles.becauseOf!}),
+            titles.because),
+    ];
+  }
 
   /// The Sources list's IPTV row: not a real add-on (never saved, never in
   /// [enabledSources]); its streams are the playlists' own links.
@@ -737,7 +804,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
     final enabled = enabledSources;
     return {
       for (final s in enabled) s.manifestUrl: s,
-      if (enabled.isNotEmpty)
+      if (enabled.isNotEmpty || (iptvStreams != null && iptvSources))
         HubDirectCatalogs.sourceManifestUrl: HubDirectCatalogs.source,
     };
   }
@@ -797,14 +864,18 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
       HubDigitalReleases.available &&
       whatsNewOn &&
       !isKidsProfile &&
-      ((iptvStreams != null && iptvSources) ||
-          enabled.any((s) => appStoreBuild
-              ? s.server != null &&
-                  !s.underOther &&
-                  s.catalogs.any((c) =>
-                      c.type == ArchiveType.movie ||
-                      c.type == ArchiveType.series)
-              : s.streamOnly || s.supportsImdb('stream', 'movie')));
+      _playsListed(enabled);
+
+  /// Something of [enabled] (or the IPTV copies) can play a title known by
+  /// its IMDb id alone: a public list's ([_digitalOn], [suggests]).
+  bool _playsListed(List<ArchiveSource> enabled) =>
+      (iptvStreams != null && iptvSources) ||
+      enabled.any((s) => appStoreBuild
+          ? s.server != null &&
+              !s.underOther &&
+              s.catalogs.any((c) =>
+                  c.type == ArchiveType.movie || c.type == ArchiveType.series)
+          : s.streamOnly || s.supportsImdb('stream', 'movie'));
 
   bool get showCinemetaCatalog => _storage.getArchiveCinemetaCatalog();
 
@@ -1054,7 +1125,9 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
       final index = current.indexWhere((p) => p.manifestUrl == s.manifestUrl);
       if (index < 0) return;
       final saved = current[index];
-      final updated = saved.copyWith(catalogs: fresh);
+      final updated = saved.copyWith(
+          catalogs:
+              appStoreBuild ? keepLibraryMarks(saved.catalogs, fresh) : fresh);
       if (jsonEncode(updated.toJson()) != jsonEncode(saved.toJson())) {
         current[index] = updated;
         await _saveSources(current);
@@ -1066,6 +1139,41 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
       debugPrint('ArchiveLibraries: source=${s.key} '
           'failed=${e.runtimeType}; keeping saved libraries');
     }
+  }
+
+  /// An App Store build reads less about a library than the other builds
+  /// ([ArchiveCatalog.addonCatalogId], [ArchiveCatalog.homeHidden]). The list
+  /// goes to the viewer's other devices with the sync: a Refresh on an Apple
+  /// TV took both off every library there (owner, 2026-12-31). [fresh] with
+  /// what [saved] knew, and the saved libraries only another build can read.
+  @visibleForTesting
+  static List<ArchiveCatalog> keepLibraryMarks(
+      List<ArchiveCatalog> saved, List<ArchiveCatalog> fresh) {
+    String id(ArchiveCatalog c) => '${c.wire}|${c.id}';
+    final marked = {
+      for (final c in saved)
+        if (c.addonCatalogId != null || c.homeHidden) id(c): c,
+    };
+    return [
+      for (final c in fresh)
+        if (marked.remove(id(c)) case final old?)
+          ArchiveCatalog(
+              type: c.type,
+              id: c.id,
+              name: c.name,
+              extra: c.extra,
+              searchable: c.searchable,
+              searchOnly: c.searchOnly,
+              genres: c.genres,
+              years: c.years,
+              wireType: c.wireType,
+              requestType: c.requestType,
+              addonCatalogId: c.addonCatalogId ?? old.addonCatalogId,
+              homeHidden: c.homeHidden || old.homeHidden)
+        else
+          c,
+      ...marked.values,
+    ];
   }
 
   Future<void> _refreshManifest(ArchiveSource s) async {
@@ -2142,6 +2250,30 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
     }
   }
 
+  /// For the Send log: of each type's rows with titles, how many the page
+  /// leaves out and why. "Movies has no New / Popular rows" (owner,
+  /// 2026-12-31) couldn't be told from a log: they had loaded.
+  @visibleForTesting
+  String get rowsNote {
+    final hidden = {...rowPreferences['hidden'] as List? ?? const []};
+    final inTiles =
+        collectionsHideRows ? collectionRowKeys() : const <String>{};
+    return [
+      for (final type in ArchiveType.values)
+        () {
+          final keys = [
+            for (final (s, c) in _catalogs(type))
+              if (_items[_rowKey(s, c)]?.isNotEmpty ?? false) _rowKey(s, c),
+          ];
+          return '${type.wire} ${keys.length} with titles, '
+              '${keys.where(hidden.contains).length} hidden in Customize rows, '
+              '${keys.where(inTiles.contains).length} in collections'
+              '${genre(type) != null ? ', a genre picked' : ''}'
+              '${newest(type) ? ', Newest on' : ''}';
+        }(),
+    ].join('; ');
+  }
+
   bool rowHidden(String key) =>
       (rowPreferences['hidden'] as List? ?? const []).contains(key);
   bool rowPinned(String key) =>
@@ -2192,6 +2324,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
       if (_continueRow(type, upcoming: true) case final upcoming?) upcoming,
       if (_favoritesRow(type) case final favorites?) favorites,
       if (_historyRow(type) case final history?) history,
+      ..._suggestedRows(type),
       for (final (s, c) in _catalogs(type))
         if (_items[_rowKey(s, c)] case final raw? when raw.isNotEmpty)
           if (_inGenre(type, raw) case final items when items.isNotEmpty)
@@ -2205,9 +2338,13 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
         : pinned.contains(r.key)
             ? 1
             : 2;
+    // The suggestions not moved yet come first: after the thirty rows a
+    // viewer once put in order, nobody would find them.
     int rank(ArchiveRow r) => order.contains(r.key)
         ? order.indexOf(r.key)
-        : order.length + indexed[r.key]!;
+        : r.suggested
+            ? indexed[r.key]! - rawRows.length
+            : order.length + indexed[r.key]!;
     rawRows.sort((a, b) {
       final g = group(a).compareTo(group(b));
       return g != 0 ? g : rank(a).compareTo(rank(b));
@@ -2224,6 +2361,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
               sourceLabel: row.sourceLabel,
               continuations: row.continuations,
               upcoming: row.upcoming,
+              suggested: row.suggested,
               customTitle:
                   titles[row.key] is String ? titles[row.key] : row.customTitle)
     ];
@@ -2899,7 +3037,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
   Future<void> loadRest(List<ArchiveRow> rows, {int maxPerRow = 500}) async {
     await Future.wait([
       for (final row in rows)
-        if (!row.isSearch && row.itemSources == null)
+        if (!row.isSearch && row.itemSources == null && !row.suggested)
           _loadRestOf(row, maxPerRow)
     ]);
     _notify();
@@ -2922,6 +3060,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
     final key = row.key;
     if (row.isSearch ||
         row.itemSources != null ||
+        row.suggested ||
         _exhausted.contains(key) ||
         !_loadingMore.add(key)) {
       return;
@@ -2969,6 +3108,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
       _notify();
     }
     unawaited(refresh());
+    if (suggests) unawaited(suggestions!.hubOpened());
   }
 
   /// A play just stopped or paused (WatchTracker told the trackers): the
@@ -3177,6 +3317,7 @@ class ArchiveService extends ChangeNotifier with BuildSafeNotifier {
       }
 
       await Future.wait([worker(), worker(), worker()]);
+      if (current()) debugPrint('HubRows: $rowsNote');
     } finally {
       _refreshing = false;
       _notify();

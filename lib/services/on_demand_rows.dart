@@ -28,6 +28,8 @@ class OnDemandRows {
 
   static const watchListId = 'watchlist';
   static const continueId = 'continue';
+  static const forYouId = 'foryou';
+  static const becauseId = 'because';
   static const newestId = 'newest';
   static const favouritesId = 'favourites';
 
@@ -42,6 +44,9 @@ class OnDemandRows {
         // First of all (owner, 2026-12-30).
         watchListId,
         continueId,
+        // The viewer's own before everybody's (`ForYou`).
+        forYouId,
+        becauseId,
         newestId,
         OnDemandLists.trending,
         OnDemandLists.popular,

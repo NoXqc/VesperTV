@@ -24,8 +24,10 @@ import 'package:nox_iptv/services/sync_merge.dart';
 import 'package:nox_iptv/services/viewer_profile_service.dart';
 import 'package:nox_iptv/utils/constants.dart';
 import 'package:nox_iptv/utils/home_page_look.dart';
+import 'package:nox_iptv/utils/vesper_sky.dart';
 import 'package:nox_iptv/widgets/home_slideshow.dart';
 import 'package:nox_iptv/widgets/hub_full.dart';
+import 'package:nox_iptv/widgets/vesper_backdrop.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,6 +40,9 @@ const _categories = [
   HomeCategory('p', 'series', 'Bravo'),
   HomeCategory('p', 'series', 'Charlie'),
 ];
+
+/// The shows' wide picture, when a test asks for one.
+String? _art;
 
 /// Three rows of eight shows.
 class _Fake extends PlaylistManager {
@@ -63,6 +68,7 @@ class _Fake extends PlaylistManager {
               seriesId: _names.indexOf(category.title) * 100 + i,
               playlistId: 'p',
               name: '${category.title} $i',
+              backdropUrl: _art,
               categoryId: category.title)
       ]);
 }
@@ -118,7 +124,8 @@ void main() {
     });
     final moved = HomeRowSizes.decode(
         (out[AppConstants.keyHomeRowSizes] as Map)['v'] as String);
-    expect(moved.own, {'cat|there::vod::Films': 'large', 'watch_list': 'small'});
+    expect(
+        moved.own, {'cat|there::vod::Films': 'large', 'watch_list': 'small'});
   });
 
   test('wallpapers: a new one is first, any can be, all go with the profile',
@@ -362,7 +369,8 @@ void main() {
         p.setHomeRowSizes(const HomeRowSizes(all: 'xlarge'));
       });
       final box = tester.getRect(find
-          .ancestor(of: find.text('Alpha 0').last, matching: find.byType(InkWell))
+          .ancestor(
+              of: find.text('Alpha 0').last, matching: find.byType(InkWell))
           .first);
       expect(box.bottom, lessThanOrEqualTo(540));
       expect(box.top, greaterThanOrEqualTo(0));
@@ -371,6 +379,54 @@ void main() {
     });
   }
 
+  // Owner, 2026-12-31, on Cosmos' black hole: "how can I get it to show on my
+  // home screen instead of the current options ? I did briefly saw it then
+  // the movies backdrop appeared".
+  group('Only the theme', () {
+    setUp(() => _art = 'http://example.com/wide.jpg');
+    tearDown(() => _art = null);
+
+    final art = find.byWidgetPredicate(
+        (w) => w.key == const ValueKey('http://example.com/wide.jpg'));
+
+    /// The theme's own ground, and whether it takes itself for hidden.
+    bool hidden(WidgetTester tester) =>
+        tester.widget<VesperBackdrop>(find.byType(VesperBackdrop)).covered!();
+
+    for (final layout in HomeLayout.values) {
+      testWidgets(
+          'no picture over the theme, whatever the card '
+          '(${layout.name})', (tester) async {
+        final prefs = await pump(tester, before: (p) {
+          p.setVesper(VesperGround.blue.id);
+          p.setHomeLayout(layout);
+        });
+        await tester.pump(const Duration(seconds: 1));
+        expect(card(tester), 'Alpha 0');
+        expect(art, findsWidgets);
+        expect(hidden(tester), isTrue);
+
+        prefs.setHomeBackground(HomeBackground.theme);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(art, findsNothing);
+        expect(find.byType(HomeSlideshow), findsNothing);
+        expect(hidden(tester), isFalse);
+        await press(tester, [_right, _down]);
+        await tester.pump(const Duration(seconds: 1));
+        expect(card(tester), startsWith('Bravo'));
+        expect(art, findsNothing);
+        expect(hidden(tester), isFalse);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    test('saved by its name; an unknown one is What you are on', () {
+      expect(HomeBackground.decode('theme'), HomeBackground.theme);
+      expect(HomeBackground.decode('later'), HomeBackground.focus);
+    });
+  });
+
   group('slideshow', () {
     late Directory dir;
     late List<File> files;
@@ -378,8 +434,8 @@ void main() {
       dir = await Directory.systemTemp.createTemp('home_slides');
       files = [
         for (var i = 0; i < 2; i++)
-          await File('${dir.path}/$i.png').writeAsBytes(
-              img.encodePng(img.Image(width: 960, height: 540))),
+          await File('${dir.path}/$i.png')
+              .writeAsBytes(img.encodePng(img.Image(width: 960, height: 540))),
       ];
     });
     tearDown(() async {

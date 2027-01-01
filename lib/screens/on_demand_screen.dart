@@ -14,8 +14,10 @@ import '../models/archive_models.dart';
 import '../models/channel.dart';
 import '../models/xtream_series.dart';
 import '../services/app_preferences.dart';
-import '../services/archive_service.dart' show ArchiveRow;
+import '../services/archive_service.dart' show ArchiveRow, ArchiveService;
 import '../services/external_player.dart';
+import '../services/for_you.dart';
+import '../services/for_you_viewer.dart';
 import '../services/gone_series.dart';
 import '../services/hub_digital_releases.dart';
 import '../services/on_demand_lists.dart';
@@ -134,6 +136,14 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
   late ArchiveType _type = _firstType;
   late final PlaylistManager _playlist = context.read<PlaylistManager>();
   OnDemandLists get _lists => _playlist.onDemandLists;
+  late final ForYouViewer _forYou = ForYouViewer(
+      playlist: _playlist,
+      storage: context.read<StorageService>(),
+      playback: context.read<PlaybackService>(),
+      archive: context.read<ArchiveService?>());
+
+  /// "Because you watched" what, on the rows as they are.
+  String? _becauseOf;
 
   bool _opening = false;
 
@@ -154,6 +164,7 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
   void initState() {
     super.initState();
     _lists.addListener(_changed);
+    _playlist.forYou.addListener(_changed);
     WatchList.instance.changes.addListener(_changed);
     unawaited(_load());
   }
@@ -161,6 +172,7 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
   @override
   void dispose() {
     _lists.removeListener(_changed);
+    _playlist.forYou.removeListener(_changed);
     WatchList.instance.changes.removeListener(_changed);
     super.dispose();
   }
@@ -172,6 +184,7 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
   Future<void> _load() async {
     final type = _type;
     unawaited(_lists.load(type));
+    unawaited(_playlist.forYou.load(_forYou.storage.getActiveViewerId(), type));
     unawaited(_playlist.ensureVodGroupRows(_kind).then((_) => _changed()));
     await _readNewest(type);
     _changed();
@@ -187,6 +200,8 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
     unawaited(_playlist.refreshOnDemandLists().whenComplete(() {
       _asked = true;
       _changed();
+      // After them: both read the whole catalog.
+      if (mounted) unawaited(_forYou.refresh());
     }));
   }
 
@@ -293,6 +308,8 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
   static const _watchListId = OnDemandRows.watchListId;
   static const _continueId = OnDemandRows.continueId;
   static const _newestId = OnDemandRows.newestId;
+  static const _forYouId = OnDemandRows.forYouId;
+  static const _becauseId = OnDemandRows.becauseId;
 
   /// Every row but the watch list and Continue Watching (owner, 2026-12-27:
   /// "I don't see expand row or catalog when holding", on a title of Newest).
@@ -306,9 +323,12 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
       return _playlist.newestTitles(_kind, limit: 300, read: 4000);
     }
     final sees = _playlist.onDemandSees(_kind);
-    final titles = _lists.list(
-        _type, id, (copy) => sees(copy.playlistId, copy.group),
-        most: 1000);
+    final titles = switch (id) {
+      _forYouId => _forYou.titles(_type).picks,
+      _becauseId => _forYou.titles(_type).because,
+      _ => _lists.list(_type, id, (copy) => sees(copy.playlistId, copy.group),
+          most: 1000),
+    };
     final ids = [
       for (final t in titles) ...[for (final c in t.copies) c.id]
     ];
@@ -508,6 +528,10 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
         _watchListId => tr('Watch list'),
         _continueId => tr('Continue Watching'),
         _newestId => tr('Newest'),
+        _forYouId => tr('Recommended for you'),
+        _becauseId => _becauseOf == null
+            ? tr('Because you watched…')
+            : tr('Because you watched {title}', {'title': _becauseOf!}),
         OnDemandLists.trending => tr('Trending now'),
         OnDemandLists.popular => tr('Popular'),
         OnDemandLists.newReleases => tr('New releases'),
@@ -555,11 +579,14 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
     }
 
     final sees = _playlist.onDemandSees(_kind);
-    List<_Title> listed(String id) => [
-          for (final t in _lists.list(
-              _type, id, (copy) => sees(copy.playlistId, copy.group)))
+    List<_Title> made(List<OnDemandTitle> titles) => [
+          for (final t in titles)
             _Title(t.meta, [for (final c in t.copies) c.id]),
         ];
+    List<_Title> listed(String id) => made(_lists.list(
+        _type, id, (copy) => sees(copy.playlistId, copy.group)));
+    final forYou = _forYou.titles(_type);
+    _becauseOf = forYou.becauseOf;
 
     final kept = OnDemandRows(
         context.read<AppPreferences>().onDemandRows(_kind), _usualRows);
@@ -567,6 +594,9 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
       final (titles, least) = switch (id) {
         _watchListId => (_watchList(storage), 1),
         _continueId => (_continue(storage), 1),
+        _forYouId => (made(forYou.picks), ForYou.minTitles),
+        // Some of them sent away leaves fewer.
+        _becauseId => (made(forYou.because), 1),
         _newestId => (
             [for (final o in _newest[_type] ?? const []) _newestTitle(o, sees)],
             1
@@ -769,6 +799,8 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
         addToGroup: true,
         expandCatalog: _expands(row),
         customizeRows: row.catalog.id != _allId,
+        notInterested:
+            row.catalog.id == _forYouId || row.catalog.id == _becauseId,
         details: resume != null && movie != null,
         removeFromHistory: resume != null,
         removeFromGroup: own,
@@ -793,6 +825,11 @@ abstract class _OnDemandState<W extends StatefulWidget> extends State<W>
         await _openPage(o);
       case TitleHoldAction.external:
         if (plays != null) await openInExternalPlayer(context, plays);
+      case TitleHoldAction.notInterested:
+        await _forYou.refuse(row.items[i].id);
+        if (!mounted) return;
+        _changed();
+        return _backFromTitle();
       case TitleHoldAction.favorite:
         movie != null
             ? _playlist.toggleFavorite(movie)
@@ -1021,13 +1058,7 @@ class _OnDemandScreenState extends _OnDemandState<OnDemandScreen>
         },
         child: HubBarFrame(left: [
           if (needsBackArrow)
-            ExcludeFocus(
-              child: IconButton(
-                tooltip: tr('Back'),
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ),
+            HubBarBack(onTap: () => Navigator.of(context).pop()),
           if (nodes.contains(_moviesNode))
             HubBarItem(
                 focusNode: _moviesNode,

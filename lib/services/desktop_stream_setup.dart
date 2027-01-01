@@ -910,6 +910,8 @@ Future<void> openDesktopStream(Player player, Channel channel,
         force: speed != PlaybackSpeed.normal, startsPlaying: play));
     return;
   }
+  // Dolby sound as loud as AetherEngine's full screen.
+  await DesktopAudio.applyDolbyLevel(player, native.setProperty);
   // mpv keeps `speed` between files: this one's before it opens.
   if (player.state.rate != speed) await _applyRate(player, speed);
   // The title asked for (a Connection check copy plays the same title).

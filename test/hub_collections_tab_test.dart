@@ -118,10 +118,10 @@ Future<void> _press(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.pumpAndSettle();
 }
 
-/// From the rail's first entry, Movies.
+/// From the top bar's first entry, Movies.
 Future<void> _openCollections(WidgetTester tester) async {
-  await _press(tester, LogicalKeyboardKey.arrowDown);
-  await _press(tester, LogicalKeyboardKey.arrowDown);
+  await _press(tester, LogicalKeyboardKey.arrowRight);
+  await _press(tester, LogicalKeyboardKey.arrowRight);
   await _press(tester, LogicalKeyboardKey.enter);
 }
 
@@ -167,12 +167,12 @@ void main() {
     expect(find.text('Netflix Movies'), findsNothing,
         reason: 'the tiles hold their catalogs');
 
-    // Rail: Movies, TV Shows, Collections -> the tiles.
+    // The bar: Movies, TV Shows, Collections -> the tiles.
     await _openCollections(tester);
     expect(find.text('Streaming'), findsOneWidget);
     expect(find.byType(CollectionTile), findsNWidgets(2));
     expect(find.text('Popular'), findsNothing);
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focused, 'archive-card');
     expect(find.text('Streaming · 2 catalogs'), findsOneWidget,
         reason: 'the hero names the collection');
@@ -200,10 +200,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HubFolderScreen), findsNothing);
     await service.setCollectionsHideRows(false);
+    await _press(tester, LogicalKeyboardKey.arrowUp);
     await _press(tester, LogicalKeyboardKey.arrowLeft);
     await _press(tester, LogicalKeyboardKey.arrowLeft);
-    await _press(tester, LogicalKeyboardKey.arrowUp);
-    await _press(tester, LogicalKeyboardKey.arrowUp);
     await _press(tester, LogicalKeyboardKey.enter);
     expect(find.text('Netflix Movies'), findsWidgets);
 
@@ -226,7 +225,7 @@ void main() {
         _app(service, storage, const ArchiveScreen(), prefs: prefs));
     await tester.pumpAndSettle();
     await _openCollections(tester);
-    await _press(tester, LogicalKeyboardKey.arrowRight);
+    await _press(tester, LogicalKeyboardKey.arrowDown);
     expect(_focused, 'archive-card');
 
     // Hold OK on Netflix: the menu, Expand collection first.

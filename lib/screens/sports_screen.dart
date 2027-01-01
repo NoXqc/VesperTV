@@ -4062,6 +4062,7 @@ class _SportsScreenState extends State<SportsScreen> with RouteAware {
           icon: icon,
           focusNode: _chipNode('mode:$id'),
           enabled: _movingLeague == null,
+          updateDot: settings,
           onTap: () => _openModePage(page,
               settings: settings, stopPlayback: stopPlayback),
         );

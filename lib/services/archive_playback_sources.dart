@@ -2,6 +2,7 @@ import 'archive_stream_session.dart';
 import '../models/channel.dart';
 import 'archive_service.dart';
 import 'archive_stream_size.dart';
+import 'stream_languages.dart';
 
 /// A title's available streams, scoped to its playback route and active viewer.
 /// Channel IDs identify episodes, so opening the drawer after Next never offers
@@ -80,6 +81,16 @@ String? archiveStreamResolution(ArchiveStreamOption option) {
   return read(archiveStreamLabel('${s.name ?? ''} ${s.title ?? ''}')) ??
       read((s.fileName ?? '').replaceAll('_', ' '));
 }
+
+final _link = RegExp(r'https?://\S+', caseSensitive: false);
+final _languages = Expando<StreamLanguages>();
+
+/// The audio languages [option]'s label names, read once per stream. By its
+/// lines: an add-on's subtitle list ends with one.
+StreamLanguages archiveStreamLanguages(ArchiveStreamOption option) =>
+    _languages[option] ??= streamLanguagesOf(
+        '${option.stream.name ?? ''}\n${option.stream.title ?? ''}'
+            .replaceAll(_link, ''));
 
 String archiveStreamLabel(String text) => text
     .replaceAll(RegExp(r'https?://\S+', caseSensitive: false), '')

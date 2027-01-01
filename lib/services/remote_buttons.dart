@@ -194,6 +194,11 @@ enum PlayerArrow {
     ('last', 'Last channel'),
     ('channel_up', 'Channel up'),
     ('channel_down', 'Channel down'),
+    // As the remote's own Rewind / Fast forward keys, for remotes without
+    // them: catch-up and Pause & rewind live TV; held, they go on (cillfog,
+    // Discord, 2026-12-31).
+    ('rewind', 'Rewind'),
+    ('fast_forward', 'Fast forward'),
     ('bar', 'Player bar'),
     // What Back does: the guide, then Left / Back again = the groups, the
     // tabs (uzumaki, Fire TV, Discord 2026-11-21).
@@ -238,6 +243,14 @@ enum PlayerArrow {
         'opt:external_player' => ExternalPlayer.onAndroid(),
         'opt:v_pulse' => vPulseSupported,
         _ => true,
+      };
+
+  /// -1 for Rewind, 1 for Fast forward, 0 for every other action. Those
+  /// two take a held arrow's repeats; the others run once per press.
+  static int seekOf(String action) => switch (action) {
+        'rewind' => -1,
+        'fast_forward' => 1,
+        _ => 0,
       };
 
   /// The options-row tile [action] presses (`opt:<id>`), or null.

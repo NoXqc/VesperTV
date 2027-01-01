@@ -58,6 +58,10 @@ enum VesperGround {
   aurora('aurora', Color(0xFF071A2C), Color(0xFF04101D), Color(0xFF01050B),
       Color(0xFF04131F),
       cosmos: true, star: Color(0xFF7BFFD8)),
+  // The one that moves (`BlackHoleSky`; owner, 2026-12-30).
+  blackHole('black_hole', Color(0xFF0E1C30), Color(0xFF060B16),
+      Color(0xFF010208), Color(0xFF050810),
+      cosmos: true, star: Color(0xFFCFE6FF)),
   // The Hero theme (`AppLook.hero`), everyone's: a picture and a look of its
   // own over it (`HeroLook`), an accent by the same id
   // (`AppConstants.heroPalettes`).
@@ -82,7 +86,7 @@ enum VesperGround {
   final String id;
   final Color _glow, _middle, _edge, _panel;
 
-  /// One of the supporters' three: only with a supporter's code
+  /// One of the supporters' four: only with a supporter's code
   /// (`AppPreferences.vesperOn`).
   final bool cosmos;
 

@@ -152,7 +152,7 @@ void main() {
     testWidgets('the card widens once its backdrop and logo are in',
         (tester) async {
       final service = await _open(tester, const ArchiveScreen());
-      await _press(tester, LogicalKeyboardKey.arrowRight);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
       expect(_focused(tester).title, 'Title 0');
       await tester.pump(const Duration(milliseconds: 299));
       expect(_asked, isEmpty, reason: 'asked 0.3 s into the rest');
@@ -170,7 +170,7 @@ void main() {
     testWidgets('a backdrop that is already in widens it at 2 s',
         (tester) async {
       final service = await _open(tester, const ArchiveScreen());
-      await _press(tester, LogicalKeyboardKey.arrowRight);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
       await _press(tester, LogicalKeyboardKey.arrowRight);
       expect(_focused(tester).title, 'Title 1');
       await tester.pump(const Duration(milliseconds: 300));
@@ -187,7 +187,7 @@ void main() {
     testWidgets('a logo that never comes holds the card back 1 s at most',
         (tester) async {
       final service = await _open(tester, const ArchiveScreen());
-      await _press(tester, LogicalKeyboardKey.arrowRight);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
       await tester.pump(const Duration(milliseconds: 1900));
       await _answer(tester, 'https://img.test/back0', true);
       await tester.pump(const Duration(milliseconds: 100));
@@ -202,7 +202,7 @@ void main() {
 
     testWidgets('a backdrop that fails keeps the poster', (tester) async {
       final service = await _open(tester, const ArchiveScreen());
-      await _press(tester, LogicalKeyboardKey.arrowRight);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
       await tester.pump(const Duration(milliseconds: 300));
       await _answer(tester, 'https://img.test/back0', false);
       await tester.pump(const Duration(seconds: 5));
@@ -215,7 +215,7 @@ void main() {
         'a picture that arrives after the remote moved on widens '
         'nothing', (tester) async {
       final service = await _open(tester, const ArchiveScreen());
-      await _press(tester, LogicalKeyboardKey.arrowRight);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
       await tester.pump(const Duration(seconds: 2));
       await _press(tester, LogicalKeyboardKey.arrowRight);
       expect(_focused(tester).title, 'Title 1');
@@ -233,7 +233,7 @@ void main() {
         "the focused poster's zoom is not cut by its row and leaves "
         "the row's title alone", (tester) async {
       final service = await _open(tester, const ArchiveScreen());
-      await _press(tester, LogicalKeyboardKey.arrowRight);
+      await _press(tester, LogicalKeyboardKey.arrowDown);
       await tester.pump(const Duration(milliseconds: 300));
       expect(_wide(tester), isEmpty);
       final list = tester.widget<ListView>(find

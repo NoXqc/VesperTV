@@ -1928,7 +1928,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                 ],
               ),
-              body: Focus(
+              body: SafeArea(
+// Beside the clock strip of a closed iPhone Duo, a notch on its side.
+top: false, bottom: false, child: Focus(
                 focusNode: _resultsHolder,
                 child: Column(
                   children: [
@@ -1949,7 +1951,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                   ],
                 ),
-              ),
+              )),
             ),
           ),
         ],
